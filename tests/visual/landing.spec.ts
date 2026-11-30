@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 /**
  * The landing page and signing in on this device (D-175).
@@ -9,6 +10,11 @@ import { expect, test, type Page } from '@playwright/test';
  * signed-in visit to `/` goes straight on. These start signed out, with
  * nothing stored, as a first visit does; the rest of the suite is seeded as
  * signed in (tests/support/storage.ts).
+ *
+ * D-177: "You will allow users to go to the Studio and only let signed out
+ * users to sign-in when exporting", and "The sign-in to export is only
+ * applicable when pro content is used." Open Studio does not sign in, and
+ * only an export with something Pro in it asks.
  */
 
 const SIGNED_OUT = { cookies: [], origins: [] };
@@ -41,7 +47,7 @@ test.describe('signed out', () => {
     });
   }
 
-  test('Open Studio signs in on this device and opens the studio', async ({ page }) => {
+  test('Open Studio opens the studio without signing in (D-177)', async ({ page }) => {
     await page.goto('/');
     expect(await session(page)).toBeNull();
     // The landing page keeps Clay: no studio surface (D-176) on it.
@@ -50,10 +56,16 @@ test.describe('signed out', () => {
     await studioOpen(page);
     await expect(page.locator('.lp-hero')).toHaveCount(0);
     await expect(page.locator('html')).toHaveAttribute('data-surface', 'studio');
-    expect(await session(page)).not.toBeNull();
+    expect(await session(page)).toBeNull();
+    // Not signed in, so / is the landing page again; /studio opens the studio, still without signing in.
+    await page.goto('/');
+    await expect(page.locator('.lp-hero')).toBeVisible();
+    await page.goto('/studio');
+    await studioOpen(page);
+    expect(await session(page)).toBeNull();
   });
 
-  test('Sign in in the header does the same, on this device for now', async ({ page }) => {
+  test('Sign in in the header signs in on this device, for now, and opens the studio', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign in' }).click();
     await studioOpen(page);
@@ -80,6 +92,7 @@ test.describe('signed out', () => {
     await card.click();
     await studioOpen(page);
     await expect(page).toHaveURL(new RegExp(`template=${id ?? ''}`));
+    expect(await session(page)).toBeNull();
     if (process.env['PW_PROD'] !== '1') {
       const opened = await page.evaluate(() => (globalThis as unknown as {
         __motionStudio: { editor: { getState: () => { project: { scenes: { templateId: string }[] } } } };
@@ -104,6 +117,7 @@ test.describe('signed out', () => {
     expect(ring).not.toBe('none');
     await page.keyboard.press('Enter');
     await studioOpen(page);
+    expect(await session(page)).toBeNull();
   });
 
   test('the hero plays the app’s own designs, and Pause stops them', async ({ page }) => {
@@ -163,7 +177,137 @@ test.describe('the production build', () => {
   });
 });
 
+/*
+ * Signed out in the studio (D-177): the suite's own seed less the session, as
+ * anyone who pressed Open Studio finds it.
+ */
+const FREE_IMAGE = '/studio?template=pop-float&aspect=1:1&frozen=1500';
+const PRO_IMAGE = '/studio?template=pop-blowout&aspect=1:1&frozen=1500';
+
+async function openExport(page: Page, url: string, how: 'button' | 'keys' = 'button'): Promise<void> {
+  await page.goto(url);
+  await studioOpen(page);
+  await page.waitForTimeout(800);
+  if (how === 'keys') await page.keyboard.press('ControlOrMeta+e');
+  else await page.getByTitle(/^Export \(/).click();
+  await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible();
+}
+
+const prompt = (page: Page) => page.getByRole('dialog', { name: 'Sign in to export' });
+const exportImage = (page: Page) => page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Export image' });
+const saved = (page: Page) => page.getByRole('dialog', { name: 'Export' }).locator('[data-image-done]');
+
+test.describe('signed out, in the studio', () => {
+  test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+  test('a Free design exports straight away, without asking to sign in', async ({ page }) => {
+    await openExport(page, FREE_IMAGE);
+    await exportImage(page).click();
+    await expect(saved(page)).toBeVisible({ timeout: 30_000 });
+    await expect(prompt(page)).toHaveCount(0);
+    expect(await session(page)).toBeNull();
+  });
+
+  test('a Pro design asks to sign in at Export, says why, and then exports', async ({ page }) => {
+    await openExport(page, PRO_IMAGE);
+    // Opening the window asks nothing: the question is the window's own Export's.
+    await expect(prompt(page)).toHaveCount(0);
+    await exportImage(page).click();
+    await expect(prompt(page)).toBeVisible();
+    await expect(prompt(page)).toContainText('This export uses Pro features (a Pro design). Sign in to export it.');
+    await expect(prompt(page)).toContainText('For now it is on this device');
+    // Focus starts on the main answer.
+    await expect(prompt(page).getByRole('button', { name: 'Sign in and export' })).toBeFocused();
+    await prompt(page).getByRole('button', { name: 'Sign in and export' }).click();
+    await expect(prompt(page)).toHaveCount(0);
+    await expect(saved(page)).toBeVisible({ timeout: 30_000 });
+    expect(await session(page)).not.toBeNull();
+    // Signed in now, the next export does not ask.
+    await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Export again' }).click();
+    await expect(page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Export again' })).toBeEnabled({ timeout: 30_000 });
+    await expect(prompt(page)).toHaveCount(0);
+  });
+
+  test('Not now, or Escape, closes it and changes nothing', async ({ page }) => {
+    await openExport(page, PRO_IMAGE);
+    await exportImage(page).click();
+    await prompt(page).getByRole('button', { name: 'Not now' }).click();
+    await expect(prompt(page)).toHaveCount(0);
+    // The export window is still open as it was, nothing saved, nobody signed in.
+    await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible();
+    await expect(saved(page)).toHaveCount(0);
+    expect(await session(page)).toBeNull();
+    await expect(exportImage(page)).toBeFocused();
+    // Escape is Not now, and is the prompt's alone: the export window stays.
+    await exportImage(page).click();
+    await expect(prompt(page)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(prompt(page)).toHaveCount(0);
+    await expect(page.getByRole('dialog', { name: 'Export' })).toBeVisible();
+    expect(await session(page)).toBeNull();
+  });
+
+  test('on Pro, a Free design asks only once a Pro size is chosen', async ({ page }) => {
+    await page.addInitScript(() => { localStorage.setItem('ms.tier', 'pro'); });
+    await openExport(page, '/studio?template=tn-youtube-bold&aspect=16:9');
+    const dialog = page.getByRole('dialog', { name: 'Export' });
+    await dialog.getByRole('radio', { name: /^3840 × 2160/ }).click();
+    await exportImage(page).click();
+    await expect(prompt(page)).toContainText('a picture larger than Free saves');
+    await prompt(page).getByRole('button', { name: 'Not now' }).click();
+    await dialog.getByRole('radio', { name: /^1920 × 1080/ }).click();
+    await exportImage(page).click();
+    await expect(saved(page)).toBeVisible({ timeout: 30_000 });
+    await expect(prompt(page)).toHaveCount(0);
+    expect(await session(page)).toBeNull();
+  });
+
+  test('⌘E or Ctrl+E reaches the same question', async ({ page }) => {
+    await openExport(page, PRO_IMAGE, 'keys');
+    await exportImage(page).click();
+    await expect(prompt(page)).toBeVisible();
+  });
+
+  test('on a phone, the phone’s Export reaches it, with answers a thumb can press', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(PRO_IMAGE);
+    await studioOpen(page);
+    await page.waitForTimeout(800);
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
+    await exportImage(page).click();
+    await expect(prompt(page)).toBeVisible();
+    for (const name of ['Sign in and export', 'Not now']) {
+      const box = await prompt(page).getByRole('button', { name }).boundingBox();
+      expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);
+    }
+  });
+
+  test('the account menu says Not signed in, and signs in from there', async ({ page }) => {
+    await page.goto(FREE_IMAGE);
+    await studioOpen(page);
+    await page.getByRole('button', { name: 'Account' }).click();
+    const menu = page.getByRole('dialog', { name: 'Account' });
+    await expect(menu).toContainText('Not signed in');
+    await expect(menu.locator('[data-sign-out]')).toHaveCount(0);
+    // The plan and the preferences are there signed out too.
+    await expect(menu.getByRole('group', { name: 'Theme' })).toBeVisible();
+    await expect(menu.getByText('Plan', { exact: true })).toBeVisible();
+    await menu.locator('[data-account-sign-in]').click();
+    await expect(menu).toContainText('On this device');
+    await expect(menu.locator('[data-sign-out]')).toBeFocused();
+    expect(await session(page)).not.toBeNull();
+    await expect(page).toHaveURL(/\/studio/);
+  });
+});
+
 test.describe('signed in', () => {
+  test('exporting a Pro design never asks to sign in (D-177)', async ({ page }) => {
+    await openExport(page, PRO_IMAGE);
+    await exportImage(page).click();
+    await expect(saved(page)).toBeVisible({ timeout: 30_000 });
+    await expect(prompt(page)).toHaveCount(0);
+  });
+
   test('a visit to / goes straight to the studio, without drawing the landing page', async ({ page }) => {
     await page.addInitScript(() => {
       new MutationObserver(() => {

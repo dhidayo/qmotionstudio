@@ -55,7 +55,7 @@ and exports a longer ad.
 - Right-hand inspector with four tabs: **Photos**, **Text**, **Logo**, **Look**.
 - Light, dark or system theme, in the account menu (D-175).
 - A landing page at `/` markets the app; the studio is at `/studio`. The studio is open to
-  everyone; signing in is asked for only at Export (D-177). Signed in, `/` opens the studio
+  everyone; signing in is asked for only at the export of Pro content (D-177). Signed in, `/` opens the studio
   until Sign out. Editor parameters open the studio at either address (D-175).
 - An account circle in the top bar: plan, storage on this device, preferences, help,
   Sign out (D-175).

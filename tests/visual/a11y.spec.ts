@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 /**
  * D-169: "Accessibility is important to me right now. We need to clean this
@@ -526,5 +527,32 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.getByRole('dialog', { name: 'Account' })).toBeVisible();
       expectClean([...await audit(page, `account phone ${theme}`, { phone: true }), ...await trapFindings(page, 'Account')]);
     });
+  });
+
+  /*
+   * Signed out (D-177): the account menu says so, and exporting a Pro design
+   * asks to sign in first, in the shared question window.
+   */
+  test.describe(`signed out, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(`the account menu and Sign in to export, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await open(page, '/?template=pop-blowout&aspect=1:1&frozen=3000', theme);
+        const phone = where === 'phone';
+        const all: Finding[] = [];
+        await page.getByRole('button', { name: 'Account' }).click();
+        await expect(page.getByRole('dialog', { name: 'Account' })).toContainText('Not signed in');
+        all.push(...await audit(page, `account signed out ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Account'));
+        await page.keyboard.press('Escape');
+        await page.getByRole('button', { name: 'Export', exact: true }).first().click();
+        await page.getByRole('dialog', { name: 'Export' }).getByRole('button', { name: 'Export image' }).click();
+        await expect(page.getByRole('dialog', { name: 'Sign in to export' })).toBeVisible();
+        await page.waitForTimeout(300);
+        all.push(...await audit(page, `sign in to export ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Sign in to export'));
+        expectClean(all);
+      });
+    }
   });
 }

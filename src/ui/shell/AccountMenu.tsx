@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@/state/store';
 import { applyThemeChoice, readThemeChoice, type ThemeChoice } from '@/entry/theme';
-import { readSession, signOut } from '@/entry/session';
+import { readSession, requestSignIn, signOut } from '@/entry/session';
 import { TIER_SWITCHABLE, useEntitlements } from '@/entitlements';
 import { TierSwitch } from './TierSwitch';
 import { useOverlays } from './overlays';
@@ -25,6 +25,11 @@ import { useDialogFocus } from './useDialogFocus';
  * three, so it is a dialog with its own focus (D-169), closed by Escape, by
  * a press outside, or by the circle again. On a phone it is the same window
  * from the phone's top bar, the width of the screen.
+ *
+ * Signed out (D-177: "users do not need to login before they do anything on
+ * the app"), it says so, "Not signed in", and offers Sign in in place of
+ * Sign out; the plan, the theme and help are the same either way. Signing in
+ * here keeps the person in the studio, where they are.
  */
 export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX.Element {
   /** Where the window opens: under the circle, wherever the bar puts it. Null while closed. */
@@ -103,7 +108,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   const [theme, setTheme] = useState<ThemeChoice>(readThemeChoice);
   const { tier } = useEntitlements();
   const used = useStorageUsed();
-  const session = readSession();
+  const [session, setSession] = useState(readSession);
   const keyboard = readInputCaps().keyboard;
 
   useDialogFocus(box, { onEscape: onClose });
@@ -134,6 +139,14 @@ function AccountWindow({ anchor, top, phone, onClose }: {
     saveAndLeave(useEditor.getState().project, '/');
   };
 
+  const enter = (): void => {
+    void requestSignIn().then(() => {
+      setSession(readSession());
+      // The button pressed is gone; focus stays in the window, on what took its place.
+      requestAnimationFrame(() => { box.current?.querySelector<HTMLElement>('[data-sign-out]')?.focus(); });
+    });
+  };
+
   const since = session && session.since > 0
     ? new Date(session.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
     : null;
@@ -150,9 +163,13 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       <div className="flex items-center gap-3 px-2 pb-3 pt-2">
         <span className={CIRCLE + ' size-10'}><PersonGlyph /></span>
         <div className="min-w-0">
-          <p className="font-headline m-0 text-[15px] font-semibold">On this device</p>
+          <p className="font-headline m-0 text-[15px] font-semibold" data-account-state={session ? 'signed-in' : 'signed-out'}>
+            {session ? 'On this device' : 'Not signed in'}
+          </p>
           <p className="m-0 text-[12px] text-ink-muted">
-            {since ? `Signed in here since ${since}` : 'Signed in on this device'}
+            {session === null
+              ? 'Everything works signed out. Exports with Pro features ask you to sign in.'
+              : since ? `Signed in here since ${since}` : 'Signed in on this device'}
           </p>
         </div>
       </div>
@@ -209,7 +226,17 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       </Section>
 
       <div className="mt-1 border-t border-edge px-1 pt-2">
-        {confirming ? (
+        {session === null ? (
+          <button
+            type="button"
+            data-account-sign-in
+            onClick={enter}
+            className="ui-menu-item flex min-h-11 w-full items-center rounded-md px-2 text-left hover:bg-sunk"
+          >
+            Sign in
+            <span className="ml-auto text-[12px] text-ink-faint">On this device, for now</span>
+          </button>
+        ) : confirming ? (
           <div role="group" aria-label="Sign out" className="flex flex-col gap-2 p-1">
             <p className="m-0 text-[13px]">Sign out? Your designs stay on this device.</p>
             <div className="flex gap-2">

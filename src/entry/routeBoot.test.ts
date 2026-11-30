@@ -46,11 +46,18 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio' });
   });
 
-  it('opens the studio at /studio, and signs in on this device as Open Studio does', () => {
+  it('opens the studio at /studio without signing in (D-177), signed in or not', () => {
     const result = run('/studio');
-    expect(result.route).toBe('studio');
-    expect(result.stored.has(SESSION_KEY)).toBe(true);
+    expect(result).toMatchObject({ route: 'studio', url: '/studio' });
+    expect(result.stored.has(SESSION_KEY)).toBe(false);
     expect(run('/studio/').route).toBe('studio');
+    expect(run('/studio', SIGNED_IN).route).toBe('studio');
+  });
+
+  it('shows the landing page at / to someone who opened the studio signed out (D-177)', () => {
+    // They went in without signing in, so coming back to / is a visit from someone not signed in.
+    const studio = run('/studio');
+    expect(run('/', Object.fromEntries(studio.stored))).toMatchObject({ route: 'landing', url: '/' });
   });
 
   it('opens every deep link in the studio, at / or /studio, without signing in', () => {

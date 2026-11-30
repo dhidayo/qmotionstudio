@@ -14,9 +14,10 @@
 //
 // The editor's own parameters always open the editor, at `/` as at `/studio`:
 // `npm run thumbs`, shared links and the whole visual suite are links like
-// `/?template=…` (src/dev/renderParams.ts). Opening one does not sign in: a
-// shared link is a look, not a visit. `/studio` itself does, as Open Studio
-// does: it is where the installed app opens.
+// `/?template=…` (src/dev/renderParams.ts). Nothing here signs in (D-177:
+// "users do not need to login before they do anything on the app"): `/studio`,
+// where the installed app opens, simply opens the studio, signed in or not.
+// Signed out, `/` stays the landing page.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf'];
   var SESSION_KEY = 'ms.session';
@@ -31,9 +32,6 @@
 
     if (path === '/studio') {
       route = 'studio';
-      if (!linked && !signedIn) {
-        try { localStorage.setItem(SESSION_KEY, JSON.stringify({ kind: 'device', since: Date.now() })); } catch (error) { /* still opens */ }
-      }
     } else if (linked || signedIn) {
       route = 'studio';
       history.replaceState(history.state, '', '/studio' + location.search + location.hash);

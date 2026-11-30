@@ -4133,8 +4133,20 @@ Rejected:
 - Pulling the boot script in as a separate file: 0.6s on a phone before any page code started.
 - Two lazy landing chunks: they split the studio's code into three more requests.
 
-## D-177 — the studio is open to everyone; signing in is asked for at export
+## D-177 — the studio is open to everyone; signing in is asked at the export of Pro content
 
-The owner, after approving D-175: "You will allow users to go to the Studio and only let signed out users to sign-in when exporting. That way, users do not need to login before they do anything on the app … Keep that in mind in your developments."
+The owner, after approving D-175: "You will allow users to go to the Studio and only let signed out users to sign-in when exporting. That way, users do not need to login before they do anything on the app … Keep that in mind in your developments." And then: "The sign-in to export is only applicable when pro content is used."
 
-Decided, to be built next (D-175 shipped with Open Studio signing in on this device). Open Studio, Browse designs and every showcase card open the studio without signing in; anyone can make and edit designs signed out. Export is the one place that asks: a signed-out person pressing Export is offered Sign in (on this device for now, a real account later) before the export starts, and continues to it straight after. A signed-in visit to `/` still goes straight to the studio; Sign out still returns to `/`. Nothing made while signed out is lost by signing in. Every later change keeps this rule: no sign-in wall before Export.
+**Nothing signs in on the way in.** Open Studio, Browse designs, every showcase card, the keyboard path and `/studio` itself (where the installed app opens) open the studio signed out; `public/route-boot.js` no longer writes `ms.session`. Going in from the landing page still counts as opening afresh for Welcome back (D-168). Anyone can make, edit and export designs signed out. Signed out, `/` is the landing page, also for someone who has been in the studio; signed in, `/` still goes straight to the studio, and Sign out still returns to `/` and keeps the projects. The header's Sign in signs in (on this device) and opens the studio.
+
+**Only an export of Pro content asks.** Pro is exactly what §12's limits gate, read against the Free plan (`src/entitlements/proContent.ts`, `exportNeedsAccount(project, choice, signedIn)`): a Pro design in any scene or the Pro ad a video came from, a video clip on top, a video longer than Free allows for its mode, or a picture larger than Free saves. Not the missing watermark, which follows the plan rather than the export and would make every Pro export ask; 720p and 1080p videos are for everyone. It is asked at the export window's own Export, not on opening the window, because a picture's size is chosen there, so the top bar, the phone's Export and ⌘E all reach the same one question. "Sign in to export" says why ("This export uses Pro features (a Pro design). Sign in to export it."), that signing in is on this device for now and accounts are coming, and offers Sign in and export or Not now. Signing in carries straight on with the export as chosen; Not now or Escape changes nothing. It is the shared question window (D-168): focus trapped and returned, 44px answers on a phone, axe-clean in both themes.
+
+**One place to sign in.** The landing page's Sign in, the account menu's and the export's all go through `requestSignIn()` (`src/entry/session.ts`), which signs in on this device today and is the one function a real account flow replaces.
+
+**The account menu signed out** says "Not signed in" ("Everything works signed out. Exports with Pro features ask you to sign in.") and offers Sign in in place of Sign out; the plan switch, theme and help are the same either way. Signing in there keeps the person in the studio.
+
+The suite stays seeded as signed in (`tests/support/storage.ts`), so exports never stop to ask; the signed-out cases start from `SIGNED_OUT_STORAGE`. Every later change keeps this rule: no sign-in wall before Export, and none at Export for Free content.
+
+Rejected:
+- Asking when the window opens: a picture's size is only known once it is chosen, and asking twice in one export is worse than asking once at the end.
+- Counting the missing watermark as Pro content: on the Pro test plan every export would ask, whatever it held.

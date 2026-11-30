@@ -1,15 +1,17 @@
-import { signIn } from '@/entry/session';
+import { enteringAfresh, requestSignIn } from '@/entry/session';
 
 /**
  * Going into the studio from the landing page (D-175): "I should be able to
  * click on Open Studio, or some CTA on the header section to begin design".
  *
- * Signs in on this device, then opens the editor in this same page rather
- * than loading a new one: its code has usually been fetched while the
+ * Opens the editor without signing in (D-177: "users do not need to login
+ * before they do anything on the app"), in this same page rather than
+ * loading a new one: its code has usually been fetched while the
  * landing page sat idle (`prefetchStudio`), so it opens at once. The address
- * becomes `/studio` by replacing this one, not adding to the history, because
- * a signed-in visit to `/` goes straight back to the studio anyway: Back
- * leaves for wherever the person came from.
+ * becomes `/studio` by replacing this one, not adding to the history: Back
+ * leaves for wherever the person came from. Signed out, a later visit to `/`
+ * is the landing page again, as for anyone not signed in; signed in, it goes
+ * straight back to the studio.
  *
  * `search` opens a particular design, by the editor's own deep link
  * (`?template=…&aspect=…`), which starts a new project from it (useRestore).
@@ -23,7 +25,7 @@ export function setLeave(fn: () => void): void {
 }
 
 export function openStudio(search = ''): void {
-  signIn();
+  enteringAfresh();
   history.replaceState(null, '', `/studio${search}`);
   document.documentElement.dataset['route'] = 'studio';
   applyStudioPreloads();
@@ -37,6 +39,11 @@ export function openStudio(search = ''): void {
       const { pageDidNotLoad } = await import('@/entry/failed');
       pageDidNotLoad(host, 'studio', error);
     });
+}
+
+/** The header's Sign in: signs in (on this device, for now), then opens the studio. */
+export function signInAndOpenStudio(): void {
+  void requestSignIn().then((signedIn) => { if (signedIn) openStudio(); });
 }
 
 let preloaded = false;

@@ -29,6 +29,7 @@ import { usePreviewClock } from '@/ui/shell/ClockProvider';
 import { isAppleTouch } from '@/ui/shell/platform';
 import { Button, Row, Section, Segmented } from '@/ui/inspector/controls';
 import { exportFailureMessage, KEEP_OPEN, MP4_FALLBACK, WAS_HIDDEN } from '@/ui/shell/failures';
+import { useSignInToExport } from './SignInToExport';
 
 type Phase =
   | { kind: 'idle' }
@@ -167,6 +168,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
   }, [project, settings, media, totalFrames, limits.watermark]);
 
   useEffect(() => () => { handle.current?.cancel(); }, []);
+  // Signed out, an export of something Pro asks to sign in first (D-177).
+  const signIn = useSignInToExport(project);
 
   const availability = formats?.find((f) => f.format === settings.format);
   /*
@@ -332,7 +335,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
             <>
               <Button onClick={onClose}>Close</Button>
               {/* The window's one main action keeps the accent, as Export does in the bar (D-176). */}
-              <Button variant="cta" onClick={run} disabled={blocked || formats === null}>
+              <Button variant="cta" onClick={() => { signIn.ask({ kind: 'video', durationMs }, run); }} disabled={blocked || formats === null}>
                 {phase.kind === 'done' ? 'Export again' : 'Export'}
               </Button>
             </>
@@ -340,6 +343,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         </div>
         </>)}
       </div>
+      {signIn.prompt}
     </div>
   );
 }
@@ -435,6 +439,8 @@ function ImageExport({
   >({ kind: 'idle' });
   const [shareError, setShareError] = useState<string | null>(null);
   const [sent, setSent] = useState(false);
+  // Signed out, a picture with something Pro in it asks to sign in first (D-177).
+  const signIn = useSignInToExport(project);
 
   const run = (): void => {
     setSent(false);
@@ -603,10 +609,11 @@ function ImageExport({
 
       <div className="flex gap-1">
         <Button onClick={onClose}>Close</Button>
-        <Button variant="cta" onClick={run} disabled={state.kind === 'running' || locked}>
+        <Button variant="cta" onClick={() => { signIn.ask({ kind: 'image', shortEdge: preset.shortEdge }, run); }} disabled={state.kind === 'running' || locked}>
           {state.kind === 'done' ? 'Export again' : 'Export image'}
         </Button>
       </div>
+      {signIn.prompt}
     </div>
   );
 }

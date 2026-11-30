@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TIER_SWITCHABLE, getLimits } from '@/entitlements';
 import { applyThemeChoice, followSystemTheme, readThemeChoice, resolveTheme, type Theme } from '@/entry/theme';
-import { openStudio, prefetchStudio, whenSettled } from './enter';
+import { openStudio, prefetchStudio, signInAndOpenStudio, whenSettled } from './enter';
 import type { HeroPlayer } from './lazy';
 import type * as Lazy from './lazy';
 import type { ShowcaseCard, ShowcaseFilter } from './lazy';
@@ -132,7 +132,7 @@ function Arrow(): React.JSX.Element {
   );
 }
 
-/** Open Studio: in the header, the hero and the last call alike. */
+/** Open Studio: in the header, the hero and the last call alike. It does not sign in (D-177). */
 function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent' | 'ink'; className?: string }): React.JSX.Element {
   return (
     <button
@@ -168,7 +168,7 @@ function Header(): React.JSX.Element {
         </ul>
         <div className="lp-nav-end">
           <ThemeButton className="lp-hide-sm" />
-          <button type="button" data-sign-in onClick={() => { openStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
+          <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
             Sign in
           </button>
           <OpenStudio tone="ink" />
