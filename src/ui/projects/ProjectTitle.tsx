@@ -67,8 +67,8 @@ export function ProjectTitle(): React.JSX.Element {
             if (event.key === 'Enter') { event.preventDefault(); commit(); }
             if (event.key === 'Escape') { event.preventDefault(); setEditing(false); }
           }}
-          className="w-48 rounded-md border px-2 py-1 text-[12px] font-semibold focus:outline-none"
-          style={{ borderColor: 'var(--c-accent)', background: 'var(--c-panel-alt)' }}
+          // The shared field (D-178): its outline and focus ring, no colour of its own.
+          className="ui-field w-48 px-2 py-1 text-[12px] font-semibold"
         />
       ) : (
         <button
@@ -127,35 +127,35 @@ function SaveAsDialog({ onClose }: { onClose: () => void }): React.JSX.Element {
       role="dialog"
       aria-modal="true"
       aria-label="Save as"
-      className="fixed inset-0 z-50 grid place-items-center p-6"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex items-center justify-center p-6"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
       <form
-        className="w-[380px] max-w-full rounded-lg border border-edge bg-panel p-4 shadow-lg"
+        // The shared window (D-178): title, one line, the field, then Cancel and the ink primary.
+        className="glass ui-dialog w-[400px] max-w-full p-5"
         onSubmit={(event) => { event.preventDefault(); void submit(); }}
       >
-        <h2 className="text-[13px] font-semibold">Save as</h2>
-        <p className="mt-1 text-[11px] text-ink-faint">
+        <h2 className="ui-dialog-title">Save as</h2>
+        <p className="ui-dialog-note">
           Saves a copy under a new name and opens it. “{name}” stays exactly as it is.
         </p>
-        <label className="mt-3 block text-[11px] text-ink-muted" htmlFor="save-as-name">Name</label>
+        <label className="mt-4 block text-[12px] font-medium text-ink-muted" htmlFor="save-as-name">Name</label>
         <input
           id="save-as-name"
           ref={field}
           value={draft}
           maxLength={MAX_NAME}
           onChange={(event) => { setDraft(event.target.value); }}
-          className="mt-1 w-full rounded-md border border-edge bg-panel-alt px-2 py-1.5 text-[12px] focus:border-focus focus:outline-none"
+          className="ui-field ui-search mt-1 w-full"
         />
-        <div className="mt-4 flex justify-end gap-2">
-          <button type="button" onClick={onClose} className="rounded-md border border-edge px-3 py-1 text-[12px] hover:bg-panel-alt">
+        <div className="ui-dialog-foot mt-5">
+          <button type="button" onClick={onClose} className="ui-btn ui-btn--secondary">
             Cancel
           </button>
           <button
             type="submit"
             disabled={busy}
-            className="rounded-md bg-accent px-3 py-1 text-[12px] font-semibold text-accent-ink hover:bg-accent-hover disabled:opacity-50"
+            className="ui-btn ui-btn--primary"
           >
             {busy ? 'Saving…' : 'Save as'}
           </button>

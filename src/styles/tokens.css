@@ -227,6 +227,15 @@
   --menu-radius: var(--r-lg);
   --dialog-radius: var(--r-xl);
   --sheet-radius: var(--r-2xl);
+
+  /* Cards and tiles (D-178): the library's designs, every picker's tiles.
+     The picture behind an element or a sound is a neutral ground, never a
+     colour of its own; what is chosen is ringed in ink, never the accent. */
+  --card-radius: var(--r-lg);
+  --card-edge: var(--c-edge);
+  --card-edge-hover: var(--c-edge-strong);
+  --card-ground: var(--c-sunk);
+  --card-on-ring: var(--c-ink);
 }
 
 :root[data-theme='dark'] {

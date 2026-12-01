@@ -125,15 +125,15 @@ export function SoundDialog({ onUseFile, busy }: { onUseFile: () => void; busy: 
       aria-modal="true"
       aria-label="Sounds"
       /* A sheet from the bottom on a phone (D-109), a window on a computer. */
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
     >
-      <div className="flex max-h-[90%] w-full flex-col rounded-t-2xl border border-edge bg-panel shadow-lg sm:w-[760px] sm:max-w-full sm:rounded-lg">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-edge px-4 py-3">
+      {/* The shared window (D-178): frosted, the same header as every picker. */}
+      <div className="glass ui-dialog ui-picker sm:w-[760px]">
+        <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[14px] font-semibold">Add a sound</h2>
-            <p className="text-[11px] text-ink-faint">Upload your own, or listen to one of ours first, then add. Background music loops for the whole video; effects go at the playhead.</p>
+            <h2 className="ui-dialog-title">Add a sound</h2>
+            <p className="ui-dialog-note">Upload your own, or listen to one of ours first, then add. Background music loops for the whole video; effects go at the playhead.</p>
           </div>
           <input
             ref={search}
@@ -142,14 +142,14 @@ export function SoundDialog({ onUseFile, busy }: { onUseFile: () => void; busy: 
             onChange={(event) => { setQuery(event.target.value); }}
             placeholder="Search sounds"
             aria-label="Search sounds"
-            className="order-last min-h-11 w-full rounded-md border border-edge bg-panel-alt px-2 py-1.5 text-[14px] sm:min-h-0 focus:border-focus focus:outline-none sm:order-none sm:w-44 sm:py-1 sm:text-[12px]"
+            className="ui-field ui-search order-last w-full sm:order-none sm:w-48"
           />
-          <button type="button" onClick={close} className="min-h-11 rounded-md border border-edge px-3 py-1 text-[12px] hover:bg-panel-alt sm:min-h-0 sm:px-2.5">
+          <button type="button" onClick={close} className="ui-btn ui-btn--secondary min-h-11 sm:min-h-8">
             Close
           </button>
         </div>
 
-        <div className="flex gap-1 overflow-x-auto border-b border-edge px-4 py-2" role="tablist" aria-label="Kinds of sound">
+        <div className="ui-dialog-bar" role="tablist" aria-label="Kinds of sound">
           {TABS.map(({ id, label }) => {
             const on = tab === id;
             return (
@@ -159,13 +159,7 @@ export function SoundDialog({ onUseFile, busy }: { onUseFile: () => void; busy: 
                 role="tab"
                 aria-selected={on}
                 onClick={() => { setTab(id); }}
-                className="shrink-0 rounded-full border px-2.5 py-1 text-[12px] sm:py-0.5 sm:text-[11px]"
-                style={{
-                  borderColor: on ? 'var(--c-accent)' : 'var(--c-edge)',
-                  background: on ? 'var(--c-accent-soft)' : 'transparent',
-                  color: on ? 'var(--c-accent)' : 'var(--c-ink-muted)',
-                  fontWeight: on ? 600 : 400,
-                }}
+                className={`ui-chip min-h-8 shrink-0 px-3 text-[12.5px] ${on ? 'chip-on' : 'text-ink-muted'}`}
               >
                 {label}
               </button>
@@ -173,16 +167,16 @@ export function SoundDialog({ onUseFile, busy }: { onUseFile: () => void; busy: 
           })}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           <UploadCard busy={busy} onClick={() => { close(); onUseFile(); }} />
           {groups.length === 0 && (
-            <p className="py-8 text-center text-[12px] text-ink-faint">No sounds match “{query}”.</p>
+            <p className="ui-empty">No sounds match “{query}”.</p>
           )}
           {groups.map((group) => (
-            <section key={group.kind} className="mb-4 last:mb-1" aria-label={group.title}>
-              <h3 className="mb-2 flex flex-wrap items-baseline gap-x-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">
+            <section key={group.kind} className="mb-5 last:mb-1" aria-label={group.title}>
+              <h3 className="ui-overline mb-2 flex flex-wrap items-baseline gap-x-2">
                 {group.title}
-                <span className="font-normal normal-case tracking-normal">{group.note}</span>
+                <span className="ui-overline-note">{group.note}</span>
               </h3>
               <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {group.sounds.map((sound) => (
@@ -218,28 +212,21 @@ function UploadCard({ busy, onClick }: { busy: boolean; onClick: () => void }): 
       data-sound-upload
       onClick={onClick}
       disabled={busy}
-      className="mb-4 flex w-full items-center gap-3 rounded-lg border border-dashed px-3 py-3 text-left transition-colors hover:bg-accent-soft disabled:opacity-60"
-      style={{ borderColor: 'var(--c-accent)' }}
+      // The person's own file on the shared drop look (D-178): ink on the sunk band, not the accent.
+      className="ui-drop mb-5 flex w-full items-center gap-3 px-3.5 py-3 text-left"
     >
-      <span
-        className="grid size-10 shrink-0 place-items-center rounded-full"
-        style={{ background: 'var(--c-accent)', color: 'var(--c-accent-ink)' }}
-      >
+      <span className="grid size-10 shrink-0 place-items-center rounded-full bg-panel text-ink shadow-sm">
         <Icon name="upload" size={20} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[13px] font-semibold text-ink">
           {busy ? 'Reading your file…' : 'Upload your own sound or music'}
         </span>
-        <span className="block text-[11px] leading-snug text-ink-muted">
+        <span className="block text-[11.5px] leading-snug text-ink-muted">
           MP3, M4A, WAV or OGG from your device — a song, a voice-over or a single effect. It plays from the start of the video; move or trim it on the timeline.
         </span>
       </span>
-      <span
-        aria-hidden
-        className="hidden shrink-0 rounded-md border px-3 py-1.5 text-[12px] font-medium sm:block"
-        style={{ borderColor: 'var(--c-accent)', color: 'var(--c-accent)' }}
-      >
+      <span aria-hidden className="ui-btn ui-btn--secondary hidden shrink-0 sm:inline-flex">
         Choose a file…
       </span>
     </button>
@@ -268,8 +255,8 @@ function SoundRow({
   return (
     <li
       data-sound={sound.id}
-      className="flex items-center gap-3 rounded-md border px-2.5 py-2 transition-colors"
-      style={{ borderColor: active ? 'var(--c-accent)' : 'var(--c-edge)', background: active ? 'var(--c-accent-soft)' : 'transparent' }}
+      // A row on the shared look; the one playing is ringed in ink on the grey tint (D-178).
+      className={`ui-row flex items-center gap-3 px-3 py-2.5 ${active ? 'row-on' : ''}`}
     >
       <button
         type="button"
@@ -277,12 +264,7 @@ function SoundRow({
         aria-pressed={active}
         aria-label={active ? `Stop ${sound.name}` : `Listen to ${sound.name}`}
         title={active ? 'Stop' : 'Listen'}
-        className="grid size-9 shrink-0 place-items-center rounded-full border transition-colors"
-        style={{
-          borderColor: active ? 'var(--c-accent)' : 'var(--c-edge-strong)',
-          background: active ? 'var(--c-accent)' : 'var(--c-panel-alt)',
-          color: active ? 'var(--c-accent-ink)' : 'var(--c-ink)',
-        }}
+        className={`ui-iconbtn ui-iconbtn--edge size-10 shrink-0 rounded-full ${active ? 'chip-on' : 'bg-panel-alt text-ink'}`}
       >
         {loading ? <Spinner /> : playing ? <StopGlyph /> : <PlayGlyph />}
       </button>
@@ -290,19 +272,17 @@ function SoundRow({
         <div className="flex items-center gap-1.5">
           <span className="truncate text-[12px] font-semibold">{sound.name}</span>
           {inUse && (
-            <span className="shrink-0 rounded-sm px-1 text-[9px] font-semibold uppercase tracking-wide" style={{ background: 'var(--c-accent-soft)', color: 'var(--c-accent)' }}>
-              In use
-            </span>
+            <span className="ui-badge ui-badge--quiet shrink-0">In use</span>
           )}
         </div>
-        <p className="line-clamp-2 text-[11px] leading-snug text-ink-muted">{sound.blurb}</p>
-        <p className="tabular mt-0.5 text-[10px] text-ink-faint">{meta}</p>
+        <p className="line-clamp-2 text-[11.5px] leading-snug text-ink-muted">{sound.blurb}</p>
+        <p className="tabular mt-0.5 text-[10.5px] text-ink-faint">{meta}</p>
       </div>
       <button
         type="button"
         onClick={onAdd}
         aria-label={`Add ${sound.name}`}
-        className="shrink-0 rounded-md border border-edge px-3 py-1.5 text-[12px] font-medium hover:border-accent hover:text-accent sm:py-1"
+        className="ui-btn ui-btn--secondary min-h-11 shrink-0 sm:min-h-8"
       >
         Add
       </button>

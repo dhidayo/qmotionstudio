@@ -158,15 +158,15 @@ export function ScenePicker({
       aria-modal="true"
       aria-label={title}
       /* A sheet from the bottom on a phone (D-109), a window on a computer. */
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="flex max-h-[90%] w-full flex-col rounded-t-2xl border border-edge bg-panel shadow-lg sm:w-[880px] sm:max-w-full sm:rounded-lg">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-edge px-4 py-3">
+      {/* The shared window (D-178): frosted, the same header as every picker. */}
+      <div className="glass ui-dialog ui-picker sm:w-[880px]">
+        <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[14px] font-semibold">{title}</h2>
-            <p className="text-[11px] text-ink-faint">{hint}</p>
+            <h2 className="ui-dialog-title">{title}</h2>
+            <p className="ui-dialog-note">{hint}</p>
           </div>
           <input
             ref={search}
@@ -175,19 +175,15 @@ export function ScenePicker({
             onChange={(event) => { setQuery(event.target.value); }}
             placeholder={mode === 'add' && source === 'mine' ? 'Search your images' : 'Search designs'}
             aria-label={mode === 'add' && source === 'mine' ? 'Search your images' : 'Search designs'}
-            className="order-last min-h-11 w-full rounded-md border border-edge bg-panel-alt px-2 py-1.5 text-[14px] sm:min-h-0 focus:border-focus focus:outline-none sm:order-none sm:w-48 sm:py-1 sm:text-[12px]"
+            className="ui-field ui-search order-last w-full sm:order-none sm:w-52"
           />
-          <button
-            type="button"
-            onClick={onClose}
-            className="min-h-11 rounded-md border border-edge px-3 py-1 text-[11px] hover:bg-panel-alt sm:min-h-0 sm:px-2"
-          >
+          <button type="button" onClick={onClose} className="ui-btn ui-btn--secondary min-h-11 sm:min-h-8">
             Cancel
           </button>
         </div>
 
         {mode === 'add' && (
-          <div className="flex gap-1.5 border-b border-edge px-4 py-2" role="tablist" aria-label="Where the scene comes from">
+          <div className="ui-dialog-bar" role="tablist" aria-label="Where the scene comes from">
             {([['library', 'New scene'], ['mine', 'Your images']] as const).map(([value, label]) => (
               <button
                 key={value}
@@ -195,10 +191,7 @@ export function ScenePicker({
                 role="tab"
                 aria-selected={source === value}
                 onClick={() => { setSource(value); }}
-                className="rounded-full border px-3 py-1 text-[12px]"
-                style={source === value
-                  ? { borderColor: 'var(--c-accent)', background: 'var(--c-accent-soft)', color: 'var(--c-accent)', fontWeight: 600 }
-                  : { borderColor: 'var(--c-edge)', color: 'var(--c-ink-muted)' }}
+                className={`ui-chip min-h-8 shrink-0 px-3 text-[12.5px] ${source === value ? 'chip-on' : 'text-ink-muted'}`}
               >
                 {label}
               </button>
@@ -209,28 +202,24 @@ export function ScenePicker({
         {mode === 'add' && source === 'mine' ? (
           <MyDesigns query={query} onAdded={onClose} />
         ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {blank && query.trim().length === 0 && (
-            <section className="mb-4">
-              <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">Start from nothing</h3>
+            <section className="mb-5">
+              <h3 className="ui-overline mb-2">Start from nothing</h3>
               <button
                 type="button"
                 onClick={() => { void choose(blank); }}
                 disabled={busy !== null}
                 aria-label="Blank — a background to build on with photos, text and video"
-                className="flex w-full items-center gap-3 rounded-md border border-dashed px-3 py-3 text-left hover:bg-panel-alt disabled:opacity-50"
-                style={{ borderColor: current?.templateId === 'blank' ? 'var(--c-accent)' : 'var(--c-edge-strong)' }}
+                // The shared drop look (D-178); the current design ringed in ink.
+                className={`ui-drop flex w-full items-center gap-3 px-3.5 py-3 text-left ${current?.templateId === 'blank' ? 'border-solid border-ink' : ''}`}
               >
-                <span
-                  aria-hidden
-                  className="grid size-12 shrink-0 place-items-center rounded-md text-[20px]"
-                  style={{ background: 'var(--c-panel-alt)', color: 'var(--c-ink-faint)' }}
-                >
+                <span aria-hidden className="grid size-12 shrink-0 place-items-center rounded-md bg-panel text-[22px] text-ink-muted shadow-sm">
                   +
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[12px] font-semibold">Blank</span>
-                  <span className="block text-[11px] text-ink-faint">
+                  <span className="block text-[13px] font-semibold">Blank</span>
+                  <span className="block text-[11.5px] leading-snug text-ink-muted">
                     A background and your logo. Add photos, text and video with + Photos, + Text and + Video clip, and give each its own motion.
                   </span>
                 </span>
@@ -239,13 +228,13 @@ export function ScenePicker({
           )}
 
           {groups.length === 0 && (
-            <p className="py-8 text-center text-[12px] text-ink-faint">No designs match “{query}”.</p>
+            <p className="ui-empty">No designs match “{query}”.</p>
           )}
 
           {groups.map((group) => (
-            <section key={group.category} className="mb-4">
-              <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">{group.category}</h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6">
+            <section key={group.category} className="mb-5 last:mb-1">
+              <h3 className="ui-overline mb-2">{group.category}</h3>
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
                 {group.templates.map((template) => (
                   <PickerCard
                     key={template.id}
@@ -330,14 +319,14 @@ function MyDesigns({ query, onAdded }: { query: string; onAdded: () => void }): 
   const shown = (designs ?? []).filter((d) => wanted.length === 0 || d.name.toLowerCase().includes(wanted));
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3" data-my-designs>
-      {designs === null && <p className="py-6 text-center text-[12px] text-ink-faint">Reading your images…</p>}
+    <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain" data-my-designs>
+      {designs === null && <p className="ui-empty">Reading your images…</p>}
       {designs !== null && designs.length === 0 && (
-        <p className="py-6 text-center text-[12px] leading-relaxed text-ink-muted">
+        <p className="ui-empty">
           No saved images yet. Make one with Menu → New image; it is saved as you go, and comes here to be a scene.
         </p>
       )}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-5">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
         {shown.map((design) => {
           const scene = design.scenes[0];
           return (
@@ -347,12 +336,13 @@ function MyDesigns({ query, onAdded }: { query: string; onAdded: () => void }): 
               data-my-design={design.id}
               disabled={busy !== null}
               onClick={() => { void use(design); }}
-              className="overflow-hidden rounded-md border border-edge text-left hover:border-accent disabled:cursor-wait"
+              className="ui-card disabled:cursor-wait"
             >
-              <span className="relative block aspect-square w-full" style={{ background: scene?.inputs.look.palette.bg ?? 'var(--c-panel-alt)' }}>
+              {/* The image's own ground behind its picture: the design is the colour (D-178). */}
+              <span className="ui-card-ground relative aspect-square w-full" style={{ background: scene?.inputs.look.palette.bg }}>
                 {scene && <img src={posterUrl(scene.templateId)} alt="" loading="lazy" className="absolute inset-0 size-full object-cover opacity-90" />}
               </span>
-              <span className="block truncate px-1.5 py-1 text-[11px] font-semibold">{busy === design.id ? 'Adding…' : design.name}</span>
+              <span className="ui-card-label font-semibold">{busy === design.id ? 'Adding…' : design.name}</span>
             </button>
           );
         })}
@@ -389,44 +379,27 @@ function PickerCard({
       {...hover.bind}
       title={template.blurb}
       aria-label={`${template.name}${pro ? ', Pro' : ''}${current ? ', current design' : ''}`}
-      className="group relative block overflow-hidden rounded-md border text-left disabled:cursor-wait"
-      style={{ borderColor: current ? 'var(--c-accent)' : 'var(--c-edge)' }}
+      // The shared card; the scene's current design ringed in ink, never the accent (D-178).
+      className={`ui-card group relative disabled:cursor-wait ${current ? 'card-on' : ''}`}
     >
       {/*
         * In the frame shape of the video it joins (D-150), and moving only in
         * that shape: live with this scene's own work when a mouse rests on it
         * (D-160).
         */}
-      <span className="relative block w-full" data-card-shape={shape} style={{ background: 'var(--c-panel-alt)', aspectRatio: shape.replace(':', ' / ') }}>
+      <span className="ui-card-ground relative w-full" data-card-shape={shape} style={{ aspectRatio: shape.replace(':', ' / ') }}>
         <CardPicture template={template} shape={shape} playsItself={noHover()} resting={hover.resting} trial={trial} />
         {loading && (
-          <span
-            className="absolute inset-0 grid place-items-center text-[11px] font-semibold"
-            style={{ background: 'color-mix(in srgb, var(--c-panel) 70%, transparent)' }}
-          >
+          <span className="absolute inset-0 grid place-items-center bg-panel/75 text-[11.5px] font-semibold">
             Adding…
           </span>
         )}
       </span>
-      <span className="block truncate px-1.5 py-1 text-[11px]" style={{ color: current ? 'var(--c-accent)' : 'var(--c-ink-muted)' }}>
+      <span className={`ui-card-label ${current ? 'font-semibold' : 'font-normal text-ink-muted'}`}>
         {template.name}
       </span>
-      {pro && (
-        <span
-          className="pointer-events-none absolute right-1 top-1 rounded-sm px-1 py-0.5 text-[9px] font-bold uppercase"
-          style={{ background: 'var(--c-pro-soft)', color: 'var(--c-pro)' }}
-        >
-          Pro
-        </span>
-      )}
-      {current && (
-        <span
-          className="pointer-events-none absolute left-1 top-1 rounded-sm px-1 py-0.5 text-[9px] font-bold uppercase"
-          style={{ background: 'var(--c-accent)', color: 'var(--c-accent-ink)' }}
-        >
-          Now
-        </span>
-      )}
+      {pro && <span className="ui-badge ui-badge--pro pointer-events-none absolute right-1.5 top-1.5">Pro</span>}
+      {current && <span className="ui-badge ui-badge--ink pointer-events-none absolute left-1.5 top-1.5">Now</span>}
     </button>
   );
 }

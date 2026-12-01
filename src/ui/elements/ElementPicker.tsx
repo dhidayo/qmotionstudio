@@ -11,6 +11,7 @@ import { usePreviewClock } from '@/ui/shell/ClockProvider';
 import { useOverlays, type ElementPickerCategory, type ElementPickerState } from '@/ui/shell/overlays';
 import { ElementPreview, previewTouched, type ElementContent } from './ElementPreview';
 import { elementTiles, stickerCategories, tileMatches, type ElementTile } from './presets';
+import { useTilePalette } from './tilePalette';
 
 /**
  * The elements library (D-158): shapes, animated stickers and numbers.
@@ -44,8 +45,9 @@ export function ElementPicker(): React.JSX.Element | null {
 function PickerDialog({ state }: { state: ElementPickerState }): React.JSX.Element {
   const openElementPicker = useOverlays((s) => s.openElementPicker);
   const close = (): void => { openElementPicker(null); };
-  const palette = useEditor((s) => (s.project.scenes[s.selectedScene] ?? s.project.scenes[0])?.inputs.look.palette ?? s.project.brand.palette);
   const overlays = useEditor((s) => s.project.overlays);
+  // Tiles on the neutral ground, in ink, whatever the look (D-178).
+  const tilePalette = useTilePalette();
   const replacing = state.replace === undefined ? null : overlays.find((o) => o.id === state.replace) ?? null;
 
   const [group, setGroup] = useState<ElementPickerCategory | 'All'>(replacing ? 'Stickers' : state.category ?? 'All');
@@ -117,15 +119,15 @@ function PickerDialog({ state }: { state: ElementPickerState }): React.JSX.Eleme
       // Named as it reads, so it is never taken for the Elements list (D-167).
       aria-label={title}
       /* A sheet from the bottom on a phone (D-109), a window on a computer. */
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
     >
-      <div className="flex max-h-[90dvh] w-full flex-col rounded-t-2xl border border-edge bg-panel shadow-lg sm:max-h-[86dvh] sm:w-[960px] sm:max-w-full sm:rounded-lg">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-edge px-4 py-3">
+      {/* The shared window (D-178): frosted, the same header as every picker. */}
+      <div className="glass ui-dialog ui-picker sm:w-[960px]">
+        <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[14px] font-semibold">{title}</h2>
-            <p className="text-[11px] text-ink-faint">
+            <h2 className="ui-dialog-title">{title}</h2>
+            <p className="ui-dialog-note">
               {replacing
                 ? 'The new sticker takes this one’s place, size and motion.'
                 : 'Everything about it can be changed once it is on the design: colours, words, size and how it moves.'}
@@ -138,15 +140,15 @@ function PickerDialog({ state }: { state: ElementPickerState }): React.JSX.Eleme
             onChange={(event) => { setQuery(event.target.value); }}
             placeholder={replacing ? 'Search stickers' : 'Search shapes, stickers, numbers'}
             aria-label="Search elements"
-            className="order-last min-h-11 w-full rounded-md border border-edge bg-panel-alt px-2 py-1.5 text-[14px] sm:min-h-0 focus:border-focus focus:outline-none sm:order-none sm:w-56 sm:py-1 sm:text-[12px]"
+            className="ui-field ui-search order-last w-full sm:order-none sm:w-56"
           />
-          <button type="button" onClick={close} className="min-h-11 rounded-md border border-edge px-3 py-1 text-[12px] hover:bg-panel-alt sm:min-h-0 sm:px-2.5">
+          <button type="button" onClick={close} className="ui-btn ui-btn--secondary min-h-11 sm:min-h-8">
             Cancel
           </button>
         </div>
 
         {(chips.length > 0 || (group === 'Stickers' && subs.length > 1)) && (
-          <div className="flex flex-col gap-1.5 border-b border-edge px-4 py-2">
+          <div className="flex flex-col gap-2 border-b border-edge py-2.5">
             {chips.length > 0 && (
               <ChipRow label="Element kinds" chips={chips} chosen={group} onChoose={(name) => { setGroup(name); setSub('All'); }} name="elements-kind" />
             )}
@@ -156,20 +158,20 @@ function PickerDialog({ state }: { state: ElementPickerState }): React.JSX.Eleme
           </div>
         )}
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-3" data-element-grid>
-          {!replacing && <OnThisDesign overlays={overlays} palette={palette} onDone={close} />}
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain" data-element-grid>
+          {!replacing && <OnThisDesign overlays={overlays} palette={tilePalette} onDone={close} />}
           {sections.length === 0 && (
-            <p className="py-8 text-center text-[12px] text-ink-faint">
+            <p className="ui-empty">
               {query.trim().length > 0 ? `Nothing matches “${query.trim()}”.` : 'No stickers in this category yet.'}
             </p>
           )}
           {sections.map((section) => (
-            <section key={section.key} className="mb-4">
-              <h3 className="mb-2 flex flex-wrap items-baseline gap-x-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">
+            <section key={section.key} className="mb-5 last:mb-1">
+              <h3 className="ui-overline mb-2 flex flex-wrap items-baseline gap-x-2">
                 {section.title}
-                {section.note.length > 0 && <span className="font-normal normal-case tracking-normal">{section.note}</span>}
+                {section.note.length > 0 && <span className="ui-overline-note">{section.note}</span>}
               </h3>
-              <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+              <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-6">
                 {section.tiles.map((tile) => (
                   <button
                     key={tile.id}
@@ -184,12 +186,13 @@ function PickerDialog({ state }: { state: ElementPickerState }): React.JSX.Eleme
                     onBlur={() => { setHovered((h) => (h === tile.id ? null : h)); }}
                     aria-label={replacing ? `Change to ${tile.name}` : `Add ${tile.name}`}
                     title={tile.name}
-                    className="group overflow-hidden rounded-md border border-edge text-left transition-colors hover:border-accent focus:border-accent"
+                    className="ui-card group"
                   >
-                    <span className="grid aspect-square place-items-center overflow-hidden" style={{ background: palette.bg }}>
-                      <ElementPreview content={tile.content} active={hovered === tile.id} palette={palette} autoplay={touch} size={112} seed={tile.id} />
+                    {/* A neutral ground, the element in ink or its own colours (D-178). */}
+                    <span className="ui-card-ground grid aspect-square place-items-center overflow-hidden">
+                      <ElementPreview content={tile.content} active={hovered === tile.id} palette={tilePalette} autoplay={touch} size={112} seed={tile.id} />
                     </span>
-                    <span className="block truncate px-1.5 py-1 text-[11px] font-medium">{tile.name}</span>
+                    <span className="ui-card-label">{tile.name}</span>
                   </button>
                 ))}
               </div>
@@ -218,7 +221,7 @@ function ChipRow<T extends string>({
 }): React.JSX.Element {
   return (
     // Sideways on a narrow screen rather than wrapping into a wall of chips.
-    <div className="-mx-4 flex gap-1 overflow-x-auto px-4 [scrollbar-width:none]" role="tablist" aria-label={label} data-chip-row={name}>
+    <div className="flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]" role="tablist" aria-label={label} data-chip-row={name}>
       {chips.map((chip) => {
         const on = chip === chosen;
         return (
@@ -228,13 +231,8 @@ function ChipRow<T extends string>({
             role="tab"
             aria-selected={on}
             onClick={() => { onChoose(chip); }}
-            className={`shrink-0 rounded-full border px-3 ${small ? 'py-0.5 text-[11px]' : 'py-1 text-[12px]'}`}
-            style={{
-              borderColor: on ? 'var(--c-accent)' : 'var(--c-edge)',
-              background: on ? 'var(--c-accent-soft)' : 'transparent',
-              color: on ? 'var(--c-accent)' : 'var(--c-ink-muted)',
-              fontWeight: on ? 600 : 400,
-            }}
+            // The shared chip, the chosen one in ink (D-178).
+            className={`ui-chip shrink-0 px-3 ${small ? 'min-h-7 text-[11.5px]' : 'min-h-8 text-[12.5px]'} ${on ? 'chip-on' : 'text-ink-muted'}`}
           >
             {chip}
           </button>
@@ -283,9 +281,9 @@ function OnThisDesign({
   };
 
   return (
-    <section className="mb-4" aria-label="On this design">
-      <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">On it now · {elements.length}</h3>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1" data-element-current>
+    <section className="mb-5" aria-label="On this design">
+      <h3 className="ui-overline mb-2">On it now · {elements.length}</h3>
+      <div className="-mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 pt-1.5" data-element-current>
         {elements.map((overlay) => (
           <div key={overlay.id} className="relative shrink-0">
             <button
@@ -293,18 +291,18 @@ function OnThisDesign({
               onClick={() => { pick(overlay); }}
               aria-label={`Select ${overlayLabel(overlay)}`}
               title={elementName(overlay.content)}
-              className="block overflow-hidden rounded-md border border-edge hover:border-accent focus:border-accent"
+              className="ui-card"
             >
-              <span className="block" style={{ background: palette.bg }}>
+              <span className="ui-card-ground">
                 <ElementPreview content={overlay.content} active={false} palette={palette} size={60} seed={overlay.id} />
               </span>
-              <span className="block w-[60px] truncate px-1 py-0.5 text-[10px]">{elementName(overlay.content)}</span>
+              <span className="ui-card-label w-[60px] px-1.5 py-1 text-[10.5px]">{elementName(overlay.content)}</span>
             </button>
             <button
               type="button"
               onClick={() => { remove(overlay); }}
               aria-label={`Delete ${overlayLabel(overlay)}`}
-              className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full border border-edge bg-panel text-[11px] leading-none text-ink-muted shadow-sm hover:text-danger"
+              className="absolute -right-1.5 -top-1.5 grid size-6 place-items-center rounded-full border border-edge bg-panel text-[11px] leading-none text-ink-muted shadow-sm hover:text-danger"
             >
               ×
             </button>

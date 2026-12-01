@@ -138,7 +138,7 @@ export function LibraryRail({
             onChange={(e) => { setSearch(e.target.value); }}
             placeholder="Search designs"
             aria-label="Search templates"
-            className={`min-w-0 flex-1 rounded-md border border-edge bg-panel-alt px-2 ${sheet ? 'h-10 text-[15px]' : 'h-8 text-[12px]'} placeholder:text-ink-faint focus:border-focus focus:outline-none`}
+            className={`ui-field ui-search min-w-0 flex-1 ${sheet ? 'min-h-11 text-[15px]' : 'h-8'}`}
           />
           <button
             type="button"
@@ -147,11 +147,12 @@ export function LibraryRail({
             aria-pressed={showFavourites}
             aria-label={`Show favourites only (${favourites.length})`}
             title={showFavourites ? 'Showing your favourites. Click to show every design.' : `Show only your favourites (${favourites.length})`}
-            className={`relative grid shrink-0 place-items-center rounded-md border ${showFavourites ? 'chip-on' : 'border-edge text-ink-muted hover:bg-panel-alt'} ${sheet ? 'size-10' : 'size-8'}`}
+            // The shared icon button; on, it is filled in ink like a chosen chip (D-178).
+            className={`ui-iconbtn ui-iconbtn--edge relative shrink-0 ${showFavourites ? 'chip-on' : ''} ${sheet ? 'size-11' : 'size-8'}`}
           >
             <span aria-hidden className={sheet ? 'text-[17px]' : 'text-[14px]'}>{showFavourites || favourites.length > 0 ? '★' : '☆'}</span>
             {favourites.length > 0 && (
-              <span aria-hidden className="tabular absolute -right-1 -top-1 min-w-4 rounded-full px-1 text-center text-[9px] font-semibold leading-4" style={{ background: 'var(--c-pro)', color: '#1a1300' }}>{favourites.length}</span>
+              <span aria-hidden className="tabular absolute -right-1.5 -top-1.5 min-w-4 rounded-full bg-panel px-1 text-center text-[10px] font-semibold leading-4 text-ink shadow-sm ring-1 ring-edge">{favourites.length}</span>
             )}
           </button>
           {!unfolded && names.length > 1 && (
@@ -161,7 +162,7 @@ export function LibraryRail({
               onClick={() => { setAll(!allFolded); }}
               aria-label={allFolded ? 'Expand all groups' : 'Collapse all groups'}
               title={allFolded ? 'Expand all groups' : 'Collapse all groups'}
-              className={`brand-surface grid shrink-0 place-items-center rounded-md hover:bg-[var(--c-brand-hover)] ${sheet ? 'size-10' : 'size-8'}`}
+              className={`ui-iconbtn ui-iconbtn--edge shrink-0 ${sheet ? 'size-11' : 'size-8'}`}
             >
               <FoldIcon open={allFolded} />
             </button>
@@ -186,7 +187,7 @@ export function LibraryRail({
           * scene the person had made; this says so before anything is picked.
           */}
         {mode === 'motionAd' && (
-          <p data-library-note className={`mt-2 leading-snug text-ink-muted ${sheet ? 'text-[13px]' : 'text-[11px]'}`}>
+          <p data-library-note className={`mt-2 leading-snug text-ink-muted ${sheet ? 'text-[13px]' : 'text-[11.5px]'}`}>
             A video template is a whole video — several scenes. Using one replaces your scenes. To add one scene, use + Scene.
           </p>
         )}
@@ -194,7 +195,7 @@ export function LibraryRail({
 
       <div className={sheet ? 'pt-1' : 'flex-1 overflow-y-auto p-3'}>
         {visible.length === 0 ? (
-          <p className="py-4 text-center text-[11px] text-ink-faint">
+          <p className="ui-empty">
             {showFavourites && favourites.length === 0
               ? 'No favourites yet. Hover a card and press the star.'
               : 'Nothing matches that search.'}
@@ -218,15 +219,16 @@ export function LibraryRail({
                   disabled={unfolded}
                   aria-expanded={open}
                   aria-controls={id}
-                  className={`brand-surface flex w-full items-center gap-2 rounded-lg px-3 text-left font-semibold uppercase tracking-wider hover:bg-[var(--c-brand-hover)] ${sheet ? 'py-3 text-[13px]' : 'py-2.5 text-[11px]'}`}
+                  // The soft section header every fold uses (D-131, D-178).
+                  className={`brand-surface ui-section-bar flex w-full items-center gap-2 px-3 text-left font-semibold uppercase tracking-wider hover:bg-sunk-hover ${sheet ? 'min-h-11 py-2.5 text-[13px]' : 'py-2.5 text-[11px]'}`}
                 >
                   <span aria-hidden className="inline-block w-3 text-center transition-transform" style={{ transform: open ? 'rotate(90deg)' : 'none', transitionDuration: 'var(--t-fast)' }}>›</span>
                   <span className="min-w-0 flex-1 truncate">{section.name}</span>
-                  <span className="tabular rounded-full px-2 py-0.5 font-normal normal-case tracking-normal" style={{ background: 'rgb(255 255 255 / 0.14)' }}>{section.templates.length}</span>
+                  <span className="tabular rounded-full bg-panel px-2 py-0.5 font-normal normal-case tracking-normal text-ink-muted">{section.templates.length}</span>
                 </button>
               </h3>
               {open && caption !== null && (
-                <p className={`mt-1.5 px-1 text-ink-faint ${sheet ? 'text-[12px]' : 'text-[10px]'}`}>{caption} · every design is still below</p>
+                <p className={`mt-1.5 px-1 text-ink-faint ${sheet ? 'text-[12px]' : 'text-[10.5px]'}`}>{caption} · every design is still below</p>
               )}
               {open && (
               <div
@@ -242,7 +244,7 @@ export function LibraryRail({
                   ? section.featured
                     ? 'flex snap-x snap-mandatory gap-2.5 overflow-x-auto overscroll-x-contain pb-1'
                     : 'grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4'
-                  : 'grid grid-cols-2 gap-2'}`}
+                  : 'grid grid-cols-2 gap-2.5'}`}
               >
                 {section.templates
                   .map((template) => {
@@ -303,9 +305,8 @@ function FilterChip({
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      // The chosen one in deep navy (D-150), so what is filtered reads at a glance.
-      className={`whitespace-nowrap rounded-md border px-2.5 transition-colors ${large ? 'h-9 text-[13px]' : 'h-7 text-[11px]'} ${active ? 'chip-on' : 'border-edge text-ink-muted hover:bg-panel-alt'}`}
-      style={{ transitionDuration: 'var(--t-fast)' }}
+      // The shared chip, the chosen one in ink (D-150, D-178), so what is filtered reads at a glance.
+      className={`ui-chip px-3 ${large ? 'min-h-11 text-[14px]' : 'h-7 text-[11.5px]'} ${active ? 'chip-on' : 'text-ink-muted'}`}
     >
       {label}
     </button>
@@ -315,7 +316,7 @@ function FilterChip({
 /** Two chevrons: apart to open every group, together to fold them. */
 function FoldIcon({ open }: { open: boolean }): React.JSX.Element {
   return (
-    <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+    <svg aria-hidden width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
       {open
         ? <path d="M7 9l5-5 5 5M7 15l5 5 5-5" />
         : <path d="M7 4l5 5 5-5M7 20l5-5 5 5" />}
@@ -362,47 +363,31 @@ function TemplateCard({
         {...(featured ? { 'data-featured-card': template.id } : { 'data-design-card': template.id })}
         {...hover.bind}
         title={template.blurb}
-        className="block w-full overflow-hidden rounded-md border text-left transition-colors"
-        style={{
-          borderColor: active ? 'var(--c-accent)' : 'var(--c-edge)',
-          transitionDuration: 'var(--t-fast)',
-        }}
+        // The shared card (D-178): the design is the only colour on it; the chosen one is ringed in ink.
+        className="ui-card w-full"
       >
         {/* The design's own ground behind its picture (D-121), so even before the poster loads the card is the colour the design opens in. */}
         <span className="relative block w-full" data-card-shape={shape} style={{ background: groundOf(template), aspectRatio: shape.replace(':', ' / ') }}>
           <CardPicture template={template} shape={shape} playsItself={playsItself} resting={hover.resting} trial={libraryTrial} />
         </span>
-        <span className="block px-1.5 py-1">
-          <span
-            className="block truncate text-[11px]"
-            style={{ color: active ? 'var(--c-accent)' : 'var(--c-ink-muted)', fontWeight: active ? 600 : 400 }}
-          >
+        <span className="block px-2 py-1.5">
+          <span className={`block truncate text-[11.5px] ${active ? 'font-semibold text-ink' : 'text-ink-muted'}`}>
             {template.name}
           </span>
           {template.kind === 'ad' && (
-            <span className="tabular block truncate text-[9px] text-ink-faint">
+            <span className="tabular block truncate text-[10px] text-ink-faint">
               {template.sceneCount} scenes · {Math.round((template.durationMs ?? 0) / 1000)}s
             </span>
           )}
         </span>
       </button>
 
-      {locked && (
-        <span
-          className="pointer-events-none absolute right-1 top-1 rounded-full px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide"
-          style={{ background: 'var(--c-pro-soft)', color: 'var(--c-pro)' }}
-        >
-          Pro
-        </span>
-      )}
+      {/* Pro in its own quiet amber, so it stays told apart from New (D-178). */}
+      {locked && <span className="ui-badge ui-badge--pro pointer-events-none absolute right-1.5 top-1.5">Pro</span>}
       {template.isNew === true && !locked && (
-        <span
-          // Ink, not the accent (D-174): a label on every card must not outshout the designs.
-          // Ink words on the panel (D-176): an ink fill on every card was a white pill in dark mode.
-          className="pointer-events-none absolute right-1 top-1 rounded-full bg-panel px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-ink shadow-sm"
-        >
-          New
-        </span>
+        // Ink, not the accent (D-174): a label on every card must not outshout the designs.
+        // Ink words on the panel (D-176): an ink fill on every card was a white pill in dark mode.
+        <span className="ui-badge ui-badge--new pointer-events-none absolute right-1.5 top-1.5">New</span>
       )}
 
       {!featured && <button
@@ -410,13 +395,8 @@ function TemplateCard({
         onClick={onToggleFavourite}
         aria-pressed={favourite}
         aria-label={favourite ? `Unfavourite ${template.name}` : `Favourite ${template.name}`}
-        className="absolute left-1 top-1 grid size-6 place-items-center rounded-sm text-[12px] leading-none opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
-        style={{
-          background: 'color-mix(in srgb, var(--c-panel) 85%, transparent)',
-          color: favourite ? 'var(--c-pro)' : 'var(--c-ink-faint)',
-          opacity: favourite ? 1 : undefined,
-          transitionDuration: 'var(--t-fast)',
-        }}
+        // A small round on the panel; a favourite's star is filled in ink, not a colour (D-178).
+        className={`absolute left-1.5 top-1.5 grid size-6 place-items-center rounded-full bg-panel/90 text-[12px] leading-none shadow-sm transition-opacity duration-[var(--t-fast)] group-hover:opacity-100 focus-visible:opacity-100 ${favourite ? 'text-ink opacity-100' : 'text-ink-muted opacity-0'}`}
       >
         {favourite ? '★' : '☆'}
       </button>}
@@ -452,27 +432,29 @@ function DesignPreview({
   // A film replaces every scene (D-160); said here, before it does.
   const replaces = template.kind === 'ad' && sceneCount > 1;
   return (
+    // The shared window (D-178): the whole screen on a phone, a frosted window in the middle on anything wider.
+    <div className="scrim fixed inset-0 z-[60] flex sm:items-center sm:justify-center sm:p-6">
     <div
       role="dialog"
       aria-label={`Preview of ${template.name}`}
-      className="fixed inset-x-0 top-0 z-[60] flex flex-col bg-panel"
+      className="glass ui-dialog flex w-full flex-col rounded-none border-0 sm:max-w-[760px] sm:rounded-xl sm:border"
       // The visible height, not the layout's: on a phone the browser's own bars
       // come and go, and a 100vh sheet puts its last row under them (D-136).
-      style={{ height: '100dvh', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      style={{ height: phone ? '100dvh' : 'min(100%, 920px)', paddingTop: 'env(safe-area-inset-top, 0px)', paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
     >
-      <div className="flex shrink-0 items-center gap-2 px-3 py-2">
-        <button type="button" onClick={onBack} className="rounded-lg px-2 py-1.5 text-[14px] font-medium text-accent">
+      <div className="flex shrink-0 items-center gap-2 px-2 py-1.5">
+        <button type="button" onClick={onBack} className="ui-btn ui-btn--quiet min-h-11 px-3 text-[14px] text-ink">
           ‹ Back
         </button>
         <span className="min-w-0 flex-1 text-center">
-          <span className="block truncate text-[15px] font-semibold">{template.name}</span>
-          <span className="tabular block text-[11px] text-ink-faint">In your {shape} frame</span>
+          <span className="ui-dialog-title block truncate">{template.name}</span>
+          <span className="tabular block text-[11.5px] text-ink-muted">In your {shape} frame</span>
         </span>
-        <span className="w-14" />
+        <span className="w-[72px]" />
       </div>
       {/* The picture takes whatever room is left and fits inside it; it never
           sets the height itself, so the button below can never be pushed off. */}
-      <div className="relative min-h-0 flex-1 overflow-hidden" style={{ background: 'var(--c-stage)' }} data-design-preview-shape={shape}>
+      <div className="relative mx-3 min-h-0 flex-1 overflow-hidden rounded-lg bg-stage" data-design-preview-shape={shape}>
         <div className="absolute inset-3">
           {trial.status === 'failed' ? (
             // The design could not be drawn: its recorded loop, so the preview is never empty.
@@ -497,17 +479,18 @@ function DesignPreview({
         </div>
       </div>
       <div className="shrink-0 px-4 pb-3 pt-3" data-design-preview-actions>
-        <p className="text-[13px] text-ink-muted">{template.blurb}</p>
+        <p className="text-[13px] leading-snug text-ink-muted">{template.blurb}</p>
         {template.kind === 'ad' && (
           <p className="tabular mt-0.5 text-[12px] text-ink-faint">
             {template.sceneCount} scenes · {Math.round((template.durationMs ?? 0) / 1000)}s
           </p>
         )}
-        {locked && <p className="mt-1 text-[12px]" style={{ color: 'var(--c-pro)' }}>A Pro design — free to try here.</p>}
+        {locked && <p className="mt-1 text-[12px] text-pro">A Pro design — free to try here.</p>}
         <button
           type="button"
           onClick={onUse}
-          className="mt-3 w-full rounded-xl bg-accent py-3 text-[15px] font-semibold text-accent-ink"
+          // The window's one primary, in ink (D-176, D-178).
+          className="ui-btn ui-btn--primary mt-3 min-h-12 w-full text-[15px]"
         >
           {mode === 'motionAd' ? 'Use this video template' : 'Use this design'}
         </button>
@@ -517,6 +500,7 @@ function DesignPreview({
           </p>
         )}
       </div>
+    </div>
     </div>
   );
 }

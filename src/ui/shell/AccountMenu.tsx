@@ -163,7 +163,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       <div className="flex items-center gap-3 px-2 pb-3 pt-2">
         <span className={CIRCLE + ' size-10'}><PersonGlyph /></span>
         <div className="min-w-0">
-          <p className="font-headline m-0 text-[15px] font-semibold" data-account-state={session ? 'signed-in' : 'signed-out'}>
+          <p className="ui-dialog-title m-0 text-[15px]" data-account-state={session ? 'signed-in' : 'signed-out'}>
             {session ? 'On this device' : 'Not signed in'}
           </p>
           <p className="m-0 text-[12px] text-ink-muted">

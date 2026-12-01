@@ -44,24 +44,24 @@ export function ShortcutsDialog(): React.JSX.Element | null {
       aria-modal="true"
       aria-label={caps.keyboard ? 'Keyboard shortcuts' : 'Touch gestures'}
       // A flex row, so the window is never wider than the screen it is on.
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={(event) => { if (event.target === event.currentTarget) setOpen(false); }}
     >
-      <div className="max-h-[85vh] w-full max-w-[560px] overflow-y-auto rounded-lg border border-edge bg-panel p-4 shadow-lg" data-help-window>
-        <div className="mb-3 flex items-center justify-between">
-          <h2 className={`font-semibold ${caps.keyboard ? 'text-[14px]' : 'text-[16px]'}`}>{caps.keyboard ? 'Shortcuts' : 'Touch gestures'}</h2>
+      {/* The shared window (D-178). */}
+      <div className="glass ui-dialog max-h-[85vh] w-full max-w-[560px] overflow-y-auto p-5" data-help-window>
+        <div className="mb-4 flex items-center justify-between gap-3">
+          <h2 className="ui-dialog-title">{caps.keyboard ? 'Shortcuts' : 'Touch gestures'}</h2>
           <button
             type="button"
             onClick={() => { setOpen(false); }}
-            className={`rounded-md border border-edge hover:bg-panel-alt ${caps.keyboard ? 'px-2 py-1 text-[11px]' : 'px-3 py-1.5 text-[13px]'}`}
+            className={`ui-btn ui-btn--secondary ${caps.keyboard ? '' : 'min-h-11 px-4 text-[13px]'}`}
           >
             Close
           </button>
         </div>
         {groups.map((group) => (
-          <section key={group.title} className="mb-3">
-            <h3 className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">{group.title}</h3>
+          <section key={group.title} className="mb-4 last:mb-0">
+            <h3 className="ui-overline mb-1.5">{group.title}</h3>
             <dl className={stacked ? 'grid gap-y-2' : `grid grid-cols-[auto_1fr] gap-x-4 ${caps.keyboard ? 'gap-y-1' : 'gap-y-1.5'}`}>
               {group.rows.map(([keys, what]) => (
                 <div key={keys} className={stacked ? 'block' : 'contents'}>

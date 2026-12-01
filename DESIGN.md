@@ -253,6 +253,47 @@ wins. Give every control hover (on devices that hover), active and `:focus-visib
 | Notice | `glass ui-toast` | Strong frost pill; an ink-muted dot (danger when urgent). Sits centred at the foot of the stage (`data-toast-anchor`), over the picture's margin, never over a control (D-176). |
 | Bars | `glass-bar` | Top bar, phone top bar, phone toolbar and selection rows: the frost's tint over the colour field, hairline, no shadow, no blur (nothing passes under a bar) and no stacking context (it would trap the windows a bar opens). |
 
+## Library, pickers and dialogs (D-178)
+
+UX3 put every window, picker and card in the studio on one set of classes, so a
+person who has learnt one window has learnt them all. The designs (and a person's
+photos) are the only colour inside them.
+
+| Component | Class | Rule |
+| --- | --- | --- |
+| Picker window | `glass ui-dialog ui-picker` over `scrim` | A sheet rising from the bottom on a phone (sheet radius, no side or bottom edge, safe-area padding), a window in the middle from 640px (dialog radius). Width by a utility (`sm:w-[960px]`). |
+| Header | `ui-dialog-head` > `ui-dialog-title` + `ui-dialog-note`, then the search, then Cancel or Close | Title in Archivo 16/700; one line under it saying what happens; on a phone the search drops to its own row. Cancel is `ui-btn--secondary`; a round `ui-iconbtn` with the drawn `close` icon where a window has no Cancel. |
+| Search | `ui-field ui-search` | The shared field, 32px; 44px on touch. |
+| Chips | `ui-dialog-bar` > `ui-chip` (+ `chip-on`) | One row under the header that scrolls sideways on a phone; the chosen chip filled with ink. Role `tab` where they switch a list. |
+| Body | `ui-dialog-body` | 16 × 20px; groups headed by `ui-overline` (+ `ui-overline-note`). |
+| Footer | `ui-dialog-foot` | Right-aligned; the secondary first, the primary last. The primary is ink (`ui-btn--primary`), except the export window's Export, the one terracotta CTA. Buttons 34px, 44px on touch. |
+| Card / tile | `ui-card` (+ `card-on` or `aria-pressed`) | Panel, hairline, `--card-radius` (14px). Hover: a deeper hairline and `--shadow-md`. Press: `scale(0.98)`. Chosen: an ink ring (`--card-on-ring`), never the accent. |
+| Tile ground | `ui-card-ground` | `--card-ground` (the sunk grey) under an element, an effect, a photo. A design's card keeps the design's own ground. |
+| Label | `ui-card-label` | 11.5px, one line, cut short with an ellipsis. |
+| Badges | `ui-badge` + `--new` / `--pro` / `--ink` / `--quiet` | New: ink on the panel with a hairline. Pro: Pro's own amber on its soft tint — told apart from New by colour and word, quiet beside the design. Now (the current design): ink. In use: grey. 10px, never smaller. |
+| Drop | `ui-drop` | A person's own file: a dashed `--c-edge-field` line on the sunk band, ink words, a white round for the icon. |
+| Row | `ui-row` (+ `row-on` or `aria-checked`) | A sound, a project, an export size: hairline, `--r-md`; chosen ringed in ink on the grey tint. |
+| Empty / loading | `ui-empty` | Calm words in the middle: "Nothing matches …", "Reading…". |
+| Progress | `ui-progress` > `span` | A hairline track and an ink fill. |
+
+Element tiles are drawn in the studio's ink on the neutral ground (`useTilePalette`,
+read from the tokens per theme); a sticker with colours of its own keeps them. On
+the design the element takes the look's colours as before.
+
+Icons in these windows keep the one scale: `--icon-sm 14` (a notice's dismiss),
+`--icon-md 18` (close, the Add sheet's tiles), `--icon-lg 22` (the phone toolbar),
+all at stroke `1.75`.
+
+| Do | Don't |
+| --- | --- |
+| Neutral tiles; the element in ink, the design in its colours. | A tile in the look's navy with cyan shapes, beside a calm studio. |
+| The chosen card ringed in ink; the chosen chip filled in ink. | An accent border on the chosen card or the playing sound. |
+| Title, one line, search, Cancel — in that order, in every picker. | Each picker with its own title size, its own Cancel and its own chips. |
+| Close (secondary) then Export (CTA); Cancel then Save as (ink primary). | The primary first, or two filled buttons side by side. |
+| `ui-badge--pro` amber, `ui-badge--new` ink. | A filled terracotta New on every card. |
+| The drawn `close` icon in a round button. | A typed ✕ or × at a font size of its own. |
+| `scrim` behind every window. | `rgb(0 0 0 / 0.45)` written in a component. |
+
 ## Motion
 
 - Durations: `--t-instant 80ms` (menu hover), `--t-fast 120ms` (colour, press),
@@ -304,8 +345,12 @@ wins. Give every control hover (on devices that hover), active and `:focus-visib
   neutral selection; the phone's transport and timeline summary, the scrub bar
   (`ui-range ui-range--scrub`) and the pane resizers on the shared classes; notices at
   the foot of the stage.
-- **UX3** — the pickers (element, sound, effect, photos), the export window and the
-  projects list have their own filter chips and cards: move them to `ui-chip`/`chip-on`,
-  `glass ui-dialog` and the card rule (panel, hairline, `--r-lg`, `--shadow-md` on hover).
+- **UX3** — done (D-178): the library, every picker and the dialogs on one window, one
+  header, one card and one chip (above); element tiles on a neutral ground; badges,
+  progress and empty states on the shared classes.
 - **UX4** — a final pass: every hand-written `rounded-[Npx]`, inline colour and
-  `strokeWidth` onto the tokens; audit motion against the rules above.
+  `strokeWidth` onto the tokens; audit motion against the rules above. Left by UX3 on
+  purpose: the account menu (a menu, `glass ui-menu`; its signed-out state was being
+  changed by D-177 at the same time), the phone's Frame shape, Menu and Scene timing
+  sheets (`PhonePanels`: inline accent borders, `rounded-xl` rows), the effect
+  editors inside the effect picker (`EffectEditors`), and the text gallery's tiles.

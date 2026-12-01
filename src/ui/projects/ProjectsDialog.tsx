@@ -134,52 +134,46 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       role="dialog"
       aria-modal="true"
       aria-label="Switch project"
-      className="fixed inset-0 z-50 grid place-items-center p-3 sm:p-6"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
-      <div className="max-h-[calc(100dvh-48px)] w-[560px] max-w-full overflow-y-auto overscroll-contain rounded-lg border border-edge bg-panel p-4 shadow-lg">
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="text-[13px] font-semibold">Your projects</h2>
-          <button
-            type="button"
-            onClick={() => { void startNew('template').then(onClose); }}
-            className="ml-auto rounded-md bg-accent px-2 py-1 text-[11px] font-semibold text-accent-ink hover:bg-accent-hover"
-          >
-            {MODE_COPY.showcase.newProject}
-          </button>
-          <button
-            type="button"
-            onClick={() => { void startNew('blank').then(onClose); }}
-            className="rounded-md border border-edge px-2 py-1 text-[11px] hover:bg-panel-alt"
-          >
-            {MODE_COPY.motionAd.newProject}
-          </button>
+      {/*
+        * The shared window (D-178): the title and one line, Done at the top
+        * right; the list; then the two ways to start, the secondary first and
+        * the ink primary last.
+        */}
+      <div className="glass ui-dialog flex max-h-[calc(100dvh-48px)] w-[580px] max-w-full flex-col">
+        <div className="ui-dialog-head">
+          <div className="min-w-0 flex-1">
+            <h2 className="ui-dialog-title">Your projects</h2>
+            <p className="ui-dialog-note">Saved on this device as you work. Open one, copy it or delete it.</p>
+          </div>
           <button
             type="button"
             onClick={onClose}
             aria-label="Close projects"
-            className="rounded-md border border-edge px-2 py-1 text-[11px] hover:bg-panel-alt"
+            className="ui-btn ui-btn--secondary pointer-coarse:min-h-11"
           >
             Done
           </button>
         </div>
 
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {error !== null && (
-          <p role="alert" className="mb-2 text-[11px]" style={{ color: 'var(--c-danger)' }}>
+          <p role="alert" className="mb-3 text-[12px] text-danger">
             {error}
           </p>
         )}
 
-        {entries === null && <p className="text-[11px] text-ink-faint">Reading…</p>}
+        {entries === null && <p className="ui-empty">Reading…</p>}
 
         {entries?.length === 0 && (
-          <p className="text-[11px] text-ink-faint">
+          <p className="ui-empty">
             Nothing saved yet. Your work is saved automatically as you edit.
           </p>
         )}
 
-        <ul className="max-h-80 overflow-y-auto">
+        <ul className="flex flex-col gap-2">
           {entries?.map((stored) => {
             const isCurrent = stored.project.id === current.id;
             // The open project's name as it is now, not as last written: the
@@ -191,28 +185,28 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
               <li
                 key={stored.project.id}
                 data-project={stored.project.id}
-                className="flex items-center gap-2 border-b border-edge py-2 last:border-0"
+                className={`ui-row flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 ${isCurrent ? 'bg-accent-soft' : ''}`}
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-[160px] flex-1">
                   {isCurrent ? (
                     <input
                       aria-label="Project name"
                       value={current.name}
                       onChange={(event) => { dispatch(actions.renameProject(event.target.value)); }}
                       onBlur={() => { void refresh(); }}
-                      className="w-full rounded-sm border border-edge bg-transparent px-1.5 py-0.5 text-[12px] focus:border-focus focus:outline-none"
+                      className="ui-field w-full px-2 py-1 text-[13px] font-semibold"
                     />
                   ) : (
                     <button
                       type="button"
                       onClick={() => { void open(stored); }}
                       disabled={busy !== null}
-                      className="block w-full truncate text-left text-[12px] hover:underline"
+                      className="block w-full truncate text-left text-[13px] font-medium hover:underline"
                     >
                       {stored.project.name}
                     </button>
                   )}
-                  <p className="tabular mt-0.5 text-[10px] text-ink-faint">
+                  <p className="tabular mt-0.5 text-[11px] text-ink-muted">
                     {isCurrent && 'Open now · '}
                     {stored.project.scenes.length} {stored.project.scenes.length === 1 ? 'scene' : 'scenes'}
                     {' · '}
@@ -226,7 +220,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                     onClick={() => { void open(stored); }}
                     disabled={busy !== null}
                     aria-label={`Open ${name}`}
-                    className="rounded-md border border-edge px-2 py-1 text-[11px] hover:bg-panel-alt"
+                    className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
                   >
                     Open
                   </button>
@@ -236,7 +230,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                   aria-label={`Make a copy of ${name}`}
                   onClick={() => { void copy(stored, isCurrent); }}
                   disabled={busy !== null}
-                  className="rounded-md border border-edge px-2 py-1 text-[11px] hover:bg-panel-alt"
+                  className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
                 >
                   Make a copy
                 </button>
@@ -247,15 +241,15 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                       aria-label={`Yes, delete ${name}`}
                       onClick={() => { void remove(stored); }}
                       disabled={busy !== null}
-                      className="rounded-md px-2 py-1 text-[11px] font-semibold"
-                      style={{ background: 'var(--c-danger)', color: 'var(--c-panel)' }}
+                      // Danger words on a hairline pill, never filled red (D-174).
+                      className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
                     >
                       Delete
                     </button>
                     <button
                       type="button"
                       onClick={() => { setConfirming(null); }}
-                      className="rounded-md border border-edge px-2 py-1 text-[11px] hover:bg-panel-alt"
+                      className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
                     >
                       Keep
                     </button>
@@ -271,8 +265,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                      */
                     onClick={() => { setConfirming(stored.project.id); }}
                     disabled={busy !== null}
-                    className="rounded-md border px-2 py-1 text-[11px]"
-                    style={{ borderColor: 'var(--c-edge)', color: 'var(--c-danger)' }}
+                    className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
                   >
                     Delete
                   </button>
@@ -281,6 +274,24 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
             );
           })}
         </ul>
+        </div>
+
+        <div className="ui-dialog-foot border-t border-edge px-5 py-3.5">
+          <button
+            type="button"
+            onClick={() => { void startNew('blank').then(onClose); }}
+            className="ui-btn ui-btn--secondary"
+          >
+            {MODE_COPY.motionAd.newProject}
+          </button>
+          <button
+            type="button"
+            onClick={() => { void startNew('template').then(onClose); }}
+            className="ui-btn ui-btn--primary"
+          >
+            {MODE_COPY.showcase.newProject}
+          </button>
+        </div>
       </div>
     </div>
   );

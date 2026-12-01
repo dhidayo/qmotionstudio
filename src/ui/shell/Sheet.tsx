@@ -48,7 +48,7 @@ export function Sheet({
         <div className="flex items-center gap-2 border-b border-edge px-3 py-2">
           {/* The grab bar people expect at the top of a sheet, even though this
               one is closed by the button rather than by dragging. */}
-          <span aria-hidden className="mx-auto h-1 w-9 rounded-full" style={{ background: 'var(--c-edge-strong)' }} />
+          <span aria-hidden className="mx-auto h-1.5 w-10 rounded-full bg-edge-strong" />
           <button
             type="button"
             onClick={onClose}

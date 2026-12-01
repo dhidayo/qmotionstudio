@@ -192,15 +192,11 @@ function Tile({ item, onClick }: { item: AddItem; onClick: () => void }): React.
       onClick={onClick}
       disabled={item.busy !== null}
       title={item.title}
-      className="flex min-w-0 items-center gap-2.5 rounded-xl border border-edge bg-panel px-2.5 py-2.5 text-left transition-colors active:bg-sunk disabled:opacity-50"
+      // A tile on the shared card (D-178): the phone's Add sheet reads like every picker.
+      className="ui-card flex min-h-11 min-w-0 items-center gap-2.5 px-2.5 py-2.5 active:bg-sunk disabled:opacity-50"
     >
-      <span
-        className="grid size-9 shrink-0 place-items-center rounded-lg"
-        style={item.primary
-          ? { background: 'var(--c-accent)', color: 'var(--c-accent-ink)' }
-          : { background: 'var(--c-sunk)', color: 'var(--c-ink)' }}
-      >
-        <Icon name={item.icon} size={20} />
+      <span className={`grid size-9 shrink-0 place-items-center rounded-md ${item.primary ? 'bg-accent text-accent-ink' : 'bg-sunk text-ink'}`}>
+        <Icon name={item.icon} size={18} />
       </span>
       <span className="min-w-0">
         <span className="flex items-center text-[14px] font-semibold">
@@ -215,11 +211,6 @@ function Tile({ item, onClick }: { item: AddItem; onClick: () => void }): React.
 
 function ProBadge(): React.JSX.Element {
   return (
-    <span
-      className="ml-1 rounded-sm px-1 text-[8px] font-bold uppercase"
-      style={{ background: 'var(--c-pro-soft)', color: 'var(--c-pro)' }}
-    >
-      Pro
-    </span>
+    <span className="ui-badge ui-badge--pro ml-1.5">Pro</span>
   );
 }

@@ -485,6 +485,252 @@
   }
 
   /*
+   * Windows and pickers (D-178): one frame for every picker and dialog. The
+   * owner: "the work area shouldn't be distracting … I need a product that
+   * will resonate well with a larger audience." So every window reads the same
+   * way — a title in Archivo, one line under it saying what happens, then a
+   * search, Cancel or ✕; chips on the shared chip; tiles on the card rule; a
+   * footer with the secondary first and the primary last. A picker is a sheet
+   * rising from the bottom on a phone and a window in the middle on anything
+   * wider (`ui-picker`, on `glass ui-dialog`).
+   */
+  .ui-picker {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-height: 90%;
+    border-width: 1px 0 0;
+    border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+  @media (width >= 40rem) {
+    .ui-picker {
+      max-width: 100%;
+      max-height: 86%;
+      border-width: 1px;
+      border-radius: var(--dialog-radius);
+      padding-bottom: 0;
+    }
+  }
+  .ui-dialog-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 10px;
+    padding: 16px 20px 14px;
+    border-bottom: 1px solid var(--c-edge);
+  }
+  .ui-dialog-title {
+    font-family: var(--font-display);
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.012em;
+    color: var(--c-ink);
+    text-wrap: balance;
+  }
+  .ui-dialog-note {
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.4;
+    color: var(--c-ink-muted);
+    text-wrap: pretty;
+  }
+  /* The band of chips under a header: one row that scrolls sideways on a phone. */
+  .ui-dialog-bar {
+    display: flex;
+    gap: 6px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--c-edge);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .ui-dialog-body {
+    padding: 16px 20px;
+  }
+  /* Secondary first, the primary last (D-178). */
+  .ui-dialog-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+  .ui-dialog-foot .ui-btn {
+    min-height: 34px;
+    font-size: 13px;
+  }
+  @media (pointer: coarse) {
+    .ui-dialog-foot .ui-btn {
+      min-height: 44px;
+    }
+  }
+  /* A search in a window's header: the field, a little taller. */
+  .ui-search {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: 12.5px;
+  }
+  @media (pointer: coarse) {
+    .ui-search {
+      min-height: 44px;
+    }
+  }
+
+  /* A group's heading inside a picker: small capitals and a plain note after it. */
+  .ui-overline {
+    font-size: 10.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--c-ink-faint);
+  }
+  .ui-overline-note {
+    font-weight: 400;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /*
+   * Cards and tiles (D-178): a design in the library, a shape, an effect, a
+   * scene. The panel with a hairline and the card radius; pointed at, the
+   * hairline deepens and a soft shadow lifts it; chosen, an ink ring — never
+   * the accent, which is Export's. Focus is the shared ring.
+   */
+  .ui-card {
+    display: block;
+    overflow: hidden;
+    border: 1px solid var(--card-edge);
+    border-radius: var(--card-radius);
+    background-color: var(--c-panel);
+    text-align: left;
+    transition:
+      border-color var(--t-fast) ease,
+      box-shadow var(--t-fast) ease,
+      transform var(--t-fast) var(--ease-out);
+  }
+  .ui-card:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  @media (hover: hover) {
+    .ui-card:hover:not(:disabled) {
+      border-color: var(--card-edge-hover);
+      box-shadow: var(--shadow-md);
+    }
+  }
+  .ui-card[aria-pressed='true'],
+  .ui-card.card-on {
+    border-color: var(--card-on-ring);
+    box-shadow: 0 0 0 1px var(--card-on-ring);
+  }
+  /* The neutral ground under an element, an effect or a photo. */
+  .ui-card-ground {
+    display: block;
+    background-color: var(--card-ground);
+  }
+  .ui-card-label {
+    display: block;
+    overflow: hidden;
+    padding: 6px 8px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--c-ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Labels on a card: New in ink on the panel, Pro in its own amber, both quiet. */
+  .ui-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 6px;
+    border-radius: var(--r-pill);
+    font-size: 10px;
+    font-weight: 700;
+    line-height: 1.2;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+  .ui-badge--new {
+    background-color: var(--c-panel);
+    color: var(--c-ink);
+    box-shadow: var(--shadow-sm), 0 0 0 1px var(--c-edge);
+  }
+  .ui-badge--pro {
+    background-color: var(--c-pro-soft);
+    color: var(--c-pro);
+  }
+  .ui-badge--ink {
+    background-color: var(--chip-on-bg);
+    color: var(--chip-on-ink);
+  }
+  .ui-badge--quiet {
+    background-color: var(--c-sunk);
+    color: var(--c-ink-muted);
+  }
+
+  /* Where a person's own file comes in: a dashed hairline on the sunk band, ink words. */
+  .ui-drop {
+    border: 1.5px dashed var(--c-edge-field);
+    border-radius: var(--card-radius);
+    background-color: var(--c-sunk);
+    color: var(--c-ink);
+    transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease;
+  }
+  @media (hover: hover) {
+    .ui-drop:hover:not(:disabled) {
+      background-color: var(--c-sunk-hover);
+      border-color: var(--c-ink-muted);
+    }
+  }
+  .ui-drop:disabled {
+    opacity: 0.6;
+  }
+
+  /* Nothing to show yet, or nothing found: calm words in the middle. */
+  .ui-empty {
+    padding: 32px 16px;
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--c-ink-muted);
+  }
+
+  /* A row in a list window: the projects, the sounds, the export's sizes. */
+  .ui-row {
+    border: 1px solid var(--card-edge);
+    border-radius: var(--r-md);
+    background-color: var(--c-panel);
+    transition: border-color var(--t-fast) ease, background-color var(--t-fast) ease;
+  }
+  @media (hover: hover) {
+    button.ui-row:hover:not([aria-checked='true'], .row-on) {
+      border-color: var(--card-edge-hover);
+    }
+  }
+  .ui-row[aria-checked='true'],
+  .ui-row.row-on {
+    border-color: var(--card-on-ring);
+    background-color: var(--c-accent-soft);
+  }
+
+  /* Progress: a hairline track, an ink fill. */
+  .ui-progress {
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--r-pill);
+    background-color: var(--c-edge);
+  }
+  /* Grown by transform from the left, not by width: nothing is laid out again per frame. */
+  .ui-progress > span {
+    display: block;
+    height: 100%;
+    background-color: var(--c-ink);
+    transform-origin: left center;
+    transition: transform var(--t-fast) linear;
+  }
+
+  /*
    * A section's header (D-131), the library's category bars, the photo rows
    * (D-174). These were deep navy blocks (D-128); in Soft editorial they are
    * a quiet sunk band with ink words — "clarity and softness" — and fold
@@ -605,7 +851,8 @@
 
   .ui-btn:active:not(:disabled),
   .ui-chip:active:not(:disabled),
-  .ui-iconbtn:active:not(:disabled) {
+  .ui-iconbtn:active:not(:disabled),
+  .ui-card:active:not(:disabled) {
     transform: none;
   }
 }

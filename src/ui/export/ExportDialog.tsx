@@ -191,19 +191,16 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
   return (
     <div
       ref={dialogBox}
-      className="fixed inset-0 z-40 grid place-items-center"
-      style={{ background: 'color-mix(in srgb, var(--c-bg) 70%, transparent)' }}
+      className="scrim fixed inset-0 z-40 grid place-items-center"
       role="dialog"
       aria-modal="true"
       aria-label="Export"
     >
-      <div
-        className="max-h-[calc(100dvh-24px)] w-[360px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain rounded-lg border border-edge bg-panel p-4"
-        style={{ boxShadow: 'var(--shadow-lg)' }}
-      >
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-[14px] font-semibold">Export</h2>
-          <span className="tabular text-[11px] text-ink-faint">
+      {/* The shared window (D-178): frosted, the same header and footer as every dialog. Look only; every control is as it was. */}
+      <div className="glass ui-dialog max-h-[calc(100dvh-24px)] w-[380px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-5">
+        <div className="mb-4 flex items-baseline justify-between gap-3">
+          <h2 className="ui-dialog-title">Export</h2>
+          <span className="tabular text-[11.5px] text-ink-muted">
             {making === 'video' ? `${size.w}×${size.h} · ${totalFrames} frames` : `${picture.w}×${picture.h} · one picture`}
           </span>
         </div>
@@ -225,12 +222,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         ) : (<>
 
         {!offline && (
-          <p className="mb-3 rounded-md border border-edge p-2 text-[11px] leading-relaxed text-ink-muted" data-export-fallback>
+          <p className="mb-3 rounded-md bg-sunk px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-muted" data-export-fallback>
             This browser has no WebCodecs support, so export falls back to
             real-time recording — WebM only. It takes as long as the clip and
             the result may drop frames.
             {/* The recording films the canvas alone: say so before the music is missed (D-155). */}
-            {playedAudio(project, media.videoSoundOf).length > 0 && <> It is also <strong style={{ color: 'var(--c-ink)' }} data-export-silent>without sound</strong>: your music and your videos’ sound will not be in the file.</>}
+            {playedAudio(project, media.videoSoundOf).length > 0 && <> It is also <strong className="text-ink" data-export-silent>without sound</strong>: your music and your videos’ sound will not be in the file.</>}
           </p>
         )}
 
@@ -277,33 +274,33 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         </Section>
 
         {fellBack !== null && settings.format === 'webm' && !formatLocked && (
-          <p className="mb-3 rounded-md border border-edge p-2 text-[11px] leading-relaxed text-ink-muted" data-export-mp4-fallback>
-            <strong style={{ color: 'var(--c-ink)' }}>{MP4_FALLBACK}</strong> {fellBack}
+          <p className="mb-3 rounded-md bg-sunk px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-muted" data-export-mp4-fallback>
+            <strong className="text-ink">{MP4_FALLBACK}</strong> {fellBack}
           </p>
         )}
 
         {blocked && availability.reason !== undefined && (
-          <p className="mb-3 text-[11px] leading-relaxed" style={{ color: 'var(--c-danger)' }}>
+          <p className="mb-3 text-[11.5px] leading-relaxed text-danger">
             {availability.reason}
           </p>
         )}
 
         {limits.watermark && (
-          <p className="mb-3 text-[11px] text-ink-faint">
+          <p className="mb-3 text-[11.5px] text-ink-muted">
             Free exports carry a small watermark.
           </p>
         )}
 
         {phase.kind === 'running' && <Progress progress={phase.progress} />}
         {phase.kind === 'running' && (
-          <p className="mb-3 text-[11px] leading-relaxed text-ink-muted" data-export-keep-open role={wasHidden ? 'alert' : undefined}>
+          <p className="mb-3 text-[11.5px] leading-relaxed text-ink-muted" data-export-keep-open role={wasHidden ? 'alert' : undefined}>
             {wasHidden ? WAS_HIDDEN : KEEP_OPEN}
           </p>
         )}
 
         {phase.kind === 'done' && !phase.toPhotos && (
-          <p className="mb-3 text-[11px] leading-relaxed text-ink-muted">
-            Saved <strong style={{ color: 'var(--c-ink)' }}>{phase.fileName}</strong> —{' '}
+          <p className="mb-3 text-[11.5px] leading-relaxed text-ink-muted">
+            Saved <strong className="text-ink">{phase.fileName}</strong> —{' '}
             {(phase.bytes / 1024 / 1024).toFixed(1)}MB in {phase.seconds.toFixed(1)}s.
           </p>
         )}
@@ -314,19 +311,20 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
 
         {/* Said, because it explains a jerky file: this browser could only film the preview as it played (D-127). */}
         {phase.kind === 'done' && phase.live && (
-          <p className="mb-3 rounded-md border border-edge p-2 text-[11px] leading-relaxed text-ink-muted" data-export-live>
+          <p className="mb-3 rounded-md bg-sunk px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-muted" data-export-live>
             This browser could not render the video frame by frame, so it was recorded as it played — any stutter in the
             preview is in the file. Chrome, Edge or an up-to-date Safari export frame by frame.
           </p>
         )}
 
         {phase.kind === 'error' && (
-          <p className="mb-3 text-[11px] leading-relaxed" style={{ color: 'var(--c-danger)' }}>
+          <p className="mb-3 text-[11.5px] leading-relaxed text-danger">
             {phase.message}
           </p>
         )}
 
-        <div className="flex gap-1">
+        {/* Secondary first, the window's one CTA last (D-178). */}
+        <div className="ui-dialog-foot mt-4">
           {running ? (
             <Button variant="danger" onClick={() => { handle.current?.cancel(); }}>
               Cancel
@@ -486,7 +484,7 @@ function ImageExport({
     <div data-export-image>
       <div className="mb-3 flex items-center gap-3">
         <StillPreview project={project} media={media} atMs={moment.atMs} watermark={limits.watermark} />
-        <div className="min-w-0 flex-1 text-[11px] leading-relaxed text-ink-muted" data-picture-moment={moment.source}>
+        <div className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-ink-muted" data-picture-moment={moment.source}>
           {moment.source === 'chosen' ? (
             <>
               <p className="font-semibold text-ink">Your chosen frame · {seconds(moment.atMs)}</p>
@@ -504,7 +502,7 @@ function ImageExport({
                 <button
                   type="button"
                   onClick={() => { clock.pause(); clock.seek(restMs); }}
-                  className="mt-1 rounded-md border border-edge px-2 py-0.5 text-[11px] hover:bg-panel-alt"
+                  className="ui-btn ui-btn--secondary ui-btn--sm mt-1.5"
                 >
                   {chosenMomentMs(project) === null ? 'Use the picture moment' : 'Use your chosen frame'}
                 </button>
@@ -531,20 +529,12 @@ function ImageExport({
                   aria-checked={active}
                   aria-label={`${dims}, ${option.use}${pro ? ', Pro' : ''}`}
                   onClick={() => { onPreset(option.id); }}
-                  className="flex items-center gap-2 rounded-md border px-2 py-1.5 text-left transition-colors"
-                  style={{
-                    borderColor: active ? 'var(--c-accent)' : 'var(--c-edge)',
-                    background: active ? 'var(--c-accent-soft)' : 'transparent',
-                    transitionDuration: 'var(--t-fast)',
-                  }}
+                  // A row on the shared look; the chosen size ringed in ink on the grey tint (D-178).
+                  className="ui-row flex min-h-9 items-center gap-2 px-2.5 py-1.5 text-left pointer-coarse:min-h-11"
                 >
-                  <span className="tabular w-[84px] shrink-0 text-[12px] font-semibold" style={{ color: active ? 'var(--c-accent)' : 'var(--c-ink)' }}>{dims}</span>
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-ink-muted">{option.use}</span>
-                  {pro && (
-                    <span className="shrink-0 rounded-sm px-1 py-0.5 text-[9px] font-bold uppercase" style={{ background: 'var(--c-pro-soft)', color: 'var(--c-pro)' }}>
-                      Pro
-                    </span>
-                  )}
+                  <span className="tabular w-[84px] shrink-0 text-[12px] font-semibold text-ink">{dims}</span>
+                  <span className="min-w-0 flex-1 truncate text-[11.5px] text-ink-muted">{option.use}</span>
+                  {pro && <span className="ui-badge ui-badge--pro shrink-0">Pro</span>}
                 </button>
               );
             })}
@@ -562,52 +552,52 @@ function ImageExport({
           />
         ) : (
           <Row label="Format">
-            <p className="text-[11px] text-ink-muted" data-format-note>{preset.why ?? (format === 'png' ? 'PNG' : 'JPG')}</p>
+            <p className="text-[11.5px] text-ink-muted" data-format-note>{preset.why ?? (format === 'png' ? 'PNG' : 'JPG')}</p>
           </Row>
         )}
       </Section>
 
       {locked && (
-        <p className="mb-3 rounded-md border p-2 text-[11px] leading-relaxed" style={{ borderColor: 'var(--c-pro)', color: 'var(--c-ink-muted)' }} data-image-pro>
-          <strong style={{ color: 'var(--c-pro)' }}>Pro</strong> saves pictures up to 4K. Free pictures go up to {limits.maxImageShortEdge} pixels on the short side.
+        <p className="mb-3 rounded-md bg-pro-soft px-3 py-2.5 text-[11.5px] leading-relaxed text-ink" data-image-pro>
+          <strong className="text-pro">Pro</strong> saves pictures up to 4K. Free pictures go up to {limits.maxImageShortEdge} pixels on the short side.
         </p>
       )}
-      {limits.watermark && !locked && <p className="mb-3 text-[11px] text-ink-faint">Free pictures carry the small watermark.</p>}
+      {limits.watermark && !locked && <p className="mb-3 text-[11.5px] text-ink-muted">Free pictures carry the small watermark.</p>}
 
       {state.kind === 'running' && <p className="mb-3 text-[12px] text-ink-muted" role="status">Drawing the picture…</p>}
-      {state.kind === 'error' && <p className="mb-3 text-[11px]" style={{ color: 'var(--c-danger)' }}>{state.message}</p>}
+      {state.kind === 'error' && <p className="mb-3 text-[11.5px] text-danger">{state.message}</p>}
       {state.kind === 'done' && !state.share && (
-        <p className="mb-3 text-[11px] leading-relaxed text-ink-muted" data-image-done>
-          Saved <strong style={{ color: 'var(--c-ink)' }}>{state.file.name}</strong> — {mb(state.file.size)}.
+        <p className="mb-3 text-[11.5px] leading-relaxed text-ink-muted" data-image-done>
+          Saved <strong className="text-ink">{state.file.name}</strong> — {mb(state.file.size)}.
           {!state.fits && ' That is larger than this size allows; a design with fewer photos makes a smaller file.'}
         </p>
       )}
       {state.kind === 'done' && state.share && (
         <div className="mb-3" data-save-to-photos>
           <p className="mb-2 text-[12px] text-ink-muted">
-            {isAppleTouch() ? <>Tap <strong style={{ color: 'var(--c-ink)' }}>Save to Photos</strong>, then <strong style={{ color: 'var(--c-ink)' }}>Save Image</strong>.</> : 'Save it to your gallery or send it straight to an app.'}
+            {isAppleTouch() ? <>Tap <strong className="text-ink">Save to Photos</strong>, then <strong className="text-ink">Save Image</strong>.</> : 'Save it to your gallery or send it straight to an app.'}
           </p>
           {sent ? (
-            <p className="flex items-center gap-2 rounded-xl border px-3 py-3 text-[14px] font-semibold" style={{ borderColor: 'var(--c-accent)', color: 'var(--c-accent)' }} role="status" data-saved>
+            <p className="ui-row row-on flex min-h-12 items-center gap-2 px-3 py-3 text-[14px] font-semibold text-ink" role="status" data-saved>
               <span aria-hidden>✓</span> {isAppleTouch() ? 'Saved — your picture is in Photos.' : 'Done — sent where you chose.'}
             </p>
           ) : (
-            <button type="button" onClick={() => { share(state.file); }} className="w-full rounded-xl bg-accent py-3 text-[15px] font-semibold text-accent-ink">
+            <button type="button" onClick={() => { share(state.file); }} className="ui-btn ui-btn--primary min-h-12 w-full text-[15px]">
               {isAppleTouch() ? 'Save to Photos' : 'Save or share'}
             </button>
           )}
           <button
             type="button"
             onClick={() => { downloadBlob(state.file, state.file.name); }}
-            className="mt-1.5 w-full rounded-xl border border-edge py-2 text-[13px]"
+            className="ui-btn ui-btn--secondary mt-2 min-h-11 w-full text-[13px]"
           >
             Save to Files instead
           </button>
-          {shareError !== null && <p className="mt-2 text-[11px]" style={{ color: 'var(--c-danger)' }}>Could not open sharing: {shareError}</p>}
+          {shareError !== null && <p className="mt-2 text-[11.5px] text-danger">Could not open sharing: {shareError}</p>}
         </div>
       )}
 
-      <div className="flex gap-1">
+      <div className="ui-dialog-foot mt-4">
         <Button onClick={onClose}>Close</Button>
         <Button variant="cta" onClick={() => { signIn.ask({ kind: 'image', shortEdge: preset.shortEdge }, run); }} disabled={state.kind === 'running' || locked}>
           {state.kind === 'done' ? 'Export again' : 'Export image'}
@@ -667,8 +657,8 @@ function StillPreview({
         height={backing.h}
         aria-label="The picture, as it will be saved"
         data-still-preview
-        className="block rounded-md border border-edge"
-        style={{ width: box.w, height: box.h, background: 'var(--c-panel-alt)' }}
+        className="block rounded-md border border-edge bg-sunk"
+        style={{ width: box.w, height: box.h }}
       />
     </span>
   );
@@ -700,17 +690,17 @@ function SaveToPhotos({ file, bytes }: { file: File; bytes: number }): React.JSX
     <div className="mb-3" data-save-to-photos>
       <p className="mb-2 text-[12px] leading-relaxed text-ink-muted">
         Your video is ready — {(bytes / 1024 / 1024).toFixed(1)}MB.{' '}
-        {apple ? <>Tap <strong style={{ color: 'var(--c-ink)' }}>Save to Photos</strong>, then <strong style={{ color: 'var(--c-ink)' }}>Save Video</strong>.</> : 'Save it to your gallery or send it straight to an app.'}
+        {apple ? <>Tap <strong className="text-ink">Save to Photos</strong>, then <strong className="text-ink">Save Video</strong>.</> : 'Save it to your gallery or send it straight to an app.'}
       </p>
       {sent ? (
-        <p className="flex items-center gap-2 rounded-xl border px-3 py-3 text-[14px] font-semibold" style={{ borderColor: 'var(--c-accent)', color: 'var(--c-accent)' }} role="status" data-saved>
+        <p className="ui-row row-on flex min-h-12 items-center gap-2 px-3 py-3 text-[14px] font-semibold text-ink" role="status" data-saved>
           <span aria-hidden>✓</span> {apple ? 'Saved — your video is in Photos.' : 'Done — your video went where you sent it.'}
         </p>
       ) : (
         <button
           type="button"
           onClick={share}
-          className="w-full rounded-xl bg-accent py-3 text-[15px] font-semibold text-accent-ink"
+          className="ui-btn ui-btn--primary min-h-12 w-full text-[15px]"
         >
           {apple ? 'Save to Photos' : 'Save or share'}
         </button>
@@ -718,12 +708,12 @@ function SaveToPhotos({ file, bytes }: { file: File; bytes: number }): React.JSX
       <button
         type="button"
         onClick={() => { downloadBlob(file, file.name); }}
-        className="mt-1.5 w-full rounded-xl border border-edge py-2 text-[13px]"
+        className="ui-btn ui-btn--secondary mt-2 min-h-11 w-full text-[13px]"
       >
         Save to Files instead
       </button>
       {error !== null && (
-        <p className="mt-2 text-[11px]" style={{ color: 'var(--c-danger)' }}>Could not open sharing: {error}</p>
+        <p className="mt-2 text-[11.5px] text-danger">Could not open sharing: {error}</p>
       )}
     </div>
   );
@@ -741,14 +731,12 @@ function Progress({ progress }: { progress: ExportProgress }): React.JSX.Element
   return (
     <div className="mb-3">
       <div className="mb-1 flex items-baseline justify-between">
-        <span className="text-[11px] text-ink-muted">{label}</span>
-        <span className="tabular text-[11px] text-ink-faint">{pct.toFixed(0)}%</span>
+        <span className="text-[11.5px] text-ink-muted">{label}</span>
+        <span className="tabular text-[11.5px] text-ink-muted">{pct.toFixed(0)}%</span>
       </div>
-      <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: 'var(--c-edge)' }}>
-        <div
-          className="h-full rounded-full transition-[width]"
-          style={{ width: `${pct}%`, background: 'var(--c-accent)', transitionDuration: '120ms' }}
-        />
+      {/* A hairline track and an ink fill (D-178): the accent stays on Export. */}
+      <div className="ui-progress w-full">
+        <span style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
     </div>
   );

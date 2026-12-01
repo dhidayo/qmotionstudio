@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLayout } from '@/ui/shell/useLayout';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
+import { Icon } from './Icon';
 
 /**
  * A panel that rises from the bottom of a phone screen (D-109).
@@ -96,9 +97,9 @@ export function BottomSheet({
           }}
           onPointerCancel={() => { start.current = null; setDragging(false); setDragY(0); }}
         >
-          {phone && <span aria-hidden className="mx-auto mb-2 block h-1.5 w-10 rounded-full" style={{ background: 'var(--c-edge-strong)' }} />}
+          {phone && <span aria-hidden className="mx-auto mb-2 block h-1.5 w-10 rounded-full bg-edge-strong" />}
           <div className="flex items-center gap-2">
-            <h2 className="font-headline min-w-0 flex-1 truncate text-[16px] font-bold">{title}</h2>
+            <h2 className="ui-dialog-title min-w-0 flex-1 truncate">{title}</h2>
             {action}
             <button
               type="button"
@@ -106,9 +107,9 @@ export function BottomSheet({
               onPointerDown={(event) => { event.stopPropagation(); }}
               aria-label={closeLabel ?? `Close ${title.toLowerCase()}`}
               // A thumb's 44px on a phone (D-169).
-              className={`ui-iconbtn ${phone ? 'size-11' : 'size-9'} shrink-0 rounded-full bg-sunk text-[16px]`}
+              className={`ui-iconbtn ${phone ? 'size-11' : 'size-9'} shrink-0 rounded-full bg-sunk`}
             >
-              ✕
+              <Icon name="close" size={18} />
             </button>
           </div>
         </div>

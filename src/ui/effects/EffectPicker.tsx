@@ -129,15 +129,15 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
       aria-modal="true"
       aria-label="Effects"
       /* A sheet from the bottom on a phone (D-109), a window on a computer. */
-      className="fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
-      style={{ background: 'rgb(0 0 0 / 0.45)' }}
+      className="scrim fixed inset-0 z-50 flex flex-col justify-end sm:items-center sm:justify-center sm:p-4"
       onClick={(event) => { if (event.target === event.currentTarget) close(); }}
     >
-      <div className="flex max-h-[90%] w-full flex-col rounded-t-2xl border border-edge bg-panel shadow-lg sm:w-[960px] sm:max-w-full sm:rounded-lg">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-edge px-4 py-3">
+      {/* The shared window (D-178): frosted, the same header as every picker. */}
+      <div className="glass ui-dialog ui-picker sm:w-[960px]">
+        <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
-            <h2 className="text-[14px] font-semibold">{title}</h2>
-            <p className="text-[11px] text-ink-faint">{hint}</p>
+            <h2 className="ui-dialog-title">{title}</h2>
+            <p className="ui-dialog-note">{hint}</p>
           </div>
           <input
             ref={search}
@@ -146,14 +146,14 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
             onChange={(event) => { setQuery(event.target.value); }}
             placeholder="Search effects"
             aria-label="Search effects"
-            className="order-last min-h-11 w-full rounded-md border border-edge bg-panel-alt px-2 py-1.5 text-[14px] sm:min-h-0 focus:border-focus focus:outline-none sm:order-none sm:w-48 sm:py-1 sm:text-[12px]"
+            className="ui-field ui-search order-last w-full sm:order-none sm:w-52"
           />
-          <button type="button" onClick={close} className="min-h-11 rounded-md border border-edge px-3 py-1 text-[12px] hover:bg-panel-alt sm:min-h-0 sm:px-2.5">
+          <button type="button" onClick={close} className="ui-btn ui-btn--secondary min-h-11 sm:min-h-8">
             Cancel
           </button>
         </div>
 
-        <div className="flex gap-1 overflow-x-auto border-b border-edge px-4 py-2 sm:flex-wrap" role="tablist" aria-label="Effect categories">
+        <div className="ui-dialog-bar sm:flex-wrap" role="tablist" aria-label="Effect categories">
           {(['All', ...categories] as const).map((name) => {
             const on = category === name;
             return (
@@ -163,13 +163,7 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
                 role="tab"
                 aria-selected={on}
                 onClick={() => { setCategory(name); }}
-                className="shrink-0 rounded-full border px-2.5 py-1 text-[12px] sm:py-0.5 sm:text-[11px]"
-                style={{
-                  borderColor: on ? 'var(--c-accent)' : 'var(--c-edge)',
-                  background: on ? 'var(--c-accent-soft)' : 'transparent',
-                  color: on ? 'var(--c-accent)' : 'var(--c-ink-muted)',
-                  fontWeight: on ? 600 : 400,
-                }}
+                className={`ui-chip min-h-8 shrink-0 px-3 text-[12.5px] ${on ? 'chip-on' : 'text-ink-muted'}`}
               >
                 {name}
               </button>
@@ -177,20 +171,20 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
           })}
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* What is on it already, editable and removable, before adding more (D-138). */}
           {picker.target.kind === 'element' && <CurrentEffects target={{ kind: 'element', target: picker.target.target }} />}
           {picker.target.kind === 'scene' && <CurrentEffects target={{ kind: 'scene' }} />}
           {groups.length === 0 && (
-            <p className="py-8 text-center text-[12px] text-ink-faint">No effects match “{query}”.</p>
+            <p className="ui-empty">No effects match “{query}”.</p>
           )}
           {groups.map((group) => (
-            <section key={group.name} className="mb-4">
-              <h3 className="mb-2 flex items-baseline gap-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">
+            <section key={group.name} className="mb-5 last:mb-1">
+              <h3 className="ui-overline mb-2 flex flex-wrap items-baseline gap-x-2">
                 {group.name}
-                <span className="font-normal normal-case tracking-normal">{CATEGORY_NOTES[group.name]}</span>
+                <span className="ui-overline-note">{CATEGORY_NOTES[group.name]}</span>
               </h3>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 md:grid-cols-5">
                 {group.cards.map((card) => (
                   <button
                     key={card.id}
@@ -203,9 +197,9 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
                     onBlur={() => { setHovered((h) => (h === card.id ? null : h)); }}
                     title={card.blurb}
                     aria-label={`${card.name} — ${card.blurb}`}
-                    className="group overflow-hidden rounded-md border border-edge text-left transition-colors hover:border-accent focus:border-accent"
+                    className="ui-card group"
                   >
-                    <span className="block overflow-hidden" style={{ background: 'var(--c-panel-alt)' }}>
+                    <span className="ui-card-ground overflow-hidden">
                       <EffectPreview
                         effect={card.effect}
                         active={hovered === card.id}
@@ -215,10 +209,10 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
                         autoplay={touch}
                       />
                     </span>
-                    <span className="block truncate px-1.5 pt-1 text-[11px] font-medium">{card.name}</span>
+                    <span className="ui-card-label pb-0">{card.name}</span>
                     {/* A space between name and line, so the words shown read as the tile's name does (D-172). */}
                     {' '}
-                    <span className="block truncate px-1.5 pb-1 text-[10px] text-ink-faint">{card.blurb}</span>
+                    <span className="block truncate px-2 pb-1.5 text-[10.5px] text-ink-muted">{card.blurb}</span>
                   </button>
                 ))}
               </div>

@@ -10,6 +10,7 @@ import { readingLabel } from './uploadMessages';
 import { PHOTO_ACCEPT_ATTRIBUTE, useUpload } from './useUpload';
 import { useLayout } from '@/ui/shell/useLayout';
 import { BottomSheet } from '@/ui/mobile/BottomSheet';
+import { Icon } from '@/ui/mobile/Icon';
 
 /**
  * "Replace photo" — choosing a different picture for what is on the canvas
@@ -81,10 +82,10 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
         onClick={() => { fileInput.current?.click(); }}
         disabled={uploadState.busy}
         data-photo-upload
-        className="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed py-5 text-[14px] font-semibold"
-        style={{ borderColor: 'var(--c-accent)', color: 'var(--c-accent)', background: 'var(--c-accent-soft)' }}
+        // The shared drop look (D-178): ink on the sunk band, not the accent.
+        className="ui-drop flex min-h-16 w-full items-center justify-center gap-2 py-5 text-[14px] font-semibold"
       >
-        <span aria-hidden className="text-[20px] leading-none">＋</span>
+        <span aria-hidden className="grid size-8 place-items-center rounded-full bg-panel text-[18px] leading-none shadow-sm">+</span>
         {uploadState.busy ? readingLabel(uploadState.progress) : phone ? 'Choose from your phone' : 'Upload a photo'}
       </button>
       <input
@@ -98,17 +99,17 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
           e.target.value = '';
         }}
       />
-      <p className="mt-1.5 text-center text-[11px] text-ink-faint">It stays on this device — nothing is uploaded to a server.</p>
+      <p className="mt-2 text-center text-[11.5px] text-ink-muted">It stays on this device — nothing is uploaded to a server.</p>
       {uploadState.error !== null && (
-        <p className="mt-2 text-[12px]" style={{ color: 'var(--c-danger)' }}>{uploadState.error}</p>
+        <p className="mt-2 text-[12px] text-danger">{uploadState.error}</p>
       )}
     </>
   );
 
   const yours = ids.length > 0 && (
     <>
-      <h3 className="mb-2 mt-4 text-[11px] font-semibold uppercase tracking-wide text-ink-faint">Or use one of your photos</h3>
-      <div className={`grid gap-2 ${phone ? 'grid-cols-3' : 'grid-cols-4'}`}>
+      <h3 className="ui-overline mb-2 mt-5">Or use one of your photos</h3>
+      <div className={`grid gap-2.5 ${phone ? 'grid-cols-3' : 'grid-cols-4'}`}>
         {ids.map((id) => {
           const url = store.previewUrl(id);
           const entry = store.get(id);
@@ -119,8 +120,7 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
               data-photo-choice={id}
               onClick={() => { apply(id); }}
               title={entry?.name ?? id}
-              className="aspect-square overflow-hidden rounded-md border border-edge hover:border-accent focus:border-accent"
-              style={{ background: 'var(--c-panel-alt)' }}
+              className="ui-card ui-card-ground aspect-square"
             >
               {url !== null && <img src={url} alt={entry?.name ?? 'Photo'} className="size-full object-cover" />}
             </button>
@@ -145,23 +145,26 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
       role="dialog"
       aria-modal="true"
       aria-label={title}
-      className="fixed inset-0 z-50 grid place-items-center p-4"
-      style={{ background: 'rgb(0 0 0 / 0.35)' }}
+      className="scrim fixed inset-0 z-50 flex items-center justify-center p-4"
       onClick={(event) => { if (event.target === event.currentTarget) close(null); }}
     >
-      <div className="flex max-h-[70vh] w-[460px] max-w-full flex-col rounded-xl border border-edge bg-panel shadow-lg">
-        <div className="flex items-center gap-3 px-4 pb-2 pt-3">
-          <h2 className="min-w-0 flex-1 text-[14px] font-semibold">{title}</h2>
+      {/* The shared window (D-178). */}
+      <div className="glass ui-dialog flex max-h-[70vh] w-[480px] max-w-full flex-col">
+        <div className="ui-dialog-head">
+          <div className="min-w-0 flex-1">
+            <h2 className="ui-dialog-title">{title}</h2>
+            <p className="ui-dialog-note">A new picture from this computer, or one already in this project.</p>
+          </div>
           <button
             type="button"
             onClick={() => { close(null); }}
             aria-label="Close"
-            className="grid size-8 place-items-center rounded-full text-[16px] text-ink-muted hover:bg-panel-alt"
+            className="ui-iconbtn size-9 shrink-0 rounded-full bg-sunk"
           >
-            ✕
+            <Icon name="close" size={18} />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+        <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto">
           {upload}
           {yours}
         </div>

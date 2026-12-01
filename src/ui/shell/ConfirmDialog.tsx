@@ -91,10 +91,12 @@ export function ConfirmDialog({ title, children, choices, onCancel, aside, testI
         <div className="flex items-start gap-3">
           {aside}
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className={`font-headline font-bold ${phone ? 'text-[19px]' : 'text-[17px]'}`}>{title}</h2>
+            {/* The shared title (D-178), a step larger on a phone. */}
+            <h2 id={titleId} className={`ui-dialog-title ${phone ? 'text-[19px]' : 'text-[17px]'}`}>{title}</h2>
             <div id={bodyId} className={`mt-1.5 space-y-1.5 text-ink-muted ${phone ? 'text-[15px]' : 'text-[13px]'}`}>{children}</div>
           </div>
         </div>
+        {/* The primary is the last button on a computer (row-reversed), the first and nearest the thumb on a phone (D-178). */}
         <div className={`mt-5 flex gap-2 ${phone ? 'flex-col' : 'flex-row-reverse flex-wrap'}`}>
           {choices.map((choice) => (
             <button

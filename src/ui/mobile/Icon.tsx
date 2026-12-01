@@ -45,6 +45,8 @@ const PATHS = {
   // Elements (D-167): the design's pieces, stacked; and the logo among them.
   layers: 'M12 4l8 4-8 4-8-4zM4 12l8 4 8-4M4 16l8 4 8-4',
   logo: 'M5 5h14v14H5zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
+  // Every window's and sheet's close (D-178): one drawn cross, not a typed ✕.
+  close: 'M6 6l12 12M18 6L6 18',
 } as const;
 
 export type IconName = keyof typeof PATHS;

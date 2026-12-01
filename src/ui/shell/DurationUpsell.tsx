@@ -30,13 +30,13 @@ export function DurationUpsell(): React.JSX.Element | null {
     <div
       role="status"
       data-duration-upsell
-      className="flex flex-wrap items-center gap-2 border-b border-edge px-3 py-1.5 text-[11px]"
-      style={{ background: 'var(--c-pro-soft)', color: 'var(--c-pro)' }}
+      // A notice in Pro's own quiet amber, on the shared classes (D-178).
+      className="flex flex-wrap items-center gap-2 border-b border-edge bg-pro-soft px-3 py-1.5 text-[11.5px] text-pro"
     >
       <span className="font-semibold">
         This is {(durationMs / 1000).toFixed(1)}s. Free exports stop at {capSeconds}s.
       </span>
-      <span style={{ color: 'var(--c-ink-muted)' }}>
+      <span className="text-ink-muted">
         Keep editing either way — only the export is capped.
       </span>
 
@@ -44,8 +44,7 @@ export function DurationUpsell(): React.JSX.Element | null {
         <button
           type="button"
           onClick={() => { dispatch(actions.trimToLimit(limits.maxDurationMs)); }}
-          className="rounded-md border px-2 py-0.5 text-[11px]"
-          style={{ borderColor: 'var(--c-pro)' }}
+          className="ui-btn ui-btn--secondary ui-btn--sm"
         >
           Keep the first {capSeconds}s
         </button>
@@ -58,13 +57,12 @@ export function DurationUpsell(): React.JSX.Element | null {
              */
             onClick={() => { setTier('pro'); }}
             title="Development toggle — v1 has no payments (§12)."
-            className="rounded-md px-2 py-0.5 text-[11px] font-semibold"
-            style={{ background: 'var(--c-pro)', color: 'var(--c-panel)' }}
+            className="ui-btn ui-btn--primary ui-btn--sm"
           >
             Go Pro
           </button>
         ) : (
-          <span style={{ color: 'var(--c-ink-muted)' }}>Pro plans are coming soon.</span>
+          <span className="text-ink-muted">Pro plans are coming soon.</span>
         )}
       </div>
     </div>

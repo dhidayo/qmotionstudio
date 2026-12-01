@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { useEditor } from '@/state/store';
 import { useLayout } from './useLayout';
+import { Icon } from '@/ui/mobile/Icon';
 
 /**
  * The editor's one transient notice: "Saved", "Scene added", and so on.
@@ -126,8 +127,7 @@ export function Toast(): React.JSX.Element | null {
       {toast.action !== undefined && (
         <button
           type="button"
-          className="ui-btn ui-btn--primary ui-btn--sm shrink-0 text-[12px]"
-          style={phone ? { minHeight: 44 } : undefined}
+          className={`ui-btn ui-btn--primary ui-btn--sm shrink-0 text-[12px] ${phone ? 'min-h-11' : ''}`}
           onClick={() => { const run = toast.action?.run; clear(); run?.(); }}
         >
           {toast.action.label}
@@ -137,11 +137,10 @@ export function Toast(): React.JSX.Element | null {
         <button
           type="button"
           aria-label="Dismiss"
-          className="ui-iconbtn shrink-0 rounded-full text-[15px]"
-          style={phone ? { width: 44, height: 44 } : { width: 24, height: 24 }}
+          className={`ui-iconbtn shrink-0 rounded-full ${phone ? 'size-11' : 'size-6'}`}
           onClick={clear}
         >
-          <span aria-hidden>×</span>
+          <Icon name="close" size={14} />
         </button>
       )}
     </div>

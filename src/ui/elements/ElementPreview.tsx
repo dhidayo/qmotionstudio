@@ -13,8 +13,10 @@ import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
 
 /**
  * A live picture of one element (D-158), drawn by the real renderer — the
- * same builders and layers as the export, in the look's colours — so what a
- * tile shows is exactly what lands on the design.
+ * same builders and layers as the export — so a tile's shape and motion are
+ * exactly what lands on the design. The picker draws it in the studio's ink
+ * on a neutral ground (D-178, ./tilePalette.ts); on the design it takes the
+ * look's colours.
  *
  * Still until it is hovered or focused, then it plays; on a touch screen one
  * tile plays at a time, the one in view a finger last rested on or the one
