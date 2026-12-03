@@ -159,7 +159,7 @@ export function SoundDialog({ onUseFile, busy }: { onUseFile: () => void; busy: 
                 role="tab"
                 aria-selected={on}
                 onClick={() => { setTab(id); }}
-                className={`ui-chip min-h-8 shrink-0 px-3 text-[12.5px] ${on ? 'chip-on' : 'text-ink-muted'}`}
+                className={`ui-chip ui-chip--pick min-h-8 shrink-0 px-3 text-[12.5px] ${on ? 'chip-on' : 'text-ink-muted'}`}
               >
                 {label}
               </button>
@@ -298,11 +298,12 @@ function StopGlyph(): React.JSX.Element {
   return <svg viewBox="0 0 16 16" width="12" height="12" aria-hidden><rect x="3" y="3" width="10" height="10" rx="1.5" fill="currentColor" /></svg>;
 }
 
+/** Loading a sound: a 24-unit ring on the one icon stroke (D-179), at the small icon size. */
 function Spinner(): React.JSX.Element {
   return (
-    <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden className="animate-spin">
-      <circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" strokeOpacity="0.3" strokeWidth="2" />
-      <path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+    <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden className="animate-spin" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
+      <circle cx="12" cy="12" r="9" strokeOpacity="0.3" />
+      <path d="M12 3a9 9 0 0 1 9 9" />
     </svg>
   );
 }

@@ -15,6 +15,7 @@ import { useClockFrames } from '@/ui/hooks/useClockFrames';
 import { useClockEnded } from '@/ui/hooks/useClockEnded';
 import { PurposeBar } from '@/ui/shell/PurposeBar';
 import { Icon } from './Icon';
+import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { PhonePanelsPart } from './phonePanelsPart';
 import { PhoneToolbar } from './PhoneToolbar';
 import { PhoneTopBar } from './PhoneTopBar';
@@ -96,13 +97,24 @@ function SidewaysNote(): React.JSX.Element | null {
   const sideways = useSyncExternalStore(subscribeOrientation, readSideways, () => false);
   const [dismissed, setDismissed] = useState(false);
   if (!sideways || dismissed) return null;
+  return <SidewaysWindow onDismiss={() => { setDismissed(true); }} />;
+}
+
+/**
+ * The shared window over the shared scrim (D-179), not a panel and a dark
+ * tint of its own; a modal with its own focus (D-169), so a keyboard lands
+ * on its one button and Escape keeps going sideways too.
+ */
+function SidewaysWindow({ onDismiss }: { onDismiss: () => void }): React.JSX.Element {
+  const box = useRef<HTMLDivElement>(null);
+  useDialogFocus(box, { onEscape: onDismiss });
   return (
-    <div className="fixed inset-0 z-[70] grid place-items-center p-6" style={{ background: 'rgb(0 0 0 / 0.55)' }} role="dialog" aria-label="Turn your phone upright">
-      <div className="max-w-sm rounded-2xl bg-panel p-5 text-center" style={{ boxShadow: 'var(--shadow-lg)' }}>
+    <div ref={box} className="scrim fixed inset-0 z-[70] grid place-items-center p-6" role="dialog" aria-modal="true" aria-labelledby="sideways-title">
+      <div className="glass ui-dialog max-w-sm p-5 text-center">
         <div aria-hidden className="mx-auto mb-3 h-12 w-7 rounded-md border-2 border-ink" />
-        <p className="text-[15px] font-semibold">Turn your phone upright</p>
-        <p className="mt-1 text-[13px] text-ink-muted">The editor is laid out for a phone held upright, so the picture has room.</p>
-        <button type="button" onClick={() => { setDismissed(true); }} className="ui-btn ui-btn--secondary mt-4 min-h-11 px-4 text-[13px] font-medium">
+        <h2 id="sideways-title" className="ui-dialog-title text-[17px]">Turn your phone upright</h2>
+        <p className="mt-1 text-[14px] text-ink-muted">The editor is laid out for a phone held upright, so the picture has room.</p>
+        <button type="button" onClick={onDismiss} className="ui-btn ui-btn--secondary mt-4 min-h-11 px-4 text-[14px] font-medium">
           Keep going sideways
         </button>
       </div>
@@ -348,8 +360,8 @@ function PhoneTimeline({ clock }: { clock: PreviewClock }): React.JSX.Element {
               }}
             >
               <span
-                className="m-0.5 inline-block rounded px-1 text-[10px] leading-4"
-                style={{ background: 'rgb(0 0 0 / 0.55)', color: '#fff' }}
+                // The scene's number over its picture: the shared label (D-179).
+                className="ui-pic-label m-0.5 inline-block px-1.5 text-[10px] leading-4"
               >
                 {span.index + 1}
               </span>

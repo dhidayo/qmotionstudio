@@ -31,6 +31,12 @@
   --radius-lg: var(--r-lg);
   --radius-xl: var(--r-xl);
   --radius-2xl: var(--r-2xl);
+  --radius-mark: var(--r-mark);
+
+  /* Tailwind's own transition-* utilities on the motion tokens (D-179), so a
+     hand-written transition-colors moves like the shared classes do. */
+  --default-transition-duration: var(--t-fast);
+  --default-transition-timing-function: var(--ease-out);
 
   --font-headline: var(--font-display);
 }
@@ -146,8 +152,22 @@
     border-color: var(--glass-edge);
   }
 
+  /*
+   * The dimming behind a window or sheet. On a layer of its own (D-179), so it
+   * can fade in by opacity alone while the window on it rises or settles
+   * (below); every scrim is a fixed, stacked layer, so the layer sits under
+   * the window and over the studio.
+   */
   .scrim {
+    isolation: isolate;
+  }
+  .scrim::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
     background: var(--scrim);
+    pointer-events: none;
   }
 
   /* Headlines: Archivo, tightened as it grows. */
@@ -270,6 +290,13 @@
       color: var(--c-ink);
     }
   }
+  /* Filled in ink while on (a playing sound, D-179): pointing at it keeps the fill. */
+  @media (hover: hover) {
+    .ui-iconbtn.chip-on:hover:not(:disabled) {
+      background-color: var(--chip-on-bg);
+      color: var(--chip-on-ink);
+    }
+  }
   /* An outlined one, where it sits among other outlined controls. */
   .ui-iconbtn--edge {
     border-color: var(--c-edge-strong);
@@ -301,6 +328,16 @@
     .ui-chip:hover:not(:disabled, .chip-on) {
       border-color: var(--c-edge-field);
       background-color: var(--c-panel-alt);
+    }
+  }
+  /*
+   * A chip that picks or filters what a window shows (D-179): the owner's 44px
+   * on a touch screen, so a row of them is as easy to hit as any button. The
+   * row scrolls sideways where it does not fit (SideScroll), never wraps.
+   */
+  @media (pointer: coarse) {
+    .ui-chip--pick {
+      min-height: 44px;
     }
   }
   .ui-chip--accent {
@@ -502,6 +539,7 @@
     border-width: 1px 0 0;
     border-radius: var(--sheet-radius) var(--sheet-radius) 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
   }
   @media (width >= 40rem) {
     .ui-picker {
@@ -510,6 +548,7 @@
       border-width: 1px;
       border-radius: var(--dialog-radius);
       padding-bottom: 0;
+      padding-inline: 0;
     }
   }
   .ui-dialog-head {
@@ -714,6 +753,18 @@
     background-color: var(--c-accent-soft);
   }
 
+  /* A label over a picture (D-179): the same dark tint and white words over any design. */
+  .ui-pic-label {
+    border-radius: var(--r-pill);
+    background-color: var(--pic-label-bg);
+    color: var(--pic-label-ink);
+  }
+
+  /* A popover's own shadow (D-179): a window that hangs from a button, lifted as a dialog is. */
+  .ui-menu--window {
+    box-shadow: var(--shadow-lip), var(--shadow-lg);
+  }
+
   /* Progress: a hairline track, an ink fill. */
   .ui-progress {
     height: 4px;
@@ -781,12 +832,25 @@
   }
 }
 
-/* A notice rises a little as it arrives and settles back as it goes (D-174). */
+/*
+ * A notice rises a little as it arrives and settles back as it goes (D-174).
+ * Centred by `translate`, apart from the rise (D-179): the rise used to carry
+ * the centring too, so with reduced motion the animation's last frame — gone —
+ * was all that showed, and no notice could be read. Keyframes rather than a
+ * transition: only one notice shows at a time, and a new one replaces it
+ * whole, so there is nothing to interrupt. Its length is the notice's own
+ * (Toast.tsx), so the 6% in and 8% out are about 180ms and 240ms.
+ */
+.toast,
+.toast-stay {
+  translate: -50% 0;
+}
+
 @keyframes toast-in-out {
-  0% { opacity: 0; transform: translate(-50%, 8px) scale(0.98); }
-  6% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  92% { opacity: 1; transform: translate(-50%, 0) scale(1); }
-  100% { opacity: 0; transform: translate(-50%, 4px) scale(0.99); }
+  0% { opacity: 0; transform: translateY(8px) scale(0.98); }
+  6% { opacity: 1; transform: none; }
+  92% { opacity: 1; transform: none; }
+  100% { opacity: 0; transform: translateY(4px) scale(0.99); }
 }
 
 .toast {
@@ -795,8 +859,8 @@
 
 /* A failure's notice (D-171) comes in the same way and stays. */
 @keyframes toast-in {
-  from { opacity: 0; transform: translate(-50%, 8px) scale(0.98); }
-  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  from { opacity: 0; transform: translateY(8px) scale(0.98); }
+  to { opacity: 1; transform: none; }
 }
 
 .toast-stay {
@@ -804,9 +868,76 @@
 }
 
 /*
+ * Windows, sheets and menus arrive from where they come from (D-179): a sheet
+ * rises from the bottom of a phone, the one edge it comes from; a window in
+ * the middle and a menu by its button fade in where they will be, with the
+ * dimming under them. Never a scale, so nothing in them measures or reflows
+ * smaller while it arrives. Transitions from `@starting-style`, so an
+ * arrival is interruptible and needs no script; transform and opacity only.
+ * Closing is instant: the person asked for it, and a window that lingered
+ * would keep the focus it holds. Nothing arrives this way on the studio's
+ * first paint (Welcome back, a restored window): `data-motion` is set on
+ * <html> only once the studio has drawn (AppShell).
+ */
+:root[data-motion] .scrim::before {
+  transition: opacity var(--t-base) var(--ease-out);
+}
+@starting-style {
+  :root[data-motion] .scrim::before {
+    opacity: 0;
+  }
+}
+
+/*
+ * A window in the middle: fades in with its dimming. Not moved or scaled — a
+ * modal comes from no button, and a window that is where it will be from the
+ * first frame never measures or reads a fraction off while it arrives.
+ */
+:root[data-motion] .scrim > .ui-dialog {
+  transition: opacity var(--t-base) var(--ease-out);
+}
+@starting-style {
+  :root[data-motion] .scrim > .ui-dialog {
+    opacity: 0;
+  }
+}
+
+/* A sheet: rises the whole of its own height from the bottom edge, opaque. */
+@media (width < 40rem) {
+  :root[data-motion] .scrim > .ui-picker {
+    transition: transform var(--t-base) var(--ease-drawer);
+  }
+  @starting-style {
+    :root[data-motion] .scrim > .ui-picker {
+      opacity: 1;
+      transform: translateY(100%);
+    }
+  }
+}
+/* The phone's own sheets (BottomSheet), which carry the drawer's transition inline for the drag. */
+@starting-style {
+  :root[data-motion] .scrim > .ui-sheet {
+    opacity: 1;
+    transform: translateY(100%);
+  }
+}
+
+/* A menu: fades in where it hangs from its button (or the pointer), quickly. */
+:root[data-motion] .ui-menu {
+  transition: opacity var(--t-fast) var(--ease-out);
+}
+@starting-style {
+  :root[data-motion] .ui-menu {
+    opacity: 0;
+  }
+}
+
+/*
  * The quick start's ring round the button to press next (D-148).
  *
- * The ring itself stands still; the glow round it pulses by fading in and out.
+ * The ring itself stands still; the glow round it pulses by fading in and out,
+ * three times and then rests (D-179): it has drawn the eye by then, and
+ * nothing in the chrome keeps moving but progress.
  * Fading is done by the compositor, where a growing box-shadow repainted the
  * glow every frame right beside the playing picture (D-154).
  */
@@ -826,7 +957,7 @@
   border-radius: inherit;
   box-shadow: 0 0 0 7px color-mix(in srgb, var(--c-accent) 30%, transparent);
   opacity: 0;
-  animation: tour-pulse 1.6s ease-in-out infinite;
+  animation: tour-pulse 1.6s ease-in-out 3;
   will-change: opacity;
 }
 
@@ -847,6 +978,12 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+
+  /* A notice simply shows, and goes when its time is up (D-179). */
+  .toast,
+  .toast-stay {
+    animation: none;
   }
 
   .ui-btn:active:not(:disabled),

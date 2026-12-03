@@ -602,7 +602,7 @@ export function ElementColorField({
       }}
     >
       {colour === null && (
-        <svg aria-hidden width={18} height={18} viewBox="0 0 18 18"><path d="M3 15L15 3" stroke="var(--c-danger)" strokeWidth={1.8} strokeLinecap="round" /></svg>
+        <svg aria-hidden width={18} height={18} viewBox="0 0 18 18"><path d="M3 15L15 3" stroke="var(--c-danger)" strokeWidth={1.75} strokeLinecap="round" /></svg>
       )}
     </button>
   );

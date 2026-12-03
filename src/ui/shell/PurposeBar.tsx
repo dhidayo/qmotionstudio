@@ -32,7 +32,8 @@ export function PurposeBar({ variant }: { variant: 'wide' | 'phone' }): React.JS
     <div
       data-purpose-bar
       data-tour="purpose"
-      className={`flex shrink-0 items-center justify-center gap-2 ${phone ? 'px-3 py-1.5' : 'px-4 py-2'}`}
+      // On a phone the chips are the owner's 44px (D-179) and the bar loses its own padding for them, so it is no taller.
+      className={`flex shrink-0 items-center justify-center gap-2 ${phone ? 'px-3 py-0' : 'px-4 py-2'}`}
     >
       <span id={labelId} className={`shrink-0 font-semibold text-ink-muted ${phone ? 'text-[12px]' : 'text-[12px]'}`}>Purpose</span>
       <div role="radiogroup" aria-labelledby={labelId} className="flex shrink-0 gap-1">
@@ -60,7 +61,7 @@ export function PurposeBar({ variant }: { variant: 'wide' | 'phone' }): React.JS
                 event.stopPropagation();
                 move(index, step);
               }}
-              className={`ui-chip ${on ? 'chip-on' : 'text-ink-muted'} ${phone ? 'h-8 px-3 text-[13px]' : 'h-7 px-3.5 text-[12px]'}`}
+              className={`ui-chip ui-chip--pick ${on ? 'chip-on' : 'text-ink-muted'} ${phone ? 'h-8 px-3 text-[14px]' : 'h-7 px-3.5 text-[12px]'}`}
             >
               {WORKSPACES[id].short}
             </button>

@@ -153,6 +153,8 @@
   --r-xl: 18px;
   --r-2xl: 24px;
   --r-pill: 999px;
+  /* A mark narrower than a fingertip: a grip, a tick, a frame-shape glyph (D-179). */
+  --r-mark: 2px;
 
   /* Elevation: diffuse and warm, never a hard grey drop. */
   --shadow-sm: 0 1px 2px rgb(60 40 20 / 0.06);
@@ -236,6 +238,12 @@
   --card-edge-hover: var(--c-edge-strong);
   --card-ground: var(--c-sunk);
   --card-on-ring: var(--c-ink);
+
+  /* A label over a picture (D-179): a note on a text style, a scene's number
+     on its still, "Loading…" over the stage. Over any design, so the same
+     dark tint and white words in both themes and both surfaces. */
+  --pic-label-bg: rgb(0 0 0 / 0.6);
+  --pic-label-ink: #ffffff;
 }
 
 :root[data-theme='dark'] {

@@ -22,8 +22,14 @@ export function TopBar(): React.JSX.Element {
   return (
     <header
       // Frosted over the colour field (D-174): it floats over the page, it is not a navy block.
-      className="glass-bar flex shrink-0 items-center gap-2 overflow-x-auto border-b px-3 lg:gap-4"
-      style={{ height: 'var(--h-topbar)' }}
+      className="glass-bar flex shrink-0 items-center gap-2 overflow-x-auto border-b lg:gap-4"
+      // Below the status bar of an installed app on a tablet (D-179); nothing changes elsewhere.
+      style={{
+        height: 'calc(var(--h-topbar) + env(safe-area-inset-top, 0px))',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingLeft: 'max(12px, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(12px, env(safe-area-inset-right, 0px))',
+      }}
     >
       <AppMenu />
       <div className="flex shrink-0 items-center gap-2 pr-1">

@@ -979,7 +979,7 @@ export function CanvasSelection({
           <div
             key={`hover-${target.key}`}
             aria-hidden
-            className="pointer-events-none absolute rounded-[2px] border border-dashed"
+            className="pointer-events-none absolute rounded-mark border border-dashed"
             style={{ ...boxStyle(target.box, px), borderColor: 'var(--c-select-line)', boxShadow: HOVER_KEYLINES, opacity: 0.75 }}
           />
         ),
@@ -1022,7 +1022,7 @@ export function CanvasSelection({
         >
           <span
             aria-hidden
-            className="pointer-events-none absolute inset-0 rounded-[2px]"
+            className="pointer-events-none absolute inset-0 rounded-mark"
             style={{ outline: '1.5px solid var(--c-select-line)', outlineOffset: -1, boxShadow: BOX_KEYLINES }}
           />
 

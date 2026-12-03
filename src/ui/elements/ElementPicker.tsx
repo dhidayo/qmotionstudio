@@ -12,6 +12,7 @@ import { useOverlays, type ElementPickerCategory, type ElementPickerState } from
 import { ElementPreview, previewTouched, type ElementContent } from './ElementPreview';
 import { elementTiles, stickerCategories, tileMatches, type ElementTile } from './presets';
 import { useTilePalette } from './tilePalette';
+import { SideScroll } from '@/ui/shell/SideScroll';
 
 /**
  * The elements library (D-158): shapes, animated stickers and numbers.
@@ -220,8 +221,8 @@ function ChipRow<T extends string>({
   name: string;
 }): React.JSX.Element {
   return (
-    // Sideways on a narrow screen rather than wrapping into a wall of chips.
-    <div className="flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]" role="tablist" aria-label={label} data-chip-row={name}>
+    // Sideways on a narrow screen rather than wrapping into a wall of chips, its edges fading where there is more (D-179).
+    <SideScroll watch={chips.length} className="flex-1 gap-1.5 px-5" rowProps={{ role: 'tablist', 'aria-label': label, 'data-chip-row': name }}>
       {chips.map((chip) => {
         const on = chip === chosen;
         return (
@@ -232,13 +233,13 @@ function ChipRow<T extends string>({
             aria-selected={on}
             onClick={() => { onChoose(chip); }}
             // The shared chip, the chosen one in ink (D-178).
-            className={`ui-chip shrink-0 px-3 ${small ? 'min-h-7 text-[11.5px]' : 'min-h-8 text-[12.5px]'} ${on ? 'chip-on' : 'text-ink-muted'}`}
+            className={`ui-chip ui-chip--pick shrink-0 px-3 ${small ? 'min-h-7 text-[11.5px]' : 'min-h-8 text-[12.5px]'} ${on ? 'chip-on' : 'text-ink-muted'}`}
           >
             {chip}
           </button>
         );
       })}
-    </div>
+    </SideScroll>
   );
 }
 

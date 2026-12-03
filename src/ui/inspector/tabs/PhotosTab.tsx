@@ -301,18 +301,15 @@ function SpotTile({
       </button>
       <span
         aria-hidden
-        className="pointer-events-none absolute left-1 top-1 grid size-[18px] place-items-center rounded-full text-[10px] font-bold tabular"
-        style={active
-          ? { background: 'var(--c-accent)', color: 'var(--c-accent-ink)' }
-          : { background: 'rgb(0 0 0 / 0.62)', color: '#fff' }}
+        // A label over the photo (D-179): the shared dark tint, or ink while this spot is the one chosen.
+        className={`pointer-events-none absolute left-1 top-1 grid size-[18px] place-items-center rounded-full text-[10px] font-bold tabular ${active ? 'bg-accent text-accent-ink' : 'ui-pic-label'}`}
       >
         {number}
       </span>
       {sample ? (
         <span
           aria-hidden
-          className="pointer-events-none absolute bottom-1 left-1 rounded-[4px] px-1 py-px text-[9px] font-semibold leading-tight"
-          style={{ background: 'rgb(0 0 0 / 0.62)', color: '#fff' }}
+          className="ui-pic-label pointer-events-none absolute bottom-1 left-1 px-1.5 py-px text-[10px] font-semibold leading-tight"
         >
           Sample
         </span>
@@ -474,7 +471,7 @@ function PhotoLayers({ blank }: { blank: boolean }): React.JSX.Element {
           const mediaId = layer.content.kind === 'photo' ? layer.content.mediaId : '';
           const url = store.previewUrl(mediaId);
           return (
-            <div key={layer.id} data-photo-layer={layer.id} className="brand-surface flex items-center gap-2 rounded-[var(--r-md)] p-1.5">
+            <div key={layer.id} data-photo-layer={layer.id} className="brand-surface flex items-center gap-2 rounded-md p-1.5">
               <span className="size-11 shrink-0 overflow-hidden rounded-md" style={{ background: 'var(--c-sunk-hover)' }}>
                 {url !== null && <img src={url} alt="" className="size-full object-cover" />}
               </span>

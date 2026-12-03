@@ -201,7 +201,7 @@ function Grip({
     >
       <span
         aria-hidden
-        className="h-3.5 w-3.5 rotate-45 rounded-[2px] border-2 shadow-sm"
+        className="h-3.5 w-3.5 rotate-45 rounded-mark border-2 shadow-sm"
         style={{ background: 'var(--c-accent)', borderColor: 'var(--c-panel)' }}
       />
     </span>

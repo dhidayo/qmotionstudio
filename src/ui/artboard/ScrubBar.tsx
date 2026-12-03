@@ -273,7 +273,7 @@ function FrameButtons({
           // A secondary pill in ink (D-176): one action among several, not the screen's main one.
           className="ui-btn ui-btn--secondary ui-btn--sm min-h-7 shrink-0 whitespace-nowrap text-[12px]"
         >
-          <span aria-hidden className="block size-2 rotate-45 rounded-[2px] bg-ink" />
+          <span aria-hidden className="block size-2 rotate-45 rounded-mark bg-ink" />
           Use this frame
         </button>
       )}
@@ -372,7 +372,7 @@ function PictureMark({
     >
       <span
         aria-hidden
-        className="block size-2.5 rotate-45 rounded-[2px] border-2"
+        className="block size-2.5 rotate-45 rounded-mark border-2"
         style={{ borderColor: 'var(--c-accent)', background: chosen ? 'var(--c-accent)' : 'var(--c-panel)' }}
       />
     </button>

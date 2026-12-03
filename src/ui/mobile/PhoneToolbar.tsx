@@ -253,7 +253,12 @@ export function PhoneToolbar(): React.JSX.Element {
       data-phone-toolbar="main"
       // Frosted, over the colour field (D-174).
       className="glass-bar shrink-0 border-t"
-      style={{ paddingBottom: 'env(safe-area-inset-bottom, 0px)' }}
+      // Above the home indicator, and clear of the corners held sideways (D-179).
+      style={{
+        paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+        paddingLeft: 'env(safe-area-inset-left, 0px)',
+        paddingRight: 'env(safe-area-inset-right, 0px)',
+      }}
     >
       <div className="flex items-stretch justify-around px-1 py-1">
         {tools.map((tool) => (
@@ -263,7 +268,7 @@ export function PhoneToolbar(): React.JSX.Element {
             data-tour={tool.tour}
             data-phone-tool={tool.label.toLowerCase()}
             onClick={tool.onSelect}
-            className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-[var(--r-md)] px-1 py-1 text-[11px] font-medium transition-colors active:bg-sunk"
+            className="flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md px-1 py-1 text-[11px] font-medium transition-colors active:bg-sunk"
             style={{ color: 'var(--c-ink)' }}
           >
             <Icon name={tool.icon} />
@@ -294,7 +299,7 @@ function ActionRow({ name, tools, onClose, closeLabel, attrs, actionAttr }: {
 }): React.JSX.Element {
   const kept = tools.filter((tool) => tool.danger !== true);
   const away = tools.filter((tool) => tool.danger === true);
-  const chip = 'flex min-h-11 shrink-0 items-center gap-1.5 rounded-[var(--r-md)] px-2.5 text-[12px] font-medium transition-colors active:bg-sunk disabled:opacity-40';
+  const chip = 'flex min-h-11 shrink-0 items-center gap-1.5 rounded-md px-2.5 text-[12px] font-medium transition-colors active:bg-sunk disabled:opacity-40';
   const button = (tool: Tool): React.JSX.Element => (
     <button
       key={tool.label}

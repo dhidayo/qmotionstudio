@@ -153,7 +153,7 @@ export function LiftedSpot({ lift, url }: { lift: SpotLift; url: string | null }
         background: 'var(--c-panel-alt)',
         // Raised a little above the finger, so the outlined spot under it shows.
         transform: 'translateY(-14px) scale(1.06)',
-        boxShadow: '0 10px 24px rgb(0 0 0 / 0.35)',
+        boxShadow: 'var(--shadow-lg)',
       }}
     >
       {url !== null && <img src={url} alt="" draggable={false} className="size-full object-cover" />}

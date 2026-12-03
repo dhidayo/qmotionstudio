@@ -62,6 +62,21 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
   }, []);
 
   /*
+   * Windows, sheets and menus arrive with a little motion (D-179) — but not on
+   * the studio's first paint: Welcome back, or a window open as the studio
+   * comes back, is simply there. `data-motion` turns the arrivals on once the
+   * studio has drawn (index.css); the frame after next, so the first one is
+   * on screen.
+   */
+  useEffect(() => {
+    const root = document.documentElement;
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => { root.dataset['motion'] = 'on'; });
+    });
+    return () => { cancelAnimationFrame(frame); delete root.dataset['motion']; };
+  }, []);
+
+  /*
    * The playhead travels the whole lane, not just the video.
    *
    * Music routinely outlasts the piece it scores, and deciding where to cut it

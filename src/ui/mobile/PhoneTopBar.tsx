@@ -21,8 +21,18 @@ export function PhoneTopBar(): React.JSX.Element {
   return (
     <header
       // Frosted, like the computer's bar (D-174).
-      className="glass-bar flex shrink-0 items-center gap-1.5 border-b pl-1.5 pr-1.5"
-      style={{ height: 52, paddingTop: 'env(safe-area-inset-top, 0px)' }}
+      className="glass-bar flex shrink-0 items-center gap-1.5 border-b"
+      /*
+       * Safe areas (D-179): the 52px row sits below the notch, not inside a
+       * 52px box the notch then took most of; held sideways, it clears the
+       * rounded corners and the camera at either side.
+       */
+      style={{
+        height: 'calc(52px + env(safe-area-inset-top, 0px))',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        paddingLeft: 'max(6px, env(safe-area-inset-left, 0px))',
+        paddingRight: 'max(6px, env(safe-area-inset-right, 0px))',
+      }}
     >
       {/*
         * The menu is the three lines everyone knows as "menu" (D-113). The
@@ -59,7 +69,7 @@ export function PhoneTopBar(): React.JSX.Element {
         className="flex h-11 shrink-0 items-center"
       >
         <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular">
-          {aspect} <span aria-hidden className="text-[10px] text-ink-faint">▾</span>
+          {aspect} <span aria-hidden className="text-ink-faint"><Icon name="down" size={14} /></span>
         </span>
       </button>
 

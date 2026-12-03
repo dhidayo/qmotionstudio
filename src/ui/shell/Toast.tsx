@@ -12,7 +12,10 @@ import { Icon } from '@/ui/mobile/Icon';
  * still plays twice; a toast that silently did not reappear would read as the
  * second action having failed.
  *
- * `role="status"` so a screen reader announces it without interrupting.
+ * `role="status"` so a screen reader announces it without interrupting; a
+ * failure is an `alert`, read out at once. The notice is its own live region;
+ * D-179 kept it so rather than copy its words into a second, hidden region,
+ * which every reader would then find twice on the page.
  */
 const SHOWN_MS = 3_000;
 
@@ -101,7 +104,7 @@ export function Toast(): React.JSX.Element | null {
   const lasting = toast.sticky === true || toast.action !== undefined;
 
   /*
-   * Centred by the `toast-in-out` animation's own translate(-50%). A
+   * Centred by the class's own `translate: -50% 0` (index.css, D-179). A
    * `-translate-x-1/2` here as well moved it half its width again, so a long
    * notice on a phone — "Your 3 photos replaced 3 samples." — started off the
    * left edge of the screen (D-152).

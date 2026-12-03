@@ -9,6 +9,7 @@ import { useEditor } from '@/state/store';
 import { useMediaStore } from '@/ui/media/MediaProvider';
 import { noHover } from '@/ui/library/PlayingPreview';
 import { useOverlays, type PickerState } from '@/ui/shell/overlays';
+import { SideScroll } from '@/ui/shell/SideScroll';
 import { EffectPreview, type PreviewEffect } from './EffectPreview';
 import { addElementEffect, addFrameEffect } from './addEffect';
 import { CurrentEffects } from './EffectEditors';
@@ -153,7 +154,8 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
           </button>
         </div>
 
-        <div className="ui-dialog-bar sm:flex-wrap" role="tablist" aria-label="Effect categories">
+        {/* One row that scrolls sideways where it does not fit, its edges fading (D-179). */}
+        <SideScroll watch={categories.length} className="ui-dialog-bar flex-1 sm:flex-wrap" rowProps={{ role: 'tablist', 'aria-label': 'Effect categories' }}>
           {(['All', ...categories] as const).map((name) => {
             const on = category === name;
             return (
@@ -163,13 +165,13 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
                 role="tab"
                 aria-selected={on}
                 onClick={() => { setCategory(name); }}
-                className={`ui-chip min-h-8 shrink-0 px-3 text-[12.5px] ${on ? 'chip-on' : 'text-ink-muted'}`}
+                className={`ui-chip ui-chip--pick min-h-8 shrink-0 px-3 text-[12.5px] ${on ? 'chip-on' : 'text-ink-muted'}`}
               >
                 {name}
               </button>
             );
           })}
-        </div>
+        </SideScroll>
 
         <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {/* What is on it already, editable and removable, before adding more (D-138). */}

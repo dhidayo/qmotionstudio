@@ -7,6 +7,7 @@ import { drawLayer } from '@/core/render/drawLayer';
 import { TextMeasurer } from '@/core/text/measure';
 import type { MediaResolver } from '@/core/render/rig';
 import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
+import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
 
 /**
  * A small live preview of one effect, drawn by the real renderer (D-100).
@@ -82,7 +83,9 @@ export function EffectPreview({
     if (!autoplay || !canvas || typeof IntersectionObserver !== 'function') return;
     const observer = new IntersectionObserver(([entry]) => { setVisible(entry?.isIntersecting === true); }, { threshold: 0.6 });
     observer.observe(canvas);
-    return () => { observer.disconnect(); };
+    // Again once a rising sheet has carried the tile into place (D-179).
+    const forget = lookAgainWhenSettled(observer, canvas);
+    return () => { observer.disconnect(); forget(); };
   }, [autoplay]);
   // Nothing in the library moves for someone who asked for less motion (D-169), as the elements' tiles do not.
   const playing = !prefersReducedMotion() && (active || (autoplay && visible));

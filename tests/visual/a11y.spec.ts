@@ -430,6 +430,59 @@ for (const theme of ['light', 'dark'] as const) {
       expectClean(all);
     });
 
+    /*
+     * D-179: the sheets UX3 left for UX4 — Frame shape, Menu, a scene's
+     * Timing — and the effect editors inside the effect picker and the text
+     * gallery, on the shared classes now.
+     */
+    test('Frame shape, Menu and Scene timing', async ({ page }) => {
+      await open(page, VIDEO, theme);
+      const all: Finding[] = [];
+      await page.locator('[data-phone-aspect]').tap();
+      await expect(page.getByRole('dialog', { name: 'Frame shape' })).toBeVisible();
+      await page.waitForTimeout(350);
+      all.push(...await audit(page, `phone ${theme} frame shape`, { phone: true }), ...await trapFindings(page, 'Frame shape'));
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await page.locator('[data-phone-menu]').tap();
+      await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+      await page.waitForTimeout(350);
+      all.push(...await audit(page, `phone ${theme} menu`, { phone: true }), ...await trapFindings(page, 'Menu'));
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await page.locator('[data-phone-scene="1"]').tap();
+      await page.locator('[data-phone-scene-row="1"]').getByRole('button', { name: 'Timing' }).tap();
+      await expect(page.getByRole('dialog', { name: /^Scene 2/ })).toBeVisible();
+      await page.waitForTimeout(350);
+      all.push(...await audit(page, `phone ${theme} scene timing`, { phone: true }), ...await trapFindings(page, /^Scene 2/));
+      expectClean(all);
+    });
+
+    test('the effect editors in the effect picker, and the text gallery', async ({ page }) => {
+      await open(page, VIDEO, theme);
+      const all: Finding[] = [];
+      const main = page.locator('[data-phone-toolbar="main"]');
+      await main.getByRole('button', { name: 'Effects', exact: true }).tap();
+      await page.getByRole('button', { name: '+ Add effect' }).first().tap();
+      await page.locator('[data-effect]').first().tap();
+      await page.getByRole('button', { name: '+ Add effect' }).first().tap();
+      await expect(page.locator('[data-current-effects]')).toBeVisible();
+      await page.waitForTimeout(350);
+      all.push(...await audit(page, `phone ${theme} effect editors`, { phone: true }));
+      await page.keyboard.press('Escape');
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+
+      await main.getByRole('button', { name: 'Text', exact: true }).tap();
+      await page.getByRole('dialog').getByRole('button', { name: '+ Add text' }).tap();
+      await expect(page.locator('[data-text-gallery]')).toBeVisible();
+      await page.waitForTimeout(350);
+      all.push(...await audit(page, `phone ${theme} text gallery`, { phone: true }));
+      expectClean(all);
+    });
+
     test('the export window, Switch to Image mode? and Welcome back', async ({ page, context }) => {
       await open(page, VIDEO, theme);
       const all: Finding[] = [];
@@ -460,6 +513,50 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+/** Nothing makes the page itself scroll sideways (WCAG 1.4.10 at a phone's width). */
+async function overflowFindings(page: Page, label: string): Promise<Finding[]> {
+  const wide = await page.evaluate(() => ({
+    page: Math.max(document.documentElement.scrollWidth, document.body.scrollWidth),
+    view: document.documentElement.clientWidth,
+  }));
+  return wide.page > wide.view + 1
+    ? [{ rule: 'overflow-x', impact: 'serious', where: `${label}: the page is ${wide.page}px wide in a ${wide.view}px window` }]
+    : [];
+}
+
+/*
+ * A small phone (D-179): 375×667, the iPhone SE's screen — the studio in
+ * Image and Video, a sheet, and the landing page, in both themes, with
+ * nothing scrolling sideways.
+ */
+const SMALL_PHONE = { width: 375, height: 667 };
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`on a small phone, ${theme}`, () => {
+    test.use({ viewport: SMALL_PHONE, hasTouch: true, isMobile: true });
+
+    test('the studio in Image and Video, and a sheet', async ({ page }) => {
+      await open(page, IMAGE, theme);
+      const all: Finding[] = [...await audit(page, `small ${theme} image`, { phone: true }), ...await overflowFindings(page, 'image')];
+      await open(page, VIDEO, theme);
+      all.push(...await audit(page, `small ${theme} video`, { phone: true }), ...await overflowFindings(page, 'video'));
+      await page.locator('[data-phone-menu]').tap();
+      await expect(page.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+      await page.waitForTimeout(350);
+      all.push(...await audit(page, `small ${theme} menu`, { phone: true }), ...await overflowFindings(page, 'menu'));
+      expectClean(all);
+    });
+  });
+
+  test.describe(`the landing page on a small phone, ${theme}`, () => {
+    test.use({ storageState: { cookies: [], origins: [] }, viewport: SMALL_PHONE, hasTouch: true, isMobile: true });
+
+    test('reads, and does not scroll sideways', async ({ page }) => {
+      await openLanding(page, theme);
+      expectClean([...await audit(page, `landing small ${theme}`, { phone: true }), ...await overflowFindings(page, 'landing')]);
+    });
+  });
+}
+
 test.describe('reduced motion', () => {
   test.use({ viewport: DESKTOP });
 
@@ -471,6 +568,26 @@ test.describe('reduced motion', () => {
     const all = report('reduced motion', [...await motionFindings(page)]);
     await expect(page.locator('canvas[data-playing]')).toHaveCount(0);
     expectClean(all);
+  });
+
+  /*
+   * D-179: a notice still shows, as a status. Its rise also centred it,
+   * so with motion reduced only its last frame — gone — showed.
+   */
+  test('a notice still shows, still, as a status', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, IMAGE, 'light');
+    await page.evaluate(() => {
+      (globalThis as unknown as { __motionStudio: { editor: { getState: () => { showToast: (m: string) => void } } } })
+        .__motionStudio.editor.getState().showToast('Saved to this device.');
+    });
+    const toast = page.locator('[data-toast]');
+    await expect(toast).toBeVisible();
+    await page.waitForTimeout(300);
+    expect(await toast.evaluate((el) => Number(getComputedStyle(el).opacity))).toBe(1);
+    await expect(toast).toHaveAttribute('role', 'status');
+    await expect(toast).toHaveText('Saved to this device.');
+    expectClean(report('reduced motion notice', await motionFindings(page)));
   });
 });
 

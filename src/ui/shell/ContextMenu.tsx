@@ -43,7 +43,8 @@ export function ContextMenu(): React.JSX.Element | null {
   useLayoutEffect(() => {
     const node = ref.current;
     if (!menu || !node) return;
-    const box = node.getBoundingClientRect();
+    // Its laid-out size, not its drawn one, whatever its arrival is doing (D-179).
+    const box = { width: node.offsetWidth, height: node.offsetHeight };
     node.style.left = `${Math.max(8, Math.min(menu.x, window.innerWidth - box.width - 8))}px`;
     node.style.top = `${Math.max(8, Math.min(menu.y, window.innerHeight - box.height - 8))}px`;
     node.style.visibility = 'visible';

@@ -10,6 +10,7 @@ import { fontString } from '@/fonts/registry';
 import { hashString } from '@/core/effects/random';
 import { EMPTY_MEDIA } from '@/core/render/rig';
 import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
+import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
 
 /**
  * A live picture of one element (D-158), drawn by the real renderer — the
@@ -156,8 +157,11 @@ function useLeader(enabled: boolean, ref: React.RefObject<HTMLCanvasElement | nu
     }, { threshold: [0, 0.25, 0.5, IN_VIEW, 0.8, 1] });
     seen.set(key, { el: canvas, ratio: 0 });
     observer.observe(canvas);
+    // Again once a rising sheet has carried the tile into place (D-179).
+    const forget = lookAgainWhenSettled(observer, canvas);
     return () => {
       observer.disconnect();
+      forget();
       listeners.delete(update);
       seen.delete(key);
       if (touchedKey === key) touchedKey = null;

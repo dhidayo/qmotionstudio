@@ -2,7 +2,8 @@
 
 The reference for how the editor's chrome looks, moves and reads. Chosen direction:
 **Soft editorial · Clay** (D-174). UX0 laid these foundations; UX1 (landing page), UX2
-(studio frame), UX3 (library, pickers, dialogs) and UX4 (final pass) build on them.
+(studio frame), UX3 (library, pickers, dialogs) and UX4 (final pass, D-179) built on them.
+The facelift is complete: the changelog is at the end.
 
 > "I need you to do a major facelifting for this application … The glassmorphism, modern
 > views, the user experience upgrade, and accessibility upgrade … I prioritise clarity and
@@ -117,15 +118,19 @@ The script that computed these is a one-file node check (relative luminance, WCA
 
 ### Radius, shadow, type, icons
 
-- **Radius**: `--r-xs 5` · `--r-sm 7` (fields, segments) · `--r-md 10` (icon buttons,
-  section bands) · `--r-lg 14` (menus, cards) · `--r-xl 18` (dialogs) · `--r-2xl 24`
-  (sheets) · `--r-pill` (buttons, chips, notices). Larger and softer than before.
+- **Radius**: `--r-mark 2` (a grip, a tick, a frame-shape glyph: anything narrower than a
+  fingertip) · `--r-xs 5` · `--r-sm 7` (fields, segments, menu items) · `--r-md 10` (icon
+  buttons, section bands, rows) · `--r-lg 14` (menus, cards) · `--r-xl 18` (dialogs) ·
+  `--r-2xl 24` (sheets) · `--r-pill` (buttons, chips, notices). Larger and softer than
+  before. As utilities: `rounded-mark`, `rounded-xs` … `rounded-2xl`; never `rounded-[Npx]`.
 - **Shadow**: warm and diffuse, never a hard grey drop. `--shadow-sm` for a raised
   segment; `--shadow-md` for a lifted card; `--shadow-lg` for dialogs; `--shadow-lip`, a
   line of light along the top of what floats. Dark mode deepens them.
 - **Type**: Archivo for headlines (`font-headline`: dialog and sheet titles, the product
   name), Inter for everything else (`--font-ui`), both already self-hosted (D-026).
-  Tighten headlines (`-0.012em`); body at 13px, small print never under 10px.
+  Tighten headlines (`-0.012em`); body at 13px on a computer, small print never under 10px.
+  On a phone, what is read (a label, a row, a sheet's words) is 14–15px; only a hint under
+  a label, a badge or a note over a picture is smaller (12–13px, fine print).
 - **Icons**: one set, one stroke. 24-unit icons at `1.75`; the small 12-unit glyphs
   (×, chevrons) at `1.6`. Sizes `--icon-sm 14`, `--icon-md 18`, `--icon-lg 22`.
 
@@ -252,6 +257,9 @@ wins. Give every control hover (on devices that hover), active and `:focus-visib
 | Bottom sheet | `glass ui-dialog` (phone: `rounded-t-2xl`) | Strong frost, grab bar, round close. |
 | Notice | `glass ui-toast` | Strong frost pill; an ink-muted dot (danger when urgent). Sits centred at the foot of the stage (`data-toast-anchor`), over the picture's margin, never over a control (D-176). |
 | Bars | `glass-bar` | Top bar, phone top bar, phone toolbar and selection rows: the frost's tint over the colour field, hairline, no shadow, no blur (nothing passes under a bar) and no stacking context (it would trap the windows a bar opens). |
+| Pick chip | `ui-chip ui-chip--pick` | A chip that picks or filters what a window shows (categories, kinds, a transition, Purpose): 44px on a touch screen. Its row scrolls sideways where it does not fit (`SideScroll`: the edges fade and carry an arrow), never wraps into a wall (D-179). |
+| Popover window | `glass ui-menu ui-menu--window` | A window that hangs from its button (the account): the menu's frost and radius, the dialog's shadow from the tokens, the shared title and note (D-179). |
+| Label over a picture | `ui-pic-label` | A note on a text style, a scene's number on its still, a photo's spot number, "Loading design…": `--pic-label-bg` (black at 60%) and white words, the same over any design in both themes (D-179). |
 
 ## Library, pickers and dialogs (D-178)
 
@@ -296,28 +304,84 @@ all at stroke `1.75`.
 
 ## Motion
 
-- Durations: `--t-instant 80ms` (menu hover), `--t-fast 120ms` (colour, press),
-  `--t-base 200ms` (sheets, notices), `--t-slow 300ms` (the most a UI move takes).
-- Easing: `--ease-out` for anything entering or responding; `--ease-in-out` for
-  something moving on screen; `--ease-drawer` for sheets. Never ease-in.
-- Press: buttons and chips `scale(0.97)`, icon buttons `0.94`, on `:active`.
-- Enter from near, not from nothing: notices rise 8px and scale from 0.98.
+Calm, short and from where things come from (D-179). Motion says where something came
+from or that a press was heard; it never decorates the work area.
+
+| Token | Value | For |
+| --- | --- | --- |
+| `--t-instant` | 80ms | A menu item's hover |
+| `--t-fast` | 120ms | Colour, press, a menu opening, a chevron turning; Tailwind's own `transition-*` utilities |
+| `--t-base` | 200ms | A sheet rising, a window settling, the scrim, a notice arriving |
+| `--t-slow` | 300ms | The most any studio move takes |
+| `--ease-out` | `cubic-bezier(0.23, 1, 0.32, 1)` | Anything arriving or responding (the default, also for Tailwind's utilities) |
+| `--ease-in-out` | `cubic-bezier(0.77, 0, 0.175, 1)` | Something moving from one place on screen to another |
+| `--ease-drawer` | `cubic-bezier(0.32, 0.72, 0, 1)` | A sheet, and a sheet let go after a drag |
+
+| What | How it moves |
+| --- | --- |
+| Phone sheet (`ui-sheet`, a picker under 640px) | Rises its own height from the bottom edge, opaque, `--t-base` on `--ease-drawer`. Dragged by the grab bar 1:1; let go, it settles back the same way or closes past 90px. |
+| Window in the middle (`.scrim > .ui-dialog`) | Fades in where it will be, with its dimming, `--t-base`. Not moved or scaled: a modal comes from no button, and a window that is in place from the first frame never measures or reads a fraction off while it arrives. |
+| Scrim | Fades in under the window, by opacity on its own layer (`.scrim::before`). |
+| Menu, popover (`ui-menu`) | Fades in where it hangs from its button (or the pointer), `--t-fast`. |
+| Notice (`toast`) | Rises 8px and settles from 0.98 (about 180ms), leaves 4px down (about 240ms). Centred by `translate`, never by the animation. |
+| Press | Buttons and chips `scale(0.97)`, cards `0.98`, icon buttons `0.94`, on `:active`. |
+| Hover | Colour and hairline only, on devices that hover; cards also lift by shadow. |
+| Tabs, chips, segments, the selection row, the scene row | Colour only, `--t-fast`: they change tens of times a minute, so they never move. |
+| Landing page | The hero's words rise 10px once, 480ms, 50ms apart; the stage 560ms; sections rise 12px over 480ms the first time they come on screen. Marketing may take a little longer than the studio, never so long that words wait on it. |
+
+Rules:
+
+- **Arrivals are transitions from `@starting-style`**, not keyframes, so a sheet closed
+  half-way up is interrupted cleanly; transform and opacity only, never a size,
+  position or blur.
+- **No motion on the studio's first paint.** Arrivals are switched on by `data-motion` on
+  `<html>`, set two frames after the studio draws (AppShell); Welcome back, or a window
+  open as the studio returns, is simply there.
+- **Closing is instant.** The person asked for it; a window that lingered would hold focus
+  it no longer means to. The notice is the one thing that leaves by itself, so it fades.
+- **Nothing in the chrome loops but progress**: the loading spinners and the progress bar.
+  The quick start's glow pulses three times and rests.
 - No animation for keyboard-driven actions; nothing animates the artboard (§13).
 - **Reduced motion** collapses every `--t-*` to 0, stops animations (the rule in
-  `index.css`) and drops the press scale. Colour changes remain, instant.
+  `index.css`) and drops the press scale. Sheets, windows and menus simply appear; a
+  notice simply shows and goes when its time is up. Colour changes remain, instant. The
+  landing page's words and sections are in place, and its scrolling is not smoothed.
 - **Reduced transparency**, or a browser without `backdrop-filter`: every frost becomes
   the solid panel.
 
 ## Accessibility
 
-- AA everywhere, both themes: the table above, re-checked by `tests/visual/a11y.spec.ts`
-  (axe plus computed colours) on a computer and a phone, light and dark.
-- Focus: a 2px accent outline, 2px off the element, on `:focus-visible`; fields add a
-  soft ring. Never removed without a replacement.
-- Touch: the phone's primary controls are 44px (`min-h-11`, `size-11`), everything else
-  at least 24px.
+"Accessibility is important to me right now." Checked on every screen by
+`tests/visual/a11y.spec.ts` (axe's WCAG 2.1 A and AA rules, Chromium's accessibility
+tree, computed contrast, touch targets, real Tab presses, running animations) in light
+and dark, at 1366×768, 390×844 and 375×667, and on the landing page.
+
+- **Contrast**: AA everywhere, both themes, both surfaces: the tables above.
+- **Focus**: a 2px accent outline, 2px off the element, on `:focus-visible`; fields add a
+  soft ring. Never removed without a replacement. Every window and sheet takes focus,
+  keeps Tab inside and gives it back when it closes (`useDialogFocus`), the sideways
+  note included.
+- **Touch**: on a phone the primary controls are 44px (`min-h-11`, `size-11`): the bars,
+  the toolbar and its rows, a sheet's header, menu rows, footer buttons, searches and every
+  pick chip (`ui-chip--pick`). Everything else at least 24px.
+- **Text on a phone**: what is read is 14–15px; only fine print is smaller, never under
+  10px. Fields are 16px on touch, so iOS does not zoom into them.
+- **Names**: every control has one, and the words on a control are the start of its name
+  (WCAG 2.5.3): what a press does is added for a screen reader after or before them
+  (`sr-only`), never in place of them.
+- **Landmarks and headings**: the studio's header, main and the phone's Tools; each
+  window and sheet a labelled dialog with its own heading.
+- **Live regions**: a notice is its own live region, `status` for news and `alert` for a
+  failure, and now shows under reduced motion too (it used to be invisible there). Loading
+  states are `role="status"`.
+- **Safe areas** (`viewport-fit=cover`): the top bars sit below the notch and clear the
+  corners held sideways; the phone's toolbar, sheets and pickers sit above the home
+  indicator; the landing page's header, gutters and footer do the same.
+- **Zoom and reflow**: no horizontal page scroll at 375px (checked); rows that cannot fit
+  scroll sideways inside themselves. The editor does not pinch-zoom its chrome on touch
+  (D-113: the picture has its own pinch), and the browser's own zoom reflows it.
 - Selection is never colour alone: chosen segments are raised and bold, chosen tabs
-  bold over a rule, chosen chips filled.
+  bold over a rule, chosen chips filled, chosen rows ringed.
 - A control's outline that identifies it (field, switch track) clears 3:1.
 - Hover effects only on devices that hover.
 
@@ -339,8 +403,9 @@ all at stroke `1.75`.
 
 ## For the next phases
 
-- **UX1** — the landing page can use the colour field at full strength, `font-headline`
-  at display sizes (tighten to `-0.035em`), and the glass for the product pictures.
+- **UX1** — done (D-175): the landing page uses the colour field at full strength,
+  `font-headline` at display sizes (tightened to `-0.035em`), and the glass for the
+  product pictures.
 - **UX2** — done (D-176): Studio calm, the accent budget, the true-grey stage, the
   neutral selection; the phone's transport and timeline summary, the scrub bar
   (`ui-range ui-range--scrub`) and the pane resizers on the shared classes; notices at
@@ -348,9 +413,31 @@ all at stroke `1.75`.
 - **UX3** — done (D-178): the library, every picker and the dialogs on one window, one
   header, one card and one chip (above); element tiles on a neutral ground; badges,
   progress and empty states on the shared classes.
-- **UX4** — a final pass: every hand-written `rounded-[Npx]`, inline colour and
-  `strokeWidth` onto the tokens; audit motion against the rules above. Left by UX3 on
-  purpose: the account menu (a menu, `glass ui-menu`; its signed-out state was being
-  changed by D-177 at the same time), the phone's Frame shape, Menu and Scene timing
-  sheets (`PhonePanels`: inline accent borders, `rounded-xl` rows), the effect
-  editors inside the effect picker (`EffectEditors`), and the text gallery's tiles.
+- **UX4** — done (D-179): the final pass. Motion and accessibility above; the account
+  menu, the phone's Frame shape, Menu and Scene timing sheets, the effect editors and the
+  text gallery on the shared classes; pick chips 44px on touch; safe areas; radii, inline
+  colours and strokes onto the tokens.
+
+## Changelog — the facelift, complete
+
+| Phase | Decision | What changed |
+| --- | --- | --- |
+| UX0 | D-174 | Soft editorial · Clay: tokens in three layers, the shared classes, glass only for what floats, AA in both themes. |
+| UX1 | D-175 | The landing page at full warmth; signing in on this device; the account menu; a new Q. |
+| UX2 | D-176 | Studio calm: near-neutral chrome, a true-grey stage, the accent spent on Export and focus only, the neutral selection, notices at the foot of the stage. |
+| — | D-177 | The studio open to everyone; signing in asked only at the export of Pro content. |
+| UX3 | D-178 | The library, every picker and dialog on one window, one header, one card, one chip; element tiles on a neutral ground. |
+| UX4 | D-179 | The final pass: the last sheets and editors on the shared classes; motion from where things come from, and none on the studio's first paint; notices that show under reduced motion; 44px pick chips; safe areas; a small-phone audit; the last raw radii, colours and strokes onto the tokens. |
+
+Left as they are, on purpose:
+
+- **Closing without an exit animation** (windows, sheets, menus): see Motion.
+- **The selection row and the scene row** swap without motion: they change many times a
+  minute, and motion there would be a delay.
+- **Device-shaped radii on the landing page** (the phone and tablet frames, 19–36px): they
+  draw a device's corners, not the chrome's.
+- **Raw colours that are a design's, not the chrome's**: the text gallery's fallback
+  palette, a swatch's grey before a palette loads, the custom colour's rainbow, the
+  waveform's 1-unit lines, the selection's 1.5px line (§ The selection on the canvas).
+- **The test-release note** under the picture stays 9px faint print (accepted in the a11y
+  spec; it goes before release).

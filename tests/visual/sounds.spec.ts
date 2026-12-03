@@ -185,6 +185,8 @@ test.describe('+ Sound on a phone', () => {
     });
     const sheet = picker(page).locator('> div');
     await expect(sheet).toBeVisible();
+    // Where it settles, once it has risen into place (D-179: a sheet rises as it opens).
+    await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
     const box = await sheet.boundingBox();
     expect(box?.width).toBeCloseTo(390, -1);
     expect((box?.y ?? 0) + (box?.height ?? 0)).toBeCloseTo(844, -1);

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { posterUrl, previewUrl } from '@/templates/manifest';
+import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
 
 /** True on a screen that cannot hover — a phone, a tablet. */
 export function noHover(): boolean {
@@ -86,6 +87,8 @@ export function PlayingPreview({
       void element.play().catch(() => undefined);
     }, { threshold: 0.6 });
     observer.observe(host);
+    // Again once a rising sheet has carried the card into place (D-179).
+    const forget = lookAgainWhenSettled(observer, host);
     // Started in time: the connection is keeping up.
     const started = (): void => {
       if (timer !== null) clearTimeout(timer);
@@ -94,6 +97,7 @@ export function PlayingPreview({
     element.addEventListener('playing', started);
     return () => {
       observer.disconnect();
+      forget();
       element.removeEventListener('playing', started);
       if (timer !== null) clearTimeout(timer);
     };

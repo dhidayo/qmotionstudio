@@ -135,7 +135,11 @@ const SHAPES: Readonly<Record<Aspect, string>> = {
   '16:9': 'Wide · YouTube, web',
 };
 
-/** The frame shape, chosen from one button rather than five in a row. */
+/**
+ * The frame shape, chosen from one button rather than five in a row. Each
+ * shape is a row on the shared look (D-179): the chosen one ringed in ink on
+ * the grey tint, never the accent, which the studio spends on Export.
+ */
 function AspectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const aspect = useEditor((s) => s.project.aspect);
   const setAspect = useEditor((s) => s.setAspect);
@@ -151,19 +155,17 @@ function AspectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
               type="button"
               aria-pressed={on}
               onClick={() => { setAspect(value); onClose(); }}
-              className="flex items-center gap-3 rounded-xl border px-3 py-2.5 text-left"
-              style={{ borderColor: on ? 'var(--c-accent)' : 'var(--c-edge)', background: on ? 'var(--c-accent-soft)' : 'transparent' }}
+              className={`ui-row flex min-h-11 items-center gap-3 px-3 py-2.5 text-left ${on ? 'row-on' : ''}`}
             >
               <span className="grid w-9 place-items-center">
-                <span aria-hidden className="block rounded-[3px] border-2" style={{
+                <span aria-hidden className={`block rounded-mark border-2 ${on ? 'border-ink' : 'border-ink-faint'}`} style={{
                   width: w >= h ? 30 : (30 * w) / h,
                   height: h >= w ? 30 : (30 * h) / w,
-                  borderColor: on ? 'var(--c-accent)' : 'var(--c-ink-faint)',
                 }} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[14px] font-semibold tabular">{value}</span>
-                <span className="block text-[12px] text-ink-muted">{SHAPES[value]}</span>
+                <span className="block text-[15px] font-semibold tabular">{value}</span>
+                <span className="block text-[13px] text-ink-muted">{SHAPES[value]}</span>
               </span>
               {on && <Icon name="check" size={18} />}
             </button>
@@ -198,16 +200,17 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const file = useProjectFile();
   const [draft, setDraft] = useState(name);
 
+  // A menu's row (D-179): the shared item, a thumb's 44px, a sunk band when pressed.
   const row = (label: string, run: () => void, hint?: string): React.JSX.Element => (
-    <button type="button" onClick={run} className="flex w-full items-center justify-between rounded-lg px-2 py-2.5 text-left text-[14px] active:bg-panel-alt">
+    <button type="button" onClick={run} className="ui-menu-item flex min-h-11 w-full items-center justify-between gap-3 px-2 py-2.5 text-left text-[15px] hover:bg-sunk active:bg-sunk">
       <span>{label}</span>
-      {hint !== undefined && <span className="text-[12px] text-ink-faint">{hint}</span>}
+      {hint !== undefined && <span className="shrink-0 text-[13px] text-ink-faint">{hint}</span>}
     </button>
   );
 
   return (
     <BottomSheet title="Menu" onClose={onClose} tall>
-      <label className="block text-[12px] text-ink-muted" htmlFor="phone-project-name">Name</label>
+      <label className="block text-[13px] font-medium text-ink-muted" htmlFor="phone-project-name">Name</label>
       <input
         id="phone-project-name"
         value={draft}
@@ -215,32 +218,28 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         onChange={(event) => { setDraft(event.target.value); }}
         onBlur={() => { void rename(draft); }}
         onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }}
-        className="mt-1 w-full rounded-lg border border-edge bg-panel-alt px-3 py-2 text-[15px] focus:border-focus focus:outline-none"
+        // The shared field (D-179): its own outline and the focus colour's ring.
+        className="ui-field mt-1 min-h-11 w-full px-3 py-2 text-[15px]"
       />
 
-      <div className="mt-4 text-[12px] text-ink-muted">Mode</div>
-      <div className="mt-1 grid grid-cols-2 gap-1.5">
+      <div className="mt-4 text-[13px] font-medium text-ink-muted" id="phone-mode-label">Mode</div>
+      <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-labelledby="phone-mode-label">
         {(['showcase', 'motionAd'] as const).map((m) => (
           <button
             key={m}
             type="button"
             aria-pressed={mode === m}
             onClick={() => { switchMode(m); onClose(); }}
-            className="rounded-lg border px-2 py-2.5 text-[14px]"
-            style={{
-              borderColor: mode === m ? 'var(--c-accent)' : 'var(--c-edge)',
-              background: mode === m ? 'var(--c-accent-soft)' : 'transparent',
-              color: mode === m ? 'var(--c-accent)' : 'var(--c-ink)',
-              fontWeight: mode === m ? 600 : 400,
-            }}
+            // Rows on the shared look (D-179): the chosen mode ringed in ink and bold, never the accent.
+            className={`ui-row min-h-11 px-2 py-2.5 text-[15px] ${mode === m ? 'row-on font-semibold' : ''}`}
           >
             {MODE_COPY[m].label}
-            <span className="block text-[11px] font-normal text-ink-muted">{MODE_COPY[m].subtitle}</span>
+            <span className="block text-[12px] font-normal text-ink-muted">{MODE_COPY[m].subtitle}</span>
           </button>
         ))}
       </div>
 
-      <div className="mt-4 divide-y divide-[var(--c-edge)] border-y border-edge">
+      <div className="mt-4 border-y border-edge py-1">
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
         {row('Open…', () => { onClose(); setProjectsOpen(true); }, 'Your projects')}
@@ -254,14 +253,14 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         {row(theme === 'dark' ? 'Light theme' : 'Dark theme', () => { setTheme(theme === 'dark' ? 'light' : 'dark'); })}
       </div>
       <div className="mt-4 flex items-center justify-between gap-3">
-        <div className="text-[13px]">
+        <div className="text-[15px]">
           Plan
-          <span className="block text-[11px] text-ink-faint">Test switch — try Free and Pro.</span>
+          <span className="block text-[12px] text-ink-faint">Test switch — try Free and Pro.</span>
         </div>
         <TierSwitch size="large" />
       </div>
       {file.input}
-      <p className="mt-3 text-[12px] text-ink-faint">Your photos stay on your device. Nothing is uploaded. Save a project file to keep a copy anywhere.</p>
+      <p className="mt-3 text-[13px] text-ink-faint">Your photos stay on your device. Nothing is uploaded. Save a project file to keep a copy anywhere.</p>
     </BottomSheet>
   );
 }
@@ -277,19 +276,15 @@ function SceneTimingPanel({ onClose }: { onClose: () => void }): React.JSX.Eleme
   const template = useEditor((s) => s.template);
   const dispatch = useEditor((s) => s.dispatch);
   const endInteraction = useEditor((s) => s.endInteraction);
-  if (!scene) return <BottomSheet title="Scene" onClose={onClose}><p className="text-[13px] text-ink-muted">No scene selected.</p></BottomSheet>;
+  if (!scene) return <BottomSheet title="Scene" onClose={onClose}><p className="ui-empty">No scene selected.</p></BottomSheet>;
   const bounds = { min: template?.minDurationMs ?? 1_000, max: template?.maxDurationMs ?? 60_000 };
   const transition = scene.transitionIn;
-  const chip = (on: boolean): React.CSSProperties => ({
-    borderColor: on ? 'var(--c-accent)' : 'var(--c-edge)',
-    background: on ? 'var(--c-accent-soft)' : 'transparent',
-    color: on ? 'var(--c-accent)' : 'var(--c-ink)',
-    fontWeight: on ? 600 : 400,
-  });
+  // The shared chip at a thumb's 44px, the chosen one filled in ink (D-179).
+  const chip = (on: boolean): string => `ui-chip ui-chip--pick min-h-11 justify-center px-1.5 text-[14px] ${on ? 'chip-on' : ''}`;
 
   return (
     <BottomSheet title={`Scene ${index + 1}`} onClose={onClose}>
-      <label className="block text-[13px]" htmlFor="phone-scene-length">
+      <label className="block text-[15px]" htmlFor="phone-scene-length">
         Length <span className="tabular text-ink-muted">· {(scene.durationMs / 1000).toFixed(1)}s</span>
       </label>
       <input
@@ -302,23 +297,22 @@ function SceneTimingPanel({ onClose }: { onClose: () => void }): React.JSX.Eleme
         aria-label="Scene length"
         onChange={(e) => { dispatch(actions.setSceneDurationAt(index, Number(e.target.value), bounds)); }}
         onPointerUp={endInteraction}
-        className="mt-1 h-7 w-full accent-[var(--c-accent)]"
+        className="ui-range mt-1 w-full"
       />
 
       {index === 0 ? (
-        <p className="mt-4 text-[12px] text-ink-muted">The first scene is where the video starts, so it has no way in.</p>
+        <p className="mt-4 text-[13px] text-ink-muted">The first scene is where the video starts, so it has no way in.</p>
       ) : (
         <>
-          <div className="mt-4 text-[13px]">How it arrives</div>
-          <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+          <div className="mt-4 text-[15px]" id="phone-transition-kind">How it arrives</div>
+          <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-labelledby="phone-transition-kind">
             {TRANSITION_KINDS.map((kind) => (
               <button
                 key={kind}
                 type="button"
                 aria-pressed={(transition?.kind ?? 'crossFade') === kind}
                 onClick={() => { dispatch(actions.setSceneTransition(index, { kind })); endInteraction(); }}
-                className="rounded-lg border px-2 py-2 text-[13px]"
-                style={chip((transition?.kind ?? 'crossFade') === kind)}
+                className={chip((transition?.kind ?? 'crossFade') === kind)}
               >
                 {TRANSITION_LABELS[kind]}
               </button>
@@ -326,7 +320,7 @@ function SceneTimingPanel({ onClose }: { onClose: () => void }): React.JSX.Eleme
           </div>
           {transition !== null && transition.kind !== 'cut' && (
             <>
-              <label className="mt-4 block text-[13px]" htmlFor="phone-transition-length">
+              <label className="mt-4 block text-[15px]" htmlFor="phone-transition-length">
                 Over <span className="tabular text-ink-muted">· {(transition.durationMs / 1000).toFixed(2)}s</span>
               </label>
               <input
@@ -339,22 +333,21 @@ function SceneTimingPanel({ onClose }: { onClose: () => void }): React.JSX.Eleme
                 aria-label="Transition length"
                 onChange={(e) => { dispatch(actions.setSceneTransition(index, { durationMs: Number(e.target.value) })); }}
                 onPointerUp={endInteraction}
-                className="mt-1 h-7 w-full accent-[var(--c-accent)]"
+                className="ui-range mt-1 w-full"
               />
             </>
           )}
           {transition !== null && usesDirection(transition.kind) && (
             <>
-              <div className="mt-4 text-[13px]">From</div>
-              <div className="mt-1.5 grid grid-cols-4 gap-1.5">
+              <div className="mt-4 text-[15px]" id="phone-transition-from">From</div>
+              <div className="mt-1.5 grid grid-cols-4 gap-1.5" role="group" aria-labelledby="phone-transition-from">
                 {(['left', 'right', 'up', 'down'] as const).map((direction) => (
                   <button
                     key={direction}
                     type="button"
                     aria-pressed={(transition.direction ?? 'left') === direction}
                     onClick={() => { dispatch(actions.setSceneTransition(index, { direction })); endInteraction(); }}
-                    className="rounded-lg border px-2 py-2 text-[13px] capitalize"
-                    style={chip((transition.direction ?? 'left') === direction)}
+                    className={`${chip((transition.direction ?? 'left') === direction)} capitalize`}
                   >
                     {direction}
                   </button>

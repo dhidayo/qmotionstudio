@@ -126,7 +126,7 @@ function ThemeButton({ className = '' }: { className?: string }): React.JSX.Elem
 
 function Arrow(): React.JSX.Element {
   return (
-    <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="lp-arrow">
+    <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="lp-arrow">
       <path d="M5 12h14M13 6l6 6-6 6" />
     </svg>
   );

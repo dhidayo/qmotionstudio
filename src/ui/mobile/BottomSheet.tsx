@@ -62,7 +62,8 @@ export function BottomSheet({
     >
       <div
         // Frosted (D-174): a sheet floats over the picture, a window over the studio.
-        className={phone ? 'glass ui-dialog flex min-h-0 flex-col rounded-t-2xl rounded-b-none border-x-0 border-b-0' : 'glass ui-dialog flex min-h-0 w-full flex-col'}
+        // It rises from the bottom as it opens (ui-sheet, D-179).
+        className={phone ? 'glass ui-dialog ui-sheet flex min-h-0 flex-col rounded-t-2xl rounded-b-none border-x-0 border-b-0' : 'glass ui-dialog flex min-h-0 w-full flex-col'}
         style={phone ? {
           // Of the screen the sheet covers, not `dvh`: a browser that does not
           // know `dvh` drops the rule, and the sheet then grows past the top
@@ -71,6 +72,9 @@ export function BottomSheet({
           transform: dragY > 0 ? `translateY(${dragY}px)` : undefined,
           transition: dragging ? 'none' : 'transform var(--t-base) var(--ease-drawer)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          // Clear of the corners and the camera held sideways (D-179).
+          paddingLeft: 'env(safe-area-inset-left, 0px)',
+          paddingRight: 'env(safe-area-inset-right, 0px)',
         } : {
           maxWidth: tall ? 980 : 560,
           maxHeight: tall ? '88%' : '80%',

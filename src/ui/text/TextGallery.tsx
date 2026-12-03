@@ -37,7 +37,7 @@ export function TextGallery({ onAdded }: { onAdded: (id: string) => void }): Rea
 
   return (
     // A group of buttons, not a list: a button given the role of a list item stops being a button (D-172).
-    <div className="mb-3 grid grid-cols-2 gap-1.5" role="group" aria-label="Text styles" data-text-gallery>
+    <div className="mb-3 grid grid-cols-2 gap-2" role="group" aria-label="Text styles" data-text-gallery>
       {TEXT_PRESETS.map((preset) => {
         const s = preset.style;
         const color = s.color.length > 0 ? s.color : ink;
@@ -49,9 +49,10 @@ export function TextGallery({ onAdded }: { onAdded: (id: string) => void }): Rea
             type="button"
             data-text-preset={preset.id}
             onClick={() => { add(preset); }}
-            aria-label={`${preset.name} — add to the canvas`}
-            className="overflow-hidden rounded-md border border-edge text-left hover:border-accent"
+            // The shared card (D-179): a hairline, the card radius, a soft lift when pointed at — not an accent edge.
+            className="ui-card"
           >
+            {/* The design's own ground, as a design's card keeps its own (D-178): the style shown as it will look there. */}
             <span className="relative grid h-16 place-items-center overflow-hidden px-1.5" style={{ background: bg }}>
               <span
                 className="max-w-full truncate leading-tight"
@@ -70,10 +71,12 @@ export function TextGallery({ onAdded }: { onAdded: (id: string) => void }): Rea
                 {preset.text}
               </span>
               {note !== undefined && (
-                <span className="absolute right-1 top-1 rounded-full px-1.5 text-[9px] font-semibold" style={{ background: 'rgb(0 0 0 / 0.45)', color: '#fff' }}>{note}</span>
+                <span className="ui-pic-label absolute right-1 top-1 px-1.5 text-[10px] font-semibold">{note}</span>
               )}
             </span>
-            <span className="block truncate px-1.5 py-1 text-[11px]">{preset.name}</span>
+            <span className="ui-card-label">{preset.name}</span>
+            {/* Named by what it shows, then what a press does (D-179): the words seen are the words heard (WCAG 2.5.3). */}
+            <span className="sr-only"> — add to the canvas</span>
           </button>
         );
       })}

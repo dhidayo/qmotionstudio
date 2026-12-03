@@ -65,16 +65,13 @@ export function ParamsEditor({
                     <ColorField label={spec.label} value={current} onChange={(v) => { onChange({ [spec.key]: v }); }} />
                   )}
                 </div>
+                {/* The shared chip (D-179), filled in ink while on — not the accent, which is Export's. */}
                 <button
                   type="button"
                   onClick={() => { onChange({ [spec.key]: brand ? spec.default : 'brand' }); }}
                   aria-pressed={brand}
                   title="Use the scene's accent colour"
-                  className="rounded-md border px-1.5 py-0.5 text-[10px]"
-                  style={{
-                    borderColor: brand ? 'var(--c-accent)' : 'var(--c-edge)',
-                    color: brand ? 'var(--c-accent)' : 'var(--c-ink-faint)',
-                  }}
+                  className={`ui-chip ui-chip--pick min-h-6 shrink-0 px-2.5 text-[11px] ${brand ? 'chip-on' : 'text-ink-muted'}`}
                 >
                   Brand
                 </button>
@@ -100,7 +97,7 @@ export function ParamsEditor({
                   value={current}
                   aria-label={spec.label}
                   onChange={(event) => { onChange({ [spec.key]: event.target.value }); }}
-                  className="w-full rounded-md border border-edge bg-panel-alt px-2 py-1 text-[11px]"
+                  className="ui-field w-full px-2 py-1 text-[11px]"
                 >
                   {spec.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
                 </select>
@@ -140,12 +137,14 @@ function EffectCard({
           type="button"
           onClick={() => { setOpen(!open); }}
           aria-expanded={open}
-          aria-label={`${open ? 'Fold' : 'Unfold'} ${name}`}
           className="flex min-w-0 flex-1 items-center gap-2 px-2.5 py-2 text-left"
         >
-          <span aria-hidden className="inline-block w-3 text-center text-[13px] leading-none text-ink-muted transition-transform" style={{ transform: open ? 'rotate(90deg)' : 'none', transitionDuration: 'var(--t-fast)' }}>›</span>
+          {/* Named by what it shows, with what a press does first (D-179): the words seen are the words heard (WCAG 2.5.3). */}
+          <span className="sr-only">{open ? 'Fold' : 'Unfold'} </span>
+          <span aria-hidden className="inline-block w-3 text-center text-[13px] leading-none text-ink-muted transition-transform" style={{ transform: open ? 'rotate(90deg)' : 'none' }}>›</span>
           <span className="min-w-0 flex-1 truncate text-[12px] font-semibold">{name}</span>
-          <span className="shrink-0 rounded-full border border-edge bg-panel px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-ink-muted">
+          {/* The shared badge (D-179): grey, quiet, never under 10px. */}
+          <span className="ui-badge ui-badge--quiet shrink-0 bg-panel">
             {badge}
           </span>
         </button>
@@ -298,7 +297,7 @@ export function TimelineEffectPanel(): React.JSX.Element {
           onClick={() => { selectEffect(null); }}
           aria-label={`Deselect ${def?.name ?? 'effect'}`}
           title="Deselect"
-          className="grid size-8 shrink-0 place-items-center rounded-md text-ink-muted hover:bg-panel-alt pointer-coarse:size-11"
+          className="ui-iconbtn size-8 shrink-0 pointer-coarse:size-11"
         >
           <svg aria-hidden width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
             <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />
@@ -432,18 +431,18 @@ export function CurrentEffects({ target }: { target: { kind: 'scene' } | { kind:
     if (!elementEffects || elementEffects.length === 0) return null;
     return (
       <section className="mb-4" data-current-effects>
-        <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">On it now · {elementEffects.length}</h3>
+        <h3 className="ui-overline mb-2">On it now · {elementEffects.length}</h3>
         {elementEffects.map((effect) => <ElementEffectRow key={effect.id} target={target.target} effect={effect} />)}
-        <p className="mt-1 text-[11px] text-ink-faint">Change or remove these here, or add another below.</p>
+        <p className="mt-1 text-[11.5px] text-ink-muted">Change or remove these here, or add another below.</p>
       </section>
     );
   }
   if (!sceneEffects || sceneEffects.length === 0) return null;
   return (
     <section className="mb-4" data-current-effects>
-      <h3 className="mb-2 text-[10px] font-semibold uppercase tracking-wide text-ink-faint">On this scene now · {sceneEffects.length}</h3>
+      <h3 className="ui-overline mb-2">On this scene now · {sceneEffects.length}</h3>
       {sceneEffects.map((clip) => <SceneEffectRow key={clip.id} clip={clip} sceneMs={sceneMs} />)}
-      <p className="mt-1 text-[11px] text-ink-faint">Change or remove these here, or add another below.</p>
+      <p className="mt-1 text-[11.5px] text-ink-muted">Change or remove these here, or add another below.</p>
     </section>
   );
 }

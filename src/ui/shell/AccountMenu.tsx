@@ -157,16 +157,21 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       role="dialog"
       aria-label="Account"
       data-account-menu
-      className={`glass ui-menu fixed z-50 flex flex-col overflow-y-auto p-2 text-[13px] ${phone ? 'inset-x-2' : 'right-3 w-[320px]'}`}
-      style={{ top, maxHeight: `calc(100dvh - ${top + 12}px)`, boxShadow: 'var(--shadow-lip), var(--shadow-lg)' }}
+      /*
+       * The shared window header (D-179): the Archivo title and its one line,
+       * the window's shadow from the tokens; it fades in under the circle
+       * (index.css).
+       */
+      className={`glass ui-menu ui-menu--window fixed z-50 flex flex-col overflow-y-auto p-2 ${phone ? 'inset-x-2 text-[14px]' : 'right-3 w-[320px] text-[13px]'}`}
+      style={{ top, maxHeight: `calc(100dvh - ${top + 12}px - env(safe-area-inset-bottom, 0px))` }}
     >
       <div className="flex items-center gap-3 px-2 pb-3 pt-2">
         <span className={CIRCLE + ' size-10'}><PersonGlyph /></span>
         <div className="min-w-0">
-          <p className="ui-dialog-title m-0 text-[15px]" data-account-state={session ? 'signed-in' : 'signed-out'}>
+          <p className="ui-dialog-title m-0" data-account-state={session ? 'signed-in' : 'signed-out'}>
             {session ? 'On this device' : 'Not signed in'}
           </p>
-          <p className="m-0 text-[12px] text-ink-muted">
+          <p className="ui-dialog-note m-0">
             {session === null
               ? 'Everything works signed out. Exports with Pro features ask you to sign in.'
               : since ? `Signed in here since ${since}` : 'Signed in on this device'}
@@ -202,7 +207,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
                 type="button"
                 aria-pressed={theme === option.id}
                 onClick={() => { choose(option.id); }}
-                className={`ui-seg-opt px-2.5 text-[12px] ${phone ? 'min-h-11' : 'min-h-7'}`}
+                className={`ui-seg-opt px-2.5 ${phone ? 'min-h-11 text-[14px]' : 'min-h-7 text-[12px]'}`}
               >
                 {option.label}
               </button>
@@ -218,7 +223,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         <button
           type="button"
           onClick={() => { onClose(); useOverlays.getState().setShortcutsOpen(true); }}
-          className="ui-menu-item flex min-h-11 w-full items-center justify-between rounded-md px-2 text-left hover:bg-sunk"
+          className="ui-menu-item flex min-h-11 w-full items-center justify-between px-2 text-left hover:bg-sunk"
         >
           <span>Help and shortcuts</span>
           <span className="text-[12px] text-ink-faint">{keyboard ? '?' : 'Gestures'}</span>
@@ -231,7 +236,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             type="button"
             data-account-sign-in
             onClick={enter}
-            className="ui-menu-item flex min-h-11 w-full items-center rounded-md px-2 text-left hover:bg-sunk"
+            className="ui-menu-item flex min-h-11 w-full items-center px-2 text-left hover:bg-sunk"
           >
             Sign in
             <span className="ml-auto text-[12px] text-ink-faint">On this device, for now</span>
@@ -249,7 +254,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             type="button"
             data-sign-out
             onClick={() => { setConfirming(true); }}
-            className="ui-menu-item flex min-h-11 w-full items-center rounded-md px-2 text-left hover:bg-sunk"
+            className="ui-menu-item flex min-h-11 w-full items-center px-2 text-left hover:bg-sunk"
           >
             Sign out
           </button>
@@ -262,7 +267,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
 function Section({ title, children }: { title: string; children: React.ReactNode }): React.JSX.Element {
   return (
     <section className="flex flex-col gap-1.5 border-t border-edge px-2 py-2.5" aria-label={title}>
-      <h2 className="m-0 text-[11px] font-semibold uppercase tracking-wide text-ink-muted">{title}</h2>
+      <h2 className="ui-overline m-0 text-ink-muted">{title}</h2>
       {children}
     </section>
   );

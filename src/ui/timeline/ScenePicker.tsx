@@ -191,7 +191,7 @@ export function ScenePicker({
                 role="tab"
                 aria-selected={source === value}
                 onClick={() => { setSource(value); }}
-                className={`ui-chip min-h-8 shrink-0 px-3 text-[12.5px] ${source === value ? 'chip-on' : 'text-ink-muted'}`}
+                className={`ui-chip ui-chip--pick min-h-8 shrink-0 px-3 text-[12.5px] ${source === value ? 'chip-on' : 'text-ink-muted'}`}
               >
                 {label}
               </button>

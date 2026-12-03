@@ -45,6 +45,8 @@
   --lp-warm: color-mix(in srgb, var(--p-sand) 26%, var(--c-panel));
   --lp-frame-shadow: var(--shadow-lip), 0 28px 50px -28px rgb(60 40 20 / 0.5);
   --lp-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  /* The "saved" dot on the product pictures: a status, in the page's choices, not a hex in a rule (D-179). */
+  --lp-ok: #2f9e63;
   color: var(--c-ink);
   font-size: 16px;
   line-height: 1.55;
@@ -68,11 +70,12 @@
   width: 100%;
   max-width: 1200px;
   margin-inline: auto;
-  padding-inline: 24px;
+  /* Clear of a phone's rounded corners and camera held sideways (D-179). */
+  padding-inline: max(24px, env(safe-area-inset-left, 0px)) max(24px, env(safe-area-inset-right, 0px));
 }
 @media (max-width: 640px) {
   .lp-wrap {
-    padding-inline: 16px;
+    padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px));
   }
 }
 
@@ -154,7 +157,12 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  padding: 12px 24px 0;
+  /* Below the notch, and clear of the corners held sideways (D-179). */
+  padding:
+    max(12px, env(safe-area-inset-top, 0px))
+    max(24px, env(safe-area-inset-right, 0px))
+    0
+    max(24px, env(safe-area-inset-left, 0px));
 }
 .lp-nav {
   display: flex;
@@ -165,7 +173,7 @@
   min-height: 60px;
   padding: 6px 8px 6px 14px;
   border: 1px solid var(--glass-edge);
-  border-radius: 20px;
+  border-radius: var(--r-xl);
 }
 .lp-brand {
   display: inline-flex;
@@ -181,7 +189,7 @@
 }
 .lp-mark {
   display: block;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
 }
 .lp-links {
   display: flex;
@@ -234,12 +242,16 @@
 }
 @media (max-width: 640px) {
   .lp-header {
-    padding: 8px 8px 0;
+    padding:
+      max(8px, env(safe-area-inset-top, 0px))
+      max(8px, env(safe-area-inset-right, 0px))
+      0
+      max(8px, env(safe-area-inset-left, 0px));
   }
   .lp-nav {
     gap: 8px;
     padding: 4px 6px 4px 8px;
-    border-radius: 18px;
+    border-radius: var(--r-xl);
   }
   .lp-hide-sm {
     display: none;
@@ -254,7 +266,15 @@
     padding-inline: 14px;
   }
 }
-@media (max-width: 370px) {
+/*
+ * A small phone (375 wide, D-179): the name gives way to the mark, so Sign in
+ * and Open Studio stay on one line each rather than breaking in two.
+ */
+.lp .lp-signin,
+.lp-nav .lp-cta {
+  white-space: nowrap;
+}
+@media (max-width: 400px) {
   .lp-nav .lp-brand span {
     display: none;
   }
@@ -334,21 +354,26 @@
   padding-top: 64px;
   padding-bottom: 96px;
 }
+/*
+ * The hero's words rise once, in reading order (D-179: 480ms, 50ms apart, a
+ * 10px rise — marketing may take a little longer than the studio's 300ms,
+ * but not so long that the first words wait on it).
+ */
 .lp-hero-copy > * {
-  animation: lp-rise 640ms var(--lp-ease) both;
+  animation: lp-rise 480ms var(--lp-ease) both;
 }
-.lp-hero-copy > :nth-child(2) { animation-delay: 60ms; }
-.lp-hero-copy > :nth-child(3) { animation-delay: 120ms; }
-.lp-hero-copy > :nth-child(4) { animation-delay: 180ms; }
+.lp-hero-copy > :nth-child(2) { animation-delay: 50ms; }
+.lp-hero-copy > :nth-child(3) { animation-delay: 100ms; }
+.lp-hero-copy > :nth-child(4) { animation-delay: 150ms; }
 @keyframes lp-rise {
-  from { opacity: 0; transform: translateY(14px); }
+  from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: none; }
 }
 
 .lp-stage {
   position: relative;
   height: 560px;
-  animation: lp-rise 760ms 120ms var(--lp-ease) both;
+  animation: lp-rise 560ms 100ms var(--lp-ease) both;
 }
 .lp-frame {
   position: absolute;
@@ -406,7 +431,7 @@
   padding: 10px 16px;
   border: 1px solid var(--glass-edge);
   border-radius: var(--r-pill);
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -425,7 +450,7 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #2f9e63;
+  background: var(--lp-ok);
 }
 .lp-strip {
   position: absolute;
@@ -436,13 +461,13 @@
   gap: 8px;
   padding: 10px;
   border: 1px solid var(--glass-edge);
-  border-radius: 20px;
+  border-radius: var(--r-xl);
 }
 .lp-strip img {
   flex: 1;
   min-width: 0;
   height: 52px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
   object-fit: cover;
 }
 .lp-pause {
@@ -456,7 +481,7 @@
   padding: 0 14px;
   border-radius: var(--r-pill);
   color: var(--c-ink-muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
@@ -539,8 +564,8 @@
 
 .lp-reveal {
   opacity: 0;
-  transform: translateY(18px);
-  transition: opacity 700ms var(--lp-ease), transform 700ms var(--lp-ease);
+  transform: translateY(12px);
+  transition: opacity 480ms var(--lp-ease), transform 480ms var(--lp-ease);
 }
 .lp-reveal.is-in {
   opacity: 1;
@@ -583,7 +608,7 @@
 .lp-fan img {
   width: 96px;
   height: 120px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   top: 14px;
 }
 .lp-fan img:nth-child(1) { left: 0; transform: rotate(-7deg); }
@@ -592,7 +617,7 @@
 .lp-photos img {
   width: 84px;
   height: 84px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
 }
 .lp-photos img:nth-child(1) { left: 0; top: 40px; }
 .lp-photos img:nth-child(2) { left: 64px; top: 10px; z-index: 1; }
@@ -602,7 +627,7 @@
   top: 8px;
   width: 76px;
   height: 135px;
-  border-radius: 14px;
+  border-radius: var(--r-lg);
 }
 .lp-file {
   position: absolute;
@@ -693,7 +718,7 @@
   border-radius: var(--r-xl);
   background: var(--lp-tint);
   box-shadow: var(--shadow-sm);
-  transition: transform 300ms var(--lp-ease), box-shadow 300ms var(--lp-ease);
+  transition: transform var(--t-base) var(--lp-ease), box-shadow var(--t-base) var(--lp-ease);
 }
 .lp-card-pic img {
   display: block;
@@ -722,7 +747,7 @@
 }
 .lp-card-purpose {
   color: var(--c-ink-muted);
-  font-size: 13.5px;
+  font-size: 14px;
 }
 .lp-pro {
   position: absolute;
@@ -839,7 +864,7 @@
 .lp-tile--picture img {
   width: 180px;
   height: 180px;
-  border-radius: 20px;
+  border-radius: var(--r-xl);
   border: 5px solid var(--c-panel);
   box-shadow: var(--lp-frame-shadow);
   transform: rotate(3deg);
@@ -868,7 +893,7 @@
 }
 .lp-wave i {
   flex: 1;
-  border-radius: 2px;
+  border-radius: var(--r-mark);
   background: color-mix(in srgb, var(--lp-accent) 70%, transparent);
 }
 @media (max-width: 980px) {
@@ -998,7 +1023,7 @@
   justify-items: center;
   gap: 14px;
   padding: 64px 24px;
-  border-radius: 32px;
+  border-radius: var(--r-2xl);
   background:
     radial-gradient(30rem 16rem at 80% 0%, color-mix(in srgb, var(--p-clay-400) 22%, transparent), transparent 70%),
     var(--lp-warm);
@@ -1014,7 +1039,8 @@
 /* Footer */
 .lp-footer {
   margin-top: 88px;
-  padding: 28px 0 36px;
+  /* Above the home indicator (D-179). */
+  padding: 28px 0 max(36px, calc(env(safe-area-inset-bottom, 0px) + 16px));
   border-top: 1px solid var(--c-edge);
 }
 .lp-footer-row {
