@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FxInstance, Layer, Palette, Size } from '@/core/types';
-import type { ElementEffectDef, FrameEffectDef } from '@/core/effects/types';
+import type { ElementEffectInfo, FrameEffectInfo } from '@/core/effects/types';
 import { applyCamera, drawFrameEffects, frameCamera } from '@/core/effects/run';
 import { hashString } from '@/core/effects/random';
 import { drawLayer } from '@/core/render/drawLayer';
@@ -8,6 +8,8 @@ import { TextMeasurer } from '@/core/text/measure';
 import type { MediaResolver } from '@/core/render/rig';
 import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
 import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
+import { useArtLoaded } from '@/ui/hooks/useArt';
+import { elementArtGroup, frameArtGroup, type ArtGroup } from '@/core/art/load';
 
 /**
  * A small live preview of one effect, drawn by the real renderer (D-100).
@@ -16,13 +18,17 @@ import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
  * a sample photograph, so what the card shows is exactly what the effect does.
  * Still until it is hovered or focused, then it plays — sixty-odd cards all
  * animating at once would be a lot of work for a picture nobody is looking at.
+ * It draws once the effect's drawing has arrived (D-180), at once when it is
+ * already here.
  */
 
 const SIZE: Size = { w: 168, h: 112 };
 
+const NO_ART: readonly ArtGroup[] = [];
+
 export type PreviewEffect =
-  | { readonly kind: 'frame'; readonly def: FrameEffectDef }
-  | { readonly kind: 'element'; readonly def: ElementEffectDef };
+  | { readonly kind: 'frame'; readonly def: FrameEffectInfo }
+  | { readonly kind: 'element'; readonly def: ElementEffectInfo };
 
 /** How long one loop of the preview runs, and the effect's window inside it. */
 function timing(effect: PreviewEffect): { loopMs: number; startMs: number; endMs: number; stillMs: number } {
@@ -89,10 +95,12 @@ export function EffectPreview({
   }, [autoplay]);
   // Nothing in the library moves for someone who asked for less motion (D-169), as the elements' tiles do not.
   const playing = !prefersReducedMotion() && (active || (autoplay && visible));
+  const group = effect.kind === 'frame' ? frameArtGroup(effect.def.id) : elementArtGroup(effect.def.id);
+  const ready = useArtLoaded(group === undefined ? NO_ART : [group]);
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || !ready) return;
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     canvas.width = Math.round(SIZE.w * dpr);
     canvas.height = Math.round(SIZE.h * dpr);
@@ -154,7 +162,7 @@ export function EffectPreview({
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); };
-  }, [effect, playing, palette, media, photoId]);
+  }, [effect, playing, palette, media, photoId, ready]);
 
   return <canvas ref={ref} aria-hidden className="block h-full w-full" style={{ width: '100%', aspectRatio: `${SIZE.w} / ${SIZE.h}` }} />;
 }

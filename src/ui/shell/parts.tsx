@@ -3,6 +3,7 @@ import type { PreviewClock } from '@/core/time/clock';
 import { lazyPart, type LazyPart } from './lazyPart';
 import { WindowBoundary } from './Boundaries';
 import { PartLoading } from './PartLoading';
+import { EFFECT_ART, STICKER_ART, loadArt } from '@/core/art/load';
 
 /**
  * The parts of the interface the first screen does not show, each fetched
@@ -16,8 +17,19 @@ type Closable = { onClose: () => void };
 
 export const EXPORT_DIALOG = lazyPart<Closable>(async () => (await import('@/ui/export/ExportDialog')).ExportDialog);
 export const PROJECTS_DIALOG = lazyPart<Closable>(async () => (await import('@/ui/projects/ProjectsDialog')).ProjectsDialog);
-export const EFFECT_PICKER = lazyPart<Record<string, never>>(async () => (await import('@/ui/effects/EffectPicker')).EffectPicker);
-export const ELEMENT_PICKER = lazyPart<Record<string, never>>(async () => (await import('@/ui/elements/ElementPicker')).ElementPicker);
+/*
+ * The pickers bring the drawing their tiles show (D-180): the effects', and
+ * the stickers', in the same download as the window, so it opens with every
+ * tile drawn. One that did not arrive closes the window and says so.
+ */
+export const EFFECT_PICKER = lazyPart<Record<string, never>>(async () => {
+  const [picker] = await Promise.all([import('@/ui/effects/EffectPicker'), loadArt(EFFECT_ART)]);
+  return picker.EffectPicker;
+});
+export const ELEMENT_PICKER = lazyPart<Record<string, never>>(async () => {
+  const [picker] = await Promise.all([import('@/ui/elements/ElementPicker'), loadArt(STICKER_ART)]);
+  return picker.ElementPicker;
+});
 export const PHOTO_PICKER = lazyPart<Record<string, never>>(async () => (await import('@/ui/media/PhotoPickerDialog')).PhotoPickerDialog);
 export const SHORTCUTS = lazyPart<Record<string, never>>(async () => (await import('./ShortcutsDialog')).ShortcutsDialog);
 export const SOUND_DIALOG = lazyPart<{ onUseFile: () => void; busy: boolean }>(

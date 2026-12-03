@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Ctx2D } from '@/core/types';
 import { STICKERS, STICKER_CATEGORIES, stickerDef } from './catalog';
+import { loadAllArt, stickerArt } from '@/core/art/load';
 import type { StickerDef, StickerSample } from './types';
 
 /**
@@ -246,7 +247,11 @@ describe('sticker catalogue', () => {
   });
 });
 
-describe.each(STICKERS.map((def) => [def.id, def] as const))('%s', (_id, def) => {
+// The art downloads on demand (D-180); these test it, so all of it is here first.
+await loadAllArt();
+const ART = STICKERS.flatMap((info) => stickerArt(info.id) ?? []);
+
+describe.each(ART.map((def) => [def.id, def] as const))('%s', (_id, def) => {
   const moments = [0, def.posterMs, def.loopMs / 4, def.loopMs / 2, (def.loopMs * 3) / 4, def.loopMs - 1];
 
   it('draws at every moment of its loop, putting state back and only multiplying alpha', () => {

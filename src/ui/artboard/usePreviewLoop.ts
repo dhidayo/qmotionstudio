@@ -8,6 +8,8 @@ import { totalDurationMs } from '@/document/select/timeline';
 import { DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID } from '@/document/defaults';
 import type { MediaStore } from '@/media/store';
 import { peekTemplate } from '@/templates/registry';
+import { artReady, loadArtFor } from '@/core/art/load';
+import { sayArtFailed } from '@/ui/hooks/useArt';
 import { FrameMeter } from './frameMeter';
 import type { PreviewSizes } from './previewResolution';
 
@@ -118,6 +120,14 @@ export function usePreviewLoop(
     let drawnWatermark: boolean | null = null;
     // Once true it stays true: the document is fixed for this effect's life.
     let designsHere = false;
+    /*
+     * The drawing of the document's effects and stickers (D-180). Not drawn
+     * at all until it is here: the canvas keeps the last frame — the
+     * document before this edit — rather than showing this one without the
+     * sticker just added. Art already here draws in the first frame.
+     */
+    let artHere = artReady(project);
+    if (!artHere) loadArtFor(project).catch(sayArtFailed);
 
     const tick = (now: number): void => {
       if (cancelled) return;
@@ -128,6 +138,15 @@ export function usePreviewLoop(
       const timeMs = clock.tick(delta);
       // Read after the tick: a clock that plays once stops by itself at the end.
       const playing = clock.playing;
+
+      // Waiting for the art (above): nothing changes on the canvas, not even
+      // its size, which would clear it.
+      artHere ||= artReady(project);
+      if (!artHere) {
+        meter.reset();
+        frame = requestAnimationFrame(tick);
+        return;
+      }
 
       // The size for what the picture is doing now, applied in the frame that
       // draws at it. Exact ratios (previewResolution) keep the design box the

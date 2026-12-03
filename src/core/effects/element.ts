@@ -2,7 +2,7 @@ import type { Ctx2D } from '@/core/types';
 import { withAlpha } from '@/core/render/paint';
 import { DIRECTIONS, choice, color, fromSide } from './params';
 import { noise, rand, smoothstep } from './random';
-import { sparklePath } from './frame/atmosphere';
+import { sparklePath } from './glint';
 import type { ElementEffectDef, ElementOffset, ElementSample } from './types';
 
 /**

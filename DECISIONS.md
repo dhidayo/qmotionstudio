@@ -4163,3 +4163,19 @@ Rejected:
 - Scaling windows and menus in, or sliding them by a few pixels: a control measured or read a fraction smaller while it arrived.
 - A separate always-present region for notices to be read from: every notice's words were on the page twice.
 - Exit animations on windows and sheets: a window that lingers keeps focus it no longer means to hold.
+
+## D-180 — effects and stickers are drawn with code fetched when a design needs it
+
+The effects' and stickers' drawing no longer ships with the editor. A phone downloads 236KB of script and style before the first frame rather than 252KB (compressed), and 230KB of script on a cold load rather than 246KB. Cold load did not measurably change: `npm run measure:phone`, median of five, gave 4.78s before and 4.65s after on one run, 4.72s and 4.77s back to back on another. 16KB is about 0.09s of Fast 3G, inside the spread between runs. On this machine D-173's build also measures 4.7–4.8s.
+
+**What the editor reads at once is a manifest; what draws is a download per category.** Names, categories, descriptions, settings, timings, sizes, colours, labels and keywords are in `src/core/effects/manifest.ts` and `src/core/stickers/manifest.ts`, written from the art files by `npm run art:manifest`. The library, pickers, timeline, inspector and Pro checks read them as before. The drawing is nine chunks, one per frame-effect category, one for element effects and one per sticker category, each 1.2–6.5KB compressed. Two sources of truth, as for the templates (D-029): `src/core/art/art.test.ts` fails if they disagree, and if any drawing file can be reached statically from the editor, either layout, the pickers, the renderer or the export worker.
+
+**Load before drawing, everywhere** (`src/core/art/load.ts`). Whatever draws asks whether the art its document uses is here and fetches it if not. The artboard and library previews do nothing until it has arrived, not even resize the canvas, which would clear it, so the picture keeps the frame before the edit. Picker tiles wait the same way; the pickers bring their art in their own download. The export worker, stills, the landing hero and the real-time recording fallback wait before their first frame. Art already here draws in the same frame. Asked for art that has not arrived, the renderer draws nothing for it and counts a miss; the tests hold that at zero. A failed download shows D-171's notice with Reload, once. The service worker precaches the new chunks, and `offline.spec` opens the sticker picker offline.
+
+**What else the phone downloads first was checked.** The inspector and the project-file code are not in it. The chunk named after the account menu is mostly the artboard. Effect rows, the add bar and the motion bar are drawn by the scrub bar on the first screen.
+
+Rejected:
+- Loading the account window on first tap: 1.5KB saved, and a "Loading…" moment on a slow phone.
+- Moving effect descriptions and settings out of the manifest: about 3KB, and the inspector reads settings at once (D-173's lazy catalogue).
+- Drawing a frame without a part that has not arrived, or a blank in its place: the frame before the edit is kept instead.
+- A chunk per effect or sticker: about a hundred requests where nine do.

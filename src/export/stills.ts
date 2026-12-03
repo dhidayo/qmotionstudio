@@ -5,6 +5,7 @@ import { createRenderRig, disposeRenderRig, type MediaResolver, type RenderRig }
 import { decodeImage } from '@/media/image/decode';
 import { renderFrame } from '@/core/render/renderFrame';
 import { loadTemplate } from '@/templates/registry';
+import { loadArtFor } from '@/core/art/load';
 import type { MediaStore } from '@/media/store';
 import type { ImageFormat } from './imagePresets';
 
@@ -24,7 +25,8 @@ export const JPEG_QUALITIES = [0.92, 0.85, 0.78, 0.7] as const;
 
 /**
  * Draws the frame at `atMs` onto `ctx`, once everything it needs is in: the
- * designs (a design still loading draws a blank) and any video layer's frame
+ * designs (a design still loading draws a blank), the effects' and stickers'
+ * drawing, and any video layer's frame
  * at that moment, decoded first as the video export does (D-051).
  */
 export async function drawStill(
@@ -34,9 +36,13 @@ export async function drawStill(
   atMs: number,
   rig: RenderRig,
 ): Promise<void> {
-  await Promise.all([...new Set(project.scenes.map((scene) => scene.templateId))]
-    .filter((id) => !id.startsWith('__'))
-    .map((id) => loadTemplate(id)));
+  await Promise.all([
+    ...[...new Set(project.scenes.map((scene) => scene.templateId))]
+      .filter((id) => !id.startsWith('__'))
+      .map((id) => loadTemplate(id)),
+    // Its effects' and stickers' drawing too (D-180).
+    loadArtFor(project),
+  ]);
   for (const demand of videoDemands(project, atMs)) await media.prefetchVideo(demand.mediaId, demand.timeMs);
   renderFrame(ctx, project, atMs, rig);
 }

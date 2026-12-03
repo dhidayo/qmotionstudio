@@ -11,6 +11,8 @@ import { hashString } from '@/core/effects/random';
 import { EMPTY_MEDIA } from '@/core/render/rig';
 import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
 import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
+import { useArtLoaded } from '@/ui/hooks/useArt';
+import { stickerArtGroup, type ArtGroup } from '@/core/art/load';
 
 /**
  * A live picture of one element (D-158), drawn by the real renderer — the
@@ -22,10 +24,13 @@ import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
  * Still until it is hovered or focused, then it plays; on a touch screen one
  * tile plays at a time, the one in view a finger last rested on or the one
  * nearest the middle (D-169). Nothing moves for someone who has asked for
- * reduced motion.
+ * reduced motion. A sticker's tile draws once its art has arrived (D-180),
+ * at once when it is already here.
  */
 
 export type ElementContent = ShapeContent | StickerContent | CounterContent;
+
+const NO_ART: readonly ArtGroup[] = [];
 
 /** How much of the tile the element fills. */
 const FILL = 0.74;
@@ -193,10 +198,12 @@ export function ElementPreview({
   // A shape never moves, so it never takes the turn from a sticker or a number.
   const leading = useLeader(autoplay && !still && content.kind !== 'shape', ref);
   const playing = !still && (active || (autoplay && leading)) && content.kind !== 'shape';
+  const group = content.kind === 'sticker' ? stickerArtGroup(content.sticker) : undefined;
+  const ready = useArtLoaded(group === undefined ? NO_ART : [group]);
 
   useEffect(() => {
     const canvas = ref.current;
-    if (!canvas) return;
+    if (!canvas || !ready) return;
     const dpr = Math.min(2, globalThis.devicePixelRatio || 1);
     canvas.width = Math.round(size * dpr);
     canvas.height = Math.round(size * dpr);
@@ -228,7 +235,7 @@ export function ElementPreview({
     };
     frame = requestAnimationFrame(tick);
     return () => { cancelAnimationFrame(frame); };
-  }, [content, playing, palette, size, seed]);
+  }, [content, playing, palette, size, seed, ready]);
 
   return <canvas ref={ref} aria-hidden data-playing={playing ? '' : undefined} className="block" style={{ width: size, height: size, maxWidth: '100%' }} />;
 }

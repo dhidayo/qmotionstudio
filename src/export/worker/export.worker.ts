@@ -12,6 +12,7 @@ import { createRenderRig, disposeRenderRig } from '@/core/render/rig';
 import { renderFrame } from '@/core/render/renderFrame';
 import { loadFonts, loadUserFont } from '@/fonts/registry';
 import { loadTemplate } from '@/templates/registry';
+import { loadArtFor } from '@/core/art/load';
 import { MediaStore } from '@/media/store';
 import { decodeImage } from '@/media/image/decode';
 import { decodeVideo } from '@/media/video/decode';
@@ -105,7 +106,9 @@ async function run(request: ExportRequest): Promise<void> {
     // on swallowing errors is exactly about.
     const templateIds = [...new Set(project.scenes.map((scene) => scene.templateId))]
       .filter((id) => !id.startsWith('__'));
-    await Promise.all(templateIds.map((id) => loadTemplate(id)));
+    // And the drawing of its effects and stickers (D-180): fetched here, in
+    // the worker, before the first frame, never drawn without.
+    await Promise.all([...templateIds.map((id) => loadTemplate(id)), loadArtFor(project)]);
 
     if (isCancelled()) {
       post({ type: 'cancelled' });

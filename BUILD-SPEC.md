@@ -521,7 +521,7 @@ A performance overlay, in development and with `?perf=1` in a build, shows frame
 mean frame time, the share of late frames while playing, the canvas size, build time
 and heap (D-154).
 
-Each device downloads only its own layout. Windows, pickers, panels and a video's timeline are fetched on first use or when the editor is idle (D-173).
+Each device downloads only its own layout. Windows, pickers, panels and a video's timeline are fetched on first use or when the editor is idle (D-173). The effects' and stickers' drawing is fetched by category when a design first uses it, and nothing is drawn until it has arrived — in the editor, the pickers, the library's previews and the export worker alike; their names, settings and timings ship with the editor in a manifest written from the art files (`npm run art:manifest`, D-180).
 
 ---
 

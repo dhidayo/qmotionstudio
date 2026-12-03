@@ -5,6 +5,7 @@ import { ELEMENT_EFFECTS, FRAME_EFFECTS, effectName, elementEffect, frameEffect 
 import { activeElementFx, applyElementMotion, coverScale, frameCamera, fxOf } from './run';
 import { envelope, hashString, rand } from './random';
 import { identityOffset, readParams, type ElementSample, type FrameIO, type FrameSample } from './types';
+import { elementArt, frameArt, loadAllArt } from '@/core/art/load';
 
 /**
  * The effect library (D-100).
@@ -14,6 +15,10 @@ import { identityOffset, readParams, type ElementSample, type FrameIO, type Fram
  * every effect in the catalogue runs without throwing at any point of its
  * window — rather than how anything looks, which the visual suite owns.
  */
+
+// The drawing downloads on demand (D-180); these test it, so all of it is here first.
+await loadAllArt();
+const ELEMENT_ART = ELEMENT_EFFECTS.flatMap((d) => elementArt(d.id) ?? []);
 
 const palette: Palette = { bg: '#101014', surface: '#1c1c22', ink: '#ffffff', inkMuted: '#a0a0a8', accent: '#3b82f6' };
 const design: Size = { w: 1080, h: 1920 };
@@ -82,7 +87,7 @@ function frameSample(id: string, t: number, dur: number, intensity: number, seed
 }
 
 function drawn(id: string, t: number, intensity: number, seed = 7): Call[] {
-  const def = frameEffect(id);
+  const def = frameArt(id);
   const log: Call[] = [];
   def?.draw?.(recorder(log), frameSample(id, t, 3_000, intensity, seed), io());
   return log;
@@ -141,7 +146,7 @@ describe('frame effects', () => {
   it.each(FRAME_EFFECTS.map((d) => d.id))('%s runs at every point of its window', (id) => {
     for (const t of [0, 1, 400, 1_500, 2_600, 2_999]) {
       expect(() => drawn(id, t, 1)).not.toThrow();
-      const camera = frameEffect(id)?.camera?.(frameSample(id, t, 3_000, 1));
+      const camera = frameArt(id)?.camera?.(frameSample(id, t, 3_000, 1));
       if (camera) {
         for (const value of [camera.x, camera.y, camera.scale, camera.rotation]) expect(Number.isFinite(value)).toBe(true);
       }
@@ -151,7 +156,7 @@ describe('frame effects', () => {
   it.each(FRAME_EFFECTS.map((d) => d.id))('%s at zero intensity draws nothing and moves nothing', (id) => {
     for (const t of [0, 400, 1_500, 2_600]) {
       expect(paints(drawn(id, t, 0)), `${id} at ${t}ms`).toBe(0);
-      const camera = frameEffect(id)?.camera?.(frameSample(id, t, 3_000, 0));
+      const camera = frameArt(id)?.camera?.(frameSample(id, t, 3_000, 0));
       if (camera) {
         expect(Math.abs(camera.x) + Math.abs(camera.y) + Math.abs(camera.rotation), id).toBeCloseTo(0, 9);
         expect(camera.scale, id).toBeCloseTo(1, 9);
@@ -159,7 +164,7 @@ describe('frame effects', () => {
     }
   });
 
-  it.each(FRAME_EFFECTS.filter((d) => d.draw !== undefined).map((d) => d.id))('%s draws the same frame every time', (id) => {
+  it.each(FRAME_EFFECTS.filter((d) => frameArt(d.id)?.draw !== undefined).map((d) => d.id))('%s draws the same frame every time', (id) => {
     expect(drawn(id, 1_234, 1)).toEqual(drawn(id, 1_234, 1));
   });
 
@@ -171,7 +176,7 @@ describe('frame effects', () => {
     // Effects whose single frame can legitimately be empty: a flash that has
     // decayed, a glitch between bursts, a lightning strike yet to come.
     const between = new Set(['flash', 'glitch', 'lightning', 'shine-sweep', 'film-burn', 'impact']);
-    const empty = FRAME_EFFECTS.filter((def) => def.draw && !between.has(def.id) && paints(drawn(def.id, 1_500, 1)) === 0);
+    const empty = FRAME_EFFECTS.filter((def) => frameArt(def.id)?.draw && !between.has(def.id) && paints(drawn(def.id, 1_500, 1)) === 0);
     expect(empty.map((def) => def.id)).toEqual([]);
   });
 });
@@ -208,7 +213,7 @@ describe('element effects', () => {
   };
 
   it.each(ELEMENT_EFFECTS.map((d) => d.id))('%s at zero intensity leaves the element exactly as it was', (id) => {
-    const def = elementEffect(id);
+    const def = elementArt(id);
     for (const p of [0, 0.3, 0.7, 1]) {
       const o = identityOffset();
       def?.motion?.(sample(id, p, 0), o);
@@ -225,7 +230,7 @@ describe('element effects', () => {
   });
 
   it('entrances arrive: hidden or displaced at the start, untouched at the end', () => {
-    for (const def of ELEMENT_EFFECTS.filter((d) => d.category === 'Entrance')) {
+    for (const def of ELEMENT_ART.filter((d) => d.category === 'Entrance')) {
       const start = identityOffset();
       def.motion?.(sample(def.id, 0, 1), start);
       const end = identityOffset();
@@ -239,7 +244,7 @@ describe('element effects', () => {
   });
 
   it('exits leave: untouched at the start, gone or nearly by the end', () => {
-    for (const def of ELEMENT_EFFECTS.filter((d) => d.category === 'Exit')) {
+    for (const def of ELEMENT_ART.filter((d) => d.category === 'Exit')) {
       const start = identityOffset();
       def.motion?.(sample(def.id, 0, 1), start);
       const end = identityOffset();

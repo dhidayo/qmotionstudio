@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import type { Layer, Palette, ShapeLayer, StickerLayer, TextLayer } from '@/core/types';
 import type { Overlay, OverlayContent } from '@/document/types';
 import type { TextMeasureContext } from '@/core/text/layout';
@@ -6,6 +6,7 @@ import { makeCounterContent, makeShapeContent, makeStickerContent } from '@/docu
 import { recorder, only, type Call } from '@/core/test/recorder';
 import { TextMeasurer } from '@/core/text/measure';
 import { STICKERS } from '@/core/stickers/catalog';
+import { loadAllArt } from '@/core/art/load';
 import { overlayBox } from './bounds';
 import { drawLayer } from './drawLayer';
 import { elementPaint, shapeProps, stickerProps, stickerSize } from './elements';
@@ -96,6 +97,8 @@ describe('shapes', () => {
 
 describe('stickers', () => {
   const id = STICKERS[0]?.id ?? 'check';
+  // Whatever draws a sticker loads its art first (D-180).
+  beforeAll(loadAllArt);
 
   it('build a sticker layer that follows the sticker’s shape', () => {
     const layer = build(overlay(makeStickerContent(id))) as StickerLayer;

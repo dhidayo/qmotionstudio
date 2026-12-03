@@ -3,7 +3,7 @@ import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { ELEMENT_EFFECTS, FRAME_EFFECTS } from '@/core/effects/catalog';
 import {
   ELEMENT_CATEGORIES, FRAME_CATEGORIES,
-  type ElementCategory, type ElementEffectDef, type FrameCategory, type FrameEffectDef,
+  type ElementCategory, type ElementEffectInfo, type FrameCategory, type FrameEffectInfo,
 } from '@/core/effects/types';
 import { useEditor } from '@/state/store';
 import { useMediaStore } from '@/ui/media/MediaProvider';
@@ -78,8 +78,8 @@ function PickerDialog({ picker }: { picker: PickerState }): React.JSX.Element {
   }, [close]);
 
   const cards = useMemo((): readonly Card[] => {
-    const frame = (def: FrameEffectDef): Card => ({ id: def.id, name: def.name, blurb: def.blurb, category: def.category, effect: { kind: 'frame', def } });
-    const element = (def: ElementEffectDef): Card => ({ id: def.id, name: def.name, blurb: def.blurb, category: def.category, effect: { kind: 'element', def } });
+    const frame = (def: FrameEffectInfo): Card => ({ id: def.id, name: def.name, blurb: def.blurb, category: def.category, effect: { kind: 'frame', def } });
+    const element = (def: ElementEffectInfo): Card => ({ id: def.id, name: def.name, blurb: def.blurb, category: def.category, effect: { kind: 'element', def } });
     return forElement ? ELEMENT_EFFECTS.map(element) : FRAME_EFFECTS.map(frame);
   }, [forElement]);
 

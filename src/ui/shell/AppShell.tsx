@@ -14,6 +14,7 @@ import type { MediaStore } from '@/media/store';
 import { loadSamples, sampleNamesIn, type SampleName } from '@/media/samples';
 import { loadSounds, soundIdsIn } from '@/media/sounds';
 import { loadTemplate } from '@/templates/registry';
+import { artGroupLoaded, artMisses } from '@/core/art/load';
 import { DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID } from '@/document/defaults';
 import { renderParams } from '@/dev/renderParams';
 import { useKeyboard } from '@/ui/hooks/useKeyboard';
@@ -364,6 +365,8 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       /** The UI's own store — pickers, sheets, menus — for tests that open one directly. */
       overlays: useOverlays,
       textCacheSize: () => rig.textCache.size,
+      /** Effects' and stickers' drawing (D-180): which groups have arrived, and how often anything drew without its art (always 0). */
+      art: { loaded: artGroupLoaded, misses: artMisses },
       /*
        * §10 budgets under one frame of drift across a sixty-second preview,
        * which is met by making the audio clock the only clock (D-054) rather

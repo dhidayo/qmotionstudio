@@ -1,6 +1,6 @@
 import type { StickerProps } from '@/core/types';
 import { fontString } from '@/fonts/registry';
-import { stickerDef } from '@/core/stickers/catalog';
+import { stickerArt } from '@/core/art/load';
 import type { StickerSample } from '@/core/stickers/types';
 import { onAccent, resolvePaint } from '../paint';
 import type { DrawContext } from '../drawContext';
@@ -11,10 +11,11 @@ import type { DrawContext } from '../drawContext';
  * The sticker draws in its own box from (0, 0), so this only works out the
  * moment of its loop, resolves its colours against the look and moves the
  * origin. A sticker id this build does not know — a project from a newer
- * version — draws nothing rather than failing the frame.
+ * version — draws nothing rather than failing the frame. The art is read from
+ * src/core/art, which whoever draws has loaded first (D-180).
  */
 export function drawSticker(dc: DrawContext, props: StickerProps, x: number, y: number, localMs: number): void {
-  const def = stickerDef(props.sticker);
+  const def = stickerArt(props.sticker);
   const { w, h } = props;
   if (!def || w <= 0 || h <= 0 || def.loopMs <= 0) return;
 

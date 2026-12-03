@@ -235,3 +235,11 @@ export type ElementEffectDef = {
 };
 
 export type EffectDef = FrameEffectDef | ElementEffectDef;
+
+/**
+ * What the library, the pickers and the timeline read about an effect: all of
+ * it but its drawing. Kept with the editor; the drawing downloads when a
+ * design first needs it (D-180, src/core/art).
+ */
+export type FrameEffectInfo = Omit<FrameEffectDef, 'camera' | 'draw'>;
+export type ElementEffectInfo = Omit<ElementEffectDef, 'motion' | 'under' | 'onto' | 'over' | 'glow'>;

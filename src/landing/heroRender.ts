@@ -6,6 +6,7 @@ import { createRenderRig, type MediaResolver, type RenderRig } from '@/core/rend
 import { renderFrame } from '@/core/render/renderFrame';
 import { loadFonts } from '@/fonts/registry';
 import { loadTemplate } from '@/templates/registry';
+import { loadArtFor } from '@/core/art/load';
 import { designLook } from '@/templates/looks';
 import { summaryFor } from '@/templates/manifest';
 import { restMomentMs } from '@/templates/restMoment';
@@ -125,6 +126,8 @@ export async function startHero(
     decodePhotos(),
     loadFonts(document.fonts),
     ...designs.map((design) => loadTemplate(design.templateId)),
+    // Whatever effects and stickers they draw with (D-180).
+    ...designs.map((design) => loadArtFor(projectFor(design))),
   ]);
   const media: MediaResolver = {
     getBitmap: (id) => bitmaps.get(id) ?? null,

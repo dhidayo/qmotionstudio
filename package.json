@@ -16,6 +16,7 @@
     "test:watch": "vitest",
     "e2e": "playwright test",
     "lint:templates": "tsx scripts/lint-templates.ts",
+    "art:manifest": "tsx scripts/gen-art-manifest.ts",
     "thumbs": "tsx scripts/gen-thumbs.ts",
     "samples": "tsx scripts/gen-samples.ts",
     "sounds": "tsx scripts/gen-sounds.ts",

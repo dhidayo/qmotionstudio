@@ -1,6 +1,7 @@
 import type { Project } from '@/document/types';
 import { createRenderRig, disposeRenderRig } from '@/core/render/rig';
 import { renderFrame } from '@/core/render/renderFrame';
+import { loadArtFor } from '@/core/art/load';
 import type { MediaStore } from '@/media/store';
 import { totalDurationMs } from '@/document/select/timeline';
 import { exportSize, fileNameFor, type ExportSettings } from '../config';
@@ -124,9 +125,8 @@ export function startRealtimeExport(options: {
     };
 
     onProgress({ stage: 'preparing', frame: 0, totalFrames, path: 'realtime' });
-    recorder.start();
 
-    const began = performance.now();
+    let began = 0;
 
     const tick = (): void => {
       if (finished) return;
@@ -157,7 +157,23 @@ export function startRealtimeExport(options: {
       rafHandle = requestAnimationFrame(tick);
     };
 
-    rafHandle = requestAnimationFrame(tick);
+    // Recording starts once the effects' and stickers' drawing is here (D-180):
+    // this records in real time, so no frame may wait for it.
+    loadArtFor(project).then(() => {
+      if (isCancelled()) {
+        finished = true;
+        cleanup();
+        reject(new ExportCancelled());
+        return;
+      }
+      recorder.start();
+      began = performance.now();
+      rafHandle = requestAnimationFrame(tick);
+    }, (error: unknown) => {
+      finished = true;
+      cleanup();
+      reject(error instanceof Error ? error : new Error(String(error)));
+    });
   });
 
   return {

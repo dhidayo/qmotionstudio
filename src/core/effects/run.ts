@@ -1,6 +1,6 @@
 import type { MutableProps } from '@/core/anim/interpolate';
 import type { Ctx2D, FxInstance, Palette, Size } from '@/core/types';
-import { elementEffect, frameEffect } from './catalog';
+import { elementArt, frameArt } from '@/core/art/load';
 import { clamp01, envelope, hashString } from './random';
 import { scratchSurface } from './scratch';
 import {
@@ -13,7 +13,8 @@ import {
  * Running effects at an instant (D-100).
  *
  * The catalogue says what each effect does; this decides which are active at
- * a given time, how far through they are, and in what order they draw.
+ * a given time, how far through they are, and in what order they draw. The
+ * drawing is read from src/core/art, which whoever draws has loaded first (D-180).
  */
 
 /** How long a frame effect takes to come and go at the ends of its window. */
@@ -92,7 +93,7 @@ export function frameCamera(
 ): Camera | null {
   let camera: Camera | null = null;
   for (const fx of list) {
-    const def = frameEffect(fx.effectId);
+    const def = frameArt(fx.effectId);
     if (!def?.camera) continue;
     const sample = sampleFrame(def, fx, timeMs, design, palette);
     if (!sample) continue;
@@ -156,7 +157,7 @@ export function drawFrameEffects(
   if (list.length === 0) return;
   const active: { def: FrameEffectDef; sample: FrameSample; index: number }[] = [];
   list.forEach((fx, index) => {
-    const def = frameEffect(fx.effectId);
+    const def = frameArt(fx.effectId);
     if (!def?.draw) return;
     const sample = sampleFrame(def, fx, timeMs, design, palette);
     if (sample) active.push({ def, sample, index });
@@ -210,7 +211,7 @@ export function activeElementFx(
 ): ActiveElementFx[] | null {
   let active: ActiveElementFx[] | null = null;
   for (const fx of list) {
-    const def = elementEffect(fx.effectId);
+    const def = elementArt(fx.effectId);
     if (!def) continue;
     const dur = Math.max(1, fx.endMs - fx.startMs);
     let t = localMs - fx.startMs;

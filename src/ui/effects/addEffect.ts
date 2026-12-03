@@ -1,6 +1,6 @@
 import * as actions from '@/document/actions';
 import { sceneSpans, totalDurationMs } from '@/document/select/timeline';
-import type { ElementEffectDef, FrameEffectDef } from '@/core/effects/types';
+import type { ElementEffectInfo, FrameEffectInfo } from '@/core/effects/types';
 import { useEditor } from '@/state/store';
 import type { PickerTarget } from '@/ui/shell/overlays';
 
@@ -15,7 +15,7 @@ import type { PickerTarget } from '@/ui/shell/overlays';
  *
  * Returns the toast to show.
  */
-export function addFrameEffect(target: Extract<PickerTarget, { kind: 'scene' | 'timeline' }>, def: FrameEffectDef): string {
+export function addFrameEffect(target: Extract<PickerTarget, { kind: 'scene' | 'timeline' }>, def: FrameEffectInfo): string {
   const state = useEditor.getState();
   const { project, playheadMs, selectedScene } = state;
 
@@ -54,7 +54,7 @@ export function addFrameEffect(target: Extract<PickerTarget, { kind: 'scene' | '
   return `“${def.name}” added to the timeline. Drag it to move it, or its ends to resize.`;
 }
 
-export function addElementEffect(target: Extract<PickerTarget, { kind: 'element' }>, def: ElementEffectDef): string {
+export function addElementEffect(target: Extract<PickerTarget, { kind: 'element' }>, def: ElementEffectInfo): string {
   const state = useEditor.getState();
   const effect = actions.makeElementEffect(def.id, def.phase, def.defaultMs, def.defaultIntensity);
   state.dispatch(actions.addElementEffect(target.target, effect));

@@ -83,3 +83,6 @@ export type StickerDef = {
   readonly flippable?: boolean;
   draw(ctx: Ctx2D, sample: StickerSample): void;
 };
+
+/** All of a sticker but its art, which downloads when first needed (D-180, src/core/art). */
+export type StickerInfo = Omit<StickerDef, 'draw'>;

@@ -69,5 +69,20 @@ test('opens and works with no network once it has been visited', async ({ page, 
   });
   expect(painted).toBeGreaterThan(0);
 
+  // The stickers' drawing is fetched when first wanted too (D-180): from the
+  // precache, in a page that has not fetched it since it was opened offline.
+  await page.locator('[data-add-bar] [data-add="element"]').first().click();
+  const picker = page.getByRole('dialog', { name: 'Add an element' });
+  await picker.getByRole('tab', { name: 'Stickers', exact: true }).click();
+  const tile = picker.locator('[data-element-tile="sticker:like"] canvas');
+  await expect(tile).toBeVisible();
+  await expect.poll(() => tile.evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height) ?? { data: [] };
+    let inked = 0;
+    for (let i = 3; i < data.length; i += 4 * 13) if ((data[i] ?? 0) > 0) inked++;
+    return inked;
+  })).toBeGreaterThan(0);
+  await expect(page.locator('[data-toast]', { hasText: /could not be downloaded|not on this device/ })).toHaveCount(0);
+
   await context.setOffline(false);
 });
