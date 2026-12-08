@@ -54,7 +54,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const stageCentreY = stageTop + stageH / 2;
   // Sized so the whole ladder fits, not just the top card: deeper cards step
   // down the frame, so the stack needs more room than one photo.
-  const cardSize = Math.min(unit * 0.52, stageH * 0.58);
+  // The top card bold (D-181), the ladder still stepping out beneath it.
+  const cardSize = Math.min(unit * (stageH > safe.w * 1.3 ? 0.82 : 0.6), stageH * 0.64);
 
   layers.push(backgroundLayer(inputs, ctx));
 

@@ -507,7 +507,10 @@ export function isTall(stage: Stage): boolean {
  * spacings either side of the focus point a card still feels it; `hold` how
  * much a moving arrangement slows at each focus (0 never, 1 stops).
  */
-export const FOCUS = { peak: 1.45, rest: 0.86, dim: 0.4, lift: 4, reach: 0.75, hold: 0.65 } as const;
+// `lift` is 12 since D-181: the photo in focus now covers most of its
+// arrangement, so it must come in front of every card a pile or a stair
+// might draw over it (a deck's cards are ordered 0 to 10).
+export const FOCUS = { peak: 1.45, rest: 0.86, dim: 0.4, lift: 12, reach: 0.75, hold: 0.65 } as const;
 
 /** Ken Perlin's smootherstep: flat at both ends, so a card arrives at full focus without a kink. */
 const smoother = (x: number): number => {

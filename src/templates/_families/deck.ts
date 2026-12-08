@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
 import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOut, easeOutBack, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, sampled, serpentine, type Pose, type Stage } from './kit';
-import { focusIn, heldTurns, loopTurns, smoother, type Box } from './emphasis';
+import { boldPeak, focusIn, heldTurns, loopTurns, smoother, type Box } from './emphasis';
 import { hash } from '@/core/render/layers/kinetic';
 
 /**
@@ -57,6 +57,9 @@ export function create(variant: SceneVariant): SceneTemplate {
   return defineScene(variant, { textSlots: [headline], build });
 }
 
+/** How much of the stage the card in focus fills (D-181). */
+const DECK_FILL = 0.88;
+
 /** The deck: a neat pile at the centre, the top card last. */
 function piled(stage: Stage, i: number, n: number): Pose {
   return { x: stage.cx + (i - (n - 1) / 2) * 2, y: stage.cy - (i - (n - 1) / 2) * 3, rotation: (hash(i, 31) - 0.5) * 6, z: i };
@@ -82,9 +85,11 @@ function mix(a: Pose, b: Pose, u: number): Pose {
 function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card: number, boxes: readonly Box[]): (i: number, ms: number) => Pose {
   const mid = (n - 1) / 2;
   const box = (i: number): Box => boxes[i] ?? boxes[0] ?? { w: card, h: card };
-  /** A card in focus lifts off the table, straightens and grows (D-157). */
+  /** D-181: the card in focus fills most of the stage, the deck still showing round it. */
+  const bold = (i: number, peak: number): number => boldPeak(stage, box(i), DECK_FILL, peak);
+  /** A card in focus lifts off the table, straightens and grows (D-157), boldly (D-181). */
   const lifted = (i: number, pose: Pose, f: number, peak: number, straighten = 0.7): Pose =>
-    focusIn({ ...pose, y: pose.y - card * 0.06 * f }, f, stage, box(i), peak, { straighten, keepTurn: true });
+    focusIn({ ...pose, y: pose.y - card * 0.06 * f }, f, stage, box(i), bold(i, peak), { straighten, keepTurn: true });
   /** Turns across the whole loop in card order: the first from the start, the last to the end. */
   const turns = (ms: number, place: number): number => heldTurns(ms, place, n, 0, durationMs);
   /** The cards beneath a pile's top card darken by depth. */
@@ -181,7 +186,7 @@ function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card
         const lift = rank === 0 ? easeInOut((local - 0.6) / 0.4) : 0;
         const settle = easeInOut((local - 0.6) / 0.4);
         const depth = rank - (rank > 0 ? settle : 0);
-        return { x: stage.cx, y: stage.cy + depth * card * 0.06 - lift * stage.h * 0.55, scale: 1 - depth * 0.05, rotation: lift * -8, opacity: (1 - lift) * clamp01(4 - depth), z: -rank, shade: beneath(depth) };
+        return { x: stage.cx, y: stage.cy + depth * card * 0.06 - lift * stage.h * 0.55, scale: bold(i, 1) * 0.94 * (1 - depth * 0.05), rotation: lift * -8, opacity: (1 - lift) * clamp01(4 - depth), z: -rank, shade: beneath(depth) };
       };
     case 'scrapbook': {
       // The prints take turns, in a snake through the rows, round the loop.
@@ -208,7 +213,7 @@ function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card
         const from: Pose = { x: stage.cx + side * stage.w, y: stage.cy - stage.h * 0.3, rotation: side * 220, z: i };
         const landed = mix(from, rest, clamp01(t));
         const f = clamp01(t) * (1 - clamp01(next));
-        const shown = focusIn(landed, f, stage, box(i), 1.12);
+        const shown = focusIn(landed, f, stage, box(i), bold(i, 1.12));
         return { ...shown, opacity: (t > 0 ? 1 : 0) * (1 - leave), scaleX: (shown.scaleX ?? 1) * (1 - leave * 0.3), scaleY: (shown.scaleY ?? 1) * (1 - leave * 0.3) };
       };
     case 'swap': {
@@ -238,7 +243,7 @@ function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card
         const slot = lerp(from, to, local);
         const pos = (s: number): number => stage.cx + (s - mid) * card * 0.85;
         const arch = Math.sin(local * Math.PI) * card * 0.35 * Math.sign(to - from);
-        return focusIn({ x: pos(slot), y: stage.cy + arch, scale: isWide(stage) ? 0.9 : 0.75, z: to > from ? 1 : 0 }, focusCurve(slot - centreSlot), stage, box(i), 1.25);
+        return focusIn({ x: pos(slot), y: stage.cy + arch, scale: isWide(stage) ? 0.9 : 0.75, z: to > from ? 1 : 0 }, focusCurve(slot - centreSlot), stage, box(i), bold(i, 1.25));
       };
     }
     case 'tower':
@@ -254,7 +259,7 @@ function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card
         const rise = easeOutBack((ms - i * 140) / 500);
         const start: Pose = { ...built, y: built.y - stage.h, opacity: 0 };
         const at = ms < durationMs * 0.45 ? mix(start, built, clamp01(rise)) : ms < durationMs * 0.75 ? mix(built, fallen, clamp01(fall)) : mix(fallen, built, clamp01(rebuild));
-        if (i === n - 1) return focusIn(at, 1, stage, box(i), 1.15);
+        if (i === n - 1) return focusIn(at, 1, stage, box(i), bold(i, 1.15));
         return { ...at, scale: 0.92, shade: beneath((n - 1 - i) * 0.6) };
       };
   }

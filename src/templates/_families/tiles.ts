@@ -5,8 +5,8 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots, untagged, type FilledSlot } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, focusCurve, headlineAndStage, headlineSlot, lerp, linger, sampled, serpentine, wrapSteps, type Pose, type Stage } from './kit';
-import { focusIn, heldTurns, loopTurns, scaled, smoother, type Box } from './emphasis';
+import { cardCount, cardProps, clamp01, FOCUS, defineScene, depthGroup, easeInOut, easeOutBack, focusCurve, headlineAndStage, headlineSlot, lerp, linger, sampled, serpentine, wrapSteps, type Pose, type Stage } from './kit';
+import { BOLD, boldPeak, focusIn, heldTurns, loopTurns, scaled, smoother, type Box } from './emphasis';
 
 /**
  * Tile Field (D-119): photographs in a lattice that comes alive — tiles that
@@ -27,6 +27,9 @@ type Shape =
   | 'columnFall' | 'reels' | 'masonry' | 'radar' | 'honeycomb';
 
 const SHAPES: readonly Shape[] = ['stagger', 'pulse', 'flipWave', 'spotlight', 'checker', 'domino', 'spiral', 'columnFall', 'reels', 'masonry', 'radar', 'honeycomb'];
+
+/** How much of the stage the tile in focus fills (D-181). */
+const TILE_FILL = 0.8;
 
 type Cell = { readonly x: number; readonly y: number; readonly col: number; readonly row: number; readonly index: number };
 
@@ -135,7 +138,7 @@ export function create(variant: SceneVariant): SceneTemplate {
         }
         continue;
       }
-      const pose = cellPose(shape, cell, cells.length, durationMs, turnMs, pitch, stage.cx, stage.cy);
+      const pose = cellPose(shape, cell, cells.length, durationMs, turnMs, pitch, stage.cx, stage.cy, boldPeak(stage, lattice.box, BOLD.fill, 1));
       layers.push({
         id: ctx.id('tile'), type: 'image', startMs: 0, endMs: durationMs,
         tracks: sampled(0, durationMs, 70, (ms) => {
@@ -176,7 +179,9 @@ function latticeOf(shape: Shape, cells: readonly Cell[], cols: number, rows: num
   const byVisit = cells.map((c, i) => ({ i, k: key(c) })).sort((a, b) => a.k - b.k).map((e) => e.i);
   const visit: number[] = [];
   byVisit.forEach((cellIndex, place) => { visit[cellIndex] = place; });
-  return { cells, visit, byVisit, stage, box, peak: shape === 'checker' ? 1.12 : shape === 'spotlight' ? 1 : 1.25 };
+  // D-181: the tile in focus grows well past its cell to fill most of the
+  // stage, the lattice still showing round it.
+  return { cells, visit, byVisit, stage, box, peak: shape === 'spotlight' ? 1 : boldPeak(stage, box, TILE_FILL, shape === 'checker' ? 1.12 : 1.25) };
 }
 
 /** When the reel in this cell starts each spin, for reels and falling columns. */
@@ -279,6 +284,8 @@ function cellPose(
   pitch: number,
   cx: number,
   cy: number,
+  /** How large the spotlit tile grows in the middle, against its own size: as much of the stage as it can (D-181). Out of focus, tiles are drawn at `FOCUS.rest`, which the zoom undoes. */
+  spot: number,
 ): (ms: number, f: number) => TilePose {
   const order = cell.col + cell.row;
   const fromCentre = Math.hypot(cell.x - cx, cell.y - cy) / pitch;
@@ -307,7 +314,7 @@ function cellPose(
         if (beatIndex !== cell.index) return { x: cell.x, y: cell.y, presence: 0.9, shade: 0.4, z: 0 };
         const local = (ms % turnMs) / turnMs;
         const go = easeInOut(local / 0.3) * (1 - easeInOut((local - 0.75) / 0.25));
-        return { x: lerp(cell.x, cx, go), y: lerp(cell.y, cy, go), presence: lerp(0.9, Math.min(Math.sqrt(count), 2.6) * 0.95, go), shade: 0.4 * (1 - go), z: 1 + go };
+        return { x: lerp(cell.x, cx, go), y: lerp(cell.y, cy, go), presence: lerp(0.9, spot / FOCUS.rest, go), shade: 0.4 * (1 - go), z: 1 + go };
       };
     case 'domino':
       return (ms, f) => {

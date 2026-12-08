@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { fillSlots, photoProps } from '../_shared/photo';
 import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOut, easeOutBack, FOCUS, glow, headlineAndStage, headlineSlot, isTall, lerp, measureSlot, placeText, rect, sampled, type Pose, shapeSlot } from './kit';
-import { focusIn, type Box } from './emphasis';
+import { boldPeak, focusIn, type Box } from './emphasis';
 
 /**
  * Hero Stage and Photo Reveal (D-119): one photograph at a time, each given
@@ -68,14 +68,16 @@ export function create(variant: SceneVariant): SceneTemplate {
     const cards: Layer[] = [];
     photos.forEach((photo, i) => {
       if (shape === 'billboard') {
+        const face = cardProps(photo, card, inputs, u);
+        const billboard = boldPeak(stage, { w: face.w, h: face.h }, HERO_FILL, 1);
         // Two faces per turn: this photo, then the next on the back.
         cards.push({ id: ctx.id('face'), type: 'image', startMs: 0, endMs: durationMs, tracks: sampled(0, durationMs, 50, (ms) => {
           const { index, local } = at(ms);
           const flip = easeInOut((local - 0.7) / 0.3) * 180;
           const showing = index === i ? (flip < 90 ? 1 : 0) : index === (i - 1 + n) % n ? (flip >= 90 ? 1 : 0) : 0;
           const angle = index === i ? flip : flip - 180;
-          return { x: stage.cx, y: stage.cy, turnY: angle, opacity: showing, z: 0 };
-        }), props: cardProps(photo, card, inputs, u) });
+          return { x: stage.cx, y: stage.cy, scale: billboard, turnY: angle, opacity: showing, z: 0 };
+        }), props: face });
         return;
       }
       const props = shape === 'polaroid' ? polaroid(photo, card, inputs, u) : cardProps(photo, card, inputs, u);
@@ -138,16 +140,27 @@ function fullPose(shape: Shape, i: number, ms: number, at: At, design: { w: numb
   }
 }
 
+/**
+ * How much of the stage the photo whose turn it is fills (D-181): the hero is
+ * the picture, as large as the stage allows with a little room for the
+ * breath, press or rise some shapes give it.
+ */
+const HERO_FILL = 0.88;
+
 function stagePose(shape: Shape, i: number, ms: number, at: At, n: number, stage: { cx: number; cy: number; w: number; h: number }, card: number, box: Box): Pose {
   const { index, local } = at(ms);
+  // The hero's size against the card's own, and its neighbours' spacing: far
+  // enough apart that they still show beside it, partly off the frame.
+  const hero = boldPeak(stage, box, HERO_FILL, 1);
+  const beside = (share: number): number => Math.max(card * share, (box.w * hero) / 2 + box.w * 0.22);
   const rank = (i - index + n) % n; // 0 is the current photo, 1 the next, n-1 the previous
   const move = easeInOut((local - 0.75) / 0.25);
   switch (shape) {
     case 'crossfade': {
       const mine = rank === 0;
       const breathe = 1 + Math.sin(local * Math.PI) * 0.03;
-      if (mine) return { x: stage.cx, y: stage.cy, scale: breathe, opacity: 1 - move, z: 1 };
-      if (rank === 1) return { x: stage.cx, y: stage.cy, scale: 0.97, opacity: move, z: 2 };
+      if (mine) return { x: stage.cx, y: stage.cy, scale: breathe * hero, opacity: 1 - move, z: 1 };
+      if (rank === 1) return { x: stage.cx, y: stage.cy, scale: 0.97 * hero, opacity: move, z: 2 };
       return { x: stage.cx, y: stage.cy, opacity: 0, z: 0 };
     }
     case 'flanks':
@@ -155,9 +168,9 @@ function stagePose(shape: Shape, i: number, ms: number, at: At, n: number, stage
       // The current photo centre stage, its neighbours either side, shifting along each beat.
       let slot = rank > n / 2 ? rank - n : rank; // -1 previous, 0 current, 1 next
       slot -= move;
-      const spread = shape === 'triptych' ? card * 0.78 : card * 0.66;
+      const spread = beside(shape === 'triptych' ? 0.78 : 0.66);
       const a = Math.abs(slot);
-      return { x: stage.cx + slot * spread, y: stage.cy + a * card * (shape === 'triptych' ? 0 : 0.06), scale: lerp(1, shape === 'triptych' ? 0.7 : 0.55, Math.min(1, a)), opacity: clamp01(1.6 - a), z: -a };
+      return { x: stage.cx + slot * spread, y: stage.cy + a * card * (shape === 'triptych' ? 0 : 0.06), scale: lerp(hero, shape === 'triptych' ? 0.7 : 0.55, Math.min(1, a)), opacity: clamp01(1.6 - a), z: -a };
     }
     case 'polaroid': {
       // Each print drops onto the table and stays; the pile builds, then
@@ -179,21 +192,22 @@ function stagePose(shape: Shape, i: number, ms: number, at: At, n: number, stage
         z: i,
       };
       const f = easeInOut(landing(i)) * (i < n - 1 ? 1 - easeInOut(landing(i + 1)) : 1) * (1 - easeInOut((u - 0.9) / 0.03));
-      const focused = focusIn(base, f, stage, box, 1.16);
+      const focused = focusIn(base, f, stage, box, boldPeak(stage, box, HERO_FILL, 1.16));
       return { ...focused, y: focused.y + clear * stage.h, opacity: (base.opacity ?? 1) * (1 - easeInOut((u - 0.9) / 0.06)) };
     }
     case 'stamp': {
       const mine = rank === 0;
       const press = clamp01(local / 0.18);
       const shake = mine && local < 0.3 ? Math.sin(local * 120) * (0.3 - local) * 8 : 0;
-      if (mine) return { x: stage.cx + shake, y: stage.cy, scale: lerp(1.5, 1, easeOutBack(press)), opacity: clamp01(press * 3), rotation: lerp(-6, -2, press), z: 2 };
-      if (rank === n - 1) return { x: stage.cx, y: stage.cy, scale: 1, opacity: 1 - press, rotation: -2, z: 1 };
+      // Pressed from a little above its size, not half again: at its bold size a larger press would reach the headline.
+      if (mine) return { x: stage.cx + shake, y: stage.cy, scale: lerp(1.12, 1, easeOutBack(press)) * hero, opacity: clamp01(press * 3), rotation: lerp(-6, -2, press), z: 2 };
+      if (rank === n - 1) return { x: stage.cx, y: stage.cy, scale: hero, opacity: 1 - press, rotation: -2, z: 1 };
       return { x: stage.cx, y: stage.cy, opacity: 0, z: 0 };
     }
     case 'peel': {
       // The top card peels away to one side, showing the next beneath it.
-      if (rank === 0) return { x: stage.cx + move * stage.w * 0.9, y: stage.cy - move * stage.h * 0.1, rotation: move * 24, opacity: 1 - move * 0.3, z: n };
-      return { x: stage.cx, y: stage.cy + rank * card * 0.025, scale: 1 - rank * 0.03, rotation: rank % 2 === 0 ? 2 : -2, opacity: clamp01(3 - rank), z: n - rank };
+      if (rank === 0) return { x: stage.cx + move * stage.w * 0.9, y: stage.cy - move * stage.h * 0.1, scale: hero, rotation: move * 24, opacity: 1 - move * 0.3, z: n };
+      return { x: stage.cx, y: stage.cy + rank * card * 0.025, scale: hero * (1 - rank * 0.03), rotation: rank % 2 === 0 ? 2 : -2, opacity: clamp01(3 - rank), z: n - rank };
     }
     case 'lightbox': {
       // A dim grid of all of them, the current one lifted large in the middle;
@@ -203,22 +217,22 @@ function stagePose(shape: Shape, i: number, ms: number, at: At, n: number, stage
       const gx = stage.cx + ((i % cols) - (cols - 1) / 2) * card * 0.52;
       const gy = stage.cy + (Math.floor(i / cols) - (rows - 1) / 2) * card * 0.66;
       const lifted = rank === 0 ? easeInOut(local / 0.2) * (1 - move) : 0;
-      return { x: lerp(gx, stage.cx, lifted), y: lerp(gy, stage.cy, lifted), scale: lerp(0.45, 1.05, lifted), shade: (1 - lifted) * (FOCUS.dim + 0.15), z: lifted };
+      return { x: lerp(gx, stage.cx, lifted), y: lerp(gy, stage.cy, lifted), scale: lerp(0.45, hero, lifted), shade: (1 - lifted) * (FOCUS.dim + 0.15), z: lifted };
     }
     case 'rackFocus': {
       // A row of photos; focus racks along it, the rest soft and dim.
       const slot = (rank > n / 2 ? rank - n : rank) - move;
       const a = Math.abs(slot);
-      return { x: stage.cx + slot * card * 0.6, y: stage.cy, scale: lerp(1, 0.78, Math.min(1, a)), opacity: clamp01(1.4 - a * 0.45), blur: Math.min(1, a) * card * 0.02, z: -a };
+      return { x: stage.cx + slot * beside(0.6), y: stage.cy, scale: lerp(hero, 0.78, Math.min(1, a)), opacity: clamp01(1.4 - a * 0.45), blur: Math.min(1, a) * card * 0.02, z: -a };
     }
     case 'dissolve': {
       // The outgoing photo sinks back as the next rises forward.
-      if (rank === 0) return { x: stage.cx, y: stage.cy, scale: lerp(1, 0.8, move), opacity: 1 - move, z: 0 };
-      if (rank === 1) return { x: stage.cx, y: stage.cy, scale: lerp(1.2, 1, move), opacity: move, z: 1 };
+      if (rank === 0) return { x: stage.cx, y: stage.cy, scale: lerp(1, 0.8, move) * hero, opacity: 1 - move, z: 0 };
+      if (rank === 1) return { x: stage.cx, y: stage.cy, scale: lerp(1.08, 1, move) * hero, opacity: move, z: 1 };
       return { x: stage.cx, y: stage.cy, opacity: 0, z: -1 };
     }
     default:
-      return { x: stage.cx, y: stage.cy, opacity: rank === 0 ? 1 : 0, z: 0 };
+      return { x: stage.cx, y: stage.cy, scale: hero, opacity: rank === 0 ? 1 : 0, z: 0 };
   }
 }
 

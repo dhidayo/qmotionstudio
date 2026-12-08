@@ -273,7 +273,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     blurb: 'Each photo drifts apart in soft pieces as the next settles beneath.',
     // Mid-scatter, so the card shows the exit rather than a still photo. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
-    posterAtMs: 1_850,
+    posterAtMs: 4_200,
   },
   {
     id: 'pop-blowout',
@@ -288,7 +288,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     blurb: 'Each photo is lifted away in fine pieces on a passing breeze.',
     // Mid-sweep: part of the photo still whole, part carried off. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
-    posterAtMs: 1_800,
+    posterAtMs: 4_500,
   },
   {
     id: 'pop-fizzle',
@@ -303,7 +303,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     blurb: 'Each photo softens and fades as points of light rise from it.',
     // Half dissolved, with the motes at their brightest. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
-    posterAtMs: 1_950,
+    posterAtMs: 4_500,
   },
   {
     id: 'pop-flip',
@@ -318,7 +318,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     blurb: 'Each photo turns away like an album page, uncovering the next.',
     // Half-way through the turn, with the next photo showing beneath. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
-    posterAtMs: 1_900,
+    posterAtMs: 4_100,
   },
   {
     id: 'pop-float',
@@ -333,7 +333,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     blurb: 'Each photo drifts up and away as the next rises into place.',
     // Both photos in the air at once, passing in the same direction. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
-    posterAtMs: 2_000,
+    posterAtMs: 4_400,
   },
   {
     id: 'pop-dream',

@@ -128,14 +128,39 @@ export function focusIn(
   const peak = roomFor(stage, roomyPoint(stage, pose, upright, wanted), upright, wanted);
   const grown = emphasise(pose, k, peak, options.straighten === undefined ? {} : { straighten: options.straighten });
   // Kept inside at the size it has now, not only at the peak, so a card on
-  // its way in never pokes past the edge; eased in early so the step inward
-  // has no kink.
+  // its way in never pokes past the edge.
   const size = Math.max(grown.scaleX ?? 1, grown.scaleY ?? 1);
   const at = roomyPoint(stage, pose, turned(box, grown.rotation ?? 0), size);
-  const g = smoother(k * 2.5);
+  // Fully inside by a quarter of the way into focus: a bold peak (D-181) grows a card fast enough that it must step in early.
+  const g = smoother(k * 4);
   const out = { ...grown, x: pose.x + (at.x - pose.x) * g, y: pose.y + (at.y - pose.y) * g };
   // A card turning over as part of the motion (a flip) keeps turning.
   return options.keepTurn === true ? { ...out, turnY: pose.turnY ?? 0, turnX: pose.turnX ?? 0 } : out;
+}
+
+/**
+ * How bold the photo in focus is (D-181): the share of its stage it fills at
+ * its focus peak, in whichever direction runs out first. `width` caps it
+ * across a tall stage, so a story frame keeps a margin either side; `collage`
+ * is the lower share for arrangements of many photos round words or a ring,
+ * where the focused photo dominates without hiding the arrangement.
+ */
+export const BOLD = { fill: 0.94, width: 0.86, collage: 0.7 } as const;
+
+/** How much of their stage the hand-written Angle Stage designs' photo in focus fills (D-181). */
+export const ANGLE_FILL = 0.88;
+
+/**
+ * The focus peak that makes a card of `box` (unscaled) fill `fill` of
+ * `stage` (D-181) — never below `wanted`, D-157's own peak, so a stage that
+ * is already small keeps the emphasis it had. `focusIn` and `roomFor` still
+ * clamp it to the stage, so it never crosses the words or the floor.
+ */
+export function boldPeak(stage: Stage, box: Box, fill: number = BOLD.fill, wanted: number = FOCUS.peak): number {
+  if (box.w <= 0 || box.h <= 0) return wanted;
+  const across = (stage.w * Math.min(fill, BOLD.width)) / box.w;
+  const down = (stage.h * fill) / box.h;
+  return Math.max(wanted, Math.min(across, down));
 }
 
 /** The upright box a card of `box` takes when rotated by `degrees`. */

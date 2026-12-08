@@ -4,7 +4,7 @@ import type { SceneInputs } from '@/document/types';
 import type { BuildContext } from '../buildContext';
 import type { SceneTemplate } from '../schema';
 import { FULL_LOOK, BODY_STYLE, HEADLINE_STYLE } from '../_shared/look';
-import { fillSlots, photoProps } from '../_shared/photo';
+import { baseToFit, fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 
@@ -76,11 +76,14 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const stageBottom = floor - capRun.height - unit * 0.04;
   const stageH = Math.max(unit * 0.3, stageBottom - stageTop);
 
-  const shelfSize = Math.min(unit * 0.15, stageH * 0.2, (safe.w / count) * 0.8);
+  // A slimmer shelf than before D-181, so the photo brought forward has the room.
+  const shelfSize = Math.min(unit * 0.11, stageH * 0.15, (safe.w / count) * 0.8);
   const shelfY = stageTop + shelfSize * 0.62;
 
   const frontTop = shelfY + shelfSize * 0.62 + unit * 0.025;
-  const frontSize = Math.min(safe.w * 0.68, Math.max(unit * 0.2, (stageBottom - frontTop) * 0.8));
+  // The photo brought forward fills the room under the shelf (D-181), whatever the shapes of the photos.
+  const frontRoom = Math.max(unit * 0.2, stageBottom - frontTop);
+  const frontSize = Math.min(...photos.map((photo) => baseToFit(photo.frame, safe.w * 0.9, frontRoom * 0.97)));
   const frontY = frontTop + (stageBottom - frontTop) / 2;
   const frontX = design.w / 2;
 

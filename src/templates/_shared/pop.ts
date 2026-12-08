@@ -124,7 +124,9 @@ export type PopCard = {
  */
 export function popCard(photo: FilledSlot, stage: PopStage, inputs: SceneInputs, fill = 0.84): PopCard {
   const shape = frameBox(photo.frame, 1);
-  const base = Math.min(stage.w / shape.w, stage.h / shape.h) * fill;
+  // Bold (D-181): as tall as the stage allows, a hair inside it, and across
+  // no more than `fill` of it, so a story frame keeps a margin either side.
+  const base = Math.min((stage.w * fill) / shape.w, (stage.h * 0.97) / shape.h);
   const props = photoProps(photo, base, { cornerRadius: inputs.look.cornerRadius });
   return {
     slot: props.slot ?? { kind: 'photo', index: photo.slotIndex },

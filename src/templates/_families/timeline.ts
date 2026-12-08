@@ -5,10 +5,10 @@ import { pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate, TextSlotDef } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, headlineAndStage, headlineSlot, isTall, kf, labelSlot, lerp, part, placeText, rect, sampled, shapeSlot, type Pose } from './kit';
+import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, headlineAndStage, headlineSlot, isTall, kf, labelSlot, lerp, part, placeText, rect, sampled, shapeSlot, type Pose, type Stage } from './kit';
 import { listEntries } from '../_shared/numbering';
 import { slotWords } from '../_shared/text';
-import { focusIn, roomyPoint, scaled } from './emphasis';
+import { BOLD, boldPeak, focusIn, roomyPoint, scaled } from './emphasis';
 
 /**
  * Timeline (D-119): a story in milestones — a company's history, a project's
@@ -46,12 +46,16 @@ export function create(variant: SceneVariant): SceneTemplate {
 
     // Where each milestone sits along the path, 0 → 1.
     const along = (i: number): number => (n === 1 ? 0.5 : i / (n - 1));
+    // Since D-181 a line with all its photographs on one side runs near the far
+    // edge, so the milestone in focus has most of the stage to grow into.
+    const twoSided = shape === 'zigzag' || shape === 'spine';
+    const lean = twoSided ? 0 : vertical ? -0.32 : shape === 'track' || shape === 'focus' ? 0.3 : shape === 'metro' ? -0.3 : 0;
     const point = (s: number): { x: number; y: number; angle: number } => {
-      if (vertical) return { x: stage.cx, y: lerp(stage.cy - stage.h * 0.42, stage.cy + stage.h * 0.42, s), angle: 90 };
+      if (vertical) return { x: stage.cx + stage.w * lean, y: lerp(stage.cy - stage.h * 0.42, stage.cy + stage.h * 0.42, s), angle: 90 };
       const x = lerp(stage.cx - stage.w * 0.44, stage.cx + stage.w * 0.44, s);
-      if (shape === 'arc') return { x, y: stage.cy + stage.h * 0.25 - Math.sin(s * Math.PI) * stage.h * 0.45, angle: Math.cos(s * Math.PI) * -40 };
-      if (shape === 'hang') return { x, y: stage.cy - stage.h * 0.25 + Math.sin(s * Math.PI) * stage.h * 0.12, angle: Math.cos(s * Math.PI) * 10 };
-      return { x, y: stage.cy, angle: 0 };
+      if (shape === 'arc') return { x, y: stage.cy + stage.h * 0.36 - Math.sin(s * Math.PI) * stage.h * 0.4, angle: Math.cos(s * Math.PI) * -36 };
+      if (shape === 'hang') return { x, y: stage.cy - stage.h * 0.4 + Math.sin(s * Math.PI) * stage.h * 0.08, angle: Math.cos(s * Math.PI) * 8 };
+      return { x, y: stage.cy + stage.h * lean, angle: 0 };
     };
 
     // The playhead: travels the line once, moving to each milestone at the
@@ -90,7 +94,7 @@ export function create(variant: SceneVariant): SceneTemplate {
     photos.forEach((photo, i) => {
       const s = along(i);
       const at = point(s);
-      const side = shape === 'zigzag' || vertical ? (i % 2 === 0 ? -1 : 1) : -1;
+      const side = twoSided || (vertical && lean === 0) ? (i % 2 === 0 ? -1 : 1) : vertical ? 1 : -1;
       const offset = shape === 'hang' ? size * 0.62 : shape === 'metro' ? size * 0.75 : shape === 'track' || shape === 'focus' ? -size * 0.7 : size * 0.72 * side;
       const home = vertical ? { x: at.x + side * size * 0.85, y: at.y } : { x: at.x, y: at.y + (shape === 'zigzag' || shape === 'arc' ? (shape === 'arc' ? -size * 0.75 : offset) : offset) };
       const props = shape === 'hang' ? { ...cardProps(photo, size, inputs, u), border: { inset: 0, paint: roleFill('ink', 0.9), width: Math.max(5, u * 0.012) } } : cardProps(photo, size, inputs, u);
@@ -100,6 +104,39 @@ export function create(variant: SceneVariant): SceneTemplate {
       // Out of focus a milestone is a little smaller than its card (the shared
       // rest size); the Focus timeline keeps its others smaller still.
       const rest = shape === 'focus' ? 0.72 : 0.87;
+      // Its side of the line (D-181): the photograph in focus grows over the
+      // others there, but never over the line or a label, which sit across it.
+      const clear = u * 0.035;
+      const room: Stage = (() => {
+        const left = stage.cx - stage.w / 2;
+        const top = stage.cy - stage.h / 2;
+        if (vertical) {
+          const x0 = away.x > 0 ? at.x + clear : left;
+          const x1 = away.x > 0 ? left + stage.w : at.x - clear;
+          // On a line with photographs both sides, the neighbours' labels share this side: stay between them.
+          let y0 = twoSided && i > 0 ? point(along(i - 1)).y + u * 0.09 : top;
+          let y1 = twoSided && i < n - 1 ? point(along(i + 1)).y - u * 0.04 : top + stage.h;
+          // Never less room than the card has at rest: the stage's edge comes first.
+          const short = box.h * 1.05 - (y1 - y0);
+          if (short > 0) {
+            y0 = Math.max(top, y0 - short / 2);
+            y1 = Math.min(top + stage.h, y0 + box.h * 1.05);
+            y0 = Math.max(top, y1 - box.h * 1.05);
+          }
+          return { cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, w: x1 - x0, h: Math.max(0, y1 - y0) };
+        }
+        // Clear of the line wherever it runs, and of the neighbours' labels beside it when they share this side.
+        const ys = Array.from({ length: 21 }, (_, k) => point(k / 20).y);
+        const gap = twoSided ? u * 0.12 : clear;
+        const y0 = away.y < 0 ? top : Math.max(...ys) + gap;
+        const y1 = away.y < 0 ? Math.min(...ys) - gap : top + stage.h;
+        return { cx: stage.cx, cy: (y0 + y1) / 2, w: stage.w, h: Math.max(0, y1 - y0) };
+      })();
+      // A print that sways on its line steadies as it comes into focus, but keeps the room of what swing is left.
+      const steady = 0.7;
+      const swing = shape === 'hang' ? ((Math.abs(at.angle) * 0.5 + 5) * (1 - steady) * Math.PI) / 180 : 0;
+      const swung = { w: box.w * Math.cos(swing) + box.h * Math.sin(swing), h: box.w * Math.sin(swing) + box.h * Math.cos(swing) };
+      const peak = boldPeak(room, swung, BOLD.fill, shape === 'focus' ? 1.2 : 1.12);
       const pose = (ms: number): Pose => {
         const head = playhead(ms);
         const near = 1 - Math.min(1, Math.abs(head - s) * Math.max(1, n - 1));
@@ -108,10 +145,10 @@ export function create(variant: SceneVariant): SceneTemplate {
         const sway = shape === 'hang' ? Math.sin(ms / 700 + i) * 5 : 0;
         const base: Pose = { x: home.x, y: home.y, scale: rest, rotation: shape === 'hang' ? at.angle * 0.5 + sway : 0, opacity: clamp01(arrived * 2), z: near };
         const f = easeInOut(near);
-        const focused = focusIn(base, f, stage, box, shape === 'focus' ? 1.2 : 1.12);
+        const focused = focusIn(base, f, room, box, peak, shape === 'hang' ? { straighten: steady } : {});
         // Grown from the edge nearest the line rather than from the middle.
         const grow = ((focused.scaleY ?? 1) - rest * FOCUS.rest) / 2;
-        const from = roomyPoint(stage, { x: focused.x + away.x * grow * box.w, y: focused.y + away.y * grow * box.h }, box, focused.scaleY ?? 1);
+        const from = roomyPoint(room, { x: focused.x + away.x * grow * box.w, y: focused.y + away.y * grow * box.h }, swung, focused.scaleY ?? 1);
         return scaled({ ...focused, x: from.x, y: from.y }, Math.min(1, pop) + Math.max(0, pop - 1) * (1 - f));
       };
       cards.push({ id: ctx.id('milestone'), type: 'image', startMs: 0, endMs: durationMs, tracks: sampled(0, durationMs, 70, pose), props });

@@ -37,17 +37,24 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const count = Math.max(2, Math.min(inputs.photos.length || 4, 8));
   const photos = fillSlots(inputs.photos, count);
   const turns = popTurns(count, durationMs, { enterMs: 1_150, exitMs: 1_900, overlapMs: 950 });
-  const centre = { x: type.stage.cx, y: type.stage.cy };
+  /*
+   * Bold (D-181), but with room above it: the card that leaves rises before it
+   * fades, and it must fade out before it reaches the headline. It stands a
+   * little low on the stage, and rises only as far as that room allows.
+   */
+  const stage = { ...type.stage, h: type.stage.h * 0.88 };
+  const centre = { x: type.stage.cx, y: type.stage.cy + type.stage.h * 0.06 };
+  const climb = Math.min(unit * 0.42, type.stage.h * 0.26);
 
   // Earliest first: what is leaving is further away than what is arriving.
   for (const turn of turns) {
     const photo = photos[turn.index];
     if (!photo) continue;
 
-    const card = popCard(photo, type.stage, inputs);
+    const card = popCard(photo, stage, inputs);
     const softFrom = turn.exitAtMs + turn.exitMs * 0.4;
 
-    layers.push(popGroup(ctx, card, turn, floatTracks(centre, turn, unit), cardLayers(ctx, card, {
+    layers.push(popGroup(ctx, card, turn, floatTracks(centre, turn, unit, climb), cardLayers(ctx, card, {
       untilMs: turn.spanMs,
       settleMs: turn.exitAtMs,
       windowTracks: {
@@ -68,10 +75,9 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
  *
  * On the group, so a user's drag moves the whole flight with the photo.
  */
-function floatTracks(at: { x: number; y: number }, turn: PopTurn, unit: number): Tracks {
+function floatTracks(at: { x: number; y: number }, turn: PopTurn, unit: number, climb: number): Tracks {
   const { enterMs, exitAtMs, spanMs, exitMs } = turn;
   const rise = unit * 0.09;
-  const climb = unit * 0.42;
   const sway = exitAtMs + exitMs * 0.45;
 
   return {

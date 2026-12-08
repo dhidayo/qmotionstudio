@@ -8,6 +8,7 @@ import { fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { depthGroup, emphasise, focusCurve, linger, roomFor, sampled, wrapSteps, type Pose } from '../_families/kit';
+import { ANGLE_FILL, boldPeak } from '../_families/emphasis';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
 
@@ -96,7 +97,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       cornerRadius: inputs.look.cornerRadius,
       shadow: { blur: unit * 0.055, offsetX: 0, offsetY: unit * 0.018, paint: colorFill('rgba(0,0,0,0.6)') },
     });
-    const peak = roomFor(stage, { x: stage.cx, y: stage.cy }, { w: props.w, h: props.h }, 1.3);
+    const peak = roomFor(stage, { x: stage.cx, y: stage.cy }, { w: props.w, h: props.h }, boldPeak(stage, { w: props.w, h: props.h }, ANGLE_FILL, 1.3));
 
     // Sampled finely rather than keyframed at the ends: scale and rotation
     // depend on *position*, and the swell through the centre is the point.

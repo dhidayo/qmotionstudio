@@ -9,7 +9,7 @@ import { fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { depthGroup } from '../_families/kit';
-import { emphasisedAfter, focusIn, walkTurns } from '../_families/emphasis';
+import { ANGLE_FILL, boldPeak, emphasisedAfter, focusIn, walkTurns } from '../_families/emphasis';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
 
@@ -125,16 +125,18 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
     // The sway is phase-shifted per card so the fan breathes rather than
     // moving as one rigid object.
     const phase = (i / Math.max(1, count)) * Math.PI * 2;
+    // The arc's outward angle can pass 360°; held within ±180°, a card in focus straightens the short way round rather than spinning (D-181).
+    const lean = ((((placement.rotation + 180) % 360) + 360) % 360) - 180;
     const sway = Math.sin(phase) * 1.8;
 
     const written: Tracks = {
       x: [kf(0, placement.x)],
       y: [kf(delay, placement.y + unit * 0.1), kf(delay + 760, placement.y, SPRINGS.snappy)],
       rotation: [
-        kf(delay, placement.rotation - 14),
-        kf(delay + 760, placement.rotation + sway, SPRINGS.gentle),
-        kf(durationMs / 2, placement.rotation - sway, 'inOutSine'),
-        kf(durationMs, placement.rotation + sway, 'inOutSine'),
+        kf(delay, lean - 14),
+        kf(delay + 760, lean + sway, SPRINGS.gentle),
+        kf(durationMs / 2, lean - sway, 'inOutSine'),
+        kf(durationMs, lean + sway, 'inOutSine'),
       ],
       scaleX: [kf(delay, 0.72), kf(delay + 760, 1, SPRINGS.bouncy)],
       scaleY: [kf(delay, 0.72), kf(delay + 760, 1, SPRINGS.bouncy)],
@@ -150,7 +152,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       endMs: durationMs,
       tracks: emphasisedAfter(written, openMs, durationMs, (base, ms) => {
         const f = walkTurns(ms, i, count, openMs, durationMs);
-        const lifted = focusIn(base, f, stage, box, 1.22, { straighten: 0.6 });
+        const lifted = focusIn(base, f, stage, box, boldPeak(stage, box, ANGLE_FILL, 1.22), { straighten: 0.6 });
         return { ...lifted, y: lifted.y - unit * 0.035 * f };
       }),
       props,

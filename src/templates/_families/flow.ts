@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
 import { beat, cardCount, cardProps, clamp01, defineScene, depthGroup, FOCUS, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, sampled, wrapSteps, type Pose, type Stage } from './kit';
-import { focusIn, frac, lingerAt, type Box } from './emphasis';
+import { boldPeak, focusIn, frac, lingerAt, type Box } from './emphasis';
 import { hash } from '@/core/render/layers/kinetic';
 
 /**
@@ -70,15 +70,17 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
   };
   const tilt = num(p, 'tilt', 62);
   const gap = card * num(p, 'gap', 0.55);
+  /** D-181: the photo in focus fills the stage; the size it peaks at, for card `i`. */
+  const bold = (i: number, fill?: number, wanted: number = FOCUS.peak): number => boldPeak(stage, box(i), fill, wanted);
 
   /**
    * A lane that loops: card `i` is `s` of the way along it (0 to 1), and the
    * photo in focus is the one at `at` along it. The run lingers there.
    */
-  const lane = (at: number, wanted: number, place: (i: number, s: number) => Pose, straighten = 0) => (i: number, ms: number): Pose => {
+  const lane = (at: number, wanted: number, place: (i: number, s: number) => Pose, straighten = 0, fill?: number) => (i: number, ms: number): Pose => {
     const run = lingerAt((ms / durationMs) * n * laps, -at * n);
     const s = frac((i + run) / n);
-    return focusIn(place(i, s), focusCurve(wrapSteps(i + run - at * n, n)), stage, box(i), wanted, { straighten });
+    return focusIn(place(i, s), focusCurve(wrapSteps(i + run - at * n, n)), stage, box(i), bold(i, fill, wanted), { straighten });
   };
 
   switch (shape) {
@@ -91,20 +93,23 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         const a = Math.abs(off);
         const side = Math.sign(off);
         const near = Math.min(a, 1);
-        // Set a little wider than the plain row, so the neighbours still show
-        // beside the photo in focus as it grows.
-        const along = side * (near * card * 0.78 + Math.max(0, a - 1) * gap);
+        // Set wide enough that the neighbours still show beside the photo in
+        // focus at its full, bold size (D-181), and partly off the frame beyond.
+        const across = shape === 'vertical' ? box(i).h : box(i).w;
+        const beside = Math.max(card * 0.78, (bold(i) * across) / 2 + card * 0.16);
+        const along = side * (near * beside + Math.max(0, a - 1) * gap);
         // Gone before it reaches the far end, where it wraps round to the other side.
         const fade = clamp01(Math.min(3.2 - a, (n / 2 - a) * 2.5));
         const f = focusCurve(off);
         if (shape === 'centerLock') {
-          return focusIn({ x: stage.cx + off * card * 0.82, y: stage.cy, scale: lerp(1.12, 0.78, near), opacity: fade, z: -a }, f, stage, box(i), 1.3);
+          const beside = Math.max(card * 0.82, (bold(i) * box(i).w) / 2 + card * 0.12);
+          return focusIn({ x: stage.cx + Math.max(-1, Math.min(1, off)) * beside + Math.sign(off) * Math.max(0, a - 1) * card * 0.82, y: stage.cy, scale: lerp(1.12, 0.78, near), opacity: fade, z: -a }, f, stage, box(i), bold(i, undefined, 1.3));
         }
         const turn = -Math.max(-1, Math.min(1, off)) * tilt;
         const scale = 1 - near * 0.2;
-        if (shape === 'vertical') return focusIn({ x: stage.cx, y: stage.cy + along * (tall ? 1 : 0.8), turnX: turn, scale, opacity: fade, z: -a }, f, stage, box(i));
-        if (shape === 'diagonal') return focusIn({ x: stage.cx + along * 0.8, y: stage.cy + along * 0.55, turnY: turn * 0.7, scale, opacity: fade, z: -a }, f, stage, box(i));
-        return focusIn({ x: stage.cx + along, y: stage.cy, turnY: turn, scale, opacity: fade, z: -a }, f, stage, box(i));
+        if (shape === 'vertical') return focusIn({ x: stage.cx, y: stage.cy + along * (tall ? 1 : 0.8), turnX: turn, scale, opacity: fade, z: -a }, f, stage, box(i), bold(i));
+        if (shape === 'diagonal') return focusIn({ x: stage.cx + along * 0.8, y: stage.cy + along * 0.55, turnY: turn * 0.7, scale, opacity: fade, z: -a }, f, stage, box(i), bold(i));
+        return focusIn({ x: stage.cx + along, y: stage.cy, turnY: turn, scale, opacity: fade, z: -a }, f, stage, box(i), bold(i));
       };
 
     case 'shelf':
@@ -175,7 +180,9 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         const depth = rank === 0 ? 0 : rank - 1 + settle;
         const y = stage.cy + depth * card * 0.16 - card * 0.1;
         const x = rank === 0 ? lerp(stage.cx + stage.w * 0.9, stage.cx, settle) : stage.cx;
-        return { x, y, scale: 1 - depth * 0.06, z: -rank, opacity: clamp01(5 - depth), shade: Math.min(0.5, depth * 0.12) };
+        // The top card is the photo in focus, as bold as the stage allows (D-181).
+        const top = bold(i, 0.86, 1);
+        return { x, y, scale: top * (1 - depth * 0.06), z: -rank, opacity: clamp01(5 - depth), shade: Math.min(0.5, depth * 0.12) };
       };
 
     case 'zipper': {
@@ -189,7 +196,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         const pos = dir < 0 ? k - run : k + 0.5 + run;
         const s = frac(pos / count);
         const f = focusCurve(wrapSteps(pos - count / 2, count), FOCUS.reach / 2);
-        return focusIn({ x: lerp(stage.cx - stage.w * 0.7, stage.cx + stage.w * 0.7, s), y: stage.cy + dir * card * 0.42, scale: 0.78, z: dir, rotation: dir * 3 }, f, stage, box(i), 1.3, { straighten: 1 });
+        return focusIn({ x: lerp(stage.cx - stage.w * 0.7, stage.cx + stage.w * 0.7, s), y: stage.cy + dir * card * 0.42, scale: 0.78, z: dir, rotation: dir * 3 }, f, stage, box(i), bold(i, undefined, 1.3), { straighten: 1 });
       };
     }
 

@@ -44,7 +44,7 @@ export function sampleInputs(template: SceneTemplate, count = template.photoSlot
 /** A photo's footprint at one moment, centre-anchored, in design units. */
 export type Footprint = { readonly id: string; readonly x: number; readonly y: number; readonly w: number; readonly h: number; readonly weight: number };
 
-function collect(layers: readonly Layer[], ms: number, ox: number, oy: number, alpha: number, out: Footprint[]): void {
+export function collect(layers: readonly Layer[], ms: number, ox: number, oy: number, alpha: number, out: Footprint[]): void {
   for (const layer of layers) {
     if (ms < layer.startMs || ms >= layer.endMs) continue;
     const local = ms - layer.startMs;
@@ -56,15 +56,18 @@ function collect(layers: readonly Layer[], ms: number, ox: number, oy: number, a
       continue;
     }
     if (layer.type === 'mask') {
-      const holdsPhoto = layer.children.some((c) => c.type === 'image');
-      if (!holdsPhoto || a <= 0.02) continue;
+      // A window may hold its photo through a second window (an arch: a tall window clipped by a short one).
+      const inner = innerImage(layer.children);
+      if (!inner || a <= 0.02) continue;
       const w = layer.props.w * Math.abs(p.scaleX);
       const h = layer.props.h * Math.abs(p.scaleY);
       const open = layer.props.clipFrom ? Math.max(0, Math.min(1, p.clipProgress)) : 1;
       // A photo inside a window is as bright as the photo, not the window.
-      const inner = layer.children.find((c) => c.type === 'image');
-      const innerShade = inner ? resolveProps(inner.tracks, local - inner.startMs, createProps()).shade : 0;
-      out.push({ id: layer.id, x: ox + p.x, y: oy + p.y, w, h, weight: w * h * a * open * (1 - Math.max(0, Math.min(1, innerShade))) });
+      const innerShade = resolveProps(inner.tracks, local - inner.startMs, createProps()).shade;
+      // A window may hang from an edge (a page that turns on its hinge), as an image may.
+      const mx = (layer.anchorX ?? 0.5) - 0.5;
+      const my = (layer.anchorY ?? 0.5) - 0.5;
+      out.push({ id: layer.id, x: ox + p.x - mx * w, y: oy + p.y - my * h, w, h, weight: w * h * a * open * (1 - Math.max(0, Math.min(1, innerShade))) });
       continue;
     }
     if (layer.type !== 'image' || a <= 0.02) continue;
@@ -79,6 +82,17 @@ function collect(layers: readonly Layer[], ms: number, ox: number, oy: number, a
     const ay = (layer.anchorY ?? 0.5) - 0.5;
     out.push({ id: layer.id, x: ox + p.x - ax * w, y: oy + p.y - ay * h, w, h, weight: w0 * h0 * a * light });
   }
+}
+
+function innerImage(children: readonly Layer[]): Layer | undefined {
+  for (const c of children) {
+    if (c.type === 'image') return c;
+    if (c.type === 'mask') {
+      const found = innerImage(c.children);
+      if (found) return found;
+    }
+  }
+  return undefined;
 }
 
 /** One measured moment: the heaviest photo, and how many times heavier than the next it is (99 when alone). */

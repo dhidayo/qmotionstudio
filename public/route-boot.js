@@ -19,7 +19,7 @@
 // where the installed app opens, simply opens the studio, signed in or not.
 // Signed out, `/` stays the landing page.
 (function () {
-  var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf'];
+  var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SESSION_KEY = 'ms.session';
   var root = document.documentElement;
   var route = 'landing';

@@ -211,7 +211,8 @@ test('a milestone on the timeline is typed into, and its stop moves with it', as
   const stop = await page.locator(SELECTION).boundingBox();
   if (!stop) throw new Error('no stop');
   await page.keyboard.press('Escape');
-  await pick(page, 'text:milestones#1', { x0: 0.1, y0: 0.3, x1: 0.5, y1: 0.9 });
+  // Since D-181 the metro line runs high, its photos hanging below it, so its words sit near the top.
+  await pick(page, 'text:milestones#1', { x0: 0.1, y0: 0.1, x1: 0.5, y1: 0.9 });
   const words = await page.locator(SELECTION).boundingBox();
   if (!words) throw new Error('no words');
   await page.locator(SELECTION).focus();

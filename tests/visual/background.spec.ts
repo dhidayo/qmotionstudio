@@ -18,13 +18,13 @@ async function open(page: Page, url = '/'): Promise<void> {
   await page.waitForTimeout(2_000);
 }
 
-/** The frame's colour a little in from its top-left corner, where designs leave the ground bare. */
+/** The frame's colour a little in from its top-left corner, where designs leave the ground bare: outside the safe area, so not under a bold photo's shadow either (D-181). */
 async function corner(page: Page): Promise<[number, number, number]> {
   return page.evaluate(() => {
     const canvas = document.querySelector('canvas');
     const cx = canvas?.getContext('2d');
     if (!canvas || !cx) throw new Error('no canvas');
-    const d = cx.getImageData(Math.round(canvas.width * 0.04), Math.round(canvas.height * 0.3), 1, 1).data;
+    const d = cx.getImageData(Math.round(canvas.width * 0.04), Math.round(canvas.height * 0.03), 1, 1).data;
     return [d[0] ?? 0, d[1] ?? 0, d[2] ?? 0];
   });
 }

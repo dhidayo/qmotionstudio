@@ -23,7 +23,7 @@ const focusedAt = (posterAtMs: number, v: SceneVariant): SceneVariant => ({ ...v
 const ring = variant('orbit', 'Ring Path');
 
 const RINGS: readonly SceneVariant[] = [
-  focusedAt(3_400, ring('ring-wide', 'Wide Ring', 'Photos travel a wide ring, each growing large as it reaches the front.', { shape: 'ring', radius: 0.4, tilt: 0.3, headline: 'The collection' })),
+  focusedAt(4_000, ring('ring-wide', 'Wide Ring', 'Photos travel a wide ring, each growing large as it reaches the front.', { shape: 'ring', radius: 0.4, tilt: 0.3, headline: 'The collection' })),
   focusedAt(3_200, ring('ring-tight-focus', 'Tight Ring Focus', 'A tight ring that turns one step at a time onto the front photo.', { shape: 'ring', radius: 0.24, tilt: 0.4, snap: true, card: 0.4, headline: 'One at a time' }, { min: 3, max: 6, default: 4 })),
   focusedAt(3_200, ring('ring-snap-front', 'Snap-Front Ring', 'The ring turns and settles each photo at the front in turn.', { shape: 'ring', radius: 0.36, tilt: 0.32, snap: true, headline: 'Meet the range' })),
   focusedAt(3_800, ring('ring-tilted-parade', 'Tilted Ring Parade', 'Many photos parade round a steeply tilted ring, each taking the front in turn.', { shape: 'ring', radius: 0.38, tilt: 0.55, card: 0.26, headline: 'Everything we make' }, { min: 6, max: 12, default: 10 })),
@@ -43,19 +43,19 @@ const RINGS: readonly SceneVariant[] = [
 const flow = variant('flow', 'Flow Track');
 
 const FLOWS: readonly SceneVariant[] = [
-  focusedAt(3_300, flow('flow-coverflow', 'Coverflow Glide', 'The classic coverflow: side photos turned away, the centre one facing you, gliding.', { shape: 'coverflow', laps: 1, headline: 'Browse the range' })),
+  focusedAt(4_000, flow('flow-coverflow', 'Coverflow Glide', 'The classic coverflow: side photos turned away, the centre one facing you, gliding.', { shape: 'coverflow', laps: 1, headline: 'Browse the range' })),
   focusedAt(3_200, flow('flow-coverflow-snap', 'Coverflow Snap', 'Coverflow that holds each photo at the centre, then moves on.', { shape: 'coverflow', snap: true, headline: 'One highlight at a time' })),
   focusedAt(3_200, flow('flow-soft-coverflow', 'Soft Coverflow', 'A gentler coverflow with shallow turns and wide spacing.', { shape: 'coverflow', tilt: 35, gap: 0.75, laps: 0.6, headline: 'Take your time' })),
   focusedAt(3_200, flow('flow-vertical-gallery', 'Vertical Tilt Gallery', 'A coverflow running top to bottom, tipping toward you.', { shape: 'vertical', snap: true, card: 0.38, headline: 'Scroll the story' })),
-  focusedAt(3_300, flow('flow-diagonal-lane', 'Diagonal Lane', 'Photos travel a diagonal lane, each featured as it passes the middle.', { shape: 'diagonal', laps: 1, headline: 'On the move' })),
+  focusedAt(4_000, flow('flow-diagonal-lane', 'Diagonal Lane', 'Photos travel a diagonal lane, each featured as it passes the middle.', { shape: 'diagonal', laps: 1, headline: 'On the move' })),
   focusedAt(3_200, flow('flow-center-lock', 'Centre Lock Row', 'A row slides along, the centre photo locking large.', { shape: 'centerLock', snap: true, headline: 'Featured today' })),
   focusedAt(3_300, flow('flow-product-shelf', 'Perspective Shelf', 'A shelf of photos recedes into the distance, each turning to face you as it passes.', { shape: 'shelf', laps: 1, card: 0.5, headline: 'Fresh on the shelf' }, { min: 4, max: 10, default: 8 })),
   focusedAt(3_000, flow('flow-conveyor', 'Conveyor', 'Photos ride a lane from far away right up to the lens.', { shape: 'conveyor', laps: 1, card: 0.5, headline: 'Coming your way' }, { min: 4, max: 10, default: 7 })),
   focusedAt(2_400, flow('flow-escalator', 'Escalator Rise', 'Photos ride a diagonal escalator, each featured halfway up.', { shape: 'escalator', laps: 1, card: 0.4, headline: 'Level up' }, { min: 4, max: 10, default: 7 })),
-  focusedAt(3_400, flow('flow-sine-scroll', 'Sine Scroll', 'A marquee of photos riding a soft wave, each featured at its crest.', { shape: 'sine', laps: 1, card: 0.36, headline: 'Go with the flow' }, { min: 4, max: 10, default: 8 })),
+  focusedAt(3_000, flow('flow-sine-scroll', 'Sine Scroll', 'A marquee of photos riding a soft wave, each featured at its crest.', { shape: 'sine', laps: 1, card: 0.36, headline: 'Go with the flow' }, { min: 4, max: 10, default: 8 })),
   focusedAt(2_500, flow('flow-polaroid-pass', 'Polaroid Pass', 'Tilted prints drift past at their own depths; each rises to the middle and straightens as it passes.', { shape: 'polaroid', laps: 1, card: 0.4, headline: 'Moments worth keeping' }, { min: 4, max: 10, default: 7 })),
   focusedAt(3_200, flow('flow-stack-push', 'Stack Push', 'Each photo slides onto the pile like a new notification.', { shape: 'stackPush', card: 0.55, headline: 'What is new' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(3_400, flow('flow-zipper-lanes', 'Zipper Lanes', 'Two lanes of photos running opposite ways, taking turns at the centre.', { shape: 'zipper', laps: 1, card: 0.38, headline: 'Both sides of the story' }, { min: 4, max: 12, default: 8 })),
+  focusedAt(3_000, flow('flow-zipper-lanes', 'Zipper Lanes', 'Two lanes of photos running opposite ways, taking turns at the centre.', { shape: 'zipper', laps: 1, card: 0.38, headline: 'Both sides of the story' }, { min: 4, max: 12, default: 8 })),
   focusedAt(2_600, flow('flow-river', 'River Flow', 'Photos drift down a meandering river toward you, each featured mid-stream.', { shape: 'river', laps: 1, card: 0.42, headline: 'Let it flow' }, { min: 4, max: 10, default: 7 })),
 ];
 
@@ -91,13 +91,13 @@ const MARQUEES: readonly SceneVariant[] = [
 const tiles = variant('tiles', 'Tile Field');
 
 const TILES: readonly SceneVariant[] = [
-  focusedAt(2_600, tiles('tile-stagger', 'Staggered Lattice', 'Photos pop into a lattice and are featured one after another, then fall away and return.', { shape: 'stagger', headline: 'Our work' }, { min: 4, max: 12, default: 9 }, 10_000)),
+  focusedAt(5_500, tiles('tile-stagger', 'Staggered Lattice', 'Photos pop into a lattice and are featured one after another, then fall away and return.', { shape: 'stagger', headline: 'Our work' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(2_600, tiles('tile-pulse', 'Pulse Lattice', 'A gentle wave runs across a lattice of photos as each in turn lifts forward.', { shape: 'pulse', headline: 'Alive with ideas' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(3_200, tiles('tile-flip-wave', 'Flip Wave', 'Tiles turn over in a wave to show the next photos, one featured at a time.', { shape: 'flipWave', beats: 3, headline: 'Turn the page' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(3_000, tiles('tile-spotlight', 'Lattice Spotlight', 'One tile at a time zooms to the centre, then returns.', { shape: 'spotlight', beats: 6, headline: 'In the spotlight' }, { min: 4, max: 9, default: 6 })),
   focusedAt(3_200, tiles('tile-checker', 'Checker Flip', 'Four big tiles flip in a checkerboard to the next photos, one featured at a time.', { shape: 'checker', beats: 3, fill: 0.96, headline: 'Two sides' }, { min: 4, max: 8, default: 8 }, 10_000)),
   focusedAt(3_200, tiles('tile-domino', 'Domino Wave', 'Tiles tip back like dominoes while one stays standing, featured, and they stand again.', { shape: 'domino', beats: 3, headline: 'One thing leads to another' }, { min: 4, max: 12, default: 8 }, 10_000)),
-  focusedAt(2_600, tiles('tile-spiral', 'Spiral Unlock', 'The lattice unlocks from the centre outward, features a few photos, then closes again.', { shape: 'spiral', headline: 'Unlock more' }, { min: 4, max: 12, default: 9 }, 10_000)),
+  focusedAt(5_500, tiles('tile-spiral', 'Spiral Unlock', 'The lattice unlocks from the centre outward, features a few photos, then closes again.', { shape: 'spiral', headline: 'Unlock more' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(2_700, tiles('tile-column-fall', 'Column Fall', 'Columns of photos slide down and restack, featuring a new photo with each beat.', { shape: 'columnFall', beats: 4, headline: 'Fresh every week' }, { min: 3, max: 12, default: 6 }, 10_000)),
   focusedAt(3_200, tiles('tile-slot-reels', 'Slot Reels', 'Reels spin and settle like a slot machine, lighting up a winner each time.', { shape: 'reels', beats: 3, headline: 'Spin to win' }, { min: 3, max: 9, default: 3 }, 10_000)),
   focusedAt(3_100, tiles('tile-masonry', 'Masonry Rise', 'Brickwork columns of photos rise and settle, each photo featured in turn.', { shape: 'masonry', headline: 'Built with care' }, { min: 4, max: 12, default: 9 })),
@@ -119,7 +119,7 @@ const DECKS: readonly SceneVariant[] = [
   focusedAt(3_300, deck('deck-scrapbook', 'Scrapbook Drift', 'A scatter of rotated prints that gently breathes, each lifted and straightened in turn.', { shape: 'scrapbook', card: 0.4, headline: 'Our favourite moments' }, { min: 4, max: 10, default: 6 })),
   focusedAt(3_200, deck('deck-spin-toss', 'Spin Toss', 'Photos are tossed in from both sides, spinning onto a pile.', { shape: 'toss', card: 0.42, headline: 'Catch this' })),
   focusedAt(3_200, deck('deck-swap-dance', 'Swap Dance', 'A row of photos swapping places in pairs, arching past each other, the middle one featured.', { shape: 'swap', card: 0.34, headline: 'Switch it up' }, { min: 3, max: 6, default: 5 })),
-  focusedAt(3_200, deck('deck-tower', 'Tower Rebuild', 'A tower of photos builds up, topples, and builds itself again.', { shape: 'tower', card: 0.3, headline: 'Built to bounce back' }, { min: 3, max: 7, default: 5 })),
+  focusedAt(6_000, deck('deck-tower', 'Tower Rebuild', 'A tower of photos builds up, topples, and builds itself again.', { shape: 'tower', card: 0.3, headline: 'Built to bounce back' }, { min: 3, max: 7, default: 5 })),
 ];
 
 const hero = variant('hero', 'Hero Stage');
@@ -129,7 +129,7 @@ const HEROES: readonly SceneVariant[] = [
   focusedAt(3_200, hero('hero-soft-crossfade', 'Soft Focus Crossfade', 'One photo at a time on a stage, breathing gently, dissolving to the next.', { shape: 'crossfade', headline: 'The story so far' }, { min: 2, max: 8, default: 4 }, 10_000)),
   focusedAt(3_200, hero('hero-with-flanks', 'Hero With Flanks', 'A hero photo centre stage, its neighbours at the sides, shifting along.', { shape: 'flanks', card: 0.6, headline: 'Centre of attention' }, { min: 3, max: 8, default: 5 })),
   focusedAt(3_200, hero('hero-triptych', 'Triptych Shift', 'Three panels, the centre one featured, shifting each beat.', { shape: 'triptych', card: 0.5, headline: 'Three of a kind' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(5_600, hero('hero-polaroid-drop', 'Polaroid Drop', 'Prints drop onto the table one by one and pile up, the newest on top.', { shape: 'polaroid', card: 0.56, headline: 'Memories in the making' }, { min: 3, max: 8, default: 5 })),
+  focusedAt(5_700, hero('hero-polaroid-drop', 'Polaroid Drop', 'Prints drop onto the table one by one and pile up, the newest on top.', { shape: 'polaroid', card: 0.56, headline: 'Memories in the making' }, { min: 3, max: 8, default: 5 })),
   focusedAt(3_200, hero('hero-billboard-spin', 'Billboard Spin', 'A billboard turns on its axis to show the next photo.', { shape: 'billboard', card: 0.62, headline: 'Turn it around' }, { min: 2, max: 8, default: 4 }, 10_000)),
   focusedAt(3_200, hero('hero-stamp-press', 'Stamp Press', 'Each photo stamps down onto the stage with a punchy landing.', { shape: 'stamp', card: 0.6, headline: 'Make an impression' }, { min: 2, max: 8, default: 5 })),
   focusedAt(3_200, hero('hero-peel-deck', 'Peel Off Deck', 'The top photo peels away to reveal the next beneath it.', { shape: 'peel', card: 0.62, headline: 'Peel back the layers' }, { min: 2, max: 8, default: 5 })),
@@ -179,13 +179,13 @@ const COLLAGES: readonly SceneVariant[] = [
 const timeline = variant('timeline', 'Timeline');
 
 const TIMELINES: readonly SceneVariant[] = [
-  focusedAt(6_400, timeline('tl-track', 'Milestone Track', 'A playhead travels the line, bringing each milestone forward with its year.', { shape: 'track', headline: 'Our journey', milestones: '2019, 2020, 2021, 2022, 2023, 2024, 2025' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(6_400, timeline('tl-arc', 'Timeline Arc', 'Milestones on a rising arch, lifted as the playhead reaches them.', { shape: 'arc', headline: 'How far we have come', milestones: 'Founded, First client, 10 staff, New office, Award, Today' }, { min: 3, max: 7, default: 6 })),
-  focusedAt(6_400, timeline('tl-zigzag', 'Timeline Zigzag', 'Photos alternate above and below the line as the story moves along.', { shape: 'zigzag', headline: 'A decade of growth', milestones: '2016, 2018, 2020, 2022, 2024, 2026' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(6_400, timeline('tl-spine', 'Timeline Spine', 'A vertical spine with milestones branching left and right.', { shape: 'spine', headline: 'Project roadmap', milestones: 'Discover, Define, Design, Build, Launch, Grow' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(6_400, timeline('tl-metro', 'Metro Line', 'A transit-map line; each station lights up as the train arrives.', { shape: 'metro', headline: 'Next stop: success', milestones: 'Plan, Prepare, Pitch, Win, Deliver, Celebrate' }, { min: 3, max: 7, default: 6 })),
-  focusedAt(6_400, timeline('tl-clothesline', 'Clothesline', 'Prints hang on a sagging line and sway as the playhead passes.', { shape: 'hang', headline: 'Our year in pictures', milestones: 'Jan, Mar, May, Jul, Sep, Nov' }, { min: 3, max: 7, default: 6 })),
-  focusedAt(6_400, timeline('tl-focus', 'Timeline Focus', 'Every photo stays on the track; the playhead enlarges each in turn.', { shape: 'focus', headline: 'Moments that made us', milestones: '2020, 2021, 2022, 2023, 2024, 2025' }, { min: 3, max: 8, default: 6 })),
+  focusedAt(6_800, timeline('tl-track', 'Milestone Track', 'A playhead travels the line, bringing each milestone forward with its year.', { shape: 'track', headline: 'Our journey', milestones: '2019, 2020, 2021, 2022, 2023, 2024, 2025' }, { min: 3, max: 8, default: 6 })),
+  focusedAt(6_800, timeline('tl-arc', 'Timeline Arc', 'Milestones on a rising arch, lifted as the playhead reaches them.', { shape: 'arc', headline: 'How far we have come', milestones: 'Founded, First client, 10 staff, New office, Award, Today' }, { min: 3, max: 7, default: 6 })),
+  focusedAt(6_800, timeline('tl-zigzag', 'Timeline Zigzag', 'Photos alternate above and below the line as the story moves along.', { shape: 'zigzag', headline: 'A decade of growth', milestones: '2016, 2018, 2020, 2022, 2024, 2026' }, { min: 3, max: 8, default: 6 })),
+  focusedAt(6_800, timeline('tl-spine', 'Timeline Spine', 'A vertical spine with milestones branching left and right.', { shape: 'spine', headline: 'Project roadmap', milestones: 'Discover, Define, Design, Build, Launch, Grow' }, { min: 3, max: 8, default: 6 })),
+  focusedAt(6_800, timeline('tl-metro', 'Metro Line', 'A transit-map line; each station lights up as the train arrives.', { shape: 'metro', headline: 'Next stop: success', milestones: 'Plan, Prepare, Pitch, Win, Deliver, Celebrate' }, { min: 3, max: 7, default: 6 })),
+  focusedAt(4_500, timeline('tl-clothesline', 'Clothesline', 'Prints hang on a sagging line and sway as the playhead passes.', { shape: 'hang', headline: 'Our year in pictures', milestones: 'Jan, Mar, May, Jul, Sep, Nov' }, { min: 3, max: 7, default: 6 })),
+  focusedAt(6_800, timeline('tl-focus', 'Timeline Focus', 'Every photo stays on the track; the playhead enlarges each in turn.', { shape: 'focus', headline: 'Moments that made us', milestones: '2020, 2021, 2022, 2023, 2024, 2025' }, { min: 3, max: 8, default: 6 })),
 ];
 
 export const SHOWCASE_SCENES: readonly SceneVariant[] = [

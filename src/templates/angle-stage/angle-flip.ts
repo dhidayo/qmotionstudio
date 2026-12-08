@@ -1,10 +1,10 @@
 import { colorFill, roleFill, type Keyframe, type Layer } from '@/core/types';
 import { fontString } from '@/fonts/registry';
-import type { SceneInputs } from '@/document/types';
+import type { PhotoFrame, SceneInputs } from '@/document/types';
 import type { BuildContext } from '../buildContext';
 import type { SceneTemplate } from '../schema';
 import { FULL_LOOK, BODY_STYLE, HEADLINE_STYLE } from '../_shared/look';
-import { fillSlots, photoProps } from '../_shared/photo';
+import { baseToFit, fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { tagParts } from '../_shared/parts';
@@ -86,7 +86,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const stageTop = safe.y + headRun.height + unit * 0.04;
   const stageH = Math.max(unit * 0.26, capTop - unit * 0.03 - stageTop);
 
-  const cardBase = Math.min(safe.w * 0.78, stageH * 0.88, unit * 0.62);
+  // D-181: the card fills the stage between the headline and the caption, in whichever direction runs out first.
+  const cardBase = (photo: { readonly frame: PhotoFrame }): number => baseToFit(photo.frame, safe.w * 0.9, stageH * 0.96);
   const cardX = design.w / 2;
   const cardY = stageTop + stageH / 2;
 
@@ -96,7 +97,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
 
   photos.forEach((photo, index) => {
     const from = index * turnMs;
-    const props = photoProps(photo, cardBase, {
+    const props = photoProps(photo, cardBase(photo), {
       cornerRadius: inputs.look.cornerRadius,
       shadow: { blur: unit * 0.06, offsetX: 0, offsetY: unit * 0.018, paint: colorFill('rgba(0,0,0,0.6)') },
     });

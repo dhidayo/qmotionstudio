@@ -1,7 +1,8 @@
 import { chromium, type Page } from '@playwright/test';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { sceneVariant } from '../src/templates/catalog';
 import { TEMPLATE_MANIFEST, type TemplateSummary } from '../src/templates/manifest';
 
 /**
@@ -214,6 +215,28 @@ async function main(): Promise<void> {
   }
 }
 
+/**
+ * A scene design's own length (D-181). The app opens a deep link at its
+ * default ten seconds; a design made for twelve then runs a sixth faster and
+ * its still, `posterAtMs`, misses the focus peak it was chosen for. The
+ * catalogue knows a family design's length; a hand-written one states it in
+ * its own file, which this reads rather than loading the template's code.
+ */
+function sceneLength(summary: TemplateSummary): number | null {
+  if (summary.kind !== 'scene') return null;
+  const variant = sceneVariant(summary.id);
+  if (variant) return variant.durationMs;
+  const root = resolve(process.cwd(), 'src/templates');
+  for (const folder of readdirSync(root, { withFileTypes: true })) {
+    if (!folder.isDirectory() || folder.name.startsWith('_')) continue;
+    const file = resolve(root, folder.name, `${summary.id}.ts`);
+    if (!existsSync(file)) continue;
+    const found = /defaultDurationMs:\s*([\d_]+)/.exec(readFileSync(file, 'utf8'));
+    return found?.[1] ? Number(found[1].replace(/_/g, '')) : null;
+  }
+  return null;
+}
+
 async function renderTemplate(page: Page, summary: TemplateSummary): Promise<Result> {
   // §7: verify every declared aspect actually renders, not just the poster one.
   const posterAt = summary.posterAtMs ?? DEFAULT_POSTER_AT_MS;
@@ -226,10 +249,11 @@ async function renderTemplate(page: Page, summary: TemplateSummary): Promise<Res
    * is still 0%.
    */
   const wordsOnly = summary.photoSlots.max === 0;
+  const length = sceneLength(summary);
   const least = wordsOnly ? 0.004 : 0.02;
   let aspectsChecked = 0;
   for (const aspect of summary.supportedAspects) {
-    await openTemplate(page, summary.id, aspect, posterAt, settleMs);
+    await openTemplate(page, summary.id, aspect, posterAt, settleMs, length);
     const coverage = await frameCoverage(page);
     if (coverage < least) {
       throw new Error(`renders blank at ${aspect} (coverage ${(coverage * 100).toFixed(1)}%)`);
@@ -253,7 +277,7 @@ async function renderTemplate(page: Page, summary: TemplateSummary): Promise<Res
   // Poster is taken at the template's own first supported aspect, which is the
   // shape it was designed against.
   const posterAspect = summary.supportedAspects[0] ?? '9:16';
-  await openTemplate(page, summary.id, posterAspect, posterAt, settleMs);
+  await openTemplate(page, summary.id, posterAspect, posterAt, settleMs, length);
 
   const posterData = await page.evaluate(
     (q: number) => (globalThis as unknown as { __thumb: { poster: (n: number) => string } }).__thumb.poster(q),
@@ -263,7 +287,7 @@ async function renderTemplate(page: Page, summary: TemplateSummary): Promise<Res
   await writeFile(resolve(OUT_DIR, `${summary.id}.webp`), posterBytes);
 
   // Loop: play from the start and record the canvas stream.
-  await openTemplate(page, summary.id, posterAspect, null, settleMs);
+  await openTemplate(page, summary.id, posterAspect, null, settleMs, length);
   const loopData = await page.evaluate(
     (o: { ms: number; fps: number; bitrate: number }) =>
       (globalThis as unknown as {
@@ -288,9 +312,11 @@ async function openTemplate(
   aspect: string,
   frozenMs: number | null,
   settleMs = 700,
+  durationMs: number | null = null,
 ): Promise<void> {
   const params = new URLSearchParams({ template: id, aspect, thumb: String(THUMB_SHORT_EDGE) });
   if (frozenMs !== null) params.set('frozen', String(frozenMs));
+  if (durationMs !== null) params.set('duration', String(durationMs));
 
   await page.goto(`${BASE_URL}/?${params.toString()}`, { waitUntil: 'networkidle' });
   await page.waitForSelector('canvas');

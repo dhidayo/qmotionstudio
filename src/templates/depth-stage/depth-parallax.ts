@@ -4,7 +4,7 @@ import type { SceneInputs } from '@/document/types';
 import type { BuildContext } from '../buildContext';
 import type { SceneTemplate } from '../schema';
 import { FULL_LOOK, HEADLINE_STYLE, BODY_STYLE } from '../_shared/look';
-import { fillSlots, photoProps } from '../_shared/photo';
+import { baseToFit, fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer } from '../_shared/chrome';
 
@@ -75,9 +75,16 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const stageH = Math.max(unit * 0.28, stageBottom - stageTop);
   const stageCentreY = (stageTop + stageBottom) / 2;
 
-  const nearestSize = Math.min(unit * 0.78, stageH * 0.74, safe.w * 0.7);
   const spreadX = Math.min(safe.w * 0.38, unit * 0.4);
   const spreadY = stageH * 0.2;
+  // Where the fan is anchored: the nearer the subject sits to the middle, the larger it can be.
+  const BIAS = 0.12;
+  // The nearest plane is the subject, bold (D-181): as much of the band as it
+  // can take while the planes behind still fan out past it — and, set off by
+  // the bias and drifting either way, still inside the safe area, whatever
+  // the shape of its photo.
+  const sway = BIAS * spreadX + unit * 0.05;
+  const nearestSize = Math.min(unit * 0.92, ...photos.map((photo) => baseToFit(photo.frame, safe.w - sway * 2, stageH * 0.9)));
 
   // ── Background ────────────────────────────────────────────────────────────
   layers.push(backgroundLayer(inputs, ctx));
@@ -95,10 +102,10 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       i,
       baseSize: nearestSize * scale,
       // Fan up and to the right as they recede, anchored so the *group* is
-      // centred rather than the nearest plane. Without the -0.42 bias the
+      // centred rather than the nearest plane. Without the bias the
       // stack drifts to one side as photos are added.
-      x: design.w * 0.5 + (depth - 0.42) * spreadX,
-      y: stageCentreY - (depth - 0.42) * spreadY,
+      x: design.w * 0.5 + (depth - BIAS) * spreadX,
+      y: stageCentreY - (depth - BIAS) * spreadY,
       drift: (1 - depth * 0.7) * unit * 0.05,
     };
   });

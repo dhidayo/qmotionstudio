@@ -8,7 +8,7 @@ import { fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { depthGroup } from '../_families/kit';
-import { emphasisedAfter, focusIn, walkTurns } from '../_families/emphasis';
+import { ANGLE_FILL, boldPeak, emphasisedAfter, focusIn, walkTurns } from '../_families/emphasis';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
 
@@ -87,7 +87,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
    */
   const cardBase = Math.min(safe.w * 0.5, stageH * 0.62, unit * 0.44);
   const cardW = cardBase * 0.94;
-  const cardH = cardBase * 1.1;
+  // A 3:4 print's height, and a little for its lean, so the foot of the stair stays above the floor as the print in focus grows from it (D-181).
+  const cardH = cardBase * 1.2;
 
   const runX = Math.max(0, safe.w - cardW);
   const runY = Math.max(0, stageH - cardH);
@@ -144,7 +145,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       startMs: 0,
       endMs: durationMs,
       tracks: emphasisedAfter(written, landedMs, durationMs, (base, ms) =>
-        focusIn(base, walkTurns(ms, index, count, landedMs, durationMs, count - 1, 900), stage, box, 1.2, { straighten: 0.5 })),
+        focusIn(base, walkTurns(ms, index, count, landedMs, durationMs, count - 1, 900), stage, box, boldPeak(stage, box, ANGLE_FILL, 1.2), { straighten: 0.5 })),
       props,
     });
   });

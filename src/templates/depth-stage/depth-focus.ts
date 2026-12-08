@@ -4,7 +4,7 @@ import type { SceneInputs } from '@/document/types';
 import type { BuildContext } from '../buildContext';
 import type { SceneTemplate } from '../schema';
 import { FULL_LOOK, BODY_STYLE, HEADLINE_STYLE } from '../_shared/look';
-import { fillSlots, photoProps } from '../_shared/photo';
+import { baseToFit, fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 
@@ -78,11 +78,14 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
 
   // The stack sits above the type block, receding up and to the left.
   const stageH = Math.max(unit * 0.3, safe.h - typeH - unit * 0.05);
-  const stepX = unit * 0.07;
-  const stepY = unit * 0.05;
+  // A tall frame recedes more upward than across, so the subject can take
+  // the width (D-181); the subject is sized to fill what the steps leave.
+  const tall = stageH > safe.w * 1.3;
+  const stepX = unit * (tall ? 0.035 : 0.07);
+  const stepY = unit * (tall ? 0.07 : 0.05);
   const baseSize = Math.max(
     unit * 0.2,
-    Math.min(safe.w - (count - 1) * stepX, stageH - (count - 1) * stepY) * 0.84,
+    Math.min(...photos.map((photo) => baseToFit(photo.frame, (safe.w - (count - 1) * stepX) * 0.94, (stageH - (count - 1) * stepY) * 0.92))),
   );
 
   const middle = (count - 1) / 2;

@@ -4180,6 +4180,25 @@ Rejected:
 - Drawing a frame without a part that has not arrived, or a blank in its place: the frame before the edit is kept instead.
 - A chunk per effect or sticker: about a hundred requests where nine do.
 
+## D-181 — the photo in focus is bold
+
+"When a picture is in focus it should cover a large part of the frame, bold, so nobody has to zoom on a phone."
+
+The photo in focus now takes most of its stage, not a fixed step above the others. Each family works out its own peak: the size at which the card fills a set share of its stage, 0.82 to 0.94 depending on the family. It is never below D-157's peak, and the cards round it are spaced so it never lands on a neighbour. A card steps inward a quarter of the way into focus, so a large card never pokes past an edge, crosses the headline or passes the content floor. It also comes well forward, in front of piles and stairs.
+
+- Single-photo designs are sized to fit their stage whatever the frame shape.
+- Covers give the words at most two fifths of the height.
+- One-sided timelines run their line near the far edge. The milestone in focus grows over the others on its side, never over the line or a label.
+- Every library still sits on a focus peak, and the thumbnails are made at each design's real length.
+
+A test holds every photo design, in 4:5, 9:16, 1:1 and 16:9, at its still and at every focus peak, to 70% of the frame's width or 55% of its height. Collages are held to 55% or 45%. There is a short allow-list of word-led and labelled designs, each with its reason.
+
+Rejected:
+- One global size multiplier: it would crowd collages and push stacks off the stage.
+- 60% height in 1:1 and 16:9: it cannot be met without covering the headline.
+- Letting the photo in focus cover labels or captions.
+- Shrinking cover headlines below thumbnail legibility.
+
 ## D-182 — Video gets more films, a Start here that fits the purpose, and Play in the Export colour
 
 The owner: "the templates on Video are not much. I need more templates … The start here seems not to be showing relevant ones for the category selected (socials, business, news, or all) … the Play button should be a color that is easily seen. So, do color you used for Export button." Video had 26 films, 10 of them words on a colour, and seven business-shaped groups, some holding one film. There are now 23 more catalogue films, built with `film()` from the library's own scenes, so every word stays editable and every scene can be swapped. All carry photos and 14 open with them. Eleven are Social Stories (a weekend recap, a travel diary, a year in review, a birthday, a wedding, a makeover reveal, a daily vlog, a recipe, a fitness journey, an outfit carousel, quick tips). Seven are business films with photos (new stock with its price, a menu special, a property listing, a grand opening, a review reel, an app tour, an event recap). Five are News Films (a breaking update, a weekly round-up, a milestone, results, a new starter). Each is 3–6 beats and 12–17 seconds, with a hook, a middle and an ending, one palette, varied transitions and British English sample copy. Five video groups are added (News & updates; Shops, food & places; Recaps & memories; Lifestyle & looks; Tips & how-to), each purpose orders all twelve for itself, and every group holds at least two films. Start here is now chosen per purpose in both modes. Social's Video picks are photo-led films about a person's own life. Business's are what a business sells, shown in its own photos. News's are the update, the week, the announcement, the date and the milestone. All, which had no picks, gets a best-of with its own caption, one pick from each of six groups across all three purposes. Every pick sits in its purpose's first groups, and a switch opens Start here, All included. Play, Pause and Replay wear Export's `ui-btn--cta` fill in every state and both themes, with an icon beside the word, under the picture and in the timeline, and round at 44px on a phone. The accent budget is now Export and Play. Posters and loops were generated for the new films only.

@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
 import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, glow, headlineSlot, lerp, measureSlot, placeText, sampled, sublineSlot, type Pose, type Stage } from './kit';
-import { focusIn, heldTurns, loopTurns, roomyPoint, smoother, turned, type Box } from './emphasis';
+import { BOLD, boldPeak, focusIn, heldTurns, loopTurns, roomyPoint, smoother, turned, type Box } from './emphasis';
 import { hash } from '@/core/render/layers/kinetic';
 
 /**
@@ -50,7 +50,15 @@ function clearSpot(area: Stage, words: Keepout, at: { x: number; y: number }, bo
     const tx = Math.abs(ux) > 1e-3 ? (needX - Math.abs(dx)) / Math.abs(ux) : Number.POSITIVE_INFINITY;
     const ty = Math.abs(uy) > 1e-3 ? (needY - Math.abs(dy)) / Math.abs(uy) : Number.POSITIVE_INFINITY;
     const radial = [tx, ty].filter(Number.isFinite).map((t) => ({ x: at.x + ux * Math.max(0, t), y: at.y + uy * Math.max(0, t) }));
-    const candidates = [...radial, { x: words.cx + sx * Math.max(needX, Math.abs(dx)), y: at.y }, { x: at.x, y: words.cy + sy * Math.max(needY, Math.abs(dy)) }]
+    // And the middle of each open side of the words (D-181): the photo in
+    // focus may cross to the roomiest side, as large as that side allows.
+    const sides = [
+      { x: words.cx, y: (area.cy - area.h / 2 + words.cy - words.h / 2) / 2 },
+      { x: words.cx, y: (area.cy + area.h / 2 + words.cy + words.h / 2) / 2 },
+      { x: (area.cx - area.w / 2 + words.cx - words.w / 2) / 2, y: words.cy },
+      { x: (area.cx + area.w / 2 + words.cx + words.w / 2) / 2, y: words.cy },
+    ];
+    const candidates = [...radial, { x: words.cx + sx * Math.max(needX, Math.abs(dx)), y: at.y }, { x: at.x, y: words.cy + sy * Math.max(needY, Math.abs(dy)) }, ...sides]
       .map((c) => roomyPoint(area, c, box, peak))
       .filter((s) => Math.abs(s.x - words.cx) >= needX - 0.5 || Math.abs(s.y - words.cy) >= needY - 0.5)
       .filter((s) => Math.abs(s.x - area.cx) <= (area.w - box.w * peak) / 2 + 0.5 && Math.abs(s.y - area.cy) <= (area.h - box.h * peak) / 2 + 0.5)
@@ -91,7 +99,12 @@ export function create(variant: SceneVariant): SceneTemplate {
     const size = u * 0.075;
     const head = measureSlot(ctx, headline, inputs, size, u * 0.56);
     const sub = measureSlot(ctx, subline, inputs, u * 0.03, u * 0.5);
-    const top = cy - head.height / 2 - u * 0.02;
+    // In a frame near square (1:1, 4:5) the words sit below the middle of
+    // the halo, so the photo in focus has a large clear space above them
+    // (D-181); a tall or wide frame has room beside or above them already.
+    const ratio = design.h / design.w;
+    const wordsCy = ratio > 0.9 && ratio < 1.5 ? cy + design.h * 0.15 : cy;
+    const top = wordsCy - head.height / 2 - u * 0.02;
     const wordsBottom = top + head.height + u * 0.025 + sub.height;
     const wordsW = Math.max(head.width, sub.width) + u * 0.04;
     const words: Keepout = { cx, cy: (top + wordsBottom) / 2, w: wordsW, h: wordsBottom - top + u * 0.04 };
@@ -171,7 +184,8 @@ export function create(variant: SceneVariant): SceneTemplate {
         if (known) return known;
         // An assembling photo is judged where it settles, not on its way out.
         const still = pose(shape === 'assemble' ? Math.min(c, durationMs * 0.8) : c, 1);
-        const spot = clearSpot(area, words, still, turned(box, (still.rotation ?? 0) * 0.4), PEAK);
+        const upright = turned(box, (still.rotation ?? 0) * 0.4);
+        const spot = clearSpot(area, words, still, upright, boldPeak(area, upright, BOLD.fill, PEAK));
         const found = { dx: spot.x - still.x, dy: spot.y - still.y, peak: spot.peak };
         spots.set(c, found);
         return found;
@@ -183,7 +197,7 @@ export function create(variant: SceneVariant): SceneTemplate {
         const spot = spotFor(c);
         // It reaches its clear spot early and leaves it late, while it is still
         // small, so it never crosses the words on the way.
-        const away = smoother(f * 2.5);
+        const away = smoother(f * 4);
         const rest = pose(holds ? lerp(ms, c, away) : ms, f);
         const moved = { ...rest, x: rest.x + spot.dx * away, y: rest.y + spot.dy * away };
         const shown = focusIn(moved, f, area, box, spot.peak, { straighten: 0.6 });

@@ -8,7 +8,7 @@ import { fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { depthGroup } from '../_families/kit';
-import { emphasisedAfter, focusIn, turnsAlong } from '../_families/emphasis';
+import { ANGLE_FILL, boldPeak, emphasisedAfter, focusIn, turnsAlong } from '../_families/emphasis';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
 
@@ -118,7 +118,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       type: 'image',
       startMs: 0,
       endMs: durationMs,
-      tracks: emphasisedAfter(written, outMs, durationMs, (base, ms) => focusIn(base, turnsAlong(ms, index, count, outMs, durationMs, 900), stage, box, 1.22)),
+      tracks: emphasisedAfter(written, outMs, durationMs, (base, ms) => focusIn(base, turnsAlong(ms, index, count, outMs, durationMs, 900), stage, box, boldPeak(stage, box, ANGLE_FILL, 1.22))),
       props,
     });
   });

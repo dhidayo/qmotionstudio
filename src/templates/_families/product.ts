@@ -4,9 +4,9 @@ import type { BuildContext } from '../buildContext';
 import { pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate, TextSlotDef } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
-import { fillSlots, photoProps, untagged } from '../_shared/photo';
-import { cardProps, defineScene, FOCUS, glow, headlineSlot, kf, labelSlot, lerp, measureSlot, part, placeText, rect, sampled, shapeSlot, sublineSlot, type Pose, type Stage } from './kit';
-import { focusIn, roomyPoint, settleInto, turnsAlong, type Box } from './emphasis';
+import { baseToFit, fillSlots, photoProps, untagged } from '../_shared/photo';
+import { cardProps, defineScene, depthGroup, FOCUS, glow, headlineSlot, kf, labelSlot, lerp, measureSlot, part, placeText, rect, sampled, shapeSlot, sublineSlot, type Pose, type Stage } from './kit';
+import { BOLD, boldPeak, focusIn, roomyPoint, settleInto, turnsAlong, type Box } from './emphasis';
 
 /**
  * Product Display (D-119): one product, or a few, shown the way a launch
@@ -98,12 +98,16 @@ export function create(variant: SceneVariant): SceneTemplate {
       return { id: ctx.id('product'), type: 'image', startMs: 0, endMs: durationMs, tracks: { x: [kf(0, at.x)], y: [kf(0, at.y)], ...tracks }, props: cardProps(photo, size, inputs, u, shadow) };
     };
 
+    // The size that makes the one product fill this much of the width and height it has (D-181), whatever its frame.
+    const fitted = (w: number, h: number): number => baseToFit(photos[0]?.frame ?? '1:1', w, h);
+
     switch (kind) {
       case 'spotlight':
       case 'arrival':
       case 'unbox': {
         topHeadline();
-        const size = Math.min(stageH * 0.82, u * 0.62);
+        // Bold (D-181): the product takes most of the stage; the box it comes out of needs room below and its flaps either side.
+        const size = kind === 'unbox' ? fitted(safe.w * 0.66, stageH * 0.76) : fitted(safe.w * 0.84, stageH * 0.9);
         layers.push(glow(ctx, { x: cx, y: stageCy }, size * 2.2, 0.32));
         if (kind === 'unbox') {
           // The box: a lid that lifts and two flaps that fall open, then the product rises out.
@@ -114,7 +118,8 @@ export function create(variant: SceneVariant): SceneTemplate {
           // Two lid flaps, hinged at the box's outer edges, swing open outwards.
           for (const side of [-1, 1]) {
             pieces.push(rect(ctx, 'flap', {
-              w: boxW / 2, h: size * 0.05, x: cx + (side * boxW) / 2, y: boxTop, anchorX: side < 0 ? 0 : 1, anchorY: 1,
+              // As long as half the box, but short enough that, swung open, they stay in the frame.
+              w: Math.min(boxW / 2, (design.w - boxW) * 0.9), h: size * 0.05, x: cx + (side * boxW) / 2, y: boxTop, anchorX: side < 0 ? 0 : 1, anchorY: 1,
               fill: roleFill('accent'), radius: u * 0.006,
               tracks: { rotation: [kf(250, 0), kf(800, side * -120, 'outBack')] },
             }));
@@ -130,7 +135,8 @@ export function create(variant: SceneVariant): SceneTemplate {
         }
         if (kind === 'arrival') {
           const r = u * 0.11;
-          const bx = cx + size * 0.42;
+          // On the product's corner, but kept inside the safe area however large the product is.
+          const bx = Math.min(cx + size * 0.42, safe.x + safe.w - r);
           const by = stageCy - size * 0.48;
           // The badge and its word, one part typed into, that moves with the product (D-159).
           layers.push(part(ctx, 'badge', shapeSlot('badge', 'NEW badge', { text: { slot: 'badge' } }), { x: bx, y: by }, [
@@ -144,7 +150,7 @@ export function create(variant: SceneVariant): SceneTemplate {
 
       case 'callouts': {
         topHeadline();
-        const size = Math.min(stageH * 0.7, u * (wide ? 0.5 : 0.56));
+        const size = Math.min(stageH * 0.78, u * (wide ? 0.54 : 0.6));
         layers.push(glow(ctx, { x: cx, y: stageCy }, size * 2, 0.22));
         layers.push(hero(size, { x: cx, y: stageCy }, { opacity: [kf(0, 0), kf(600, 1)], scaleX: [kf(0, 0.9), kf(800, 1)], scaleY: [kf(0, 0.9), kf(800, 1)] }));
         // Three callouts: a dot on the product, a leader line out, the words at its end.
@@ -184,52 +190,66 @@ export function create(variant: SceneVariant): SceneTemplate {
       case 'range': {
         topHeadline();
         const count = photos.length;
-        const cols = tall && count > 2 ? 2 : count;
+        // The range stands in one row, low on a stage that is not wide, so the one in the light has the room above to grow into (D-181).
+        const cols = tall && count > 2 && kind !== 'range' ? 2 : count;
         const rows = Math.ceil(count / cols);
         const cellW = safe.w / cols;
         const cellH = stageH / rows;
         const size = Math.min(cellW * 0.82, cellH * (kind === 'range' ? 0.7 : 0.72));
         const swatches = [roleFill('accent'), roleFill('ink'), roleFill('inkMuted'), colorFill('#c9a227'), roleFill('surface')];
-        const area: Stage = { cx, cy: stageCy, w: safe.w, h: stageH };
         // Once every product is in, the light moves along them.
         const settled = 400 + (count - 1) * 180 + (kind === 'range' ? 700 : 500);
+        // The products sort by depth, so the one in the light comes in front of its neighbours; names and swatches stay on top.
+        const products: Layer[] = [];
+        const above: Layer[] = [];
         photos.forEach((_, i) => {
           const col = i % cols;
           const row = Math.floor(i / cols);
           // A short last row is centred, not left hanging.
           const inRow = Math.min(cols, count - row * cols);
           const x = cx + cellW * (col - (inRow - 1) / 2);
-          const y = stageTop + cellH * (row + 0.45);
+          const y = stageTop + cellH * (row + (kind === 'range' && !wide ? 0.66 : 0.45));
           const at = 400 + i * 180;
           const photo = photos[i] ?? photos[0];
           const box: Box = photo ? cardProps(photo, size, inputs, u) : { w: size, h: size };
           const lit = (ms: number): number => turnsAlong(ms, i, count, settled, durationMs);
+          /*
+           * Bold (D-181): the finish in the light grows over the others, as
+           * far as the stage allows. A product of the range has its name under
+           * it, so it grows up from where it stands instead, and on a lower
+           * row never over the names of the row above.
+           */
+          const foot = y + box.h / 2;
+          const ceiling = row > 0 ? stageTop + cellH * (row - 0.55) + size * 0.62 + u * 0.07 : stageTop;
+          const area: Stage = kind === 'finishes' ? { cx, cy: stageCy, w: safe.w, h: stageH } : { cx, cy: (ceiling + foot) / 2, w: safe.w, h: foot - ceiling };
+          const peak = boldPeak(area, box, BOLD.fill, 1.16);
           if (kind === 'finishes') {
             // The spotlight moves from one finish to the next.
-            layers.push(hero(size, { x, y }, {
+            products.push(hero(size, { x, y }, {
               ...sampled(0, durationMs, 80, (ms) => {
                 const arrive = Math.min(1, Math.max(0, (ms - at) / 500));
                 const f = lit(ms);
-                const shown = grownUp({ x, y: y + (1 - arrive) * u * 0.06, opacity: arrive }, f, area, box, 1.16);
+                const shown = grownUp({ x, y: y + (1 - arrive) * u * 0.06, opacity: arrive }, f, area, box, peak);
                 return settleInto(shown, ms, settled);
               }),
             }, i));
             const fill = swatches[i % swatches.length] ?? roleFill('accent');
-            // Its colour is the finish's: a palette role, or (the gold) its own, which a recolour replaces (D-159).
+            // Beside its product (it follows it, D-159), but always in front. Its colour is the finish's: a palette role, or (the gold) its own, which a recolour replaces (D-159).
             const tint: PaletteRole = fill.kind === 'role' && fill.role !== 'onAccent' ? fill.role : 'accent';
-            layers.push(rect(ctx, 'swatch', { w: u * 0.035, h: u * 0.035, x, y: y + size * 0.62, ellipse: true, fill, stroke: { paint: roleFill('ink', 0.4), width: Math.max(2, u * 0.003) }, tracks: { scaleX: [kf(at + 300, 0), kf(at + 600, 1, 'outBack')], scaleY: [kf(at + 300, 0), kf(at + 600, 1, 'outBack')] }, slot: shapeSlot(`swatch${i + 1}`, `Finish ${i + 1}'s swatch`, { tint }), follows: `photo:${i}` }));
+            products.push(rect(ctx, 'swatch', { w: u * 0.035, h: u * 0.035, x, y: y + size * 0.62, ellipse: true, fill, stroke: { paint: roleFill('ink', 0.4), width: Math.max(2, u * 0.003) }, tracks: { scaleX: [kf(at + 300, 0), kf(at + 600, 1, 'outBack')], scaleY: [kf(at + 300, 0), kf(at + 600, 1, 'outBack')], z: [kf(0, 99)] }, slot: shapeSlot(`swatch${i + 1}`, `Finish ${i + 1}'s swatch`, { tint }), follows: `photo:${i}` }));
           } else {
             const rise = (ms: number): number => 1 - (1 - Math.min(1, Math.max(0, (ms - at) / 700))) ** 4;
-            layers.push(hero(size, { x, y }, sampled(0, durationMs, 80, (ms) => {
-              const shown = grownUp({ x, y: y + (1 - rise(ms)) * u * 0.08, opacity: Math.min(1, Math.max(0, (ms - at) / 400)) }, lit(ms), area, box, 1.16);
+            products.push(hero(size, { x, y }, sampled(0, durationMs, 80, (ms) => {
+              const shown = grownUp({ x, y: y + (1 - rise(ms)) * u * 0.08, opacity: Math.min(1, Math.max(0, (ms - at) / 400)) }, lit(ms), area, box, peak);
               return settleInto(shown, ms, settled);
             }), i));
             // The name under the product in turn stays bright; the others quieten.
             const name = placeText(ctx, slot(`name${i + 1}`), inputs, { sizePx: u * 0.04, maxWidthPx: cellW * 0.9, x, y: y + size * 0.62, reveal: LINE(at + 500) }).layer;
             const quiet = sampled(settled - 400, durationMs, 100, (ms) => ({ x, y: 0, opacity: lerp(1, lerp(0.55, 1, lit(ms)), Math.min(1, Math.max(0, (ms - settled + 400) / 400))) })).opacity;
-            layers.push(quiet ? { ...name, tracks: { ...name.tracks, opacity: quiet.map((key) => ({ ...key, t: key.t + settled - 400 })) } } : name);
+            above.push(quiet ? { ...name, tracks: { ...name.tracks, opacity: quiet.map((key) => ({ ...key, t: key.t + settled - 400 })) } } : name);
           }
         });
+        layers.push(depthGroup(ctx, 'products', products), ...above);
         if (kind === 'finishes') bottomSubline(1500);
         break;
       }
@@ -247,6 +267,7 @@ export function create(variant: SceneVariant): SceneTemplate {
         }
         // The light starts on the last to slide in and moves back along the row.
         const settled = 500 + (count - 1) * 220 + 400;
+        const products: Layer[] = [];
         photos.forEach((_, i) => {
           const sh = Math.floor(i / perShelf);
           const onShelf = Math.min(perShelf, count - sh * perShelf);
@@ -254,17 +275,20 @@ export function create(variant: SceneVariant): SceneTemplate {
           const x = cx + (safe.w / perShelf) * ((i % perShelf) - (onShelf - 1) / 2);
           const y = shelfY - size * 0.62;
           const at = 500 + i * 220;
-          // Each shelf is the room its products may grow into, standing on it.
-          const area: Stage = { cx, cy: shelfY - shelfGap * 0.4, w: safe.w, h: shelfGap * 0.8 };
           const photo = photos[i] ?? photos[0];
           const box: Box = photo ? cardProps(photo, size, inputs, u) : { w: size, h: size };
-          layers.push(hero(size, { x, y }, sampled(0, durationMs, 80, (ms) => {
+          // The product in the light grows up from its shelf, over the shelf above if there is one (D-181).
+          const foot = y + box.h / 2;
+          const area: Stage = { cx, cy: (stageTop + foot) / 2, w: safe.w, h: foot - stageTop };
+          const peak = boldPeak(area, box, BOLD.fill, 1.2);
+          products.push(hero(size, { x, y }, sampled(0, durationMs, 80, (ms) => {
             const arrive = Math.min(1, Math.max(0, (ms - at) / 700));
             const e = 1 - (1 - arrive) ** 3;
-            const shown = grownUp({ x: x + (1 - e) * design.w * 0.6, y: y + Math.sin(ms / 900 + i) * u * 0.006 * e, opacity: Math.min(1, arrive * 2) }, turnsAlong(ms, count - 1 - i, count, settled, durationMs), area, box, 1.2);
+            const shown = grownUp({ x: x + (1 - e) * design.w * 0.6, y: y + Math.sin(ms / 900 + i) * u * 0.006 * e, opacity: Math.min(1, arrive * 2) }, turnsAlong(ms, count - 1 - i, count, settled, durationMs), area, box, peak);
             return settleInto(shown, ms, settled);
           }), i));
         });
+        layers.push(depthGroup(ctx, 'products', products));
         bottomSubline(1600);
         break;
       }
@@ -296,7 +320,8 @@ export function create(variant: SceneVariant): SceneTemplate {
 
       case 'turntable': {
         topHeadline();
-        const size = Math.min(stageH * 0.75, u * 0.58);
+        // As large as the stage allows with the plinth under it (D-181).
+        const size = fitted(safe.w * 0.8, stageH * 0.84);
         const y = stageCy - size * 0.05;
         layers.push(rect(ctx, 'plinth', { w: size * 1.1, h: size * 0.2, x: cx, y: y + size * 0.62, ellipse: true, fill: roleFill('ink', 0.12), slot: shapeSlot('plinth', 'Plinth', { tint: 'ink' }) }));
         layers.push(glow(ctx, { x: cx, y }, size * 2, 0.25));
@@ -313,7 +338,8 @@ export function create(variant: SceneVariant): SceneTemplate {
       case 'spec':
       case 'price': {
         const side = !tall;
-        const size = side ? Math.min(safe.h * 0.7, safe.w * 0.48) : Math.min(u * 0.6, (floor - safe.y) * 0.45);
+        // Its half of the frame beside the words, or above them, as large as that allows (D-181).
+        const size = side ? fitted(safe.w * 0.5, safe.h * 0.92) : fitted(safe.w * 0.84, (floor - safe.y) * 0.54);
         const photoX = side ? safe.x + safe.w * 0.28 : cx;
         const photoY = side ? design.h / 2 : safe.y + size * 0.62;
         layers.push(glow(ctx, { x: photoX, y: photoY }, size * 2, 0.22));
@@ -344,7 +370,7 @@ export function create(variant: SceneVariant): SceneTemplate {
       case 'detail': {
         // The whole product, then a round lens that drifts over it, magnifying.
         topHeadline();
-        const size = Math.min(stageH * 0.85, u * 0.7);
+        const size = fitted(safe.w * 0.84, stageH * 0.92);
         const photo = photos[0];
         if (!photo) break;
         layers.push(hero(size, { x: cx, y: stageCy }, { opacity: [kf(0, 0), kf(600, 1)] }));

@@ -1050,7 +1050,8 @@ export function create(variant: SceneVariant): SceneTemplate {
     if (kind === 'versus') {
       composeVersus();
     } else if (split) {
-      const share = square ? 0.56 : design.w / design.h > 1.5 ? 0.53 : 0.55;
+      // The words' share of the width: since D-181 a little under half, so the photograph is bold beside them.
+      const share = square ? 0.46 : design.w / design.h > 1.5 ? 0.49 : 0.5;
       const splitX = design.w * share;
       const colW = splitX - mx - u * 0.03;
       const footH = footHeight(colW);
@@ -1071,8 +1072,8 @@ export function create(variant: SceneVariant): SceneTemplate {
       wordLayers.push(...footerRow(mx, colW));
       const top = my + brandH + (brandH > 0 ? u * 0.05 : 0);
       const bottom = floor - footH - (footH > 0 ? u * 0.05 : 0);
-      // The words take what they need, up to a little over half; the photograph has the rest.
-      const { pieces, height } = fitStack(colW, (bottom - top) * 0.56);
+      // The words take what they need, up to two fifths (D-181); the photograph has the rest.
+      const { pieces, height } = fitStack(colW, (bottom - top) * 0.4);
       // The photograph above, the words below it: read top to bottom, as a feed shows a post.
       const gap = u * 0.06;
       const textTop = bottom - height;

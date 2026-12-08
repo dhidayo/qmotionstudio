@@ -297,7 +297,9 @@ function initialProject(): Project {
     ...(photoCount === undefined ? {} : { photoCount }),
   });
 
-  return pendingAd === null ? project : { ...project, mode: 'motionAd' };
+  // `?duration=` plays the scene at the design's own length, so a still at its `posterAtMs` is on a focus peak (D-181).
+  const timed = params.durationMs === null ? project : { ...project, scenes: project.scenes.map((scene) => ({ ...scene, durationMs: params.durationMs ?? scene.durationMs })) };
+  return pendingAd === null ? timed : { ...timed, mode: 'motionAd' };
 }
 
 export const useEditor = create<EditorState>((set, get) => ({

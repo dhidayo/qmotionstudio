@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
 import { beat, cardCount, cardProps, defineScene, depthGroup, easeInOut, FOCUS, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, sampled, wrapSteps, type Pose, type Stage } from './kit';
-import { focusIn, frac, lingerAt, smoother, type Box } from './emphasis';
+import { boldPeak, focusIn, frac, lingerAt, smoother, type Box } from './emphasis';
 
 /**
  * Ring Path (D-119): photographs travelling round a path in depth.
@@ -28,6 +28,9 @@ type Shape =
 const SHAPES: readonly Shape[] = ['ring', 'wheel', 'infinity', 'pendulum', 'crescent', 'halo', 'dual', 'moons', 'bloom', 'roulette'];
 
 const TAU = Math.PI * 2;
+
+/** How much of the stage the photo in focus fills (D-181): bold, with the ring still round it. */
+const RING_FILL = 0.82;
 
 export function create(variant: SceneVariant): SceneTemplate {
   const p = variant.params;
@@ -88,6 +91,11 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
   const face = flag(p, 'face', true);
   const snap = flag(p, 'snap');
   const box = (i: number): Box => boxes[i] ?? boxes[0] ?? { w: 1, h: 1 };
+  /**
+   * D-181: the photo in focus fills most of the stage, in front of its ring,
+   * which still shows round it; the size card `i` peaks at.
+   */
+  const bold = (i: number, wanted: number = FOCUS.peak): number => boldPeak(stage, box(i), RING_FILL, wanted);
   const tallest = Math.max(1, ...boxes.map((b) => b.h));
   /** The clock in card steps: lingering at each focus, or a beat that settles on it. */
   const stepsAt = (ms: number): number => {
@@ -112,7 +120,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         stepMs: 80,
         pose: (i, ms) => {
           const steps = wrapSteps(i - stepsAt(ms), n);
-          return focusIn(ringPose(steps, face ? 50 : 0), focusCurve(steps), stage, box(i));
+          return focusIn(ringPose(steps, face ? 50 : 0), focusCurve(steps), stage, box(i), bold(i));
         },
       };
 
@@ -130,7 +138,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const s = Math.min(1, b.u / spinShare);
           const steps = wrapSteps(i - (b.index + easeInOut(s) * (n + 1)), n);
           const calm = 1 - smoother((s - 0.15) / 0.2) * smoother((0.85 - s) / 0.2);
-          return focusIn(ringPose(steps, 45), focusCurve(steps) * calm, stage, box(i));
+          return focusIn(ringPose(steps, 45), focusCurve(steps) * calm, stage, box(i), bold(i));
         },
       };
     }
@@ -152,7 +160,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const at = lingerAt((ms / durationMs) * n * laps, -centre);
           const a = ((i + at) / n) * TAU;
           const base: Pose = { x: stage.cx + Math.sin(a) * r, y: cy - Math.cos(a) * r, z: -Math.cos(a), scale: low ? lerp(0.7, 1, (Math.cos(a) + 1) / 2) : 1 };
-          return focusIn(base, focusCurve(wrapSteps(i + at - centre, n)), stage, box(i), peak);
+          return focusIn(base, focusCurve(wrapSteps(i + at - centre, n)), stage, box(i), bold(i, peak));
         },
       };
     }
@@ -167,7 +175,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const t = ((i + at) / n) * TAU;
           const depth = Math.cos(t);
           const base = depthPose(stage.cx + Math.sin(t) * rx * 1.1, stage.cy + Math.sin(t) * Math.cos(t) * ry * 1.6, depth);
-          return focusIn(base, focusCurve(wrapSteps(i + at, n)), stage, box(i));
+          return focusIn(base, focusCurve(wrapSteps(i + at, n)), stage, box(i), bold(i));
         },
       };
 
@@ -190,7 +198,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const a = steps * spread;
           const depth = Math.cos(a * 2);
           const base: Pose = { x: stage.cx + Math.sin(a) * length, y: pivotY + Math.cos(a) * length, rotation: (-a * 180) / Math.PI, z: depth, scale: lerp(0.75, 1.02, (depth + 1) / 2) };
-          return focusIn(base, focusCurve(steps), stage, box(i), FOCUS.peak, { straighten: 1 });
+          return focusIn(base, focusCurve(steps), stage, box(i), bold(i), { straighten: 1 });
         },
       };
     }
@@ -209,7 +217,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const a = -arc + s * arc * 2;
           const crown = Math.cos((a / arc) * (Math.PI / 2));
           const base: Pose = { x: stage.cx + Math.sin(a) * radius, y: centreY - Math.cos(a) * radius, rotation: (a * 180) / Math.PI * 0.6, scale: lerp(0.55, 1.08, crown), opacity: Math.min(1, crown * 2.2), z: crown };
-          return focusIn(base, focusCurve(wrapSteps(i + at - n / 2, n)), stage, box(i), FOCUS.peak, { straighten: 1 });
+          return focusIn(base, focusCurve(wrapSteps(i + at - n / 2, n)), stage, box(i), bold(i), { straighten: 1 });
         },
       };
     }
@@ -228,13 +236,13 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const breathe = 1 + Math.sin((ms / durationMs) * TAU * 2) * 0.06;
           if (i % 2 === 0) {
             const a = (k / inner) * TAU + (ms / durationMs) * TAU * 0.5;
-            return focusIn({ x: stage.cx + Math.sin(a) * R * 0.5 * breathe, y: stage.cy - Math.cos(a) * R * 0.5 * breathe, scale: 0.8, z: 1 }, 0, stage, box(i));
+            return focusIn({ x: stage.cx + Math.sin(a) * R * 0.5 * breathe, y: stage.cy - Math.cos(a) * R * 0.5 * breathe, scale: 0.8, z: 1 }, 0, stage, box(i), bold(i));
           }
           // Card k is at the foot when `steps` is half the ring round.
           const steps = k + 0.5 - lingerAt((ms / durationMs) * 0.5 * outer, outer / 2 - 0.5);
           const a = (steps / outer) * TAU;
           const base: Pose = { x: stage.cx + Math.sin(a) * R * breathe, y: stage.cy - Math.cos(a) * R * breathe, scale: 0.66, z: 0 };
-          return focusIn(base, focusCurve(wrapSteps(steps - outer / 2, outer)), stage, box(i), 1.3);
+          return focusIn(base, focusCurve(wrapSteps(steps - outer / 2, outer)), stage, box(i), bold(i, 1.3));
         },
       };
     }
@@ -259,7 +267,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const ey = Math.cos(a) * ry;
           const depth = Math.cos(a);
           const base = depthPose(stage.cx + ex * Math.cos(tilt) - ey * Math.sin(tilt), stage.cy + ex * Math.sin(tilt) + ey * Math.cos(tilt), depth);
-          return focusIn(base, focusCurve(steps, FOCUS.reach / 2), stage, box(i));
+          return focusIn(base, focusCurve(steps, FOCUS.reach / 2), stage, box(i), bold(i));
         },
       };
     }
@@ -272,7 +280,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         pose: (i, ms) => {
           if (i === 0) {
             // The lead card holds the centre, gently breathing.
-            return { x: stage.cx, y: stage.cy, scale: 1.25 + Math.sin(ms / 900) * 0.02, z: 0 };
+            return { x: stage.cx, y: stage.cy, scale: bold(0, 1.25) * (1 + Math.sin(ms / 900) * 0.016), z: 0 };
           }
           const k = i - 1;
           const a = (k / (n - 1)) * TAU - (ms / durationMs) * TAU * laps;
@@ -303,7 +311,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
             z: lerp(i / n, ring.z ?? 0, spread),
           };
           const f = spread * focusCurve(steps) + (1 - spread) * (i === n - 1 ? 1 : 0);
-          return focusIn(base, f, stage, box(i), FOCUS.peak, { straighten: 1 });
+          return focusIn(base, f, stage, box(i), bold(i), { straighten: 1 });
         },
       };
   }

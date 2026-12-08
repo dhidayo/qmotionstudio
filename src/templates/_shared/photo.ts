@@ -31,6 +31,16 @@ export function frameBox(frame: PhotoFrame, baseSize: number): Size {
   return { w: baseSize * root, h: baseSize / root };
 }
 
+/**
+ * The base size at which a photo of `frame` just fits a `w` × `h` box (D-181):
+ * for a design whose one photo should be as large as its space allows,
+ * whatever shape the person chose for it.
+ */
+export function baseToFit(frame: PhotoFrame, w: number, h: number): number {
+  const root = Math.sqrt(FRAME_RATIO[frame]);
+  return Math.min(w / root, h * root);
+}
+
 /** 'overflow' grows the box itself; the other modes leave it alone. */
 export function boxScale(photo: PhotoInput): number {
   return photo.sizeMode === 'overflow' ? clampPct(photo.sizePct) : 1;

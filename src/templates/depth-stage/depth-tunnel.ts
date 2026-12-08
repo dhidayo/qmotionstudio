@@ -83,7 +83,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const floor = contentFloor(design, safe);
   const roomTop = safe.y + headRun.height + unit * 0.04;
   const nearAt = { x: cx, y: (roomTop + floor) / 2 };
-  const baseSize = unit * 0.66;
+  // As large as the room allows (D-181): `sizeFor` fits it.
+  const baseSize = unit * 0.95;
   const sizeFor = (photo: Parameters<typeof photoProps>[0]): number => {
     const probe = photoProps(photo, baseSize);
     // A little short of the room: the photo leans, and arrives from off the axis.

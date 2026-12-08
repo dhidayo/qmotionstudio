@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots, untagged } from '../_shared/photo';
 import { cardCount, cardProps, defineScene, depthGroup, FOCUS, focusCurve, headlineAndStage, headlineSlot, kf, linger, part, rect, sampled, shapeSlot } from './kit';
-import { focusIn, lingerAt } from './emphasis';
+import { boldPeak, focusIn, lingerAt } from './emphasis';
 
 /**
  * Marquee (D-119): rows and columns of photographs that never stop — a
@@ -50,7 +50,8 @@ export function create(variant: SceneVariant): SceneTemplate {
     const single = shape === 'ticker' || shape === 'filmstrip';
     const laneSize = Math.min(
       (across / lanes) * (single ? 0.62 : shape === 'pillar' ? 0.5 : 0.9),
-      single ? stage.w * 0.42 : Number.POSITIVE_INFINITY,
+      // D-181: a single row's cards are larger, so the strip itself reads on a phone.
+      single ? stage.w * 0.56 : Number.POSITIVE_INFINITY,
       // A pillar in a wide frame is limited by the height, so the photo in
       // focus fits the stage.
       shape === 'pillar' ? stage.h * 0.6 : Number.POSITIVE_INFINITY,
@@ -87,6 +88,9 @@ export function create(variant: SceneVariant): SceneTemplate {
     const focusLanes = lanes % 2 === 1 ? [(lanes - 1) / 2] : [lanes / 2 - 1, lanes / 2];
     const sharing = focusLanes.length > 1;
     const peak = shape === 'filmstrip' ? 1.12 : lanes === 1 ? FOCUS.peak : 1.3;
+    // D-181: the photo in focus grows well past its lane to fill most of the
+    // stage, the rows still running round it; a single row's a little more.
+    const fill = lanes === 1 ? 0.84 : 0.76;
     const directionOf = (lane: number): number => (shape === 'wall' || shape === 'mosaic' || shape === 'tilted' ? (lane % 2 === 0 ? 1 : -1) : shape === 'pillar' ? -1 : 1);
     const staggerOf = (lane: number): number => (shape === 'mosaic' || shape === 'wall' || shape === 'columns' ? (lane % 2) * 0.5 : 0);
     // Two lanes sharing the focus must reach the centre half a card apart;
@@ -121,7 +125,7 @@ export function create(variant: SceneVariant): SceneTemplate {
           const ax = vertical ? stage.cx + offsetAcross : stage.cx + pos * Math.cos(rad) - offsetAcross * Math.sin(rad);
           const ay = vertical ? stage.cy + pos : stage.cy + pos * Math.sin(rad) + offsetAcross * Math.cos(rad);
           const f = focused ? focusCurve(steps, sharing ? FOCUS.reach / 2 : FOCUS.reach) : 0;
-          return focusIn({ x: ax, y: ay, rotation: angle }, f, stage, box, peak);
+          return focusIn({ x: ax, y: ay, rotation: angle }, f, stage, box, boldPeak(stage, box, fill, peak));
         }, step * 3);
         cards.push({
           id: ctx.id('tile'),

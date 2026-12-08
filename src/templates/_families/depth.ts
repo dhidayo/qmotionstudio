@@ -5,9 +5,12 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { frac, roomyPoint, type Box } from './emphasis';
+import { boldPeak, frac, roomyPoint, type Box } from './emphasis';
 import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, emphasise, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, roomFor, sampled, turnFocus, wrapSteps, type Pose, type Stage } from './kit';
 import { hash } from '@/core/render/layers/kinetic';
+
+/** How much of the stage the photo in focus fills (D-181). */
+const DEPTH_FILL = 0.86;
 
 /**
  * Depth Stage (D-119): photographs arranged in real depth — corridors to fly
@@ -73,7 +76,8 @@ function poseFor(
   const centre = { x: stage.cx, y: stage.cy };
   const box = (i: number): Box => boxes[i] ?? boxes[0] ?? { w: card, h: card };
   /** How large card `i` may grow, in focus at `at`. */
-  const peakAt = (i: number, at: { x: number; y: number }, wanted?: number): number => roomFor(stage, at, box(i), wanted);
+  // D-181: as large as the stage allows round the focus point, the arrangement still showing behind.
+  const peakAt = (i: number, at: { x: number; y: number }, wanted?: number): number => roomFor(stage, at, box(i), boldPeak(stage, box(i), DEPTH_FILL, wanted));
   /** The clock in card steps, lingering on each card as it reaches the focus. */
   const steps = (ms: number, perLoop: number): number => linger((ms / durationMs) * perLoop);
   /** A pose drawn into the focus point `at` as it comes into focus, then emphasised there. */
@@ -259,10 +263,14 @@ function poseFor(
           const leading = i === mid ? Math.max(easeInOut((openEnd + edgeMs / 2 - ms) / edgeMs), easeInOut((ms - closeStart + edgeMs / 2) / edgeMs)) : 0;
           const f = Math.max(turnFocus(ms, i, n, openEnd, closeStart), leading);
           // Grows with the fan: a closed fan's leading card is a small one.
-          const peak = lerp(0.3, peakAt(i, { x: base.x, y: base.y }), open);
+          // As bold wherever it stands: it steps in towards the middle as it grows (D-181), a little short of the edge for its tilt.
+          const peak = lerp(0.3, boldPeak(stage, box(i), DEPTH_FILL * 0.92), open);
           const lifted = { ...base, y: base.y - card * 0.06 * f * open };
           const spot = roomyPoint(stage, lifted, box(i), peak);
-          return { ...emphasise(base, f, peak, { straighten: 0.8 }), x: lerp(base.x, spot.x, f), y: lerp(base.y, spot.y, f) };
+          // It steps in early, a quarter of the way into focus, so a bold card never grows past the edge on its way (D-181).
+          const g = Math.min(1, f * 4);
+          const inward = g * g * (3 - 2 * g);
+          return { ...emphasise(base, f, peak, { straighten: 0.8 }), x: lerp(base.x, spot.x, inward), y: lerp(base.y, spot.y, inward) };
         },
       };
     }
@@ -272,7 +280,9 @@ function poseFor(
       // size, and the open panel travels along the row and back.
       const visits = n > 1 ? n * 2 - 2 : 1;
       const order = (v: number): number => (v < n ? v : n * 2 - 2 - v);
-      const folded = 0.45;
+      // Folded further edge-on where the stage is narrow, so the open panel
+      // can be bold (D-181) with the rest of the row still beside it.
+      const folded = stage.w < stage.h * 0.8 ? 0.05 : stage.w < stage.h * 1.1 ? 0.25 : 0.45;
       const gap = card * 0.06;
       // Small enough that the open panel and the folded rest fit across the stage.
       const across = (boxW: number, peak: number): number => boxW * peak + (n - 1) * boxW * 0.9 * 0.86 * folded + gap * n;
