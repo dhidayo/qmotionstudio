@@ -1,5 +1,6 @@
 import type { Palette, PaletteRole, PropValues } from '@/core/types';
-import { DEFAULT_LOGO, newId, restyleLook, STARTER_PHOTO_IDS } from '../defaults';
+import { DEFAULT_LOGO, newId, restyleLook } from '../defaults';
+import { designSamples } from '@/templates/samplePhotos';
 import { NO_SLOT_TRANSFORM } from '../types';
 import { isAnimated, overlayMediaId, poseAt, poseIndexAt } from '../select/overlay';
 import { nudgeAt, nudgePoses, parseSlotKey } from '@/core/render/slots';
@@ -104,10 +105,10 @@ function editScene(project: Project, scope: ActionScope, edit: (scene: Scene) =>
 function editInputs(
   project: Project,
   scope: ActionScope,
-  edit: (inputs: SceneInputs) => SceneInputs,
+  edit: (inputs: SceneInputs, templateId: string) => SceneInputs,
 ): Project {
   return editScene(project, scope, (scene) => {
-    const inputs = edit(scene.inputs);
+    const inputs = edit(scene.inputs, scene.templateId);
     return inputs === scene.inputs ? scene : { ...scene, inputs };
   });
 }
@@ -115,10 +116,10 @@ function editInputs(
 function editPhotos(
   project: Project,
   scope: ActionScope,
-  edit: (photos: readonly PhotoInput[]) => readonly PhotoInput[],
+  edit: (photos: readonly PhotoInput[], templateId: string) => readonly PhotoInput[],
 ): Project {
-  return editInputs(project, scope, (inputs) => {
-    const photos = edit(inputs.photos);
+  return editInputs(project, scope, (inputs, templateId) => {
+    const photos = edit(inputs.photos, templateId);
     return photos === inputs.photos ? inputs : { ...inputs, photos };
   });
 }
@@ -178,17 +179,33 @@ export function isSampleSpot(mediaId: string): boolean {
 }
 
 /**
- * The next `count` samples a scene is not already showing, in the set's own
- * order. Only once all eight are on screen does one appear twice — a design
- * can have nine spots.
+ * The next `count` samples a scene is not already showing, in the order of
+ * its design's own list (D-184). Only once every one of them is on screen —
+ * ten at the least — does one appear twice; a design can have twelve spots.
  */
-function unusedSamples(shown: readonly string[], count: number): string[] {
+function unusedSamples(shown: readonly string[], count: number, pool: readonly string[]): string[] {
   const taken = new Set(shown);
-  const out = STARTER_PHOTO_IDS.filter((id) => !taken.has(id)).slice(0, count);
-  for (let i = 0; out.length < count && STARTER_PHOTO_IDS.length > 0; i++) {
-    out.push(STARTER_PHOTO_IDS[i % STARTER_PHOTO_IDS.length] ?? '');
+  const out = pool.filter((id) => !taken.has(id)).slice(0, count);
+  for (let i = 0; out.length < count && pool.length > 0; i++) {
+    out.push(pool[i % pool.length] ?? '');
   }
   return out;
+}
+
+/**
+ * A scene's sample spots dealt again from a design's own list (D-184): what
+ * picking a design does to the samples, so it opens on photographs that fit
+ * it. Photographs of the person's own stay where they are, the spots keep
+ * their frames and sizes, and the template's empty stand-ins are left alone.
+ */
+export function redealSamples(photos: readonly PhotoInput[], pool: readonly string[]): readonly PhotoInput[] {
+  const dealt = (spot: PhotoInput): boolean => spot.mediaId.startsWith('sample:');
+  const count = photos.filter(dealt).length;
+  if (count === 0) return photos;
+  const samples = unusedSamples(photos.filter((spot) => !dealt(spot)).map((p) => p.mediaId), count, pool);
+  let next = 0;
+  const out = photos.map((spot) => (dealt(spot) ? withPicture(spot, samples[next++] ?? spot.mediaId) : spot));
+  return out.every((spot, i) => spot === photos[i]) ? photos : out;
 }
 
 /** The same spot showing another picture: its frame and size stay; a crop belonged to the old picture and goes. */
@@ -247,9 +264,9 @@ function withSpots(inputs: SceneInputs, kept: readonly number[]): SceneInputs {
 }
 
 /** Spots added at the end, up to `count`, each showing a sample the scene is not already showing. */
-function grownWithSamples(photos: readonly PhotoInput[], count: number): readonly PhotoInput[] {
+function grownWithSamples(photos: readonly PhotoInput[], count: number, pool: readonly string[]): readonly PhotoInput[] {
   if (count <= photos.length) return photos;
-  const samples = unusedSamples(photos.map((p) => p.mediaId), count - photos.length);
+  const samples = unusedSamples(photos.map((p) => p.mediaId), count - photos.length, pool);
   return [...photos, ...samples.map((id, i) => newSpot(photos, photos.length + i, id))];
 }
 
@@ -257,12 +274,13 @@ function grownWithSamples(photos: readonly PhotoInput[], count: number): readonl
 function backToSamples(
   photos: readonly PhotoInput[],
   which: (spot: PhotoInput, index: number) => boolean,
+  pool: readonly string[],
 ): readonly PhotoInput[] {
   const turning = (spot: PhotoInput, index: number): boolean => !isSampleSpot(spot.mediaId) && which(spot, index);
   const count = photos.filter(turning).length;
   if (count === 0) return photos;
   const staying = photos.filter((spot, i) => !turning(spot, i)).map((p) => p.mediaId);
-  const samples = unusedSamples(staying, count);
+  const samples = unusedSamples(staying, count, pool);
   let next = 0;
   return photos.map((spot, i) => (turning(spot, i) ? withPicture(spot, samples[next++] ?? '') : spot));
 }
@@ -398,7 +416,7 @@ export function placeOwnPhotos(
         }
         // All of them shown here: the next scene opens on the next one, not the same first picture.
         cursor += take === ids.length ? 1 : take;
-        const next = backToSamples([...chosen, ...photos.slice(take)], (_, i) => i >= take);
+        const next = backToSamples([...chosen, ...photos.slice(take)], (_, i) => i >= take, designSamples(scene.templateId));
         if (next.length === photos.length && next.every((spot, i) => spot === photos[i])) continue;
         scenes[index] = { ...scene, inputs: { ...scene.inputs, photos: next } };
         changed = true;
@@ -488,7 +506,7 @@ export function addPhotoLayers(overlays: readonly Overlay[]): Action {
 export function sampleAt(index: number): Action {
   return {
     label: 'Use a sample again',
-    apply: (project, scope) => keepInLibrary(project, editPhotos(project, scope, (photos) => backToSamples(photos, (_, i) => i === index))),
+    apply: (project, scope) => keepInLibrary(project, editPhotos(project, scope, (photos, templateId) => backToSamples(photos, (_, i) => i === index, designSamples(templateId)))),
   };
 }
 
@@ -506,7 +524,7 @@ function keepInLibrary(before: Project, after: Project): Project {
 export function restoreSamples(): Action {
   return {
     label: 'Use samples again',
-    apply: (project, scope) => keepInLibrary(project, editPhotos(project, scope, (photos) => backToSamples(photos, () => true))),
+    apply: (project, scope) => keepInLibrary(project, editPhotos(project, scope, (photos, templateId) => backToSamples(photos, () => true, designSamples(templateId)))),
   };
 }
 
@@ -522,7 +540,7 @@ export function removeFromLibrary(mediaId: string): Action {
       const scenes = project.scenes.map((scene): Scene => {
         const { photos, look } = scene.inputs;
         let inputs = scene.inputs;
-        const freed = backToSamples(photos, (spot) => spot.mediaId === mediaId);
+        const freed = backToSamples(photos, (spot) => spot.mediaId === mediaId, designSamples(scene.templateId));
         if (freed !== photos) inputs = { ...inputs, photos: freed };
         if (look.backgroundMediaId === mediaId) {
           const { backgroundMediaId: _gone, ...keep } = look;
@@ -574,13 +592,13 @@ export function setPhotoCount(count: number, bounds: { min: number; max: number 
     label: 'Change photo count',
     coalesceKey: 'photoCount',
     apply: (project, scope) =>
-      keepInLibrary(project, editInputs(project, scope, (inputs) => {
+      keepInLibrary(project, editInputs(project, scope, (inputs, templateId) => {
         const { photos } = inputs;
         const target = Math.round(clamp(count, bounds.min, bounds.max));
         if (target === photos.length) return inputs;
         // Samples go first, from wherever they are; the photos after one move up, their changes with them (D-170).
         if (target < photos.length) return withSpots(inputs, keptSpots(photos, target));
-        return { ...inputs, photos: grownWithSamples(photos, target) };
+        return { ...inputs, photos: grownWithSamples(photos, target, designSamples(templateId)) };
       })),
   };
 }
@@ -1394,10 +1412,11 @@ export function setTemplate(
           inputs: restyle === undefined ? inputs : { ...inputs, look: restyleLook(inputs.look, restyle) },
         };
 
+        // Samples from the new design's own set (D-184); the person's photos stay.
+        const pool = designSamples(templateId);
+        const redealt = redealSamples(scene.inputs.photos, pool);
         const slots = options?.photoSlots;
-        if (!slots) return next;
-
-        const photos = fitPhotos(scene.inputs.photos, slots);
+        const photos = slots ? fitPhotos(redealt, slots, pool) : redealt;
         return photos === scene.inputs.photos
           ? next
           : { ...next, inputs: { ...next.inputs, photos } };
@@ -1468,12 +1487,13 @@ export function setPictureMoment(atMs: number | null): Action {
 export function fitPhotos(
   photos: readonly PhotoInput[],
   slots: { min: number; max: number; default?: number },
+  pool: readonly string[],
 ): readonly PhotoInput[] {
   const wanted = photos.length === 0 ? (slots.default ?? slots.min) : photos.length;
   const target = Math.round(clamp(wanted, slots.min, slots.max));
   if (target === photos.length) return photos;
   if (target < photos.length) return shrunk(photos, target);
-  return grownWithSamples(photos, target);
+  return grownWithSamples(photos, target, pool);
 }
 
 export function setDuration(durationMs: number, bounds: { min: number; max: number }): Action {

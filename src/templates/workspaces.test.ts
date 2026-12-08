@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ASPECTS } from '@/core/types';
-import { STARTER_PHOTO_IDS } from '@/document/defaults';
+import { designSamples } from './samplePhotos';
 import { getLimits } from '@/entitlements';
 import { adFilm } from './catalog';
 import { CATEGORIES, summaryFor, templatesForMode } from './manifest';
@@ -79,7 +79,7 @@ describe('workspaces (D-149)', () => {
       for (const shape of ASPECTS) expect(summary?.supportedAspects, `${templateId} ${shape}`).toContain(shape);
       expect(photoCount).toBeGreaterThanOrEqual(summary?.photoSlots.min ?? 0);
       expect(photoCount).toBeLessThanOrEqual(summary?.photoSlots.max ?? 0);
-      expect(photoCount).toBeLessThanOrEqual(STARTER_PHOTO_IDS.length);
+      expect(photoCount).toBeLessThanOrEqual(designSamples(templateId).length);
     }
     expect(openers.size, 'each workspace opens on its own design').toBe(WORKSPACE_IDS.length);
   });

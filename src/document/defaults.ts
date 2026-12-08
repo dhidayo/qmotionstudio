@@ -1,4 +1,5 @@
 import type { Aspect, Palette } from '@/core/types';
+import { designSamples } from '@/templates/samplePhotos';
 import {
   SCHEMA_VERSION,
   type LogoSettings,
@@ -76,22 +77,28 @@ export function emptySceneInputs(): SceneInputs {
 }
 
 /**
- * Sample photos a new project starts with (§8.1's "Try sample photos" is the
- * same set). Ids only — the media store holds the pixels (§5).
+ * The sample photos a design opens on (D-184): the first `count` of its own
+ * list, from the set that fits its purpose (templates/samplePhotos.ts). Ids
+ * only — the media store holds the pixels (§5). Every list holds at least
+ * ten different photographs; a design with more spots than that repeats from
+ * the start rather than leaving a frame empty.
+ *
+ * `avoid` goes to the back of the queue: a scene added after another opens on
+ * pictures its neighbour is not already showing.
  */
-export const STARTER_PHOTO_IDS = [
-  'sample:dune', 'sample:tide', 'sample:canopy', 'sample:ember',
-  'sample:slate', 'sample:bloom', 'sample:dusk', 'sample:reef',
-];
+export function starterPhotos(count: number, templateId: string = DEFAULT_TEMPLATE_ID, avoid: readonly string[] = []): PhotoInput[] {
+  return sampleIds(templateId, count, avoid).map(photoSpot);
+}
 
-export function starterPhotos(count: number): PhotoInput[] {
-  return STARTER_PHOTO_IDS.slice(0, count).map((mediaId) => ({
-    mediaId,
-    frame: '3:4' as const,
-    sizeMode: 'template' as const,
-    sizePct: 100,
-    cropMode: 'template' as const,
-  }));
+/** `count` of a design's samples, those in `avoid` last, repeating only past the end of the list. */
+function sampleIds(templateId: string, count: number, avoid: readonly string[] = []): string[] {
+  const all = designSamples(templateId);
+  const ordered = [...all.filter((id) => !avoid.includes(id)), ...all.filter((id) => avoid.includes(id))];
+  return Array.from({ length: Math.max(0, count) }, (_, i) => ordered[i % ordered.length] ?? '');
+}
+
+function photoSpot(mediaId: string): PhotoInput {
+  return { mediaId, frame: '3:4', sizeMode: 'template', sizePct: 100, cropMode: 'template' };
 }
 
 /**
@@ -112,7 +119,7 @@ export function createScene(
     templateId,
     durationMs,
     transitionIn: null,
-    inputs: { ...emptySceneInputs(), photos: starterPhotos(photoCount) },
+    inputs: { ...emptySceneInputs(), photos: starterPhotos(photoCount, templateId) },
   };
 }
 
@@ -139,13 +146,19 @@ export function createScene(
  * A scene's spots from the person's photos (D-152): each photograph once, from
  * `start` in the pool, and samples in any spots left over — never repeats of
  * their photo, so a later "Add photo" has a sample to take the place of.
- * Samples only when the pool is empty.
+ * Samples only when the pool is empty. `samples` is the design's own list
+ * (D-184).
  */
-export function dealPhotos(pool: readonly string[], count: number, start = 0): PhotoInput[] {
+export function dealPhotos(
+  pool: readonly string[],
+  count: number,
+  start = 0,
+  samples: readonly string[] = designSamples(DEFAULT_TEMPLATE_ID),
+): PhotoInput[] {
   const own = pool.length === 0 ? [] : Array.from({ length: Math.min(count, pool.length) }, (_, i) => pool[(start + i) % pool.length] ?? '');
-  const samples = STARTER_PHOTO_IDS.filter((id) => !own.includes(id));
-  const ids = [...own, ...Array.from({ length: count - own.length }, (_, i) => samples[i % Math.max(1, samples.length)] ?? STARTER_PHOTO_IDS[0] ?? '')];
-  return ids.map((mediaId) => ({ mediaId, frame: '3:4' as const, sizeMode: 'template' as const, sizePct: 100, cropMode: 'template' as const }));
+  const spare = samples.filter((id) => !own.includes(id));
+  const ids = [...own, ...Array.from({ length: count - own.length }, (_, i) => spare[i % Math.max(1, spare.length)] ?? samples[0] ?? '')];
+  return ids.map(photoSpot);
 }
 
 export function createSceneFrom(
@@ -163,7 +176,11 @@ export function createSceneFrom(
   const fresh = pool.filter((id) => !already.has(id));
   const ordered = fresh.length > 0 ? [...fresh, ...pool.filter((id) => already.has(id))] : pool;
 
-  const photos: PhotoInput[] = ordered.length === 0 ? starterPhotos(count) : dealPhotos(ordered, count);
+  // Samples from the new design's own set (D-184), the ones its neighbour shows last.
+  const neighbour = options.from?.inputs.photos.map((p) => p.mediaId) ?? [];
+  const photos: PhotoInput[] = ordered.length === 0
+    ? starterPhotos(count, templateId, neighbour)
+    : dealPhotos(ordered, count, 0, designSamples(templateId));
 
   const from = options.from;
   return {

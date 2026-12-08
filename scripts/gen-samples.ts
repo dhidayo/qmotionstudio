@@ -1,7 +1,7 @@
 import { chromium } from '@playwright/test';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { SAMPLE_NAMES } from '../src/media/samples';
+import { isLiveSample, LEGACY_SAMPLES, SAMPLE_NAMES, type SampleName } from '../src/media/sampleNames';
 
 /**
  * Optimises the sample photographs for §8.1's "Try sample photos".
@@ -12,8 +12,10 @@ import { SAMPLE_NAMES } from '../src/media/samples';
  * be a straight tax on §14's cold-load budget. This writes the derived WebP
  * into `public/samples/`, and that is what the app requests.
  *
- * These are real photographs now (D-049, superseding D-030). Provenance is
- * recorded in assets/samples/PROVENANCE.md.
+ * These are real photographs now (D-049, superseding D-030): since D-184 the
+ * owner's three sets of people, products and places, beside the eight
+ * landscapes that saved projects may still name. Provenance is recorded in
+ * assets/samples/PROVENANCE.md.
  *
  * ── Why Chromium and not an image library ─────────────────────────────────
  * §4 fixes the dependency list, and adding `sharp` to resize eight files once
@@ -36,25 +38,47 @@ const OUT_DIR = resolve(process.cwd(), 'public/samples');
  *
  * The largest demand any template makes is `kinetic-statement`, which draws its
  * photo full-bleed at 1.22× for the Ken Burns move — on a 1080×1920 export that
- * wants about 2,340px. The delivered sources are 2,000px, so there is nothing
- * to be gained by resampling: this is a ceiling for future sources, not a
- * target, and it never upscales.
+ * wants about 2,340px. The landscapes were delivered at 2,000px and the
+ * photographs of D-184 at about 1,100px, so there is nothing to be gained by
+ * resampling: this is a ceiling for future sources, not a target, and it
+ * never upscales.
  */
 const MAX_LONG_EDGE = 2_400;
 
 /**
  * WebP quality.
  *
- * Checked against the two images in the set that break first: `dune`, whose
- * smooth sky gradient shows banding before anything else does, and `slate`,
- * which is fine fracture detail edge to edge. 0.82 costs 1.6MB across the set
- * and 0.75 costs 1.16MB with no visible difference on either, so 0.75 it is.
- *
- * `slate` is the one image WebP barely beats its own JPEG on — busy texture
- * with no flat regions to exploit. That is the nature of the picture, not a
- * setting worth chasing.
+ * The landscapes (D-049) were checked against the two images in that set that
+ * break first: `dune`, whose smooth sky gradient shows banding before anything
+ * else does, and `slate`, which is fine fracture detail edge to edge. 0.82
+ * cost 1.6MB across the set and 0.75 cost 1.16MB with no visible difference on
+ * either, so 0.75 — kept, so re-running this rewrites them byte for byte.
  */
-const QUALITY = 0.75;
+const LEGACY_QUALITY = 0.75;
+
+/**
+ * The photographs of D-184 arrive at their final size (895×1120 for a 4:5,
+ * 1024 square, 1152×864, 1344×756), so they are encoded as they are, never
+ * upscaled. Faces and skin are what these pictures are about, and they show
+ * blocking long before a landscape does: 0.72 left skin smooth and hair
+ * sharp at full size, and put every file between about 50 and 150KB — the
+ * budget the owner set. Lower, cheeks went waxy; higher bought nothing
+ * visible for a third more bytes.
+ *
+ * One picture of the set is mostly foliage — `a05-morning-run`, a park in
+ * full leaf — and foliage is to WebP what `slate` is: detail with nothing
+ * flat to exploit. Rather than lower the whole set for it, a file over
+ * MAX_BYTES is encoded again a step lower until it fits, down to
+ * MIN_QUALITY. The leaves soften slightly; the runner does not.
+ */
+const QUALITY = 0.72;
+const MAX_BYTES = 150 * 1024;
+const MIN_QUALITY = 0.6;
+const QUALITY_STEP = 0.04;
+
+function qualityFor(name: SampleName): number {
+  return (LEGACY_SAMPLES as readonly string[]).includes(name) ? LEGACY_QUALITY : QUALITY;
+}
 
 const PAGE_SOURCE = `
 window.__encode = function (dataUrl, maxLongEdge, quality) {
@@ -121,12 +145,15 @@ async function main(): Promise<void> {
    * a 404 and loadSamples throws (§16: never swallow); an extra one is a file
    * nobody will ever see, which is the kind of thing that sits in a repository
    * for a year. Both fail the run rather than being reported and ignored.
+   *
+   * A photograph may be missing while it has a stand-in (B_STAND_INS, D-184):
+   * nothing fetches it until the stand-in is taken out.
    */
-  const missing = SAMPLE_NAMES.filter((name) => !found.has(name));
+  const missing = SAMPLE_NAMES.filter((name) => !found.has(name) && isLiveSample(name));
   if (missing.length > 0) {
     throw new Error(
       `No source photograph for: ${missing.join(', ')}.\n` +
-      `Expected assets/samples/<name>.jpg for each of: ${SAMPLE_NAMES.join(', ')}`,
+      `Expected assets/samples/<name>.jpg for each of: ${SAMPLE_NAMES.filter(isLiveSample).join(', ')}`,
     );
   }
 
@@ -134,9 +161,12 @@ async function main(): Promise<void> {
   if (extra.length > 0) {
     throw new Error(
       `assets/samples holds files no sample name claims: ${extra.join(', ')}.\n` +
-      `Add them to SAMPLE_NAMES in src/media/samples.ts or remove them.`,
+      `Add them to SAMPLE_NAMES in src/media/sampleNames.ts or remove them.`,
     );
   }
+
+  const waiting = SAMPLE_NAMES.filter((name) => !found.has(name));
+  if (waiting.length > 0) console.log(`Not here yet, shown by stand-ins: ${waiting.join(', ')}`);
 
   console.log('Launching headless Chromium…');
   const browser = await chromium.launch();
@@ -146,20 +176,31 @@ async function main(): Promise<void> {
 
   let totalKB = 0;
 
+  let written = 0;
+
   for (const name of SAMPLE_NAMES) {
     const path = found.get(name);
-    if (!path) throw new Error(`unreachable: "${name}" passed the check but has no path`);
+    if (!path) continue;
 
     const sourceBytes = await readFile(path);
     const sourceUrl = `data:${mimeFor(path)};base64,${sourceBytes.toString('base64')}`;
 
-    const result = await page.evaluate(
+    const encode = (quality: number): Promise<Encoded> => page.evaluate(
       (input: { url: string; max: number; quality: number }) =>
         (globalThis as unknown as {
           __encode: (u: string, m: number, q: number) => Promise<Encoded>;
         }).__encode(input.url, input.max, input.quality),
-      { url: sourceUrl, max: MAX_LONG_EDGE, quality: QUALITY },
+      { url: sourceUrl, max: MAX_LONG_EDGE, quality },
     );
+
+    let quality = qualityFor(name);
+    let result = await encode(quality);
+    const legacy = (LEGACY_SAMPLES as readonly string[]).includes(name);
+    // Base64 is four characters for every three bytes.
+    while (!legacy && result.dataUrl.length * 0.75 > MAX_BYTES && quality - QUALITY_STEP >= MIN_QUALITY - 1e-9) {
+      quality -= QUALITY_STEP;
+      result = await encode(quality);
+    }
 
     const base64 = result.dataUrl.split(',')[1];
     if (!base64) throw new Error(`Sample "${name}" produced no image data.`);
@@ -169,16 +210,18 @@ async function main(): Promise<void> {
 
     const kb = bytes.length / 1024;
     totalKB += kb;
+    written += 1;
     const resized = result.w !== result.srcW ? ` (from ${result.srcW}×${result.srcH})` : '';
     console.log(
-      `  ${name.padEnd(8)} ${String(result.w).padStart(4)}×${String(result.h).padEnd(4)}` +
+      `  ${name.padEnd(24)} ${String(result.w).padStart(4)}×${String(result.h).padEnd(4)}` +
       `  ${kb.toFixed(0).padStart(4)} KB` +
+      `  q${quality.toFixed(2)}` +
       `  ${((1 - bytes.length / sourceBytes.length) * 100).toFixed(0)}% smaller than source${resized}`,
     );
   }
 
   await browser.close();
-  console.log(`\nWrote ${SAMPLE_NAMES.length} samples to public/samples — ${totalKB.toFixed(0)} KB total.`);
+  console.log(`\nWrote ${written} samples to public/samples — ${totalKB.toFixed(0)} KB total.`);
 }
 
 main().catch((error: unknown) => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Overlay, Project, Scene } from '@/document/types';
 import { createProject, createScene, starterPhotos } from '@/document/defaults';
+import { designSamples } from '@/templates/samplePhotos';
 import * as actions from './index';
 
 /**
@@ -271,22 +272,35 @@ describe('switching template reconciles the photo count', () => {
       .apply(withPhotos(2), scope(0));
 
     const photos = next.scenes[0]?.inputs.photos ?? [];
-    expect(photos.map((p) => p.mediaId)).toEqual(['sample:dune', 'sample:tide', 'sample:canopy']);
+    expect(photos.map((p) => p.mediaId)).toEqual(designSamples('angle-fan').slice(0, 3));
   });
 
   it('never grows by repeating the person’s own photo (D-152)', () => {
     const own = actions.addYourPhotos(['mine'], { maxPhotos: 2 }).apply(withPhotos(2), scope(0));
     const next = actions.setTemplate('angle-fan', { photoSlots: { min: 4, max: 8 } }).apply(own, scope(0));
-    expect(next.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(['mine', 'sample:tide', 'sample:dune', 'sample:canopy']);
+    expect(next.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(['mine', ...designSamples('angle-fan').slice(0, 3)]);
   });
 
-  it('leaves a count that already fits alone', () => {
+  it('leaves a count that already fits alone, its samples now the new design’s own (D-184)', () => {
     const before = withPhotos(4);
     const next = actions
       .setTemplate('angle-fan', { photoSlots: { min: 3, max: 8 } })
       .apply(before, scope(0));
 
-    expect(next.scenes[0]?.inputs.photos).toEqual(before.scenes[0]?.inputs.photos);
+    const photos = next.scenes[0]?.inputs.photos ?? [];
+    expect(photos).toHaveLength(4);
+    expect(photos.map((p) => p.mediaId)).toEqual(designSamples('angle-fan').slice(0, 4));
+  });
+
+  it('opens a product design on its own set and a team design on headshots, keeping the person’s photos (D-184)', () => {
+    const own = actions.addYourPhotos(['mine'], { maxPhotos: 4 }).apply(withPhotos(4), scope(0));
+    const product = actions.setTemplate('pd-lineup', { photoSlots: { min: 2, max: 5 } }).apply(own, scope(0));
+    expect(product.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(['mine', ...designSamples('pd-lineup').slice(0, 3)]);
+
+    const team = actions.setTemplate('biz-team', { photoSlots: { min: 3, max: 9 } }).apply(withPhotos(4), scope(0));
+    expect(team.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual([
+      'sample:c01-headshot-woman', 'sample:c02-headshot-man', 'sample:c03-headshot-young', 'sample:c04-headshot-senior',
+    ]);
   });
 
   it('gives a scene with no spots the new design’s own number of samples, not empty frames', () => {
@@ -294,9 +308,7 @@ describe('switching template reconciles the photo count', () => {
       .setTemplate('angle-fan', { photoSlots: { min: 3, max: 8, default: 5 } })
       .apply(withPhotos(0), scope(0));
 
-    expect(next.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(
-      ['sample:dune', 'sample:tide', 'sample:canopy', 'sample:ember', 'sample:slate'],
-    );
+    expect(next.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(designSamples('angle-fan').slice(0, 5));
   });
 
   it('keeps a design of words alone free of photos', () => {

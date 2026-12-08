@@ -16,12 +16,12 @@ import { sampleMediaId, sampleUrl, type SampleName } from '@/media/samples';
  * The landing page's product picture, drawn by the app's own renderer (D-175).
  *
  * Real designs, playing: the same `renderFrame` the studio's preview and the
- * export call, on the same sample photographs a new project starts with, so
- * what the page shows is what the studio makes — not a recording of it.
+ * export call, on the studio's own sample photographs, so what the page
+ * shows is what the studio makes — not a recording of it.
  *
  * A chunk of its own, loaded once the page has drawn: the designs' stills
  * are on screen first (Hero in Landing.tsx), and this takes their place when
- * it is ready. Kept light for phones: the lightest of the sample photographs,
+ * it is ready. Kept light for phones: four light sample photographs,
  * decoded no larger than the picture shows them, a backing store no sharper
  * than twice the screen, and nothing drawn while the picture is off screen,
  * the tab is hidden, or the person has asked for less motion — then it holds
@@ -33,8 +33,17 @@ export type HeroDesign = {
   readonly aspect: Aspect;
 };
 
-/** The lightest samples, about 180KB together; the designs take them in turn. */
-const PHOTOS: readonly SampleName[] = ['bloom', 'dusk', 'ember', 'tide'];
+/**
+ * Warm, human and unlike each other (D-184) — a party, the sea, a shop and
+ * what it sells — and light: about 265KB together, less than the landscapes
+ * they replace. Four, because the polaroid pass shows four at the least and must
+ * not show one twice. Each design starts on a different one, so the two
+ * pictures do not open on the same photograph.
+ */
+export const HERO_PHOTOS: readonly SampleName[] = [
+  'a06-celebration-dance', 'a08-beach-friends', 'c07-shop-owner', 'b03-latte',
+];
+const PHOTOS = HERO_PHOTOS;
 
 /** The longest edge a photograph is decoded at: these pictures are never larger. */
 const PHOTO_EDGE = 900;
@@ -71,7 +80,7 @@ async function decodePhotos(): Promise<Map<string, ImageBitmap>> {
   return bitmaps;
 }
 
-function projectFor(design: HeroDesign): Project {
+function projectFor(design: HeroDesign, turn: number): Project {
   const slots = summaryFor(design.templateId)?.photoSlots;
   const photoCount = slots ? Math.max(slots.min, Math.min(PHOTOS.length, slots.max)) : 1;
   const project = createProject({
@@ -80,14 +89,14 @@ function projectFor(design: HeroDesign): Project {
     look: designLook(design.templateId),
     photoCount,
   });
-  // The light photographs, in place of the starter set's first few.
+  // The light photographs, in place of the design's own, each design from its own turn.
   return {
     ...project,
     scenes: project.scenes.map((scene) => ({
       ...scene,
       inputs: {
         ...scene.inputs,
-        photos: scene.inputs.photos.map((photo, i) => ({ ...photo, mediaId: sampleMediaId(PHOTOS[i % PHOTOS.length] ?? 'bloom') })),
+        photos: scene.inputs.photos.map((photo, i) => ({ ...photo, mediaId: sampleMediaId(PHOTOS[(turn + i) % PHOTOS.length] ?? 'a06-celebration-dance') })),
       },
     })),
   };
@@ -127,7 +136,7 @@ export async function startHero(
     loadFonts(document.fonts),
     ...designs.map((design) => loadTemplate(design.templateId)),
     // Whatever effects and stickers they draw with (D-180).
-    ...designs.map((design) => loadArtFor(projectFor(design))),
+    ...designs.map((design, i) => loadArtFor(projectFor(design, i))),
   ]);
   const media: MediaResolver = {
     getBitmap: (id) => bitmaps.get(id) ?? null,
@@ -139,7 +148,7 @@ export async function startHero(
     const canvas = canvases[i];
     const ctx = canvas?.getContext('2d', { alpha: false });
     if (!canvas || !ctx) return;
-    const project = projectFor(design);
+    const project = projectFor(design, i);
     const durationMs = totalDurationMs(project);
     stages.push({
       canvas,

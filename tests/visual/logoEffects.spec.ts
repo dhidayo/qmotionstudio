@@ -53,7 +53,9 @@ async function blob(page: Page, kind: 'magenta' | 'green'): Promise<{ x: number;
       for (let x = 0; x < width; x += 2) {
         const i = (y * width + x) * 4;
         const r = data[i] ?? 0, g = data[i + 1] ?? 0, b = data[i + 2] ?? 0;
-        const hit = kind === 'magenta' ? r > 200 && g < 90 && b > 200 : g > 190 && r < 120 && b < 120;
+        // Pure #ff00ff and #00ff00, nearly exactly: the people photographs of
+        // D-184 have leaves and lawns bright enough to pass for a looser green.
+        const hit = kind === 'magenta' ? r > 200 && g < 90 && b > 200 : g > 225 && r < 70 && b < 70;
         if (!hit) continue;
         sx += x; sy += y; n += 1;
         top = Math.min(top, y); bottom = Math.max(bottom, y);

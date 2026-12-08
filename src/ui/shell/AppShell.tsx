@@ -290,11 +290,11 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
    * Sample photographs, so a new project opens with something to look at
    * (§8.1) — but only the ones this document actually references.
    *
-   * The set is real photography now and weighs 1.16MB (D-049). A fresh
-   * Showcase project shows four of the eight, and an ad references all eight
-   * once it expands; fetching the whole set up front would spend half a
-   * megabyte on photographs nobody has asked to see. The effect re-runs when
-   * the reference set changes, and loadSamples skips what is already in.
+   * The sets are real photography and weigh well over a megabyte (D-049,
+   * D-184). A design shows a few, from the set that fits its purpose, and a
+   * film references more once it expands; fetching every set up front would
+   * spend megabytes on photographs nobody has asked to see. The effect re-runs
+   * when the reference set changes, and loadSamples skips what is already in.
    */
   const neededSamples = useMemo(() => sampleNamesIn(project), [project]);
 

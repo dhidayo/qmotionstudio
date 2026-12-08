@@ -24,7 +24,7 @@ import './landing.css';
  * as the designs come near, and every motion still for "reduce motion".
  */
 
-const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=4`;
+const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=5`;
 
 export function Landing(): React.JSX.Element {
   // The studio's code, fetched once this page is drawn and settled, so Open Studio opens at once.
@@ -318,7 +318,8 @@ function HowItWorks(): React.JSX.Element {
         </Reveal>
         <Reveal as="li" className="lp-step">
           <div className="lp-step-art lp-photos" aria-hidden>
-            {(['bloom', 'dusk', 'ember'] as const).map((name) => (
+            {/* Three of the hero's own photographs (D-184): already fetched, nothing more to download. */}
+            {(['a06-celebration-dance', 'b03-latte', 'c07-shop-owner'] as const).map((name) => (
               <img key={name} src={`/samples/${name}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
             ))}
           </div>

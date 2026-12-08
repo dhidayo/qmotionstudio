@@ -198,6 +198,13 @@ test.describe('transitions (§6.4)', () => {
      * happened to make those two beats differ; real photography brought them
      * within a unit of each other and the test failed while the renderer was
      * perfectly correct.
+     *
+     * Nor is the seam always the strongest edge in the frame. The bright
+     * people photographs of D-184 sit as cards on a dark ground, and a card's
+     * own edge can out-contrast a seam between two dark scenes. What makes it
+     * a push is that a hard edge stands exactly on the centre line, far above
+     * the frame's texture — a crossfade has none there, and a seam anywhere
+     * else is a push at the wrong moment — so that is what is measured.
      */
     const seam = await page.evaluate(() => {
       const canvas = document.querySelector('canvas');
@@ -224,21 +231,29 @@ test.describe('transitions (§6.4)', () => {
       const sorted = [...diffs].sort((a, b) => a - b);
       const median = sorted[Math.floor(sorted.length / 2)] ?? 0;
 
+      // The strongest edge within two columns of the centre line, and the strongest either side of it.
+      const centre = width / 2;
       let peak = 0;
       let peakX = 0;
+      let around = 0;
       for (let i = 0; i < diffs.length; i++) {
         const value = diffs[i] ?? 0;
-        if (value > peak) { peak = value; peakX = i + 1; }
+        const x = i + 1;
+        if (Math.abs(x - centre) <= 2) {
+          if (value > peak) { peak = value; peakX = x; }
+        } else if (Math.abs(x - centre) <= width * 0.05) {
+          around = Math.max(around, value);
+        }
       }
 
-      return { width, median, peak, peakX };
+      return { width, median, peak, peakX, around };
     });
 
-    // The strongest edge in the frame is the seam, and it lands on the centre.
+    // The seam lands on the centre: stronger there than anywhere near it…
     expect(
-      Math.abs(seam.peakX - seam.width / 2),
-      `strongest edge at x=${seam.peakX}, centre is ${seam.width / 2}`,
-    ).toBeLessThanOrEqual(2);
+      seam.peak,
+      `edge at the centre ${seam.peak.toFixed(2)} (x=${seam.peakX}), strongest near it ${seam.around.toFixed(2)}`,
+    ).toBeGreaterThan(seam.around);
 
     // …and it stands far out of the frame's own texture. Measures about 44×.
     expect(

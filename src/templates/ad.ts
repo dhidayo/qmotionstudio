@@ -3,11 +3,11 @@ import {
   DEFAULT_LOOK,
   emptySceneInputs,
   newId,
-  STARTER_PHOTO_IDS,
   dealPhotos,
 } from '@/document/defaults';
 import { lookPreset, withLookPreset } from './_shared/look';
 import { loadSceneTemplate } from './registry';
+import { beatSamples } from './samplePhotos';
 import type { AdTemplate } from './schema';
 
 /**
@@ -24,7 +24,7 @@ import type { AdTemplate } from './schema';
  */
 
 export type ExpandOptions = {
-  /** Photos to deal out across the beats. Defaults to the sample set. */
+  /** Photos to deal out across the beats. Defaults to the film's own samples (D-184). */
   readonly photoIds?: readonly string[];
   /**
    * The person's logo, put on every beat (D-098). The ad's own palette still
@@ -39,7 +39,6 @@ export async function expandAdTemplate(
   options: ExpandOptions = {},
 ): Promise<Scene[]> {
   const own = options.photoIds?.length ? options.photoIds : null;
-  const photoIds = own ?? STARTER_PHOTO_IDS;
 
   // Sub-templates are loaded here rather than during the render: the expansion
   // needs each one's photo slot defaults, and the renderer is about to need
@@ -55,8 +54,11 @@ export async function expandAdTemplate(
 
   // A cursor across the photo pool rather than a reset per scene: consecutive
   // beats showing the same photograph is the single thing that makes an
-  // auto-filled ad look broken.
+  // auto-filled ad look broken. The samples keep one cursor for each list
+  // they are dealt from (D-184): the film's own set, and the headshots its
+  // portrait beats take.
   let cursor = 0;
+  const sampleCursors = new Map<string, number>();
 
   return template.scenes.map((ref, index) => {
     const sub = subTemplates[index];
@@ -72,17 +74,27 @@ export async function expandAdTemplate(
      * (D-152) — repeats filled every spot, leaving "Add photo" nowhere to go.
      * The next beat opens on the next photograph, never the same first one.
      */
+    /*
+     * Samples (D-184) come from the film's set — set A for a social film, B
+     * for a shop's, C's scenes for news — except on a beat whose design sets
+     * portraits beside names, which takes the headshots. The cursor runs on
+     * through the list, so a beat of up to ten spots never shows one twice
+     * and the next beat opens on a picture this one did not.
+     */
+    const samples = beatSamples(template.id, ref.templateId);
     let photos;
     if (own !== null) {
-      photos = dealPhotos(own, count, cursor);
+      photos = dealPhotos(own, count, cursor, samples);
       const used = Math.min(count, own.length);
       cursor += used === own.length ? 1 : used;
     } else {
-      photos = Array.from({ length: count }, () => {
-        const mediaId = photoIds[cursor % photoIds.length] ?? photoIds[0] ?? '';
-        cursor += 1;
+      const key = samples.join(',');
+      const start = sampleCursors.get(key) ?? 0;
+      photos = Array.from({ length: count }, (_, i) => {
+        const mediaId = samples[(start + i) % samples.length] ?? samples[0] ?? '';
         return { mediaId, frame: '3:4' as const, sizeMode: 'template' as const, sizePct: 100, cropMode: 'template' as const };
       });
+      sampleCursors.set(key, start + count);
     }
 
     const scene: Scene = {
