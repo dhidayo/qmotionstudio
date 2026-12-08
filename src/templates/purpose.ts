@@ -32,14 +32,24 @@ export const DESIGN_PURPOSES = [
   'Timelines & journeys',
 ] as const;
 
+/*
+ * D-182 added the groups a person, not only an organisation, looks for —
+ * recaps, lifestyle, tips — and the ones a shop or a newsroom does: places,
+ * news. Each workspace orders them for itself (workspaces.ts).
+ */
 export const VIDEO_PURPOSES = [
   'Announcements',
+  'News & updates',
   'Product launches & offers',
+  'Shops, food & places',
   'Brand & company',
   'Customer stories & results',
   'Hiring',
   'Events & webinars',
   'Thanks & celebrations',
+  'Recaps & memories',
+  'Lifestyle & looks',
+  'Tips & how-to',
 ] as const;
 
 export type DesignPurpose = (typeof DESIGN_PURPOSES)[number];
@@ -104,6 +114,30 @@ const BY_ID: Readonly<Record<string, Purpose>> = {
   'quick-pitch': 'Brand & company',
   'social-post': 'Brand & company',
   'proof-reel': 'Customer stories & results',
+  // Films added in D-182
+  'social-weekend-recap': 'Recaps & memories',
+  'social-travel-diary': 'Recaps & memories',
+  'social-year-review': 'Recaps & memories',
+  'promo-event-recap': 'Recaps & memories',
+  'social-birthday': 'Thanks & celebrations',
+  'social-wedding': 'Thanks & celebrations',
+  'social-before-after': 'Lifestyle & looks',
+  'social-day-in-life': 'Lifestyle & looks',
+  'social-fitness': 'Lifestyle & looks',
+  'social-outfit-carousel': 'Lifestyle & looks',
+  'social-recipe': 'Tips & how-to',
+  'social-quick-tips': 'Tips & how-to',
+  'promo-new-in': 'Product launches & offers',
+  'promo-app-tour': 'Product launches & offers',
+  'promo-menu-special': 'Shops, food & places',
+  'promo-property': 'Shops, food & places',
+  'promo-grand-opening': 'Shops, food & places',
+  'promo-review-reel': 'Customer stories & results',
+  'news-breaking': 'News & updates',
+  'news-weekly-roundup': 'News & updates',
+  'news-milestone': 'News & updates',
+  'news-results': 'Customer stories & results',
+  'news-welcome': 'Announcements',
 };
 
 /** Whole families and hand-made groups, by the start of their ids. */

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { seededState } from '../support/storage';
 import { choosePurpose } from '../support/workspace';
+import { WORKSPACES } from '../../src/templates/workspaces';
 
 /** Purpose (D-150) on a phone — and, by its name, in Safari's engine too. */
 
@@ -86,4 +87,24 @@ test.describe('choosing', () => {
     await expect(firstGroup).toHaveAttribute('data-library-category', 'Events & dates');
     await expect(firstGroup.getByRole('heading')).toBeInViewport();
   });
+
+  // D-182: the sheet's Start here is the chosen purpose's, in Image and in Video.
+  for (const [mode, kind, tool] of [['Image', 'scene', 'Designs'], ['Video', 'ad', 'Templates']] as const) {
+    test(`the sheet's Start here follows the purpose in ${mode}`, async ({ page }) => {
+      await page.goto(mode === 'Video' ? '/studio?template=story-big-news&aspect=9:16' : '/studio');
+      await page.waitForSelector('canvas');
+      await page.waitForTimeout(600);
+      const sheet = page.getByRole('dialog', { name: /Choose a/ });
+      const library = page.locator('[data-phone-toolbar="main"]').getByRole('button', { name: tool });
+      for (const id of ['news', 'both', 'business', 'social'] as const) {
+        await choosePurpose(page, id);
+        await library.click();
+        const row = sheet.locator('[data-start-here-row] [data-featured-card]');
+        await expect.poll(() => row.evaluateAll((cards) => cards.map((c) => c.getAttribute('data-featured-card') ?? '')), `${id} ${mode}`)
+          .toEqual([...WORKSPACES[id].startHere[kind]]);
+        await sheet.getByRole('button', { name: /^Close choose a/ }).click();
+        await expect(sheet).toHaveCount(0);
+      }
+    });
+  }
 });

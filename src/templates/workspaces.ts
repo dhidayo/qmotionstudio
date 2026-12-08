@@ -81,8 +81,9 @@ export const WORKSPACES: Readonly<Record<WorkspaceId, Workspace>> = {
       'Business posts', 'Products', 'Sales & prices', 'Business & apps',
     ],
     videoOrder: [
-      'Thanks & celebrations', 'Announcements', 'Events & webinars', 'Product launches & offers',
-      'Brand & company', 'Customer stories & results', 'Hiring',
+      'Recaps & memories', 'Thanks & celebrations', 'Lifestyle & looks', 'Tips & how-to',
+      'Events & webinars', 'Announcements', 'Product launches & offers', 'Shops, food & places',
+      'Customer stories & results', 'News & updates', 'Brand & company', 'Hiring',
     ],
     leadIn: {
       'Photo galleries': ['flow-'],
@@ -91,7 +92,8 @@ export const WORKSPACES: Readonly<Record<WorkspaceId, Workspace>> = {
     },
     startHere: {
       scene: ['flow-polaroid-pass', 'tn-youtube-bold', 'flow-coverflow', 'deck-scrapbook', 'pop-dream', 'tn-podcast-episode'],
-      ad: ['film-lookbook', 'quick-pitch', 'story-thank-you', 'story-big-news'],
+      // Photo-led films about a person's own life (D-182), not words on a colour.
+      ad: ['social-weekend-recap', 'social-travel-diary', 'social-birthday', 'social-outfit-carousel', 'social-recipe'],
     },
     startHereCaption: 'Picked for social posts',
     foldOthers: true,
@@ -114,18 +116,20 @@ export const WORKSPACES: Readonly<Record<WorkspaceId, Workspace>> = {
     poster: 'pd-new-arrival',
     designOrder: [
       'Business posts', 'Products', 'Sales & prices', 'Headlines & hooks', 'Calls to action',
-      'Thumbnails & covers', 'Quotes & reviews', 'Numbers & results', 'People & teams', 'Business & apps',
+      'Quotes & reviews', 'Thumbnails & covers', 'Numbers & results', 'People & teams', 'Business & apps',
       'Events & dates', 'Lists & how it works', 'Before & after', 'Hero photos', '3D & depth',
       'Timelines & journeys', 'Photo galleries', 'Photo stacks', 'Photo stories', 'Moodboards',
     ],
     videoOrder: [
-      'Product launches & offers', 'Brand & company', 'Customer stories & results', 'Announcements',
-      'Events & webinars', 'Hiring', 'Thanks & celebrations',
+      'Product launches & offers', 'Shops, food & places', 'Customer stories & results', 'Brand & company',
+      'Announcements', 'Events & webinars', 'Hiring', 'News & updates',
+      'Recaps & memories', 'Tips & how-to', 'Thanks & celebrations', 'Lifestyle & looks',
     ],
     leadIn: {},
     startHere: {
       scene: ['bp-corporate-update', 'bp-quarter-results', 'pd-new-arrival', 'bp-product-launch', 'pd-price-reveal', 'biz-testimonials'],
-      ad: ['social-post', 'story-sale', 'story-customer', 'promo-hiring'],
+      // What a business sells, with its photographs: stock, a dish, a home, its reviews, a door opening (D-182).
+      ad: ['promo-new-in', 'promo-menu-special', 'promo-property', 'promo-review-reel', 'promo-grand-opening'],
     },
     startHereCaption: 'Picked for business ads',
     foldOthers: true,
@@ -153,13 +157,15 @@ export const WORKSPACES: Readonly<Record<WorkspaceId, Workspace>> = {
       'Photo galleries', 'Photo stacks', 'Moodboards', '3D & depth',
     ],
     videoOrder: [
-      'Announcements', 'Events & webinars', 'Thanks & celebrations', 'Customer stories & results',
-      'Hiring', 'Brand & company', 'Product launches & offers',
+      'Announcements', 'News & updates', 'Events & webinars', 'Customer stories & results',
+      'Thanks & celebrations', 'Recaps & memories', 'Hiring', 'Brand & company',
+      'Product launches & offers', 'Shops, food & places', 'Tips & how-to', 'Lifestyle & looks',
     ],
     leadIn: {},
     startHere: {
       scene: ['bp-weekly-agenda', 'el-eyebrow-title', 'bp-milestone', 'el-date-card', 'type-quote', 'el-countdown'],
-      ad: ['story-big-news', 'story-event', 'story-thank-you', 'story-impact'],
+      // The update, the week, the announcement, the date, the milestone (D-182).
+      ad: ['news-breaking', 'news-weekly-roundup', 'story-big-news', 'story-event', 'news-milestone'],
     },
     startHereCaption: 'Picked for news and events',
     foldOthers: true,
@@ -183,8 +189,16 @@ export const WORKSPACES: Readonly<Record<WorkspaceId, Workspace>> = {
     designOrder: DESIGN_PURPOSES,
     videoOrder: VIDEO_PURPOSES,
     leadIn: {},
-    startHere: { scene: [], ad: [] },
-    startHereCaption: null,
+    /*
+     * The best of each purpose (D-182): "All" had no picks, so its first
+     * screen was the first group's first card. One from each corner, each
+     * from a different group.
+     */
+    startHere: {
+      scene: ['flow-polaroid-pass', 'pd-new-arrival', 'el-eyebrow-title', 'bp-quarter-results', 'depth-parallax', 'tn-youtube-bold'],
+      ad: ['social-weekend-recap', 'promo-new-in', 'news-breaking', 'social-birthday', 'promo-menu-special', 'story-event'],
+    },
+    startHereCaption: 'A little of everything',
     foldOthers: false,
     opener: { templateId: DEFAULT_TEMPLATE_ID, aspect: '9:16', photoCount: DEFAULT_PHOTO_COUNT, durationMs: DEFAULT_SCENE_MS },
     tour: { design: null, photos: null, skipPhotos: false },
@@ -249,12 +263,11 @@ export function effectiveFolded(stored: readonly string[] | null, id: WorkspaceI
 
 /**
  * Switching to a workspace opens its top groups — the point of switching —
- * and keeps every other fold the person made there. `both` is left exactly
- * as it was.
+ * and keeps every other fold the person made there. `both` keeps its folds,
+ * but its Start here opens too (D-182): the picks are what a switch shows.
  */
 export function foldedAfterSwitch(stored: readonly string[], id: WorkspaceId): readonly string[] {
-  if (!WORKSPACES[id].foldOthers) return stored;
-  const open = new Set(topGroups(id));
+  const open = new Set(WORKSPACES[id].foldOthers ? topGroups(id) : [START_HERE]);
   return stored.filter((name) => !open.has(name));
 }
 

@@ -65,7 +65,7 @@ export type TemplateSummary = {
 
 export const CATEGORIES: readonly string[] = [
   // Corporate Ads: whole films.
-  'Story Ads', 'Text Stories', 'Product Films', 'Business Promos',
+  'Story Ads', 'Text Stories', 'Product Films', 'Business Promos', 'Social Stories', 'News Films',
   // Scenes: words first, then products, then photographs in motion.
   'Text Motion', 'Elements', 'Kinetic Type', 'Product Display', 'Business', 'Covers & Thumbnails',
   'Ring Path', 'Flow Track', 'Depth Stage', 'Angle Stage', 'Tile Field', 'Deck Motion',

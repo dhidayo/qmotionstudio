@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASPECTS } from '@/core/types';
 import { STARTER_PHOTO_IDS } from '@/document/defaults';
+import { adFilm } from './catalog';
 import { CATEGORIES, summaryFor, templatesForMode } from './manifest';
 import { DESIGN_PURPOSES, VIDEO_PURPOSES, purposeOf } from './purpose';
 import {
@@ -24,11 +25,14 @@ describe('workspaces (D-149)', () => {
     }
   });
 
-  it('"everything" is the library as it was: usual order, nothing picked, nothing folded', () => {
+  it('"everything" is the library as it was: usual order, nothing folded, and a best-of pick (D-182)', () => {
     const both = WORKSPACES.both;
     expect(both.designOrder).toEqual(DESIGN_PURPOSES);
     expect(both.videoOrder).toEqual(VIDEO_PURPOSES);
-    expect(both.startHere).toEqual({ scene: [], ad: [] });
+    expect(both.startHere.scene.length).toBeGreaterThanOrEqual(4);
+    expect(both.startHere.ad.length).toBeGreaterThanOrEqual(4);
+    expect(both.startHereCaption).not.toBeNull();
+    expect(new Set(Object.values(WORKSPACES).map((w) => w.startHereCaption)).size, 'each caption its own').toBe(WORKSPACE_IDS.length);
     expect(both.leadIn).toEqual({});
     expect(defaultFolded('both')).toEqual([]);
     expect(both.opener).toEqual({ templateId: 'depth-parallax', aspect: '9:16', photoCount: 4, durationMs: 10_000 });
@@ -36,7 +40,7 @@ describe('workspaces (D-149)', () => {
 
   it('social opens on photo galleries, business on business posts, news on dates', () => {
     expect(groupOrder('social', 'scene')[0]).toBe('Photo galleries');
-    expect(groupOrder('social', 'ad')[0]).toBe('Thanks & celebrations');
+    expect(groupOrder('social', 'ad')[0]).toBe('Recaps & memories');
     expect(groupOrder('business', 'scene')[0]).toBe('Business posts');
     expect(groupOrder('business', 'ad')[0]).toBe('Product launches & offers');
     expect(groupOrder('news', 'scene')[0]).toBe('Events & dates');
@@ -57,10 +61,8 @@ describe('workspaces (D-149)', () => {
           if (kind === 'ad') expect(summary?.durationMs ?? 0, pick).toBeLessThanOrEqual(15_000);
         }
       }
-      if (id !== 'both') {
-        expect(WORKSPACES[id].startHere.scene.length).toBeGreaterThanOrEqual(4);
-        expect(WORKSPACES[id].startHere.ad.length).toBeGreaterThanOrEqual(3);
-      }
+      expect(WORKSPACES[id].startHere.scene.length).toBeGreaterThanOrEqual(4);
+      expect(WORKSPACES[id].startHere.ad.length).toBeGreaterThanOrEqual(4);
     }
   });
 
@@ -122,7 +124,7 @@ describe('workspaces (D-149)', () => {
             const picks = layout.startHere.map((t) => t.id);
             expect(new Set(picks).size).toBe(picks.length);
             for (const pick of picks) expect(templates.map((t) => t.id)).toContain(pick);
-            if (narrowed || id === 'both') expect(picks).toEqual([]);
+            if (narrowed) expect(picks).toEqual([]);
           }
         }
       }
@@ -156,6 +158,81 @@ describe('workspaces (D-149)', () => {
       .map((purpose) => ({ name: purpose, ids: all.filter((t) => purposeOf(t) === purpose).map((t) => t.id) }))
       .filter((g) => g.ids.length > 0);
     expect(layout.groups.map((g) => ({ name: g.name, ids: g.templates.map((t) => t.id) }))).toEqual(before);
+  });
+
+  /*
+   * D-182: "The start here seems not to be showing relevant ones for the
+   * category selected." These hold every pick to its purpose.
+   */
+  describe('Start here fits the purpose (D-182)', () => {
+    const own = ['social', 'business', 'news'] as const;
+
+    it('every pick sits in one of its workspace\'s first groups', () => {
+      // Scenes: the first six of twenty groups; films: the first four of twelve.
+      const reach = { scene: 6, ad: 4 } as const;
+      for (const id of own) {
+        for (const kind of KINDS) {
+          const first = groupOrder(id, kind).slice(0, reach[kind]);
+          for (const pick of WORKSPACES[id].startHere[kind]) {
+            const summary = summaryFor(pick);
+            if (summary === undefined) throw new Error(`${pick} is not in the library`);
+            expect(first, `${id} ${kind}: ${pick} is in ${purposeOf(summary)}`).toContain(purposeOf(summary));
+          }
+        }
+      }
+    });
+
+    it('Social picks are photo-led: every one carries photographs', () => {
+      for (const kind of KINDS) {
+        for (const pick of WORKSPACES.social.startHere[kind]) {
+          const summary = summaryFor(pick);
+          expect(summary?.photoSlots.max ?? 0, pick).toBeGreaterThan(0);
+        }
+      }
+      // A film is photo-led when most of its beats show photographs, not one.
+      for (const pick of WORKSPACES.social.startHere.ad) {
+        const film = adFilm(pick);
+        if (film === undefined) throw new Error(`${pick} is not a catalogue film`);
+        const withPhotos = film.scenes.filter((scene) => (scene.photoCount ?? 0) > 0).length;
+        expect(withPhotos * 2, pick).toBeGreaterThanOrEqual(film.scenes.length);
+      }
+    });
+
+    it('no two workspaces lead with the same film', () => {
+      const leads = own.map((id) => WORKSPACES[id].startHere.ad[0]);
+      expect(new Set(leads).size).toBe(leads.length);
+    });
+
+    it('All\'s picks span the purposes: a different group each, from every workspace\'s own picks', () => {
+      for (const kind of KINDS) {
+        const picks = WORKSPACES.both.startHere[kind];
+        const groups = picks.map((pick) => {
+          const summary = summaryFor(pick);
+          if (summary === undefined) throw new Error(`${pick} is not in the library`);
+          return purposeOf(summary);
+        });
+        expect(new Set(groups).size, `${kind}: ${groups.join(', ')}`).toBe(picks.length);
+      }
+      for (const id of own) {
+        const shared = WORKSPACES.both.startHere.ad.filter((pick) => WORKSPACES[id].startHere.ad.includes(pick));
+        expect(shared.length, `All shows something from ${id}`).toBeGreaterThan(0);
+      }
+    });
+
+    it('every pick is in the library a person sees, in both kinds and every workspace', () => {
+      for (const id of WORKSPACE_IDS) {
+        for (const kind of KINDS) {
+          const all = templatesForMode(kind === 'ad' ? 'motionAd' : 'showcase');
+          const shown = libraryGroups({ templates: all, workspace: id, kind, narrowed: false }).startHere.map((t) => t.id);
+          expect(shown, `${id} ${kind}`).toEqual(WORKSPACES[id].startHere[kind]);
+        }
+      }
+    });
+
+    it('switching to any purpose opens Start here, even where every group was folded', () => {
+      for (const id of WORKSPACE_IDS) expect(foldedAfterSwitch([START_HERE, 'Hiring'], id), id).not.toContain(START_HERE);
+      expect(foldedAfterSwitch([START_HERE, 'Hiring'], 'both')).toEqual(['Hiring']);
+    });
   });
 
   it('Start here keeps pick order and drops picks a filter has removed', () => {

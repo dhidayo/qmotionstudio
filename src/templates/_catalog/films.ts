@@ -32,7 +32,7 @@ const SCALE: Transition = { kind: 'scale', durationMs: 500 };
 function film(
   id: string,
   name: string,
-  category: 'Text Stories' | 'Product Films' | 'Business Promos',
+  category: 'Text Stories' | 'Product Films' | 'Business Promos' | 'Social Stories' | 'News Films',
   paletteId: string,
   blurb: string,
   beats: readonly Beat[],
@@ -225,4 +225,197 @@ const BUSINESS_PROMOS: readonly AdTemplate[] = [
     ]),
 ];
 
-export const AD_FILMS: readonly AdTemplate[] = [...TEXT_STORIES, ...PRODUCT_FILMS, ...BUSINESS_PROMOS];
+/*
+ * Social Stories (D-182): "the templates on Video are not much. I need more
+ * templates." Films for people rather than organisations — a weekend, a trip,
+ * a birthday, a glow-up, a recipe — told mostly in their own photographs, so
+ * the photo scenes that show photographs best carry the story and words only
+ * open and close it.
+ */
+const SOCIAL_STORIES: readonly AdTemplate[] = [
+  film('social-weekend-recap', 'Weekend Recap', 'Social Stories', 'sunshine',
+    'A photo dump with a story: the weekend dropped in, Saturday, Sunday, and a nudge to tag a friend.', [
+      { scene: 'hero-polaroid-drop', ms: 4_200, photos: 4, texts: { headline: 'The weekend, in photos' } },
+      { scene: 'mq-film-strip', ms: 4_200, via: PUSH, photos: 5, texts: { headline: 'Saturday: markets and long lunches' } },
+      { scene: 'pop-scatter', ms: 4_400, via: FADE, photos: 4, texts: { headline: 'Sunday, slower', caption: 'Sea air and second coffees' } },
+      { scene: 'type-wave', ms: 2_800, via: ZOOM, texts: { headline: 'Same again next week?', subline: 'Tag who you were with' } },
+    ]),
+  film('social-travel-diary', 'Travel Diary', 'Social Stories', 'tide',
+    'A trip, day by day: where you went, the best bits, and a goodbye to the city.', [
+      { scene: 'reveal-ken-burns', ms: 4_200, photos: 3, texts: { headline: 'Five days in Lisbon' } },
+      { scene: 'tl-clothesline', ms: 5_200, via: WIPE, photos: 5, texts: { headline: 'Where the days went', milestones: 'Day 1, Day 2, Day 3, Day 4, Day 5' } },
+      { scene: 'kinetic-list', ms: 4_000, via: UP, photos: 1, texts: { title: 'The best bits', item1: 'Custard tarts at 8am', item2: 'Sunset at the miradouro', item3: 'Tram 28, twice', item4: 'Getting lost in Alfama' } },
+      { scene: 'type-soft-focus', ms: 3_000, via: FADE, texts: { headline: 'Obrigada, Lisbon', subline: 'Already planning the next trip' } },
+    ]),
+  film('social-year-review', 'Year in Review', 'Social Stories', 'midnight',
+    'Your year: the title, the big moments month by month, the numbers, a wall of photos, a toast to the next.', [
+      { scene: 'kinetic-statement', ms: 3_000, photos: 1, texts: { headline: '2026, my year in review', footer: '@yourname' } },
+      { scene: 'tl-spine', ms: 5_200, via: UP, photos: 6, texts: { headline: 'Twelve months, six moments', milestones: 'Jan, Mar, May, Jul, Sep, Dec' } },
+      { scene: 'el-metric-cards', ms: 3_600, via: WIPE, texts: { headline: 'By the numbers', stat1: '14', label1: 'new cities', stat2: '2,315', label2: 'photos taken', stat3: '1', label3: 'half marathon' } },
+      { scene: 'mq-photo-wall', ms: 4_400, via: ZOOM, photos: 9, texts: { headline: 'Thank you for all of it' } },
+      { scene: 'type-cross-dissolve', ms: 3_000, via: FADE, texts: { headline: 'Here is to 2027', alt: 'Bring it on' } },
+    ]),
+  film('social-birthday', 'Birthday Wishes', 'Social Stories', 'blush',
+    'A birthday shout-out: the wish in photos, a scrapbook of years, a note from everyone, the party time.', [
+      { scene: 'pop-flip', ms: 4_200, photos: 4, texts: { headline: 'Happy birthday, Tolu!', caption: 'Thirty looks good on you' } },
+      { scene: 'deck-scrapbook', ms: 5_000, via: SCALE, photos: 6, texts: { headline: 'Thirty years of you' } },
+      { scene: 'kinetic-quote', ms: 3_800, via: FADE, photos: 1, texts: { quote: 'You make every room louder, kinder and more fun. Never change.', attribution: '— with love, from all of us' } },
+      { scene: 'el-stamp-seal', ms: 3_200, via: ZOOM, texts: { headline: 'Cake at seven. Don’t be late.', ring: 'HAPPY BIRTHDAY · TOLU ·' } },
+    ]),
+  film('social-wedding', 'Wedding Day', 'Social Stories', 'cream',
+    'A wedding, softly: the couple, the date, the day in a ring of photos, and a thank-you to the guests.', [
+      { scene: 'hero-soft-crossfade', ms: 4_600, photos: 4, texts: { headline: 'Ife & Daniel' } },
+      { scene: 'el-date-card', ms: 3_000, via: FADE, texts: { headline: 'Married at last', day: '14', month: 'JUN', subline: 'St Mary’s, Oxford' } },
+      { scene: 'ring-soft-orbit', ms: 5_000, via: SCALE, photos: 6, texts: { headline: 'The best day of our lives' } },
+      { scene: 'type-cross-dissolve', ms: 3_200, via: FADE, texts: { headline: 'Thank you', alt: 'for dancing with us' } },
+    ]),
+  film('social-before-after', 'Makeover Reveal', 'Social Stories', 'terracotta',
+    'A makeover reveal: the tease, the wipe from before to after, what changed, what it took.', [
+      { scene: 'type-question-answer', ms: 3_000, texts: { headline: 'Remember the garden in March?', alt: 'Wait for it…' } },
+      { scene: 'pd-compare', ms: 5_000, via: WIPE, photos: 2, texts: { headline: 'The garden makeover', before: 'March', after: 'May' } },
+      { scene: 'split-panels', ms: 4_400, via: PUSH, photos: 3, texts: { headline: 'What made the difference', caption: 'Paint, plants and a lot of patience' } },
+      { scene: 'el-checklist', ms: 3_400, via: UP, texts: { headline: 'What it took', item1: 'Six weekends', item2: '£240 of plants', item3: 'One very sore back' } },
+      { scene: 'type-scale-pop', ms: 2_800, via: ZOOM, texts: { headline: 'Your turn', subline: 'Show me your before and after' } },
+    ]),
+  film('social-day-in-life', 'Daily Vlog', 'Social Stories', 'sky',
+    'A vlog in a minute: the cover, the day hour by hour, the bits nobody sees, and see you tomorrow.', [
+      { scene: 'tn-day-in-life', ms: 3_800, photos: 1, texts: { headline: 'A Day in the Life of a Baker', eyebrow: 'NEW VLOG', subline: 'From 4am dough to the last loaf', brand: 'Crumb & Co.', mark: 'C', footer: 'New video every Sunday' } },
+      { scene: 'tl-metro', ms: 5_200, via: PUSH, photos: 5, texts: { headline: 'How the day goes', milestones: '4am, 7am, 10am, 1pm, 4pm' } },
+      { scene: 'flow-vertical-gallery', ms: 4_400, via: UP, photos: 6, texts: { headline: 'The bits nobody sees' } },
+      { scene: 'type-underline-draw', ms: 3_000, via: FADE, texts: { headline: 'Back tomorrow at four', subline: 'Follow for the next one' } },
+    ]),
+  film('social-recipe', 'Recipe Steps', 'Social Stories', 'ember',
+    'A recipe people save: the dish, what you need, four steps in photos, and the finished plate.', [
+      { scene: 'reveal-close-up', ms: 4_000, photos: 2, texts: { headline: 'Jollof rice in 30 minutes' } },
+      { scene: 'el-checklist', ms: 3_400, via: WIPE, texts: { headline: 'You will need', item1: 'Long-grain rice', item2: 'Tomatoes, peppers, onion', item3: 'Stock, thyme and bay' } },
+      { scene: 'biz-process-photos', ms: 5_400, via: PUSH, photos: 4, texts: { headline: 'Four easy steps', steps: 'Blend, Fry, Simmer, Steam', stepNumbers: '1' } },
+      { scene: 'pd-spotlight', ms: 3_600, via: ZOOM, photos: 1, texts: { headline: 'Smoky, rich and gone in minutes', subline: 'Save this for Sunday' } },
+    ]),
+  film('social-fitness', 'Fitness Journey', 'Social Stories', 'emerald',
+    'Progress worth sharing: where you started, the weeks, the goal hit, then and now.', [
+      { scene: 'kinetic-statement', ms: 3_600, photos: 1, texts: { headline: 'Day one, I could not run a mile', footer: '@runwithrae' } },
+      { scene: 'tl-zigzag', ms: 5_000, via: PUSH, photos: 4, texts: { headline: 'Twelve weeks later', milestones: 'Week 1, Week 4, Week 8, Week 12' } },
+      { scene: 'el-progress-bar', ms: 3_200, via: UP, texts: { headline: 'Goal: my first 10K', value: '100%', subline: 'Finished in 58 minutes' } },
+      { scene: 'split-pair', ms: 4_000, via: WIPE, photos: 2, texts: { headline: 'Then and now', caption: 'Twelve weeks apart' } },
+      { scene: 'type-stack-drop', ms: 2_800, via: ZOOM, texts: { headline: 'Start where you are' } },
+    ]),
+  film('social-outfit-carousel', 'Outfit Carousel', 'Social Stories', 'lilac',
+    'A week of outfits: the looks together, one a day, the three to pick from, and a question for comments.', [
+      { scene: 'hero-with-flanks', ms: 4_400, photos: 5, texts: { headline: 'Five looks, one week' } },
+      { scene: 'flow-coverflow-snap', ms: 4_800, via: PUSH, photos: 5, texts: { headline: 'Monday to Friday' } },
+      { scene: 'pd-range', ms: 3_600, via: SCALE, photos: 3, texts: { headline: 'Pick a favourite', name1: 'Office', name2: 'Weekend', name3: 'Evening' } },
+      { scene: 'type-punch-swap', ms: 2_800, via: FLASH, texts: { headline: 'Which day wins?', alt: 'Tell me below.' } },
+    ]),
+  film('social-quick-tips', 'Quick Tips', 'Social Stories', 'mint',
+    'Three tips in fifteen seconds: the cover, the first tip in photos, the rules, a follow.', [
+      { scene: 'tn-how-to', ms: 3_800, photos: 1, texts: { headline: 'Keep Houseplants Alive', eyebrow: 'QUICK TIPS', steps: 'Light, Water, Feed', stepNumbers: '1', brand: 'Green Corner', mark: 'G', footer: 'Save this for later' } },
+      { scene: 'split-panels', ms: 4_400, via: PUSH, photos: 3, texts: { headline: 'Light comes first', caption: 'Bright, but out of direct sun' } },
+      { scene: 'kinetic-list', ms: 4_000, via: WIPE, photos: 1, texts: { title: 'The rules', item1: 'Water when the top inch is dry', item2: 'Turn the pot every week', item3: 'Feed monthly in spring', item4: 'Repot every two years' } },
+      { scene: 'type-cascade-rise', ms: 3_000, via: FADE, texts: { headline: 'Your plants will thank you', subline: 'Follow for more tips' } },
+    ]),
+];
+
+/*
+ * Business films with photographs (D-182): what a shop, a restaurant, an
+ * agent or an app has to show — the place, the plate, the new stock, the
+ * customers — with the price or the booking at the end.
+ */
+const BUSINESS_FILMS: readonly AdTemplate[] = [
+  film('promo-new-in', 'New In, With Price', 'Product Films', 'coral',
+    'New stock: it lands, every colour, the launch price, then the shop.', [
+      { scene: 'pd-new-arrival', ms: 3_600, photos: 1, texts: { headline: 'Just landed', badge: 'NEW', subline: 'The linen shirt, in four colours' } },
+      { scene: 'pd-finishes', ms: 4_200, via: PUSH, photos: 4, texts: { headline: 'Pick your colour', subline: 'Sand, sage, sky and stone' } },
+      { scene: 'pd-price-reveal', ms: 3_400, via: FLASH, photos: 1, texts: { headline: 'Introductory price', price: '£35', was: '£45' } },
+      END('Launch price ends Sunday', 'Your Brand', 'Shop now', 'yourbrand.com'),
+    ]),
+  film('promo-menu-special', 'Menu Special', 'Business Promos', 'ember',
+    'A restaurant special: the dish, what is on the plate, the price, the booking.', [
+      { scene: 'pd-spotlight', ms: 3_800, photos: 1, texts: { headline: 'This week’s special', subline: 'Slow-roasted lamb, from Friday' } },
+      { scene: 'pd-callouts', ms: 4_000, via: FADE, photos: 1, texts: { headline: 'On the plate', point1: 'Seven-hour lamb', point2: 'Charred spring greens', point3: 'Mint and pomegranate' } },
+      { scene: 'el-price-tag', ms: 3_000, via: FLASH, texts: { headline: 'Two courses', price: '£22', was: '£28' } },
+      END('Book your table', 'Your Restaurant', 'Reserve', 'yourrestaurant.com'),
+    ]),
+  film('promo-property', 'Property Listing', 'Business Promos', 'bone',
+    'A home for sale or to let: the rooms, the facts, every space, the price and a viewing.', [
+      { scene: 'hero-rack-focus', ms: 4_400, photos: 4, texts: { headline: 'Just listed in Surbiton' } },
+      { scene: 'pd-spec-sheet', ms: 3_600, via: WIPE, photos: 1, texts: { headline: 'Room to grow', spec1: '3 bedrooms, 2 bathrooms', spec2: 'South-facing garden', spec3: '8 minutes to the station' } },
+      { scene: 'split-grid', ms: 4_200, via: PUSH, photos: 4, texts: { headline: 'Light in every room', caption: 'Viewings this week' } },
+      END('Offers over £495,000', 'Your Agency', 'Book a viewing', 'youragency.co.uk'),
+    ]),
+  film('promo-grand-opening', 'Grand Opening', 'Business Promos', 'sunshine',
+    'A shop or café opening: a first look inside, what you will find, the date, the directions.', [
+      { scene: 'hero-lightbox', ms: 4_600, photos: 6, texts: { headline: 'Grand opening: a first look inside' } },
+      { scene: 'el-chips', ms: 3_000, via: SCALE, texts: { headline: 'What you will find', chips: 'Fresh bread, Good coffee, Flowers, Local honey' } },
+      { scene: 'el-date-card', ms: 3_000, via: UP, texts: { headline: 'Doors open', day: '12', month: 'DEC', subline: 'Saturday · 9am · Free coffee all day' } },
+      END('Come and say hello', 'Your Shop', 'Get directions', 'yourshop.co.uk'),
+    ]),
+  film('promo-review-reel', 'Review Reel', 'Business Promos', 'linen',
+    'Customers selling for you: the rating, their words and faces, one stand-out review, the shop.', [
+      { scene: 'el-review-card', ms: 3_200, texts: { headline: '4.9 out of 5, from 2,000 reviews', name: 'Verified customers', stars: '★★★★★' } },
+      { scene: 'biz-testimonials', ms: 5_200, via: PUSH, photos: 3, texts: { headline: 'In their words', quotes: 'Arrived the next day, beautifully wrapped. | I have ordered three more since. | Friendly, fast and worth every penny.', names: 'Chloe R., Leeds | Femi A., Lagos | Hannah P., Bristol' } },
+      { scene: 'kinetic-quote', ms: 3_800, via: FADE, photos: 1, texts: { quote: 'The best thing I have bought all year, and I have told everyone.', attribution: '— Priya S., verified buyer' } },
+      END('Join 2,000 happy customers', 'Your Brand', 'Shop now', 'yourbrand.com'),
+    ]),
+  film('promo-app-tour', 'App Feature Tour', 'Business Promos', 'cobalt',
+    'An app in four beats: the problem, the screens, how it works, everything else it does.', [
+      { scene: 'type-question-answer', ms: 2_800, texts: { headline: 'Splitting the bill is awkward', alt: 'Not any more.' } },
+      { scene: 'biz-app-showcase', ms: 4_800, via: ZOOM, photos: 5, texts: { headline: 'Meet Halves' } },
+      { scene: 'biz-how-it-works', ms: 4_400, via: PUSH, texts: { headline: 'Three taps', steps: 'Snap the receipt, Pick who owes, Get paid back', stepNumbers: '1' } },
+      { scene: 'el-chips', ms: 3_000, via: SCALE, texts: { headline: 'Also handy for', chips: 'Group trips, Rent, Shared bills, Reminders' } },
+      END('Download free today', 'Halves', 'Get the app', 'yourapp.com'),
+    ]),
+  film('promo-event-recap', 'Event Recap', 'Business Promos', 'navy',
+    'After the event: the headcount, the day in photos, the speakers, a guest’s words, next year’s date.', [
+      { scene: 'kinetic-counter', ms: 3_400, photos: 1, texts: { figure: '600', label: 'founders in one room', source: 'Growth Summit 2026, Lagos' } },
+      { scene: 'mq-photo-wall', ms: 4_600, via: ZOOM, photos: 8, texts: { headline: 'What a day' } },
+      { scene: 'biz-speakers', ms: 4_200, via: PUSH, photos: 4, texts: { headline: 'Thank you to our speakers', names: 'Amaka Obi, James Park, Laura King, Musa Bello' } },
+      { scene: 'type-quote', ms: 3_400, via: FADE, texts: { headline: 'The most useful day I have spent all year.', subline: '— a summit guest' } },
+      END('See you next year', 'Growth Summit', 'Early tickets', 'growthsummit.com'),
+    ]),
+];
+
+/*
+ * News Films (D-182): for whoever keeps people up to date — a company, a
+ * school, a club, a council — the update, the week, the milestone.
+ */
+const NEWS_FILMS: readonly AdTemplate[] = [
+  film('news-breaking', 'Breaking Update', 'News Films', 'midnight',
+    'An update that cannot wait: the flag, the news with its photo, what it means, where to read more.', [
+      { scene: 'el-ribbon-banner', ms: 2_800, texts: { headline: 'Just in', subline: 'An update for our customers' } },
+      { scene: 'bp-corporate-update', ms: 4_400, via: WIPE, photos: 1, texts: { headline: 'Our Leeds office opens Monday', eyebrow: 'UPDATE · 7 DEC', subline: 'Forty new jobs and a home for our northern team', brand: 'Your Company', mark: 'Y', footer: 'yourcompany.com/news' } },
+      { scene: 'el-checklist', ms: 3_400, via: UP, texts: { headline: 'What it means for you', item1: 'Faster delivery in the north', item2: 'Same-day support', item3: 'Nothing changes on your account' } },
+      { scene: 'el-cta-button', ms: 3_000, via: ZOOM, texts: { headline: 'Read the full story', subline: 'On our news page', button: 'Read more' } },
+    ]),
+  film('news-weekly-roundup', 'Weekly Round-up', 'News Films', 'paper',
+    'The week in one film: what happened when, five things you missed, the best photos, subscribe.', [
+      { scene: 'bp-weekly-agenda', ms: 4_400, photos: 1, texts: { headline: 'This Week at Your Company', eyebrow: 'WEEK 49', day1: 'MON', item1: 'New website goes live', day2: 'WED', item2: 'Team volunteering day', day3: 'THU', item3: 'Results call at 2pm', day4: 'FRI', item4: 'Winter party', brand: 'Your Company', mark: 'Y', footer: 'yourcompany.com' } },
+      { scene: 'tn-top-five', ms: 4_200, via: PUSH, photos: 1, texts: { headline: 'Five Things You Missed', eyebrow: 'ROUND-UP', item1: 'We planted 500 trees', item2: 'Two new starters', item3: 'Faster checkout', item4: 'An award for our app', item5: 'Cake on Friday', numbers: '1', brand: 'Your Company', mark: 'Y', footer: 'yourcompany.com' } },
+      { scene: 'split-panels', ms: 4_000, via: FADE, photos: 3, texts: { headline: 'Best of the week', caption: 'From our teams across the country' } },
+      { scene: 'el-cta-button', ms: 3_000, via: ZOOM, texts: { headline: 'Never miss a week', subline: 'The round-up, every Friday', button: 'Subscribe' } },
+    ]),
+  film('news-milestone', 'Milestone Reached', 'News Films', 'emerald',
+    'A milestone: the number, the road to it, the people behind it, and thanks.', [
+      { scene: 'bp-milestone', ms: 4_200, photos: 1, texts: { headline: 'We Reached 10,000 Members', eyebrow: 'MILESTONE', figure: '10,000', figureNote: 'members since we opened in 2021', brand: 'Your Club', mark: 'Y', footer: 'yourclub.org' } },
+      { scene: 'tl-track', ms: 5_000, via: PUSH, photos: 5, texts: { headline: 'How we got here', milestones: '2021, 2022, 2023, 2024, 2026' } },
+      { scene: 'biz-team', ms: 4_200, via: UP, photos: 6, texts: { headline: 'The people behind it', names: 'Ngozi, Tom, Aisha, Ben, Kemi, Sam' } },
+      { scene: 'type-cross-dissolve', ms: 3_000, via: FADE, texts: { headline: 'Thank you', alt: 'Here is to the next 10,000' } },
+    ]),
+  film('news-results', 'Results in Brief', 'News Films', 'navy',
+    'Results people will read: the headline figure, the year in three numbers, what customers said, the report.', [
+      { scene: 'bp-quarter-results', ms: 4_200, photos: 1, texts: { headline: 'Our Year-End Results', eyebrow: '2026 RESULTS', figure: '+38%', figureNote: 'growth in sales on last year', brand: 'Your Company', mark: 'Y', footer: 'yourcompany.com/results' } },
+      { scene: 'el-metric-cards', ms: 3_600, via: WIPE, texts: { headline: 'The year in three numbers', stat1: '£4.2m', label1: 'in sales', stat2: '61', label2: 'people on the team', stat3: '9', label3: 'new markets' } },
+      { scene: 'kinetic-counter', ms: 3_400, via: UP, photos: 1, texts: { figure: '96%', label: 'of customers would recommend us', source: 'Customer survey, November 2026' } },
+      { scene: 'el-cta-button', ms: 3_000, via: ZOOM, texts: { headline: 'Read the full report', subline: 'Out now on our website', button: 'Download' } },
+    ]),
+  film('news-welcome', 'Welcome Aboard', 'News Films', 'sky',
+    'A new face to announce: who they are, where they come from, their words, and when to say hello.', [
+      { scene: 'type-lower-third', ms: 3_600, photos: 1, texts: { headline: 'Kemi Adeyemi', subline: 'Our new Head of Partnerships' } },
+      { scene: 'type-cascade-rise', ms: 3_000, via: UP, texts: { headline: 'Please welcome Kemi', subline: 'Ten years in retail, and now with us' } },
+      { scene: 'kinetic-quote', ms: 3_800, via: FADE, photos: 1, texts: { quote: 'I could not be happier to join a team that cares this much about its customers.', attribution: '— Kemi Adeyemi' } },
+      { scene: 'el-cta-button', ms: 3_000, via: ZOOM, texts: { headline: 'Say hello', subline: 'Kemi starts on Monday', button: 'Meet the team' } },
+    ]),
+];
+
+export const AD_FILMS: readonly AdTemplate[] = [
+  ...TEXT_STORIES, ...PRODUCT_FILMS, ...BUSINESS_PROMOS, ...SOCIAL_STORIES, ...BUSINESS_FILMS, ...NEWS_FILMS,
+];

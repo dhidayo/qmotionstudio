@@ -52,7 +52,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
    * Studio calm (D-176): "the work area shouldn't be distracting". While the
    * studio is open, <html> carries data-surface="studio", which re-points the
    * palette to near-neutral chrome, a true-grey stage and an accent spent only
-   * on Export and focus (tokens.css). On <html> rather than a wrapper so the
+   * on Export, Play and focus (tokens.css). On <html> rather than a wrapper so the
    * menus, dialogs and notices portalled to <body> follow it; before paint,
    * so the studio never shows a frame in the landing page's colours.
    */

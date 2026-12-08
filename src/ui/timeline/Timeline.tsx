@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { PlayButton } from '@/ui/artboard/PlayButton';
 import type { PreviewClock } from '@/core/time/clock';
 import type { Overlay } from '@/document/types';
 import { resolvedAudio, sceneSpans, timelineSpanMs, totalDurationMs } from '@/document/select/timeline';
@@ -486,14 +487,7 @@ export function Timeline({
           add bar scrolls sideways rather than pushing the page wider, and the
           header's own words give way to it where the column is narrow. */}
       <div className={`@container flex shrink-0 items-center gap-2 border-b border-edge px-3 py-1.5 ${embedded ? 'flex-wrap' : ''}`}>
-        <button
-          type="button"
-          onClick={() => { if (clock.playing) clock.pause(); else clock.play(); }}
-          aria-label={playing ? 'Pause' : 'Play'}
-          className="w-16 shrink-0 rounded-md border border-edge px-2 py-1 text-[12px] hover:bg-panel-alt"
-        >
-          {playing ? 'Pause' : 'Play'}
-        </button>
+        <PlayButton playing={playing} onToggle={() => { if (clock.playing) clock.pause(); else clock.play(); }} />
 
         <span ref={readout} className="tabular w-24 shrink-0 truncate whitespace-nowrap text-[11px] text-ink-muted" />
 

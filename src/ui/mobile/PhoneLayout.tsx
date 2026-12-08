@@ -190,7 +190,9 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
         type="button"
         onClick={() => { if (clock.playing) clock.pause(); else clock.play(); }}
         aria-label={playing ? 'Pause' : ended ? 'Replay' : 'Play'}
-        className="ui-iconbtn size-11 rounded-full bg-panel-alt text-ink"
+        data-play-button
+        // The Export colour (D-182): the one thing on the line to find at a glance.
+        className="ui-btn ui-btn--cta size-11 rounded-full p-0"
       >
         <Icon name={playing ? 'pause' : ended ? 'replay' : 'play'} size={20} />
       </button>

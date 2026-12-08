@@ -115,7 +115,7 @@ function ExportButton(): React.JSX.Element {
       onClick={() => { setExporting(true); }}
       data-tour="export"
       title={keyboard ? `Export (${chord('mod+E')})` : 'Export'}
-      // The studio's one main action, and the only button in the accent (D-176).
+      // The studio's main action, in the accent it shares only with Play (D-176, D-182).
       className="ui-btn ui-btn--cta"
     >
       Export

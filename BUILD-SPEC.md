@@ -26,7 +26,9 @@ that plays once and rests on its picture moment, exported as a PNG or JPG pictur
 - "Set up for" (D-149): a first visit asks "What will you make most?" — social
   posts, business ads, news and events, or a bit of everything. The answer sets
   which groups come first, a short "Start here" pick, which groups start open,
-  and the design a fresh project opens on. Nothing is hidden; it can be changed
+  and the design a fresh project opens on. Every purpose has its own Start here in
+  Image and in Video, and "a bit of everything" (All) a best-of pick, one from each
+  corner (D-182). Nothing is hidden; it can be changed
   any time from the Purpose row above the picture (D-150) or the menu.
 - Single scene. Plays once and rests on its picture moment, with Replay; the person
   may choose that moment with Use this frame (D-155, D-163). Scrubbable via a simple
@@ -40,7 +42,17 @@ The user picks a multi-scene template (typically 7–10 scenes, 15–35s), fills
 scenes with their own content, optionally adds overlay layers and a music track,
 and exports a longer ad.
 
+- A library of 49 films grouped by purpose (D-143, D-182): Announcements, News &
+  updates, Product launches & offers, Shops, food & places, Brand & company, Customer
+  stories & results, Hiring, Events & webinars, Thanks & celebrations, Recaps &
+  memories, Lifestyle & looks, Tips & how-to — each workspace in its own order. Six
+  hand-written story ads, and 43 catalogue films (`src/templates/_catalog/films.ts`):
+  Text Stories, Product Films, Business Promos, Social Stories and News Films, each
+  built from the library's own scenes so every word is editable and every scene can be
+  swapped.
 - Scenes play sequentially with transitions between them.
+- Play, Pause and Replay are the Export colour, the studio's accent budget being
+  Export and Play (D-176, D-182).
 - A track timeline: the scenes, then a Layers group (overlay layers L1, L2 … with
   effects in the gaps) and an Audio group (music and library sounds), each shown only
   while something is in it, folding to its scenes. A moving element's motion is drawn

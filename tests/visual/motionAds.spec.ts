@@ -413,11 +413,13 @@ test.describe('the sequence is editable', () => {
     await page.goto('/');
     await page.waitForSelector('canvas');
 
-    await expect(page.getByRole('button', { name: 'Parallax Depth', exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Launch Story/ })).toBeHidden();
+    // "All" shows Parallax Depth twice in Image: in its group, and in Start here (D-182).
+    const parallax = page.getByRole('button', { name: 'Parallax Depth', exact: true });
+    await expect(parallax.first()).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Launch Story/ })).toHaveCount(0);
 
     await page.getByRole('button', { name: 'Video', exact: true }).click();
-    await expect(page.getByRole('button', { name: /^Launch Story/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Parallax Depth', exact: true })).toBeHidden();
+    await expect(page.getByRole('button', { name: /^Launch Story/ }).first()).toBeVisible();
+    await expect(parallax).toHaveCount(0);
   });
 });

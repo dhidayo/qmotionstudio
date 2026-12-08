@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { PlayButton } from './PlayButton';
 import type { PreviewClock } from '@/core/time/clock';
 import { useEditor } from '@/state/store';
 import { sceneSpans, timelineSpanMs } from '@/document/select/timeline';
@@ -107,14 +108,7 @@ export function ScrubBar({
       {!phone && (
         <div className="flex items-center gap-2 border-b border-edge px-3 py-1.5" data-control-row>
           {/* Replay once an image has played and come to rest (D-155). */}
-          <button
-            type="button"
-            onClick={toggle}
-            aria-label={playing ? 'Pause' : ended ? 'Replay' : 'Play'}
-            className="w-16 shrink-0 rounded-md border border-edge px-2 py-1 text-[12px] hover:bg-panel-alt"
-          >
-            {playing ? 'Pause' : ended ? 'Replay' : 'Play'}
-          </button>
+          <PlayButton playing={playing} ended={ended} onToggle={toggle} />
           <span ref={readout} className="tabular w-[5.5rem] shrink-0 text-[11px] text-ink-muted">
             {format(0)} / {format(durationMs)}
           </span>
@@ -146,7 +140,7 @@ export function ScrubBar({
             }}
             aria-label="Scrub"
             // A phone's thumb needs something taller than a hairline to land on.
-            // The shared slider (D-176), its thumb in ink: the accent is for Export.
+            // The shared slider (D-176), its thumb in ink: the accent is for Export and Play (D-182).
             className={`ui-range ui-range--scrub ${phone ? 'h-7' : 'h-1'} w-full`}
           />
           {pictureMs !== null && durationMs > 0 && (

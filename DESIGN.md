@@ -24,8 +24,8 @@ renderer stays pure (D-001), and nothing here changes a design's pixels.
    page, near-neutral in the studio. Whatever a person makes must be the most colourful
    thing on the screen.
 2. **One accent, used sparingly.** On the landing page terracotta marks the main action,
-   focus, sliders, switches and the chosen tab. In the studio it is spent on exactly two
-   things — Export and the focus ring — under the **accent budget** below; everything else
+   focus, sliders, switches and the chosen tab. In the studio it is spent on exactly three
+   things — Export, Play and the focus ring — under the **accent budget** below; everything else
    that is chosen, on or primary is ink.
 3. **Clarity and softness.** Fine hairlines instead of outlines, generous radii, diffuse
    warm shadows, calm motion. Every word clears WCAG AA in both themes.
@@ -151,7 +151,7 @@ attribute) keeps Clay.
 | `--c-edge` / `--c-edge-strong` | `#e8e6e2` / `#d8d5d0` | `#353432` / `#484644` | Hairlines |
 | `--c-edge-field` | `#8b8883` | `#7b7874` | A control's own outline — 3:1 |
 | `--c-ink` / `-muted` / `-faint` | `#1c1b1a` / `#53504c` / `#5e5b56` | `#f2f1ee` / `#c3c0bb` / `#a9a5a0` | Words |
-| `--c-cta` (`-hover`, `-ink`) | `#ad4824` (`#963b1b`, white) | `#e57d55` (`#ee9470`, `#1a0f08`) | **The accent: Export and focus only** |
+| `--c-cta` (`-hover`, `-ink`) | `#ad4824` (`#963b1b`, white) | `#e57d55` (`#ee9470`, `#1a0f08`) | **The accent: Export, Play and focus only** |
 | `--c-focus` | = cta | = cta | Focus ring, a field's focus |
 | `--c-accent` (`-hover`, `-ink`) | = ink (`#3a3936`, white) | = ink (`#d9d7d3`, `#1c1b1a`) | Kept name, now **emphasis in ink**: chosen, on, a panel's one primary |
 | `--c-accent-soft` | `#ebeae7` | `#33322f` | A chosen row's grey tint |
@@ -180,7 +180,7 @@ Nothing fails; the lowest in each theme is in bold.
 
 | Pair | Light | Dark | Needs |
 | --- | --- | --- | --- |
-| cta-ink on cta (Export) | 5.63 | 6.63 | 4.5 |
+| cta-ink on cta (Export, Play) | 5.63 | 6.63 | 4.5 |
 | cta-ink on cta-hover | 7.15 | 8.16 | 4.5 |
 | accent-ink on accent (an ink primary, a chosen chip) | 17.20 | 15.23 | 4.5 |
 | accent-ink on accent-hover | 11.55 | 11.97 | 4.5 |
@@ -193,10 +193,12 @@ Nothing fails; the lowest in each theme is in bold.
 
 ### The accent budget
 
-In the studio the accent is spent on **Export** (`ui-btn--cta`, the top bar's and the
-phone's, and the export window's own Export) and the **focus ring** (`--c-focus`: the
-outline, a field's border and ring, a pane resizer reached by keyboard). Nothing else, by
-default. Everything that says "chosen", "on" or "the main thing in this panel" says it in
+In the studio the accent is spent on **Export and Play** — Export (`ui-btn--cta`, the top
+bar's and the phone's, and the export window's own Export) and Play (the same
+`ui-btn--cta` fill with a play, pause or replay icon beside the word: under the picture,
+in the timeline, and round on the phone's toolbar, in every state; D-182) — and the
+**focus ring** (`--c-focus`: the outline, a field's border and ring, a pane resizer
+reached by keyboard). Nothing else, by default. Everything that says "chosen", "on" or "the main thing in this panel" says it in
 ink and grey:
 
 | Moved to ink or grey | How |
@@ -213,7 +215,7 @@ ink and grey:
 
 Keep **danger** red for what destroys. Example: in the Style tab, *Save this as my brand*
 is the panel's ink primary and *Try another* a secondary; the only terracotta on the
-screen is Export. Don't: a terracotta *+ Add text* beside a terracotta Export.
+screen is Export and Play. Don't: a terracotta *+ Add text* beside a terracotta Export.
 
 ### The stage
 
@@ -238,7 +240,7 @@ wins. Give every control hover (on devices that hover), active and `:focus-visib
 
 | Component | Class | Rule |
 | --- | --- | --- |
-| CTA button | `ui-btn ui-btn--cta` | The screen's one main action — Export. Terracotta pill, white words, a soft shadow of its own colour. The only accent button in the studio (D-176). |
+| CTA button | `ui-btn ui-btn--cta` | The screen's main actions — Export, and Play (D-182). Terracotta pill, white words, a soft shadow of its own colour. The only accent buttons in the studio (D-176). |
 | Primary button | `ui-btn ui-btn--primary` | A panel's one main action. Terracotta on the landing page; an ink pill in the studio. One per place. |
 | Secondary | `ui-btn ui-btn--secondary` | Panel pill with a hairline; hover deepens the hairline. |
 | Quiet | `ui-btn ui-btn--quiet` | No fill until hovered (`--c-sunk`). Close, Cancel in a bar. |

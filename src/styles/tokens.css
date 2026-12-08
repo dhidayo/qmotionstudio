@@ -305,9 +305,9 @@
  *     warmth, hairlines, ink words; a neutral charcoal in dark, not brown;
  *   - the stage is a true grey, with no hue at all, so a design's colours
  *     read as they will export, light designs and dark ones alike;
- *   - the accent budget: terracotta is spent on the screen's one main action
- *     (Export, `ui-btn--cta`, `--c-cta`) and on the focus ring, and nowhere
- *     else. Everything that used to say "accent" for chosen, on or primary —
+ *   - the accent budget: terracotta is spent on the screen's main action
+ *     (Export, `ui-btn--cta`, `--c-cta`), on Play since D-182, and on the
+ *     focus ring, and nowhere else. Everything that used to say "accent" for chosen, on or primary —
  *     sliders, switches, chosen tiles and rows, the timeline's chosen clip,
  *     the playhead, a panel's one primary button — now says it in ink: the
  *     `accent` names are kept and re-pointed to ink, so no component changes
@@ -384,7 +384,7 @@
   --c-ink-muted: var(--p-stone-800);
   --c-ink-faint: var(--p-stone-750);
 
-  /* The one accent, for Export and focus only. */
+  /* The one accent, for Export, Play (D-182) and focus only. */
   --c-cta: var(--p-clay-600);
   --c-cta-hover: var(--p-clay-700);
   --c-cta-ink: #ffffff;

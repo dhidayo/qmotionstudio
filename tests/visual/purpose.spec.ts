@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seededState } from '../support/storage';
 import { choosePurpose } from '../support/workspace';
+import { WORKSPACES, START_HERE } from '../../src/templates/workspaces';
 
 /**
  * Purpose (D-150), on a computer: one slim row above the picture — Social,
@@ -125,7 +126,7 @@ test.describe('set up for social', () => {
 
     await rail(page).getByRole('button', { name: 'Collapse all groups' }).click();
     await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Video', exact: true }).click();
-    await expect(groupHeader(page, 'Thanks & celebrations')).toHaveAttribute('aria-expanded', 'true');
+    await expect(groupHeader(page, 'Recaps & memories')).toHaveAttribute('aria-expanded', 'true');
     await expect(groupHeader(page, 'Hiring')).toHaveAttribute('aria-expanded', 'false');
   });
 });
@@ -160,9 +161,10 @@ test.describe('set up for everything', () => {
     await expect(page.locator('[data-project-title]')).toHaveText('Our launch');
   });
 
-  test('"All" keeps the library exactly as it was', async ({ page }) => {
+  test('"All" keeps the library in its usual order, under a best-of Start here (D-182)', async ({ page }) => {
     await open(page);
-    await expect(rail(page).locator('[data-library-featured]')).toHaveCount(0);
+    await expect(rail(page).locator('[data-library-featured] [data-featured-card]')).toHaveCount(WORKSPACES.both.startHere.scene.length);
+    await expect(rail(page).locator('[data-library-featured]')).toContainText('A little of everything');
     await expect(firstGroup(page)).toHaveAttribute('data-library-category', 'Headlines & hooks');
     await expect(bar(page).locator('[data-workspace="both"]')).toHaveAttribute('aria-checked', 'true');
   });
@@ -235,5 +237,41 @@ test.describe('a narrower screen', () => {
       const h = await hint.boundingBox();
       expect((h?.x ?? 0), 'the hint starts after the last option').toBeGreaterThanOrEqual((all?.x ?? 0) + (all?.width ?? 0));
     }
+  });
+});
+
+/*
+ * D-182: "The start here seems not to be showing relevant ones for the
+ * category selected (socials, business, news, or all)." Start here changes
+ * the moment the purpose does, in Image and in Video, and is open.
+ */
+test.describe('Start here follows the purpose', () => {
+  test.use({ storageState: seeded('social') });
+
+  const picks = (page: Page): Promise<string[]> =>
+    rail(page).locator('[data-library-featured] [data-featured-card]').evaluateAll((cards) => cards.map((c) => c.getAttribute('data-featured-card') ?? ''));
+
+  test('in Image and in Video, at once, and open', async ({ page }) => {
+    await open(page);
+    for (const kind of ['scene', 'ad'] as const) {
+      if (kind === 'ad') await page.getByRole('group', { name: 'Mode' }).getByRole('button', { name: 'Video', exact: true }).click();
+      for (const id of ['business', 'news', 'both', 'social'] as const) {
+        await choosePurpose(page, id);
+        await expect.poll(() => picks(page), `${id} ${kind}`).toEqual([...WORKSPACES[id].startHere[kind]]);
+        await expect(rail(page).locator('[data-library-featured] h3 button')).toHaveAttribute('aria-expanded', 'true');
+      }
+    }
+  });
+
+  test('a folded Start here opens again on the next switch, All included', async ({ page }) => {
+    await open(page);
+    await choosePurpose(page, 'both');
+    await rail(page).getByRole('button', { name: 'Collapse all groups' }).click();
+    const startHere = rail(page).locator('[data-library-featured] h3 button');
+    await expect(startHere).toHaveAttribute('aria-expanded', 'false');
+    await choosePurpose(page, 'news');
+    await choosePurpose(page, 'both');
+    await expect(startHere).toHaveAttribute('aria-expanded', 'true');
+    await expect(startHere).toContainText(START_HERE);
   });
 });
