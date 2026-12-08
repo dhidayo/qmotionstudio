@@ -6,7 +6,7 @@ import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
 import { boldPeak, frac, roomyPoint, type Box } from './emphasis';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, emphasise, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, roomFor, sampled, turnFocus, wrapSteps, type Pose, type Stage } from './kit';
+import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, emphasise, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, roomFor, sampled, focusClock, turnFocus, turnsIn, visitedCard, wrapSteps, type Pose, type Stage } from './kit';
 import { hash } from '@/core/render/layers/kinetic';
 
 /** How much of the stage the photo in focus fills (D-181). */
@@ -79,7 +79,7 @@ function poseFor(
   // D-181: as large as the stage allows round the focus point, the arrangement still showing behind.
   const peakAt = (i: number, at: { x: number; y: number }, wanted?: number): number => roomFor(stage, at, box(i), boldPeak(stage, box(i), DEPTH_FILL, wanted));
   /** The clock in card steps, lingering on each card as it reaches the focus. */
-  const steps = (ms: number, perLoop: number): number => linger((ms / durationMs) * perLoop);
+  const steps = (ms: number, perLoop: number): number => linger(focusClock(ms, durationMs, perLoop));
   /** A pose drawn into the focus point `at` as it comes into focus, then emphasised there. */
   const intoFocus = (i: number, base: Pose, f: number, at: { x: number; y: number }, wanted?: number, straighten = 0): Pose => {
     const peak = peakAt(i, at, wanted);
@@ -131,11 +131,14 @@ function poseFor(
       // set so it is half-way out when its turn comes, so it is caught from
       // near the centre and released further along the same path.
       const speed = laps * 1.6;
-      const turn = durationMs / n;
+      // Each catch is a turn at the pace (D-183); where the scene is short, fewer cards are caught.
+      const turns = turnsIn(durationMs, n);
+      const turn = durationMs / turns;
       return {
         focusAt: centre,
         pose: (i, ms) => {
-          const phase = 0.5 - (((i + 0.5) * turn) / durationMs) * speed;
+          const caught = Array.from({ length: turns }, (_, v) => v).find((v) => visitedCard(v, n, turns, true) === i) ?? i;
+          const phase = 0.5 - (((caught + 0.5) * turn) / durationMs) * speed;
           const s = frac(phase + (ms / durationMs) * speed);
           const reach = s ** 2;
           const angle = hash(i, 9) * TAU;

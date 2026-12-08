@@ -112,16 +112,17 @@ export type FocusMeasurement = {
 export function measureFocus(
   template: SceneTemplate,
   aspect: Aspect,
-  options: { readonly fromMs?: number; readonly stepMs?: number; readonly clear?: number; readonly photos?: number } = {},
+  options: { readonly fromMs?: number; readonly stepMs?: number; readonly clear?: number; readonly photos?: number; readonly durationMs?: number } = {},
 ): FocusMeasurement {
   const design = projectDesign(aspect);
   const safe = safeBox(design);
-  const ctx = createBuildContext({ design, safe, palette: PALETTE, durationMs: template.defaultDurationMs, measureContext: MEASURE });
+  const durationMs = options.durationMs ?? template.defaultDurationMs;
+  const ctx = createBuildContext({ design, safe, palette: PALETTE, durationMs, measureContext: MEASURE });
   const layers = template.build(sampleInputs(template, options.photos), ctx);
   const unit = Math.min(design.w, design.h);
   const clear = options.clear ?? 1.5;
   const moments: FocusMoment[] = [];
-  for (let ms = options.fromMs ?? 1200; ms < template.defaultDurationMs; ms += options.stepMs ?? 100) {
+  for (let ms = options.fromMs ?? 1200; ms < durationMs; ms += options.stepMs ?? 100) {
     const items: Footprint[] = [];
     collect(layers, ms, 0, 0, 1, items);
     const visible = items

@@ -81,7 +81,7 @@ test.describe('+ Sound (D-156)', () => {
     await picker(page).getByRole('button', { name: 'Add Lo-fi Haze' }).click();
     await expect(picker(page)).toBeHidden();
 
-    const clip = timeline(page).locator('[data-row="audio"]').getByRole('button', { name: /^Music clip, 15\.0 seconds, loops, Lo-fi Haze/ });
+    const clip = timeline(page).locator('[data-row="audio"]').getByRole('button', { name: /^Music clip, 17\.0 seconds, loops, Lo-fi Haze/ });
     await expect(clip).toBeVisible();
     // Fetched and decoded: its waveform is drawn, not a loading note.
     await expect(clip.getByText(/Loading/)).toBeHidden({ timeout: 15_000 });
@@ -150,9 +150,9 @@ test.describe('+ Sound (D-156)', () => {
     const panel = page.getByLabel('Music inspector');
     await expect(page.getByRole('button', { name: /^Music clip, 12\.0 seconds$/ })).toBeVisible();
 
-    // Twelve seconds of track under fifteen of video: Fit to video loops it.
+    // Twelve seconds of track under seventeen of video: Fit to video loops it.
     await panel.getByRole('button', { name: 'Fit to video' }).click();
-    await expect(page.getByRole('button', { name: /^Music clip, 15\.0 seconds, loops$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Music clip, 17\.0 seconds, loops$/ })).toBeVisible();
     await expect(panel.getByRole('switch', { name: 'Loop to fill the clip' })).toHaveAttribute('aria-checked', 'true');
     await expect(panel.getByText('Loop section')).toBeVisible();
 

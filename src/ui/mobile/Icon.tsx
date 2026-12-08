@@ -47,6 +47,8 @@ const PATHS = {
   logo: 'M5 5h14v14H5zM9 12a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
   // Every window's and sheet's close (D-178): one drawn cross, not a typed ✕.
   close: 'M6 6l12 12M18 6L6 18',
+  // Pace beside Play (D-183): a dial, its needle part way round.
+  pace: 'M4 17a8 8 0 1 1 16 0M12 17l3.5-4.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

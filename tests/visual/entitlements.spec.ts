@@ -72,27 +72,34 @@ test.describe('the free-tier watermark (§12)', () => {
   });
 });
 
+/**
+ * Launch Story is 30s, the free video length (D-183), so at the Calm pace
+ * it plays about 43s: a free project past the cap.
+ */
+async function overTheCap(page: Page): Promise<void> {
+  await page.goto('/?template=launch-story&aspect=9:16&frozen=2000');
+  await page.waitForSelector('canvas');
+  await page.waitForTimeout(3_000);
+  await setTier(page, 'free');
+  await page.locator('[data-pace-button]').first().click();
+  await page.getByRole('radio', { name: /Calm/ }).check();
+  await page.keyboard.press('Escape');
+}
+
 test.describe('the duration cap (§12)', () => {
   test('offers both doors when a project outgrows the free tier', async ({ page }) => {
     test.skip(process.env['PW_PROD'] === '1', 'Reaches Pro through the development switch, which the public build does not have (D-093).');
-    // Launch Story is 30s; free Motion Ads stop at 15s.
-    await page.goto('/?template=launch-story&aspect=9:16&frozen=2000');
-    await page.waitForSelector('canvas');
-    await page.waitForTimeout(3_000);
-    await setTier(page, 'free');
+    await overTheCap(page);
 
     const upsell = page.locator('[data-duration-upsell]');
     await expect(upsell).toBeVisible();
-    await expect(upsell).toContainText('Free exports stop at 15s');
+    await expect(upsell).toContainText('Free exports stop at 30s');
     await expect(upsell.getByRole('button', { name: /Keep the first/ })).toBeVisible();
     await expect(upsell.getByRole('button', { name: 'Go Pro' })).toBeVisible();
   });
 
   test('editing is never blocked, only the export is capped', async ({ page }) => {
-    await page.goto('/?template=launch-story&aspect=9:16&frozen=2000');
-    await page.waitForSelector('canvas');
-    await page.waitForTimeout(3_000);
-    await setTier(page, 'free');
+    await overTheCap(page);
 
     // The whole ad is still there and still editable.
     await expect(page.locator('[data-scene-clip]')).toHaveCount(8);
@@ -100,11 +107,8 @@ test.describe('the duration cap (§12)', () => {
     await expect(page.locator('[data-selection-box]')).toBeVisible();
   });
 
-  test('"keep the first 15s" trims rather than refusing', async ({ page }) => {
-    await page.goto('/?template=launch-story&aspect=9:16&frozen=2000');
-    await page.waitForSelector('canvas');
-    await page.waitForTimeout(3_000);
-    await setTier(page, 'free');
+  test('"keep the first 30s" trims rather than refusing', async ({ page }) => {
+    await overTheCap(page);
 
     await page.locator('[data-duration-upsell]').getByRole('button', { name: /Keep the first/ }).click();
 
@@ -116,10 +120,7 @@ test.describe('the duration cap (§12)', () => {
 
   test('goes away on pro', async ({ page }) => {
     test.skip(process.env['PW_PROD'] === '1', 'Reaches Pro through the development switch, which the public build does not have (D-093).');
-    await page.goto('/?template=launch-story&aspect=9:16&frozen=2000');
-    await page.waitForSelector('canvas');
-    await page.waitForTimeout(3_000);
-    await setTier(page, 'free');
+    await overTheCap(page);
     await expect(page.locator('[data-duration-upsell]')).toBeVisible();
 
     await setTier(page, 'pro');

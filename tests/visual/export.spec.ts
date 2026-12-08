@@ -635,9 +635,9 @@ test.describe('audio export (§10, M6)', () => {
       expect(analysis.channels).toBeGreaterThan(0);
       expect(analysis.sampleRate).toBeGreaterThan(0);
 
-      // §10: the mix is cut to the video's length, so both tracks agree.
-      expect(analysis.durationS).toBeGreaterThan(14);
-      expect(analysis.durationS).toBeLessThan(16);
+      // §10: the mix is cut to the video's length (quick-pitch, 17s since D-183), so both tracks agree.
+      expect(analysis.durationS).toBeGreaterThan(16);
+      expect(analysis.durationS).toBeLessThan(18);
 
       /*
        * The alignment itself. Loud windows have to be far above the silent
@@ -683,10 +683,10 @@ test.describe('looping audio export (D-156)', () => {
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
 
-    // Twelve seconds of bursts under a fifteen-second video, looped to fill it.
+    // Twelve seconds of bursts under a seventeen-second video, looped to fill it.
     await addMusic(page);
     await page.getByLabel('Music inspector').getByRole('button', { name: 'Fit to video' }).click();
-    await expect(page.getByRole('button', { name: /^Music clip, 15\.0 seconds, loops$/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Music clip, 17\.0 seconds, loops$/ })).toBeVisible();
 
     await runExport(page, 'webm');
     await waitForExport(page, 140_000);
@@ -711,7 +711,7 @@ test.describe('looping audio export (D-156)', () => {
     await runExport(page, 'webm');
     await waitForExport(page, 140_000);
 
-    // Lo-fi Haze loops every twelve seconds; the video is fifteen.
+    // Lo-fi Haze loops every twelve seconds; the video is seventeen.
     const analysis = await levelsAt(page, [2, 6, 10, 13, 14]);
     expect(analysis.durationS).toBeGreaterThan(14);
     for (const [index, level] of analysis.levels.entries()) {

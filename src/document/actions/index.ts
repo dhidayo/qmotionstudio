@@ -6,6 +6,7 @@ import { nudgeAt, nudgePoses, parseSlotKey } from '@/core/render/slots';
 import { MIN_MOTION_MS, movedSpan, newSpan, resizedSpan, spanOf } from '../select/motion';
 import { MAX_TRACKS, compactTracks, overlapsOn, placeNew, settleTrack, usedTracks } from '../select/tracks';
 import { sceneLengthMs, sceneSpans, totalDurationMs } from '../select/timeline';
+import { filmSpeed } from '../select/pace';
 import { MIN_AUDIO_CLIP_MS, fitClip } from '../select/audio';
 import { MAX_LOOP_LENGTH_MS, clipDurationMs, isLooping, loopPhaseOf, loopWindowMs } from '@/core/audio/envelope';
 import { projectPhotos } from '../select/media';
@@ -1328,6 +1329,26 @@ export function setSpeed(speed: number): Action {
   };
 }
 
+/**
+ * The pace beside Play (D-183): every scene of the video, or the image's
+ * design, at one speed. A choice of Calm, Steady or Lively is one undo step;
+ * a drag of the fine slider (`drag`) is one too, sealed on release as any
+ * slider's is. Scenes at different speeds are all set, so "Mixed" goes.
+ */
+export function setPace(speed: number, options: { readonly drag?: boolean } = {}): Action {
+  const value = clamp(speed, 0.25, 3);
+  return {
+    label: 'Change pace',
+    ...(options.drag ? { coalesceKey: 'pace' } : {}),
+    apply: (project) => {
+      if (project.scenes.every((scene) => scene.inputs.look.speed === value)) return project;
+      const scenes = project.scenes.map((scene) =>
+        scene.inputs.look.speed === value ? scene : { ...scene, inputs: { ...scene.inputs, look: { ...scene.inputs.look, speed: value } } });
+      return { ...project, scenes, updatedAt: Date.now() };
+    },
+  };
+}
+
 export function setCornerRadius(cornerRadius: number): Action {
   return {
     label: 'Change corner radius',
@@ -1513,7 +1534,13 @@ export function addScene(scene: Scene, atIndex?: number): Action {
       // Anything but the first scene arrives with a transition, because a hard
       // cut between two unrelated templates is the one thing an ad never wants
       // by default.
-      scenes.splice(at, 0, at === 0 ? { ...scene, transitionIn: null } : { ...scene, transitionIn: DEFAULT_TRANSITION });
+      // A video at one pace (D-183) takes a new scene at that pace too, so
+      // choosing Calm once holds for scenes added after.
+      const pace = filmSpeed(project.scenes);
+      const paced = pace === null || pace === scene.inputs.look.speed
+        ? scene
+        : { ...scene, inputs: { ...scene.inputs, look: { ...scene.inputs.look, speed: pace } } };
+      scenes.splice(at, 0, at === 0 ? { ...paced, transitionIn: null } : { ...paced, transitionIn: DEFAULT_TRANSITION });
       return withScenes(project, scenes);
     },
   };
@@ -1586,7 +1613,7 @@ export function moveScene(from: number, to: number): Action {
  * Drops whatever does not fit inside the free tier's cap (§12).
  *
  * The spec's own words for the offer: "remove this scene to keep working with
- * the first 15 seconds" — so afterwards the project has to actually *be*
+ * the first 30 seconds" of a video (D-183) — so afterwards the project has to actually *be*
  * inside the cap. Keeping the scene that straddles it left the piece over
  * length and the banner still up, which makes the button look broken.
  *

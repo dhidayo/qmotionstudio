@@ -192,7 +192,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     supportedAspects: ['9:16', '4:5', '1:1', '16:9'],
     photoSlots: { min: 1, max: 6 },
     sceneCount: 7,
-    durationMs: 25_500,
+    durationMs: 26_000,
     blurb: 'Seven cold, tight beats built around two phrase swaps.',
     posterAtMs: 1_600,
   },
@@ -207,8 +207,8 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     supportedAspects: ['9:16', '4:5', '1:1', '4:3', '16:9'],
     photoSlots: { min: 1, max: 5 },
     sceneCount: 5,
-    durationMs: 15_000,
-    blurb: 'Five beats in fifteen seconds — the whole free-tier cap, used well.',
+    durationMs: 17_000,
+    blurb: 'Five beats in seventeen seconds: the hook, the proof and the ask.',
     posterAtMs: 1_600,
   },
   {
@@ -238,7 +238,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     supportedAspects: ['9:16', '4:5', '1:1', '4:3', '16:9'],
     photoSlots: { min: 1, max: 3 },
     sceneCount: 6,
-    durationMs: 21_000,
+    durationMs: 23_000,
     blurb: 'Six beats of evidence: the claim, the number, the detail, the voice.',
     // Inside the opening statement, before the first cut.
     posterAtMs: 1_800,
@@ -254,7 +254,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     supportedAspects: ['9:16', '4:5', '1:1', '4:3', '16:9'],
     photoSlots: { min: 1, max: 3 },
     sceneCount: 5,
-    durationMs: 24_000,
+    durationMs: 27_000,
     blurb: 'A calm product ad: the range drifts and lifts, a customer speaks, then the offer.',
     // In the opening beat, once the first photo has come into focus. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -389,7 +389,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     photoSlots: { min: 2, max: 8 },
     blurb: 'Photos travelling out of a vanishing point and past the camera.',
     // Mid-flight, with arrivals at three different distances.
-    posterAtMs: 3_000,
+    posterAtMs: 3_800,
   },
   {
     id: 'depth-spotlight',

@@ -378,8 +378,8 @@ test.describe('a Soft Pop card (D-090, D-091)', () => {
     await openPop(page, 900);
     expect(await clickCentre(page)).toMatch(/Photo 1/);
 
-    // Late in the second turn: the first photo has long gone, the second is up.
-    await openPop(page, 3_400);
+    // Late in the second turn (4.3s to 8.7s at D-183's pace): the first photo has long gone, the second is up.
+    await openPop(page, 6_800);
     expect(await clickCentre(page)).toMatch(/Photo 2/);
   });
 

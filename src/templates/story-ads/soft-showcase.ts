@@ -1,7 +1,7 @@
 import type { AdTemplate } from '../schema';
 
 /**
- * Soft Showcase — five beats, twenty-four seconds.
+ * Soft Showcase — five beats, twenty-seven seconds.
  *
  * A product ad built from Soft Pop: the range drifts and lifts across the
  * frame, a customer speaks, and it closes on a block of copy with a button. For
@@ -15,7 +15,7 @@ import type { AdTemplate } from '../schema';
  * Opens and closes on a single photograph so the product is the first and last
  * thing seen, with the sets of three in between doing the showing.
  *
- * Total: 24,000ms after overlaps.
+ * Total: 27,000ms after overlaps.
  */
 const template: AdTemplate = {
   kind: 'ad',
@@ -26,7 +26,7 @@ const template: AdTemplate = {
   tier: 'pro',
   isNew: true,
   supportedAspects: ['9:16', '4:5', '1:1', '4:3', '16:9'],
-  defaultDurationMs: 24_000,
+  defaultDurationMs: 27_000,
   minDurationMs: 5_000,
   maxDurationMs: 60_000,
   paletteId: 'paper',
@@ -34,22 +34,22 @@ const template: AdTemplate = {
   scenes: [
     {
       templateId: 'pop-dream',
-      durationMs: 5_000,
+      durationMs: 6_000,
       transitionIn: null,
       texts: { headline: 'Made slowly. Made well.', caption: 'The autumn collection' },
       photoCount: 2,
     },
     {
       templateId: 'pop-scatter',
-      durationMs: 6_500,
-      transitionIn: { kind: 'crossFade', durationMs: 600 },
+      durationMs: 7_400,
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: { headline: 'Every piece, by hand', caption: 'Four finishes, one maker' },
       photoCount: 3,
     },
     {
       templateId: 'kinetic-quote',
       durationMs: 4_500,
-      transitionIn: { kind: 'crossFade', durationMs: 600 },
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: {
         quote: 'It feels like it was made just for me.',
         attribution: '— Amara O., Lagos',
@@ -58,15 +58,15 @@ const template: AdTemplate = {
     },
     {
       templateId: 'pop-float',
-      durationMs: 6_000,
-      transitionIn: { kind: 'crossFade', durationMs: 600 },
+      durationMs: 7_400,
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: { headline: 'Light enough to forget', caption: 'Until someone asks where it’s from' },
       photoCount: 3,
     },
     {
       templateId: 'split-band',
-      durationMs: 4_400,
-      transitionIn: { kind: 'crossFade', durationMs: 600 },
+      durationMs: 4_500,
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: {
         eyebrow: 'Now available',
         headline: 'Find your piece',

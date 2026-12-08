@@ -23,7 +23,7 @@ export const BAND = { red: 500, green: 1_500, blue: 2_500, yellow: 3_500 } as co
 
 /** The overlay is dropped at the frozen playhead and runs three seconds. */
 export const DROPPED_AT_MS = 2_000;
-export const QUICK_PITCH_MS = 15_000;
+export const QUICK_PITCH_MS = 17_000;
 
 export type Rgb = { r: number; g: number; b: number };
 

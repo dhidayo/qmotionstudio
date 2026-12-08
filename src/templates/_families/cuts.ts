@@ -5,7 +5,7 @@ import { num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { boxScale, fillSlots, photoProps, untagged } from '../_shared/photo';
-import { cardCount, defineScene, headlineSlot, kf, measureSlot, placeText, rect, sampled, shapeSlot } from './kit';
+import { cardCount, defineScene, headlineSlot, kf, measureSlot, placeText, rect, sampled, shapeSlot, turnLength } from './kit';
 import { hash } from '@/core/render/layers/kinetic';
 
 /**
@@ -43,7 +43,9 @@ export function create(variant: SceneVariant): SceneTemplate {
     const u = Math.min(design.w, design.h);
     const cx = design.w / 2;
     const cy = design.h / 2;
-    const turn = durationMs / n;
+    // A turn each at the pace (D-183): a short scene shows fewer photos, each long enough to take in.
+    const turn = turnLength(durationMs, n);
+    const shown = Math.min(n, Math.ceil(durationMs / turn - 0.001));
     const T = Math.min(turn * 0.45, num(p, 'cutMs', shape === 'flash' || shape === 'whip' ? 420 : 900));
     /*
      * The frame's own shape, 4% over, so no edge shows as a photo drifts or
@@ -56,7 +58,7 @@ export function create(variant: SceneVariant): SceneTemplate {
     };
     const layers: Layer[] = [backgroundLayer(inputs, ctx)];
 
-    photos.forEach((photo, i) => {
+    photos.slice(0, shown).forEach((photo, i) => {
       const start = i * turn;
       const props = fullFrame(photo);
       // The photo itself, for its turn: with a slow drift so a held frame is never dead.
@@ -67,14 +69,15 @@ export function create(variant: SceneVariant): SceneTemplate {
         const whip = shape === 'whip' ? -leaving * leaving * design.w : shape === 'push' ? -leaving * design.w : 0;
         return { x: cx + whip, y: cy, scale: 1 + local * 0.05 + zoomOut, opacity: shape === 'crossZoom' ? 1 - leaving : 1 };
       });
-      layers.push({ id: ctx.id('photo'), type: 'image', startMs: start, endMs: start + turn, tracks: baseTracks, props });
+      layers.push({ id: ctx.id('photo'), type: 'image', startMs: start, endMs: Math.min(durationMs, start + turn), tracks: baseTracks, props });
 
       // The next photo's arrival, in the last T of this turn.
-      const next = photos[(i + 1) % n];
+      const next = photos[(i + 1) % shown];
       if (!next) return;
       const incoming = untagged(fullFrame(next));
       const from = start + turn - T;
       const to = start + turn;
+      if (from >= durationMs) return;
       layers.push(...arrival(shape, ctx, incoming, from, to, T, design, cx, cy, u, i));
     });
 

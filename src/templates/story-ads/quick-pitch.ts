@@ -1,16 +1,16 @@
 import type { AdTemplate } from '../schema';
 
 /**
- * Quick Pitch — five beats, fifteen seconds exactly.
+ * Quick Pitch — five beats, seventeen seconds.
  *
- * Sized to the free tier's cap (§1.2) on purpose, so the one ad a free user can
- * export end to end is a complete piece of work rather than a longer template
- * with its last third amputated.
+ * Short on purpose: it was sized to the free tier's old 15-second cap (§1.2),
+ * and since D-183 it gives its photos the calmer pace and still sits well
+ * inside the 30-second cap, so a free user exports it whole at any pace.
  *
  * Every sub-template here supports all five aspects, which is what lets this be
  * the one ad that survives the aspect switcher untouched.
  *
- * Total: 15,000ms after overlaps.
+ * Total: 17,000ms after overlaps.
  */
 const template: AdTemplate = {
   kind: 'ad',
@@ -21,11 +21,11 @@ const template: AdTemplate = {
   tier: 'free',
   isNew: true,
   supportedAspects: ['9:16', '4:5', '1:1', '4:3', '16:9'],
-  defaultDurationMs: 15_000,
+  defaultDurationMs: 17_000,
   minDurationMs: 5_000,
   maxDurationMs: 60_000,
   paletteId: 'tide',
-  blurb: 'Five beats in fifteen seconds — the whole free-tier cap, used well.',
+  blurb: 'Five beats in seventeen seconds: the hook, the proof and the ask.',
   scenes: [
     {
       templateId: 'kinetic-statement',
@@ -36,29 +36,29 @@ const template: AdTemplate = {
     },
     {
       templateId: 'angle-fan',
-      durationMs: 4_000,
-      transitionIn: { kind: 'crossFade', durationMs: 650 },
+      durationMs: 6_000,
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: { headline: 'Show the work, not the pitch' },
       photoCount: 5,
     },
     {
       templateId: 'kinetic-statement',
       durationMs: 3_000,
-      transitionIn: { kind: 'push', durationMs: 500, direction: 'left' },
+      transitionIn: { kind: 'push', durationMs: 700, direction: 'left' },
       texts: { headline: 'One idea per beat', footer: 'that is the whole trick' },
       photoCount: 1,
     },
     {
       templateId: 'depth-parallax',
       durationMs: 4_000,
-      transitionIn: { kind: 'whiteFlash', durationMs: 450 },
+      transitionIn: { kind: 'whiteFlash', durationMs: 600 },
       texts: { headline: 'Then get out of the way', caption: 'before they scroll' },
       photoCount: 3,
     },
     {
       templateId: 'kinetic-statement',
-      durationMs: 3_000,
-      transitionIn: { kind: 'crossFade', durationMs: 600 },
+      durationMs: 3_500,
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: { headline: 'Your turn', footer: 'yourname.com' },
       photoCount: 1,
     },

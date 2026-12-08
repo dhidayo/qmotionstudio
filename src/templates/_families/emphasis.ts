@@ -1,6 +1,6 @@
 import { createProps, resolveProps } from '@/core/anim/interpolate';
 import type { Tracks } from '@/core/types';
-import { appendAfter, clamp01, emphasise, FOCUS, linger, roomFor, sampled, turnFocus, type Pose, type Stage } from './kit';
+import { appendAfter, clamp01, emphasise, FOCUS, linger, PACE, roomFor, sampled, turnFocus, turnsIn, visitedCard, type Pose, type Stage } from './kit';
 
 /**
  * Emphasis helpers for the photo families (D-157), beside the shared ones in
@@ -37,6 +37,17 @@ export function heldTurns(
   toMs: number,
   options: { readonly edge?: number; readonly rampInMs?: number; readonly rampOutMs?: number } = {},
 ): number {
+  // Paced (D-183): where the window is too short for every card's turn, fewer
+  // cards take one — the first and the last among them, so the hand-over at
+  // each end still holds.
+  const visits = turnsIn(toMs - fromMs, count);
+  if (visits < count) {
+    let f = 0;
+    for (let v = 0; v < visits; v++) {
+      if (visitedCard(v, count, visits) === index) f = Math.max(f, heldTurns(ms, v, visits, fromMs, toMs, options));
+    }
+    return f;
+  }
   const edge = options.edge ?? 0.22;
   const turn = (toMs - fromMs) / Math.max(1, count);
   const rampIn = options.rampInMs ?? 0;
@@ -55,6 +66,11 @@ export function heldTurns(
  * loop with no seam in its emphasis.
  */
 export function loopTurns(ms: number, index: number, count: number, durationMs: number, edge = 0.22): number {
+  // Paced (D-183): where not every card has time for a turn — a short scene
+  // in a film, which does not loop — the turns run start to end instead, so
+  // the first photo has its whole turn rather than half of one.
+  const visits = turnsIn(durationMs, count);
+  if (visits < count) return heldTurns(ms, index, count, 0, durationMs, { edge });
   const turn = durationMs / Math.max(1, count);
   return turnFocus(ms + turn / 2, index, count, 0, durationMs, edge, true);
 }
@@ -66,7 +82,7 @@ export function loopTurns(ms: number, index: number, count: number, durationMs: 
  * the row rather than flickering through all of them. The first turn eases in
  * over the 400ms before `fromMs`; the last holds to the end.
  */
-export function turnsAlong(ms: number, index: number, count: number, fromMs: number, toMs: number, minTurnMs = 700): number {
+export function turnsAlong(ms: number, index: number, count: number, fromMs: number, toMs: number, minTurnMs: number = PACE.turnMs): number {
   const visits = Math.max(1, Math.min(count, Math.floor((toMs - fromMs) / minTurnMs)));
   let f = 0;
   for (let k = 0; k < visits; k++) {
@@ -227,7 +243,7 @@ export function emphasisedAfter(tracks: Tracks, fromMs: number, toMs: number, ap
  * one end, back to the other and home — `minTurnMs` or longer each, so the
  * focus only ever moves to a neighbour. `start` is the card that goes first.
  */
-export function walkTurns(ms: number, index: number, count: number, fromMs: number, toMs: number, start = Math.floor(count / 2), minTurnMs = 1_000): number {
+export function walkTurns(ms: number, index: number, count: number, fromMs: number, toMs: number, start = Math.floor(count / 2), minTurnMs: number = PACE.turnMs): number {
   if (count <= 1) return 1;
   const cycle: number[] = [];
   for (let k = start; k < count; k++) cycle.push(k);

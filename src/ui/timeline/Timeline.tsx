@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { PlayButton } from '@/ui/artboard/PlayButton';
+import { PaceButton } from '@/ui/artboard/PaceControl';
 import type { PreviewClock } from '@/core/time/clock';
 import type { Overlay } from '@/document/types';
 import { resolvedAudio, sceneSpans, timelineSpanMs, totalDurationMs } from '@/document/select/timeline';
@@ -490,6 +491,9 @@ export function Timeline({
         <PlayButton playing={playing} onToggle={() => { if (clock.playing) clock.pause(); else clock.play(); }} />
 
         <span ref={readout} className="tabular w-24 shrink-0 truncate whitespace-nowrap text-[11px] text-ink-muted" />
+
+        {/* The whole film's pace, one tap from Play (D-183); in the phone's sheet the transport has it. */}
+        {!embedded && <PaceButton />}
 
         {/* In the phone's sheet, a line of its own, without the designs: the toolbar has those. */}
         <AddBar className={embedded ? 'basis-full' : 'flex-1'} lead={!embedded} />

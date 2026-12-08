@@ -145,7 +145,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       startMs: 0,
       endMs: durationMs,
       tracks: emphasisedAfter(written, landedMs, durationMs, (base, ms) =>
-        focusIn(base, walkTurns(ms, index, count, landedMs, durationMs, count - 1, 900), stage, box, boldPeak(stage, box, ANGLE_FILL, 1.2), { straighten: 0.5 })),
+        focusIn(base, walkTurns(ms, index, count, landedMs, durationMs, count - 1), stage, box, boldPeak(stage, box, ANGLE_FILL, 1.2), { straighten: 0.5 })),
       props,
     });
   });

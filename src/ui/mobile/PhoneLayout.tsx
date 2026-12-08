@@ -15,6 +15,7 @@ import { useClockFrames } from '@/ui/hooks/useClockFrames';
 import { useClockEnded } from '@/ui/hooks/useClockEnded';
 import { PurposeBar } from '@/ui/shell/PurposeBar';
 import { Icon } from './Icon';
+import { PaceButton } from '@/ui/artboard/PaceControl';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { PhonePanelsPart } from './phonePanelsPart';
 import { PhoneToolbar } from './PhoneToolbar';
@@ -197,6 +198,12 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
         <Icon name={playing ? 'pause' : ended ? 'replay' : 'play'} size={20} />
       </button>
       <span className="flex items-center justify-end gap-1">
+        {/*
+          * The film's pace (D-183), beside Play. An image's line is full
+          * (+ Video mode), so its pace sits right under Play, at the end of
+          * the slider (ScrubBar).
+          */}
+        {corporate && <PaceButton phone />}
         {/*
           * A video from this image (D-129, D-155), where the play controls are.
           * "+ Video mode", not "+ Video": it switches the mode, and "+ Video

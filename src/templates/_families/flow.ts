@@ -5,7 +5,7 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { beat, cardCount, cardProps, clamp01, defineScene, depthGroup, FOCUS, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, sampled, wrapSteps, type Pose, type Stage } from './kit';
+import { beat, cardCount, cardProps, clamp01, defineScene, depthGroup, FOCUS, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, sampled, focusClock, wrapSteps, type Pose, type Stage } from './kit';
 import { boldPeak, focusIn, frac, lingerAt, type Box } from './emphasis';
 import { hash } from '@/core/render/layers/kinetic';
 
@@ -64,9 +64,9 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
   const travelled = (ms: number): number => {
     if (snap) {
       const b = beat(ms, durationMs, n, 0.3);
-      return b.index + b.eased;
+      return b.held;
     }
-    return linger((ms / durationMs) * n * laps);
+    return linger(focusClock(ms, durationMs, n * laps));
   };
   const tilt = num(p, 'tilt', 62);
   const gap = card * num(p, 'gap', 0.55);
@@ -78,7 +78,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
    * photo in focus is the one at `at` along it. The run lingers there.
    */
   const lane = (at: number, wanted: number, place: (i: number, s: number) => Pose, straighten = 0, fill?: number) => (i: number, ms: number): Pose => {
-    const run = lingerAt((ms / durationMs) * n * laps, -at * n);
+    const run = lingerAt(focusClock(ms, durationMs, n * laps), -at * n);
     const s = frac((i + run) / n);
     return focusIn(place(i, s), focusCurve(wrapSteps(i + run - at * n, n)), stage, box(i), bold(i, fill, wanted), { straighten });
   };
@@ -192,7 +192,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
       return (i, ms) => {
         const dir = i % 2 === 0 ? -1 : 1;
         const k = Math.floor(i / 2);
-        const run = linger(((ms / durationMs) * laps * count + count / 2) * 2) / 2 - count / 2;
+        const run = linger((focusClock(ms, durationMs, laps * count * 2) / 2 + count / 2) * 2) / 2 - count / 2;
         const pos = dir < 0 ? k - run : k + 0.5 + run;
         const s = frac(pos / count);
         const f = focusCurve(wrapSteps(pos - count / 2, count), FOCUS.reach / 2);

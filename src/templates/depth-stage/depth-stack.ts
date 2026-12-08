@@ -7,6 +7,7 @@ import { FULL_LOOK, HEADLINE_STYLE } from '../_shared/look';
 import { fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer } from '../_shared/chrome';
+import { turnLength } from '../_families/kit';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
 
@@ -38,7 +39,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
 
   const count = Math.max(2, Math.min(inputs.photos.length || 4, 8));
   const photos = fillSlots(inputs.photos, count);
-  const turnMs = durationMs / count;
+  // A turn at the pace (D-183): the cards a short scene has no time for stay in the stack.
+  const turnMs = turnLength(durationMs, count);
 
   const headline = textFor(SLOTS.headline, inputs, {
     baseSizePx: unit * 0.062,
@@ -106,7 +108,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       // The turn during which this photo sits in this slot.
       const turn = (photoIndex - slot + count) % count;
       const from = turn * turnMs;
-      const to = from + turnMs;
+      const to = Math.min(durationMs, from + turnMs);
+      if (from >= durationMs) continue;
 
       const props = photoProps(photo, cardSize, {
         cornerRadius: inputs.look.cornerRadius,

@@ -4,7 +4,7 @@ import type { AdTemplate } from '../schema';
  * Social Post — three beats, ten seconds.
  *
  * The shortest complete thing in the library, and the one to reach for when the
- * output is a single feed post rather than a reel. Quick Pitch is fifteen seconds
+ * output is a single feed post rather than a reel. Quick Pitch is seventeen seconds
  * and five beats, which is a small film; this is a post that happens to move.
  *
  * Hook, proof, voice, in that order, and it ends on somebody else talking rather
@@ -45,8 +45,8 @@ const template: AdTemplate = {
     },
     {
       templateId: 'kinetic-counter',
-      durationMs: 3_500,
-      transitionIn: { kind: 'crossFade', durationMs: 500 },
+      durationMs: 3_700,
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: {
         figure: '11',
         label: 'days to sell out last time',
@@ -56,8 +56,8 @@ const template: AdTemplate = {
     },
     {
       templateId: 'kinetic-quote',
-      durationMs: 3_500,
-      transitionIn: { kind: 'push', durationMs: 500, direction: 'left' },
+      durationMs: 3_700,
+      transitionIn: { kind: 'push', durationMs: 700, direction: 'left' },
       texts: {
         quote: 'I wore it three days straight and nobody guessed it was new.',
         attribution: '— Rita M., verified buyer',

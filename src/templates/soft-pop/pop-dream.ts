@@ -6,6 +6,7 @@ import { FULL_BLEED_LOOK } from '../_shared/look';
 import { fillSlots, photoProps } from '../_shared/photo';
 
 import { POP_SLOTS, kf, popType } from '../_shared/pop';
+import { turnsIn } from '../_families/kit';
 
 const SLOTS = {
   headline: { ...POP_SLOTS.headline, placeholder: 'Breathe it in' },
@@ -42,7 +43,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const layers: Layer[] = [];
 
   const type = popType(ctx, inputs, { ...SLOTS, onPhoto: true });
-  const count = Math.max(2, Math.min(inputs.photos.length || 4, 8));
+  // As many photos as get a turn at the pace (D-183): a short scene shows fewer, each long enough to take in.
+  const count = Math.max(2, turnsIn(durationMs, Math.min(inputs.photos.length || 4, 8)));
   const photos = fillSlots(inputs.photos, count);
   const turnMs = durationMs / count;
   const fade = Math.min(1_600, turnMs * 0.45);

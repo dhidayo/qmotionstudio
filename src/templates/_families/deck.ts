@@ -5,7 +5,7 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOut, easeOutBack, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, sampled, serpentine, type Pose, type Stage } from './kit';
+import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOut, easeOutBack, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, sampled, serpentine, turnLength, type Pose, type Stage } from './kit';
 import { boldPeak, focusIn, heldTurns, loopTurns, smoother, type Box } from './emphasis';
 import { hash } from '@/core/render/layers/kinetic';
 
@@ -178,8 +178,8 @@ function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card
       };
     case 'storyPile':
       return (i, ms) => {
-        // The top card lifts away each beat; the next rises to take its place.
-        const turn = durationMs / n;
+        // The top card lifts away each beat; the next rises to take its place. A beat is a turn at the pace (D-183).
+        const turn = turnLength(durationMs, n);
         const beatIndex = Math.floor(ms / turn);
         const local = (ms % turn) / turn;
         const rank = (i - beatIndex % n + n) % n;
@@ -223,7 +223,7 @@ function poseFor(shape: Shape, stage: Stage, n: number, durationMs: number, card
       const centreSlot = Math.floor(n / 2);
       return (i, ms) => {
         const beats = 4;
-        const turn = durationMs / beats;
+        const turn = turnLength(durationMs, beats);
         const b = Math.floor(ms / turn);
         const local = easeInOut(((ms % turn) / turn - 0.2) / 0.5);
         // Beat m swaps neighbours (0,1),(2,3)… when m is even, (1,2),(3,4)… when odd.

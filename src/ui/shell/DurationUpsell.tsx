@@ -7,7 +7,7 @@ import { useEditor } from '@/state/store';
  * §12's inline upsell, shown when a project outgrows the free tier.
  *
  * The spec asks for both doors: upgrade, or "remove this scene to keep working
- * with the first 15 seconds". Offering only the first would make the cap feel
+ * with the first 30 seconds" of a video (D-183; 60 for an image). Offering only the first would make the cap feel
  * like a hostage situation, and the second is genuinely what someone trying
  * the app out wants — a piece that exports, now, at the length they are
  * allowed.

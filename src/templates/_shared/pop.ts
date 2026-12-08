@@ -9,6 +9,7 @@ import { BODY_STYLE, HEADLINE_STYLE } from './look';
 import { frameBox, photoProps, untagged, type FilledSlot } from './photo';
 import { specFor, textFor } from './text';
 import { contentFloor } from './chrome';
+import { PACE } from '../_families/kit';
 
 /**
  * Soft Pop: the shared engine.
@@ -81,12 +82,17 @@ export function popTurns(
   durationMs: number,
   wanted: { enterMs: number; exitMs: number; overlapMs: number },
 ): PopTurn[] {
-  const turnMs = durationMs / Math.max(1, count);
+  // As many turns as fit at the pace (D-183): a short scene shows fewer photos
+  // rather than rushing them. A pop photo is only whole between its entrance
+  // and its exit, so its turn is the pace plus most of the exit.
+  const minTurnMs = PACE.turnMs + Math.min(wanted.exitMs, 1_500) * 0.6;
+  const shown = Math.max(1, Math.min(Math.max(1, count), Math.floor((durationMs + 1) / minTurnMs)));
+  const turnMs = durationMs / shown;
   const exitMs = Math.min(wanted.exitMs, turnMs * 0.48);
   const enterMs = Math.min(wanted.enterMs, turnMs * 0.34);
   const overlapMs = Math.min(wanted.overlapMs, turnMs * 0.62);
 
-  return Array.from({ length: count }, (_, index) => {
+  return Array.from({ length: shown }, (_, index) => {
     const boundary = (index + 1) * turnMs;
     const startMs = index === 0 ? 0 : Math.max(0, index * turnMs - overlapMs);
     return {

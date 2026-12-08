@@ -5,7 +5,7 @@ import { pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate, TextSlotDef } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { fillSlots, photoProps, untagged, type FilledSlot } from '../_shared/photo';
-import { cardCount, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, emphasise, focusCurve, glow, headlineAndStage, headlineSlot, kf, labelSlot, lerp, linger, part, placeText, rect, roomFor, sampled, serpentine, shapeSlot, wrapSteps, type Pose } from './kit';
+import { cardCount, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, emphasise, focusCurve, glow, headlineAndStage, headlineSlot, kf, labelSlot, lerp, linger, part, placeText, rect, roomFor, sampled, serpentine, shapeSlot, focusClock, turnLength, PACE, wrapSteps, type Pose } from './kit';
 import { listEntries, numbers } from '../_shared/numbering';
 import { slotWords } from '../_shared/text';
 import { focusIn, heldTurns, roomyPoint, settleInto, smoother, turnsAlong } from './emphasis';
@@ -136,7 +136,7 @@ export function create(variant: SceneVariant): SceneTemplate {
           // The set glides on, lingering as each phone reaches the front.
           // Kept inside the stage as it grows, so the phone in focus never leaves the frame.
           const pose = (ms: number): Pose => {
-            const off = wrapSteps(k - linger((ms / durationMs) * count), count);
+            const off = wrapSteps(k - linger(focusClock(ms, durationMs, count)), count);
             const a = Math.abs(off);
             const base: Pose = { x: stage.cx + off * phoneW * 1.02, y: stage.cy + a * phoneH * 0.04, scale: lerp(1, 0.78, Math.min(1, a)), turnY: -Math.max(-1, Math.min(1, off)) * 30, z: -a, opacity: clamp01((count / 2 - a) * 2) };
             return focusIn(base, focusCurve(off), stage, { w: phoneW, h: phoneH }, 1.2);
@@ -164,13 +164,13 @@ export function create(variant: SceneVariant): SceneTemplate {
           const pose = (ms: number): Pose => {
             if (wide) {
               // A coverflow that lingers on the window at the front.
-              const off = wrapSteps(k - linger((ms / durationMs) * count), count);
+              const off = wrapSteps(k - linger(focusClock(ms, durationMs, count)), count);
               const a = Math.abs(off);
               const base: Pose = { x: stage.cx + off * winW * 0.66, y: stage.cy, scale: lerp(1, 0.72, Math.min(1, a)), turnY: -Math.max(-1, Math.min(1, off)) * 45, z: -a, opacity: clamp01((count / 2 - a) * 2) };
               return focusIn(base, focusCurve(off), stage, { w: winW, h: winH }, 1.18);
             }
-            // Case study: each window steps forward over the last.
-            const turn = durationMs / count;
+            // Case study: each window steps forward over the last, a turn at the pace each (D-183).
+            const turn = turnLength(durationMs, count);
             const b = Math.floor(ms / turn);
             const rank = (b - k + count * 4) % count;
             const local = (ms % turn) / turn;
@@ -271,7 +271,7 @@ export function create(variant: SceneVariant): SceneTemplate {
           // The rail lingers on the quote in the middle, a touch larger and lit;
           // kept small, as each card is its own group and must not overlap.
           const focusOf = (ms: number): { off: number; f: number } => {
-            const off = wrapSteps(k - linger((ms / durationMs) * count), count);
+            const off = wrapSteps(k - linger(focusClock(ms, durationMs, count)), count);
             return { off, f: focusCurve(off) };
           };
           const pose = (ms: number): Pose => {
@@ -416,7 +416,8 @@ export function create(variant: SceneVariant): SceneTemplate {
         }
         // Cards move from column to column, one at a time.
         const count = Math.min(6, Math.max(4, n));
-        const turn = durationMs / (count + 2);
+        // A move every 0.6 of a turn, never sooner than the pace allows (D-183).
+        const turn = Math.max(durationMs / (count + 2), PACE.turnMs / 0.6);
         const stepAt = (k: number, column: number): number => (k + column * 2) * turn * 0.6;
         // The ticket that has just moved is in focus until the next one moves
         // (a move to Done wins a tie); the first is in focus from the start.
@@ -490,7 +491,7 @@ export function create(variant: SceneVariant): SceneTemplate {
           if (!ph) continue;
           // The post that has scrolled into place is in focus; the feed rests on it.
           const pose = (ms: number): Pose => {
-            const turn = durationMs / count;
+            const turn = turnLength(durationMs, count);
             const b = Math.floor(ms / turn) + easeInOut(((ms % turn) / turn - 0.7) / 0.3);
             const off = wrapSteps(k - b, count);
             const f = focusCurve(off);

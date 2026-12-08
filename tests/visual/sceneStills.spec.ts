@@ -117,7 +117,8 @@ test.describe('on a computer', () => {
     if (!box) throw new Error('no clip');
     await clip.click({ position: { x: box.width * 0.25, y: box.height / 2 } });
     const early = await editor(page);
-    await clip.click({ position: { x: box.width * 0.75, y: box.height / 2 } });
+    // Clear of the clip's own ⋯ at its right end, which a shorter clip brings nearer (D-183).
+    await clip.click({ position: { x: box.width * 0.6, y: box.height / 2 } });
     const late = await editor(page);
     expect(early.selectedScene).toBe(2);
     expect(late.selectedScene).toBe(2);

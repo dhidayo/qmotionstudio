@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayButton } from './PlayButton';
+import { PaceButton } from './PaceControl';
 import type { PreviewClock } from '@/core/time/clock';
 import { useEditor } from '@/state/store';
 import { sceneSpans, timelineSpanMs } from '@/document/select/timeline';
@@ -112,6 +113,8 @@ export function ScrubBar({
           <span ref={readout} className="tabular w-[5.5rem] shrink-0 text-[11px] text-ink-muted">
             {format(0)} / {format(durationMs)}
           </span>
+          {/* How long each photo stays in focus, one tap from Play (D-183). */}
+          <PaceButton />
           {frameButtons}
           <AddBar className="flex-1" />
         </div>
@@ -123,9 +126,9 @@ export function ScrubBar({
         * template photo here had nowhere else to show. The same bar, against
         * the same time axis, in the one place this mode has for time.
         */}
-      <div className={phone ? 'px-3 py-2' : 'px-3 pb-2 pt-3.5'}>
+      <div className={phone ? 'flex items-center gap-2 py-0.5 pl-3 pr-2' : 'px-3 pb-2 pt-3.5'}>
         {/* min-w-0, or a range input's intrinsic width pushes a phone screen sideways. */}
-        <div ref={slider} className="relative min-w-0" data-lane>
+        <div ref={slider} className="relative min-w-0 flex-1" data-lane>
           <input
             type="range"
             min={0}
@@ -157,6 +160,8 @@ export function ScrubBar({
           {/* Template elements and overlays alike (D-153), drawn only while they move. */}
           <MotionLane spans={spans} durationMs={durationMs} onSeek={seek} />
         </div>
+        {/* On a phone the line with Play is full: the pace sits right under it (D-183). */}
+        {phone && <PaceButton phone />}
       </div>
       {/* A phone has no row of actions, so the frame's buttons sit under the slider, only when they apply. */}
       {phone && frameButtons !== null && <div className="flex items-center gap-2 px-3 pb-2">{frameButtons}</div>}

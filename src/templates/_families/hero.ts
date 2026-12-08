@@ -5,7 +5,7 @@ import { num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { fillSlots, photoProps } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOut, easeOutBack, FOCUS, glow, headlineAndStage, headlineSlot, isTall, lerp, measureSlot, placeText, rect, sampled, type Pose, shapeSlot } from './kit';
+import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOut, easeOutBack, FOCUS, glow, headlineAndStage, headlineSlot, isTall, lerp, measureSlot, placeText, rect, sampled, type Pose, shapeSlot, turnLength } from './kit';
 import { boldPeak, focusIn, type Box } from './emphasis';
 
 /**
@@ -37,7 +37,8 @@ export function create(variant: SceneVariant): SceneTemplate {
     const n = cardCount(inputs, variant, 2);
     const photos = fillSlots(inputs.photos, n);
     const u = Math.min(design.w, design.h);
-    const turn = durationMs / n;
+    // A turn each, never shorter than the pace allows (D-183): a short scene shows fewer photos.
+    const turn = turnLength(durationMs, n);
     /** Where a moment falls: which photo's turn, and how far through it. */
     const at = (ms: number): { index: number; local: number } => ({ index: Math.floor(ms / turn) % n, local: (ms % turn) / turn });
 

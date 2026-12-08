@@ -8,7 +8,7 @@ import { baseToFit, fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { tagParts } from '../_shared/parts';
-import { shapeSlot } from '../_families/kit';
+import { shapeSlot, turnsIn } from '../_families/kit';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
 
@@ -56,7 +56,8 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
   const unit = Math.min(design.w, design.h);
   const layers: Layer[] = [backgroundLayer(inputs, ctx)];
 
-  const count = Math.max(2, Math.min(inputs.photos.length || 3, 6));
+  // As many photos as get a turn at the pace (D-183): a short scene shows fewer, each long enough to take in.
+  const count = Math.max(2, turnsIn(durationMs, Math.min(inputs.photos.length || 3, 6)));
   const photos = fillSlots(inputs.photos, count);
   const turnMs = durationMs / count;
   const flipMs = Math.min(460, turnMs * 0.3);

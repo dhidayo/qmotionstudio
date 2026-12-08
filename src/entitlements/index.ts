@@ -48,7 +48,7 @@ export function getLimits(tier: Tier, mode: Mode): Limits {
     };
   }
   return {
-    maxDurationMs: mode === 'motionAd' ? 15_000 : 60_000,
+    maxDurationMs: mode === 'motionAd' ? 30_000 : 60_000,
     proTemplates: false,
     customMedia: false,
     maxImageShortEdge: 1080,

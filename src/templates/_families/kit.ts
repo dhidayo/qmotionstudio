@@ -414,11 +414,14 @@ export const lerp = (a: number, b: number, u: number): number => a + (b - a) * u
  * settle curve that holds still for the last part of each turn — the "move,
  * then rest" rhythm most card motions want.
  */
-export function beat(ms: number, durationMs: number, n: number, moveShare = 0.35): { index: number; u: number; eased: number } {
-  const turnMs = durationMs / Math.max(1, n);
+export function beat(ms: number, durationMs: number, n: number, moveShare = 0.35): { index: number; u: number; eased: number; held: number } {
+  // Never shorter than a turn's worth (D-183): a short scene settles on fewer photos.
+  const turnMs = Math.max(durationMs / Math.max(1, n), PACE.turnMs);
   const index = Math.floor(ms / turnMs) % Math.max(1, n);
   const u = (ms % turnMs) / turnMs;
-  return { index, u, eased: easeInOut(u / moveShare) };
+  // `held` rests first and moves on at the end of the turn (D-183), so the
+  // photo in focus as a scene opens has its whole turn, not a moment.
+  return { index, u, eased: easeInOut(u / moveShare), held: index + easeInOut((u - (1 - moveShare)) / moveShare) };
 }
 
 /** The area under a headline, where a family puts its cards. */
@@ -510,7 +513,55 @@ export function isTall(stage: Stage): boolean {
 // `lift` is 12 since D-181: the photo in focus now covers most of its
 // arrangement, so it must come in front of every card a pile or a stair
 // might draw over it (a deck's cards are ordered 0 to 10).
-export const FOCUS = { peak: 1.45, rest: 0.86, dim: 0.4, lift: 12, reach: 0.75, hold: 0.65 } as const;
+//
+// `hold` is 0.75, applied twice by `linger`, since D-183: "before user
+// understands the element in focus, it goes to another". A moving
+// arrangement now creeps through each focus at a sixteenth of its average
+// speed instead of a third, so the photo there is fully in focus for about
+// three quarters of its step, and glides on in the rest.
+export const FOCUS = { peak: 1.45, rest: 0.86, dim: 0.4, lift: 12, reach: 0.75, hold: 0.75 } as const;
+
+/**
+ * The pace of the focus (D-183): the shortest time one photo may own the
+ * focus, at the default pace (Steady). 2.6s is about 2s fully in focus and
+ * readable, then about 0.6s handing over to the next. A design asked to show
+ * more photos than its length allows at this pace shows fewer of them — a
+ * short scene in a film gives two photos their time rather than rushing
+ * through six. Calm and Lively (the Pace control) play the whole design
+ * slower or faster on top of this.
+ */
+export const PACE = { turnMs: 2_600, lead: 0.35 } as const;
+
+/**
+ * How many focus steps a design of `durationMs` travels when it would like
+ * `wanted`: all of them, or as many as fit at `PACE.turnMs` each. Fractional,
+ * for arrangements that keep moving.
+ */
+export function stepsIn(durationMs: number, wanted: number): number {
+  return Math.max(0, Math.min(wanted, durationMs / PACE.turnMs));
+}
+
+/**
+ * The clock of a moving arrangement, in focus steps (D-183): `wanted` steps
+ * over `durationMs`, or fewer at the pace, started `PACE.lead` of a step
+ * early so the photo in focus as the scene opens is already settled and has
+ * most of a turn, rather than half of one. Whole steps are where `linger`
+ * dwells. A loop that travels its whole `wanted` stays seamless, as the lead
+ * is the same at both ends.
+ */
+export function focusClock(ms: number, durationMs: number, wanted: number): number {
+  return (ms / Math.max(1, durationMs)) * stepsIn(durationMs, wanted) - PACE.lead;
+}
+
+/** The length of one focus turn when `count` turns would share `spanMs`: never shorter than `PACE.turnMs`. */
+export function turnLength(spanMs: number, count: number): number {
+  return Math.max(spanMs / Math.max(1, count), PACE.turnMs);
+}
+
+/** How many whole turns of `count` fit in `spanMs` at the pace: at least one, at most `count`. */
+export function turnsIn(spanMs: number, count: number): number {
+  return Math.max(1, Math.min(count, Math.floor((spanMs + 1) / PACE.turnMs)));
+}
 
 /** Ken Perlin's smootherstep: flat at both ends, so a card arrives at full focus without a kink. */
 const smoother = (x: number): number => {
@@ -526,11 +577,14 @@ export function focusCurve(distance: number, reach: number = FOCUS.reach): numbe
 /**
  * A clock in card steps that glides but lingers at every whole step:
  * `linger(k) === k` for whole k, `linger(p + 1) === linger(p) + 1`, and at a
- * whole step it moves at `1 - hold` of its average speed. Never runs
- * backwards for `hold <= 1`.
+ * whole step it moves at `(1 - hold)²` of its average speed — the easing is
+ * applied twice (D-183), so it dwells on each photo and glides between them
+ * rather than drifting at a third of its speed. Never runs backwards for
+ * `hold <= 1`.
  */
 export function linger(position: number, hold: number = FOCUS.hold): number {
-  return position - (hold * Math.sin(2 * Math.PI * position)) / (2 * Math.PI);
+  const once = (p: number): number => p - (hold * Math.sin(2 * Math.PI * p)) / (2 * Math.PI);
+  return once(once(position));
 }
 
 /** A step offset wrapped into [-n/2, n/2): how far card `i` is from the focus on a loop of `n`. */
@@ -559,6 +613,33 @@ export function turnFocus(
   edge = 0.22,
   wrap = false,
 ): number {
+  if (count <= 1) return 1;
+  // Paced (D-183): no turn shorter than `PACE.turnMs`. Where the window is too
+  // short for every card, fewer cards take turns, spread along the row.
+  const visits = turnsIn(toMs - fromMs, count);
+  if (visits < count) {
+    let f = 0;
+    for (let v = 0; v < visits; v++) {
+      if (visitedCard(v, count, visits, wrap) === index) f = Math.max(f, evenTurns(ms, v, visits, fromMs, toMs, edge, wrap));
+    }
+    return f;
+  }
+  return evenTurns(ms, index, count, fromMs, toMs, edge, wrap);
+}
+
+/**
+ * The card that takes turn `v` when only `visits` of `count` cards have one
+ * (D-183): spread evenly, the first and last both included where the turns
+ * do not loop, so the first to arrive and the last to leave keep the focus.
+ */
+export function visitedCard(v: number, count: number, visits: number, wrap = false): number {
+  if (visits >= count) return v;
+  if (wrap) return Math.round((v * count) / visits) % count;
+  return visits <= 1 ? 0 : Math.round((v * (count - 1)) / (visits - 1));
+}
+
+/** `turnFocus` without the pace: every card has a turn, however short. */
+function evenTurns(ms: number, index: number, count: number, fromMs: number, toMs: number, edge: number, wrap: boolean): number {
   if (count <= 1) return 1;
   const span = toMs - fromMs;
   if (span <= 0) return 0;

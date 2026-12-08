@@ -35,7 +35,7 @@ const RINGS: readonly SceneVariant[] = [
   focusedAt(2_900, ring('ring-dual-cross', 'Dual Ring Cross', 'Two tilted rings counter-rotate through each other, taking turns at the front.', { shape: 'dual', radius: 0.36, tilt: 0.3, card: 0.26, headline: 'Two worlds, one brand' }, { min: 6, max: 12, default: 10 }, 14_000)),
   focusedAt(3_500, ring('ring-pendulum', 'Pendulum Swing', 'A fan of photos swings like a pendulum, featuring each photo as it hangs straight down.', { shape: 'pendulum', laps: 1, card: 0.3, headline: 'Find your rhythm' }, { min: 3, max: 7, default: 5 })),
   focusedAt(2_600, ring('ring-halo-pulse', 'Halo Rings', 'Two rings of photos turn opposite ways and breathe, each photo featured at the foot.', { shape: 'halo', card: 0.26, headline: 'Our community' }, { min: 6, max: 12, default: 12 })),
-  focusedAt(3_200, ring('ring-roulette', 'Roulette Stop', 'The ring spins fast, then eases onto the next photo, which grows to fill the front.', { shape: 'roulette', radius: 0.36, tilt: 0.32, headline: 'And the winner is' })),
+  focusedAt(4_300, ring('ring-roulette', 'Roulette Stop', 'The ring spins fast, then eases onto the next photo, which grows to fill the front.', { shape: 'roulette', radius: 0.36, tilt: 0.32, headline: 'And the winner is' })),
   focusedAt(2_400, ring('ring-crescent-arc', 'Crescent Arc', 'Photos travel a crescent, largest at its crown.', { shape: 'crescent', laps: 1, card: 0.34, headline: 'Rising stars' }, { min: 4, max: 10, default: 7 })),
   focusedAt(3_200, ring('ring-bloom', 'Bloom Into Ring', 'A stack blooms into a ring, turns photo by photo, and gathers again.', { shape: 'bloom', radius: 0.36, tilt: 0.32, headline: 'It all opens up' }, { min: 4, max: 10, default: 8 })),
 ];
@@ -68,24 +68,24 @@ const DEPTHS: readonly SceneVariant[] = [
   focusedAt(3_600, depth('dp-helix', 'Helix Climb', 'Photos climb a spiral, turning to face you as they pass the front.', { shape: 'helix', laps: 1, radius: 0.34, headline: 'Ever upward' }, { min: 5, max: 12, default: 10 })),
   focusedAt(3_600, depth('dp-double-helix', 'Double Helix', 'Two strands of photos corkscrew together.', { shape: 'doubleHelix', laps: 1, radius: 0.3, card: 0.28, headline: 'In our DNA' }, { min: 6, max: 12, default: 12 })),
   focusedAt(3_600, depth('dp-cylinder-roll', 'Cylinder Roll', 'Photos wrap a cylinder that rolls toward you.', { shape: 'cylinder', laps: 1, radius: 0.34, headline: 'Keep it rolling' }, { min: 6, max: 12, default: 10 })),
-  focusedAt(5_100, depth('dp-ribbon-wave', 'Ribbon Wave', 'A ribbon of photos rides a rolling wave.', { shape: 'wave', laps: 1, card: 0.3, headline: 'Ride the wave' }, { min: 5, max: 12, default: 9 })),
+  focusedAt(5_800, depth('dp-ribbon-wave', 'Ribbon Wave', 'A ribbon of photos rides a rolling wave.', { shape: 'wave', laps: 1, card: 0.3, headline: 'Ride the wave' }, { min: 5, max: 12, default: 9 })),
   focusedAt(3_500, depth('dp-dome-mosaic', 'Dome Mosaic', 'Photos mapped onto a turning sphere.', { shape: 'dome', laps: 1, radius: 0.36, card: 0.22, headline: 'Around the world' }, { min: 9, max: 12, default: 12 }, 14_000)),
-  focusedAt(3_100, depth('dp-floating-stack', 'Floating Stack', 'A loose stack of photos drifting in parallax.', { shape: 'floating', card: 0.36, headline: 'Layer by layer' }, { min: 4, max: 9, default: 6 })),
+  focusedAt(3_800, depth('dp-floating-stack', 'Floating Stack', 'A loose stack of photos drifting in parallax.', { shape: 'floating', card: 0.36, headline: 'Layer by layer' }, { min: 4, max: 9, default: 6 })),
   focusedAt(4_000, depth('dp-depth-carousel', 'Depth Carousel', 'A carousel that pushes the front photo out toward you.', { shape: 'carousel', laps: 1, radius: 0.34, headline: 'Front and centre' })),
   focusedAt(3_200, depth('dp-vanishing-fan', 'Vanishing Fan', 'Photos fan out from a far point toward the camera, then gather.', { shape: 'fan', card: 0.38, headline: 'Open it up' }, { min: 4, max: 9, default: 7 })),
-  focusedAt(3_200, depth('dp-accordion-fold', 'Accordion Fold', 'Photos side by side, folding open and shut like an accordion.', { shape: 'accordion', laps: 1, card: 0.3, headline: 'Unfolding now' }, { min: 4, max: 8, default: 6 })),
+  focusedAt(3_800, depth('dp-accordion-fold', 'Accordion Fold', 'Photos side by side, folding open and shut like an accordion.', { shape: 'accordion', laps: 1, card: 0.3, headline: 'Unfolding now' }, { min: 4, max: 8, default: 6 })),
 ];
 
 const lanes = variant('marquee', 'Flow Track');
 
 const MARQUEES: readonly SceneVariant[] = [
-  focusedAt(6_000, lanes('mq-endless-ticker', 'Endless Ticker', 'A single row of photos that never stops scrolling, each featured as it passes the middle.', { shape: 'ticker', loops: 1, headline: 'Always something new' }, { min: 3, max: 10, default: 6 })),
-  focusedAt(4_900, lanes('mq-tilted-rows', 'Tilted Marquee Rows', 'Tilted rows of photos running opposite ways, the middle row featuring each photo in turn.', { shape: 'tilted', lanes: 3, angle: -12, loops: 1, headline: 'Made with love' }, { min: 4, max: 12, default: 8 })),
+  focusedAt(6_600, lanes('mq-endless-ticker', 'Endless Ticker', 'A single row of photos that never stops scrolling, each featured as it passes the middle.', { shape: 'ticker', loops: 1, headline: 'Always something new' }, { min: 3, max: 10, default: 6 })),
+  focusedAt(5_300, lanes('mq-tilted-rows', 'Tilted Marquee Rows', 'Tilted rows of photos running opposite ways, the middle row featuring each photo in turn.', { shape: 'tilted', lanes: 3, angle: -12, loops: 1, headline: 'Made with love' }, { min: 4, max: 12, default: 8 })),
   focusedAt(4_500, lanes('mq-offset-mosaic', 'Offset Mosaic Scroll', 'Rows of photos offset like brickwork, the middle row featuring each photo in turn.', { shape: 'mosaic', lanes: 3, loops: 1, headline: 'Our portfolio' }, { min: 4, max: 12, default: 9 })),
-  focusedAt(6_000, lanes('mq-drift-columns', 'Drift Columns', 'Columns of photos drifting upward at their own pace, the middle one featuring each photo.', { shape: 'columns', lanes: 3, loops: 1, headline: 'In full colour' }, { min: 4, max: 12, default: 9 })),
+  focusedAt(6_700, lanes('mq-drift-columns', 'Drift Columns', 'Columns of photos drifting upward at their own pace, the middle one featuring each photo.', { shape: 'columns', lanes: 3, loops: 1, headline: 'In full colour' }, { min: 4, max: 12, default: 9 })),
   focusedAt(3_000, lanes('mq-photo-wall', 'Photo Wall', 'Four columns of photos scrolling in opposite directions, the middle two taking turns to feature one.', { shape: 'wall', lanes: 4, loops: 1, headline: 'The wall of fame' }, { min: 6, max: 12, default: 12 })),
-  focusedAt(2_200, lanes('mq-rising-pillar', 'Rising Pillar', 'A single column of photos rising in a loop, each featured at the centre.', { shape: 'pillar', loops: 1, headline: 'Rise up' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(4_700, lanes('mq-film-strip', 'Film Strip', 'Photos framed on a film strip with sprocket holes, each frame lifting as it passes the middle.', { shape: 'filmstrip', loops: 1, headline: 'Behind the scenes' }, { min: 3, max: 10, default: 7 })),
+  focusedAt(2_700, lanes('mq-rising-pillar', 'Rising Pillar', 'A single column of photos rising in a loop, each featured at the centre.', { shape: 'pillar', loops: 1, headline: 'Rise up' }, { min: 3, max: 8, default: 6 })),
+  focusedAt(5_400, lanes('mq-film-strip', 'Film Strip', 'Photos framed on a film strip with sprocket holes, each frame lifting as it passes the middle.', { shape: 'filmstrip', loops: 1, headline: 'Behind the scenes' }, { min: 3, max: 10, default: 7 })),
 ];
 
 const tiles = variant('tiles', 'Tile Field');
@@ -94,7 +94,7 @@ const TILES: readonly SceneVariant[] = [
   focusedAt(5_500, tiles('tile-stagger', 'Staggered Lattice', 'Photos pop into a lattice and are featured one after another, then fall away and return.', { shape: 'stagger', headline: 'Our work' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(2_600, tiles('tile-pulse', 'Pulse Lattice', 'A gentle wave runs across a lattice of photos as each in turn lifts forward.', { shape: 'pulse', headline: 'Alive with ideas' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(3_200, tiles('tile-flip-wave', 'Flip Wave', 'Tiles turn over in a wave to show the next photos, one featured at a time.', { shape: 'flipWave', beats: 3, headline: 'Turn the page' }, { min: 4, max: 12, default: 9 }, 10_000)),
-  focusedAt(3_000, tiles('tile-spotlight', 'Lattice Spotlight', 'One tile at a time zooms to the centre, then returns.', { shape: 'spotlight', beats: 6, headline: 'In the spotlight' }, { min: 4, max: 9, default: 6 })),
+  focusedAt(3_800, tiles('tile-spotlight', 'Lattice Spotlight', 'One tile at a time zooms to the centre, then returns.', { shape: 'spotlight', beats: 6, headline: 'In the spotlight' }, { min: 4, max: 9, default: 6 })),
   focusedAt(3_200, tiles('tile-checker', 'Checker Flip', 'Four big tiles flip in a checkerboard to the next photos, one featured at a time.', { shape: 'checker', beats: 3, fill: 0.96, headline: 'Two sides' }, { min: 4, max: 8, default: 8 }, 10_000)),
   focusedAt(3_200, tiles('tile-domino', 'Domino Wave', 'Tiles tip back like dominoes while one stays standing, featured, and they stand again.', { shape: 'domino', beats: 3, headline: 'One thing leads to another' }, { min: 4, max: 12, default: 8 }, 10_000)),
   focusedAt(5_500, tiles('tile-spiral', 'Spiral Unlock', 'The lattice unlocks from the centre outward, features a few photos, then closes again.', { shape: 'spiral', headline: 'Unlock more' }, { min: 4, max: 12, default: 9 }, 10_000)),
@@ -108,11 +108,11 @@ const TILES: readonly SceneVariant[] = [
 const deck = variant('deck', 'Deck Motion');
 
 const DECKS: readonly SceneVariant[] = [
-  focusedAt(3_100, deck('deck-cascade', 'Deck Cascade', 'The deck cascades into a fanned staircase, each card lifting out in turn, then gathers.', { shape: 'cascade', headline: 'Pick a card' })),
-  focusedAt(3_100, deck('deck-spring', 'Spring Deck', 'Photos spring out of the deck one by one into a neat layout, each lifted in turn.', { shape: 'spring', card: 0.32, headline: 'Out of the box' })),
+  focusedAt(3_700, deck('deck-cascade', 'Deck Cascade', 'The deck cascades into a fanned staircase, each card lifting out in turn, then gathers.', { shape: 'cascade', headline: 'Pick a card' })),
+  focusedAt(3_700, deck('deck-spring', 'Spring Deck', 'Photos spring out of the deck one by one into a neat layout, each lifted in turn.', { shape: 'spring', card: 0.32, headline: 'Out of the box' })),
   focusedAt(3_200, deck('deck-deal-arc', 'Deal Arc', 'Photos are dealt from the deck into a sweeping arc, each lifted in turn.', { shape: 'deal', card: 0.32, headline: 'Dealt with care' }, { min: 3, max: 9, default: 7 })),
   focusedAt(3_100, deck('deck-magician-fan', "Magician's Fan", 'A fan of photos opens, every card turns over, one at a time slides out, and it closes again.', { shape: 'magician', card: 0.42, headline: 'A little magic' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(3_200, deck('deck-radial-burst', 'Radial Burst', 'Photos burst out of the centre into a circle, each taking the middle in turn.', { shape: 'burst', card: 0.3, headline: 'Out with a bang' }, { min: 4, max: 10, default: 8 })),
+  focusedAt(3_800, deck('deck-radial-burst', 'Radial Burst', 'Photos burst out of the centre into a circle, each taking the middle in turn.', { shape: 'burst', card: 0.3, headline: 'Out with a bang' }, { min: 4, max: 10, default: 8 })),
   focusedAt(3_200, deck('deck-shuffle', 'Shuffle Restack', 'The deck explodes into a shuffle, then snaps back into a stack.', { shape: 'shuffle', card: 0.38, headline: 'Mix it up' }, { min: 3, max: 9, default: 7 })),
   focusedAt(3_200, deck('deck-bounce', 'Bounce Settle', 'Photos drop in from above and bounce gently into a grid, each lifted in turn.', { shape: 'bounce', card: 0.32, headline: 'Landing soon' }, { min: 3, max: 8, default: 6 })),
   focusedAt(3_200, deck('deck-story-pile', 'Story Pile', 'Like stories: the top photo lifts away and the next rises up.', { shape: 'storyPile', card: 0.6, headline: 'Swipe up' }, { min: 3, max: 8, default: 5 })),
@@ -129,7 +129,7 @@ const HEROES: readonly SceneVariant[] = [
   focusedAt(3_200, hero('hero-soft-crossfade', 'Soft Focus Crossfade', 'One photo at a time on a stage, breathing gently, dissolving to the next.', { shape: 'crossfade', headline: 'The story so far' }, { min: 2, max: 8, default: 4 }, 10_000)),
   focusedAt(3_200, hero('hero-with-flanks', 'Hero With Flanks', 'A hero photo centre stage, its neighbours at the sides, shifting along.', { shape: 'flanks', card: 0.6, headline: 'Centre of attention' }, { min: 3, max: 8, default: 5 })),
   focusedAt(3_200, hero('hero-triptych', 'Triptych Shift', 'Three panels, the centre one featured, shifting each beat.', { shape: 'triptych', card: 0.5, headline: 'Three of a kind' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(5_700, hero('hero-polaroid-drop', 'Polaroid Drop', 'Prints drop onto the table one by one and pile up, the newest on top.', { shape: 'polaroid', card: 0.56, headline: 'Memories in the making' }, { min: 3, max: 8, default: 5 })),
+  focusedAt(6_300, hero('hero-polaroid-drop', 'Polaroid Drop', 'Prints drop onto the table one by one and pile up, the newest on top.', { shape: 'polaroid', card: 0.56, headline: 'Memories in the making' }, { min: 3, max: 8, default: 5 })),
   focusedAt(3_200, hero('hero-billboard-spin', 'Billboard Spin', 'A billboard turns on its axis to show the next photo.', { shape: 'billboard', card: 0.62, headline: 'Turn it around' }, { min: 2, max: 8, default: 4 }, 10_000)),
   focusedAt(3_200, hero('hero-stamp-press', 'Stamp Press', 'Each photo stamps down onto the stage with a punchy landing.', { shape: 'stamp', card: 0.6, headline: 'Make an impression' }, { min: 2, max: 8, default: 5 })),
   focusedAt(3_200, hero('hero-peel-deck', 'Peel Off Deck', 'The top photo peels away to reveal the next beneath it.', { shape: 'peel', card: 0.62, headline: 'Peel back the layers' }, { min: 2, max: 8, default: 5 })),

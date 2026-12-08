@@ -5,7 +5,7 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots, untagged, type FilledSlot } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, FOCUS, defineScene, depthGroup, easeInOut, easeOutBack, focusCurve, headlineAndStage, headlineSlot, lerp, linger, sampled, serpentine, wrapSteps, type Pose, type Stage } from './kit';
+import { cardCount, cardProps, clamp01, FOCUS, defineScene, depthGroup, easeInOut, easeOutBack, focusCurve, headlineAndStage, headlineSlot, lerp, linger, sampled, serpentine, focusClock, turnLength, wrapSteps, type Pose, type Stage } from './kit';
 import { BOLD, boldPeak, focusIn, heldTurns, loopTurns, scaled, smoother, type Box } from './emphasis';
 
 /**
@@ -90,7 +90,8 @@ export function create(variant: SceneVariant): SceneTemplate {
       return tag ? props : untagged(props);
     };
     const layers: Layer[] = [];
-    const turnMs = durationMs / Math.max(1, num(p, 'beats', 4));
+    // A beat is a turn at the pace (D-183), so a short scene has fewer beats.
+    const turnMs = turnLength(durationMs, Math.max(1, num(p, 'beats', 4)));
     const lattice = latticeOf(shape, cells, cols, rows, stage, { w: size * cardW, h: size * cardH });
     const focusAt = focusFor(shape, lattice, durationMs, turnMs);
 
@@ -209,7 +210,7 @@ function focusFor(shape: Shape, lattice: Lattice, durationMs: number, turnMs: nu
       // The arm sweeps twice round, lingering on each tile it lights.
       const swept = lattice.cells.filter((c) => place(c) < count - 1 || Math.hypot(c.x - lattice.stage.cx, c.y - lattice.stage.cy) >= lattice.box.w * 0.3);
       const m = Math.max(1, swept.length);
-      return (cell, ms) => (place(cell) >= m ? 0 : focusCurve(wrapSteps(place(cell) - linger((ms / durationMs) * m * 2), m)));
+      return (cell, ms) => (place(cell) >= m ? 0 : focusCurve(wrapSteps(place(cell) - linger(focusClock(ms, durationMs, m * 2)), m)));
     }
 
     case 'stagger':

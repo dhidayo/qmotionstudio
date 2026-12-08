@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASPECTS } from '@/core/types';
 import { STARTER_PHOTO_IDS } from '@/document/defaults';
+import { getLimits } from '@/entitlements';
 import { adFilm } from './catalog';
 import { CATEGORIES, summaryFor, templatesForMode } from './manifest';
 import { DESIGN_PURPOSES, VIDEO_PURPOSES, purposeOf } from './purpose';
@@ -58,7 +59,7 @@ describe('workspaces (D-149)', () => {
           expect(summary?.kind, pick).toBe(kind);
           expect(summary?.listed, pick).not.toBe(false);
           expect(summary?.tier, pick).toBe('free');
-          if (kind === 'ad') expect(summary?.durationMs ?? 0, pick).toBeLessThanOrEqual(15_000);
+          if (kind === 'ad') expect(summary?.durationMs ?? 0, pick).toBeLessThanOrEqual(getLimits('free', 'motionAd').maxDurationMs);
         }
       }
       expect(WORKSPACES[id].startHere.scene.length).toBeGreaterThanOrEqual(4);

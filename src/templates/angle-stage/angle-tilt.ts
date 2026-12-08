@@ -7,7 +7,7 @@ import { FULL_LOOK, BODY_STYLE, HEADLINE_STYLE } from '../_shared/look';
 import { fillSlots, photoProps } from '../_shared/photo';
 import { specFor, textFor } from '../_shared/text';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
-import { depthGroup, emphasise, focusCurve, linger, roomFor, sampled, wrapSteps, type Pose } from '../_families/kit';
+import { depthGroup, emphasise, focusCurve, linger, roomFor, sampled, focusClock, wrapSteps, type Pose } from '../_families/kit';
 import { ANGLE_FILL, boldPeak } from '../_families/emphasis';
 
 const kf = (t: number, v: number, ease: Keyframe['ease'] = 'outCubic'): Keyframe => ({ t, v, ease });
@@ -105,7 +105,7 @@ function build(inputs: SceneInputs, ctx: BuildContext): Layer[] {
       // Each photo starts at its own offset and travels exactly one full span,
       // lingering as it reaches the middle, so the arrangement at the end is
       // identical to the start. The offset is in pitches, wrapped round the frame.
-      const steps = wrapSteps(i - linger((ms / durationMs) * count), count);
+      const steps = wrapSteps(i - linger(focusClock(ms, durationMs, count)), count);
       const wrapped = steps * pitch;
       const distance = Math.abs(wrapped) / half;
       const nearness = 1 - Math.min(1, distance);

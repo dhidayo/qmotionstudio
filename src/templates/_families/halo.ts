@@ -5,7 +5,7 @@ import { pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer, contentFloor } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, glow, headlineSlot, lerp, measureSlot, placeText, sampled, sublineSlot, type Pose, type Stage } from './kit';
+import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, glow, headlineSlot, lerp, measureSlot, placeText, sampled, sublineSlot, turnsIn, visitedCard, type Pose, type Stage } from './kit';
 import { BOLD, boldPeak, focusIn, heldTurns, loopTurns, roomyPoint, smoother, turned, type Box } from './emphasis';
 import { hash } from '@/core/render/layers/kinetic';
 
@@ -71,12 +71,23 @@ function clearSpot(area: Stage, words: Keepout, at: { x: number; y: number }, bo
 
 /** The moments a photo is fully in focus, matching `turn` in `create`. */
 function turnPeaks(shape: Shape, i: number, n: number, durationMs: number): number[] {
-  if (shape === 'assemble') return [((i + 0.5) * durationMs) / n];
-  if (shape === 'cascade') {
-    const turn = (durationMs - 200) / (n * 2);
-    return [200 + (i + 0.5) * turn, 200 + (i + n + 0.5) * turn];
+  // Paced (D-183): only the photos that get a turn have a peak.
+  const visits = (span: number, count: number, wrap = false): number[] => {
+    const v = turnsIn(span, count);
+    return Array.from({ length: v }, (_, k) => k).filter((k) => visitedCard(k, count, v, wrap) === i || (count === n * 2 && visitedCard(k, count, v) === i + n));
+  };
+  // Held turns, start to end: the assembly, and a loop too short for every photo (see `loopTurns`).
+  if (shape === 'assemble' || (shape !== 'cascade' && turnsIn(durationMs, n) < n)) {
+    const v = turnsIn(durationMs, n);
+    return visits(durationMs, n).map((k) => ((k + 0.5) * durationMs) / v);
   }
-  return [(i * durationMs) / n, ...(i === 0 ? [durationMs] : [])];
+  if (shape === 'cascade') {
+    const v = turnsIn(durationMs - 200, n * 2);
+    const turn = (durationMs - 200) / v;
+    return visits(durationMs - 200, n * 2).map((k) => 200 + (k + 0.5) * turn);
+  }
+  const v = turnsIn(durationMs, n);
+  return visits(durationMs, n, true).flatMap((k) => [(k * durationMs) / v, ...(k === 0 ? [durationMs] : [])]);
 }
 
 export function create(variant: SceneVariant): SceneTemplate {

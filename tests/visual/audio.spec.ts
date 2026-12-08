@@ -58,7 +58,7 @@ test.describe('music (§10)', () => {
     await openAd(page);
     await addMusic(page);
 
-    // The fixture is twelve seconds; quick-pitch is fifteen.
+    // The fixture is twelve seconds; quick-pitch is seventeen.
     await expect(page.getByRole('button', { name: /^Music clip, 12\.0 seconds/ })).toBeVisible();
   });
 
@@ -223,7 +223,7 @@ test.describe('a track longer than the video (§10)', () => {
 
   test('the lane grows to show audio past the end of the video', async ({ page }) => {
     await openAd(page);
-    // Forty seconds against a fifteen-second ad: the overhang comes from the
+    // Forty seconds against a seventeen-second ad: the overhang comes from the
     // track's own length, which is the ordinary case and the one that broke.
     await addMusic(page, LONG_AUDIO_FIXTURE);
 
@@ -254,14 +254,14 @@ test.describe('a track longer than the video (§10)', () => {
     await page.waitForTimeout(400);
 
     await expect(page.getByText(/runs past the end of the video/)).toBeHidden();
-    await expect(page.getByRole('button', { name: /^Music clip, 15\.0 seconds/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Music clip, 17\.0 seconds/ })).toBeVisible();
   });
 
   test('⌥-drag slips the section without moving the clip', async ({ page }) => {
     await openAd(page);
     await addMusic(page, LONG_AUDIO_FIXTURE);
 
-    // Slip needs somewhere to slip *to*, so take fifteen seconds of the forty.
+    // Slip needs somewhere to slip *to*, so take seventeen seconds of the forty.
     await page.getByRole('button', { name: 'Fit to video' }).click();
     await page.waitForTimeout(400);
 
@@ -325,11 +325,11 @@ test.describe('music follows the timeline (§10)', () => {
      * the audio (D-054), the two did not drift apart, they diverged by a whole
      * loop: the frame showed 1s while the track was 31s in.
      *
-     * quick-pitch is 15s, so a pass takes 15 seconds of wall clock. Rather
+     * quick-pitch is 17s, so a pass takes 17 seconds of wall clock. Rather
      * than wait that out, the clip is placed near the end and the loop point
      * is crossed in a couple of seconds.
      */
-    await page.goto('/?template=quick-pitch&aspect=9:16&frozen=13000');
+    await page.goto('/?template=quick-pitch&aspect=9:16&frozen=15000');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
     await addMusic(page);
@@ -345,7 +345,7 @@ test.describe('music follows the timeline (§10)', () => {
         return { timeMs: handle.clock.timeMs(), mastered: handle.clock.audioMastered() };
       });
 
-    // Cross the 15s loop point.
+    // Cross the 17s loop point.
     await page.waitForTimeout(4_000);
     const after = await read();
 
@@ -355,7 +355,7 @@ test.describe('music follows the timeline (§10)', () => {
      * true — while the audio graph had nothing scheduled and was silent. The
      * clock only stays audio-mastered if the engine actually rescheduled.
      */
-    expect(after.timeMs, 'the playhead wrapped').toBeLessThan(13_000);
+    expect(after.timeMs, 'the playhead wrapped').toBeLessThan(15_000);
     expect(after.mastered, 'audio is still driving the clock after the loop').toBe(true);
   });
 
@@ -420,7 +420,7 @@ test.describe('the transport belongs to the user (§10)', () => {
     await page.getByRole('button', { name: 'Pause', exact: true }).first().click();
     expect(await playing(page), 'paused by the user').toBe(false);
 
-    // Forty seconds against a fifteen-second ad, so the lane really does grow.
+    // Forty seconds against a seventeen-second ad, so the lane really does grow.
     await addMusic(page, LONG_AUDIO_FIXTURE);
 
     expect(await playing(page), 'still paused after the music landed').toBe(false);
@@ -461,18 +461,18 @@ test.describe('auditioning the whole track (§10)', () => {
     await openAd(page);
     await addMusic(page, LONG_AUDIO_FIXTURE);
 
-    // quick-pitch is 15s; the fixture is 40s.
+    // quick-pitch is 17s; the fixture is 40s.
     const scrub = page.getByLabel('Scrub');
     expect(Number(await scrub.getAttribute('aria-valuemax'))).toBe(40_000);
 
-    // Scrub to 30s — fifteen seconds past the last scene.
+    // Scrub to 30s — thirteen seconds past the last scene.
     const box = await scrub.boundingBox();
     if (!box) throw new Error('no ruler');
     await scrub.click({ position: { x: box.width * 0.75, y: 2 } });
     await page.waitForTimeout(400);
 
     const at = Number(await scrub.getAttribute('aria-valuenow'));
-    expect(at, 'the playhead went past the video').toBeGreaterThan(16_000);
+    expect(at, 'the playhead went past the video').toBeGreaterThan(18_000);
 
     // And it says so, rather than leaving a held frame looking like a stall.
     await expect(page.getByText('past end')).toBeVisible();

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getLimits } from '@/entitlements';
 import { TEMPLATE_MANIFEST } from '../manifest';
 import { VIDEO_PURPOSES, purposeOf } from '../purpose';
 import { AD_FILMS } from './films';
@@ -23,11 +24,12 @@ describe('the films added in D-182', () => {
     for (const category of ['Social Stories', 'News Films', 'Business Promos']) expect(categories).toContain(category);
   });
 
-  it.each(D182.map((film) => [film.id, film] as const))('%s is a story: 3–6 beats, 8–20 seconds, free', (_id, film) => {
+  it.each(D182.map((film) => [film.id, film] as const))('%s is a story: 3–6 beats, 8 seconds to the free length, free', (_id, film) => {
     expect(film.scenes.length).toBeGreaterThanOrEqual(3);
     expect(film.scenes.length).toBeLessThanOrEqual(6);
     expect(film.defaultDurationMs).toBeGreaterThanOrEqual(8_000);
-    expect(film.defaultDurationMs).toBeLessThanOrEqual(20_000);
+    // Within the free video length (D-183: 30 seconds), at the calmer default pace.
+    expect(film.defaultDurationMs).toBeLessThanOrEqual(getLimits('free', 'motionAd').maxDurationMs);
     expect(film.tier).toBe('free');
     // No two beats in a row are the same scene: each beat moves the story on.
     for (let i = 1; i < film.scenes.length; i++) expect(film.scenes[i]?.templateId).not.toBe(film.scenes[i - 1]?.templateId);

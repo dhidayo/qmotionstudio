@@ -51,23 +51,34 @@ describe('emphasis (D-157)', () => {
   });
 
   it('turnFocus hands over at 0.5 and always has one card in focus inside the window', () => {
+    // Turns of 2.6s, D-183's pace, so every card has one.
     const count = 4;
-    const from = 1000;
-    const to = 5000;
+    const from = 2600;
+    const to = 13_000;
     // At a boundary between turns both cards are half in focus.
-    expect(turnFocus(2000, 0, count, from, to)).toBeCloseTo(0.5, 6);
-    expect(turnFocus(2000, 1, count, from, to)).toBeCloseTo(0.5, 6);
+    expect(turnFocus(5200, 0, count, from, to)).toBeCloseTo(0.5, 6);
+    expect(turnFocus(5200, 1, count, from, to)).toBeCloseTo(0.5, 6);
     for (let ms = from; ms <= to; ms += 37) {
       const best = Math.max(...Array.from({ length: count }, (_, i) => turnFocus(ms, i, count, from, to)));
       expect(best, `at ${ms}ms`).toBeGreaterThanOrEqual(0.5 - 1e-9);
     }
     // Outside the window nobody is in focus unless it wraps.
-    expect(turnFocus(500, 0, count, from, to)).toBe(0);
-    expect(turnFocus(500, 0, count, 0, 4000, 0.22, true)).toBe(1);
-    expect(turnFocus(3500, 3, count, 0, 4000, 0.22, true)).toBe(1);
+    expect(turnFocus(1300, 0, count, from, to)).toBe(0);
+    expect(turnFocus(1300, 0, count, 0, 10_400, 0.22, true)).toBe(1);
+    expect(turnFocus(9100, 3, count, 0, 10_400, 0.22, true)).toBe(1);
     // A loop: the last turn hands back to the first.
-    expect(turnFocus(4000, 0, count, 0, 4000, 0.22, true)).toBeCloseTo(0.5, 6);
-    expect(turnFocus(4000, 3, count, 0, 4000, 0.22, true)).toBeCloseTo(0.5, 6);
+    expect(turnFocus(10_400, 0, count, 0, 10_400, 0.22, true)).toBeCloseTo(0.5, 6);
+    expect(turnFocus(10_400, 3, count, 0, 10_400, 0.22, true)).toBeCloseTo(0.5, 6);
+  });
+
+  it('turnFocus gives fewer cards a turn when the window is short, none under 2.6s (D-183)', () => {
+    // Four cards in 6s: two turns of 3s.
+    const leaders = new Set<number>();
+    for (let ms = 0; ms <= 6000; ms += 25) {
+      const f = [0, 1, 2, 3].map((i) => turnFocus(ms, i, 4, 0, 6000));
+      leaders.add(f.indexOf(Math.max(...f)));
+    }
+    expect(leaders.size).toBe(2);
   });
 
   it('emphasise grows, faces and lifts the focused card and darkens the rest', () => {

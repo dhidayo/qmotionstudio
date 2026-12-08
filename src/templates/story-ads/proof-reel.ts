@@ -1,7 +1,7 @@
 import type { AdTemplate } from '../schema';
 
 /**
- * Proof Reel — six beats, twenty-one seconds.
+ * Proof Reel — six beats, twenty-three seconds.
  *
  * Built the other way round from Launch Story. That one opens on a hook and
  * spends its length building desire; this one opens with the claim and then does
@@ -17,7 +17,7 @@ import type { AdTemplate } from '../schema';
  * layout with different copy reads as a slideshow, and a slideshow makes the
  * claims look like filler however good they are.
  *
- * Total: 21,000ms after overlaps.
+ * Total: 23,000ms after overlaps.
  */
 const template: AdTemplate = {
   kind: 'ad',
@@ -28,7 +28,7 @@ const template: AdTemplate = {
   tier: 'pro',
   isNew: true,
   supportedAspects: ['9:16', '4:5', '1:1', '4:3', '16:9'],
-  defaultDurationMs: 21_000,
+  defaultDurationMs: 23_000,
   minDurationMs: 5_000,
   maxDurationMs: 60_000,
   paletteId: 'bone',
@@ -44,7 +44,7 @@ const template: AdTemplate = {
     {
       templateId: 'kinetic-counter',
       durationMs: 3_500,
-      transitionIn: { kind: 'crossFade', durationMs: 500 },
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: {
         figure: '14',
         label: 'hours of work in every one',
@@ -55,7 +55,7 @@ const template: AdTemplate = {
     {
       templateId: 'kinetic-list',
       durationMs: 4_300,
-      transitionIn: { kind: 'push', durationMs: 500, direction: 'left' },
+      transitionIn: { kind: 'push', durationMs: 700, direction: 'left' },
       texts: {
         title: "What you're paying for",
         item1: 'Full-grain leather, vegetable tanned',
@@ -67,15 +67,15 @@ const template: AdTemplate = {
     },
     {
       templateId: 'split-panels',
-      durationMs: 4_000,
-      transitionIn: { kind: 'wipe', durationMs: 500, direction: 'left' },
+      durationMs: 7_000,
+      transitionIn: { kind: 'wipe', durationMs: 700, direction: 'left' },
       texts: { headline: 'Three finishes', caption: 'all of them numbered' },
       photoCount: 3,
     },
     {
       templateId: 'kinetic-quote',
       durationMs: 4_000,
-      transitionIn: { kind: 'crossFade', durationMs: 500 },
+      transitionIn: { kind: 'crossFade', durationMs: 700 },
       texts: {
         quote: 'Second one I have bought. The first is four years old and looks better than new.',
         attribution: '— Daniel O., Manchester',
@@ -84,8 +84,8 @@ const template: AdTemplate = {
     },
     {
       templateId: 'split-band',
-      durationMs: 4_150,
-      transitionIn: { kind: 'whiteFlash', durationMs: 450 },
+      durationMs: 4_100,
+      transitionIn: { kind: 'whiteFlash', durationMs: 600 },
       texts: {
         eyebrow: 'Made to order',
         headline: 'Four weeks from now, yours',

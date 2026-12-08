@@ -646,6 +646,33 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 
+  // Pace beside Play (D-183): its window on a computer, its sheet on a phone, in Image and Video.
+  test.describe(`the pace, ${theme}`, () => {
+    test('on a computer', async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      const all: Finding[] = [];
+      for (const [mode, url] of [['image', IMAGE], ['video', VIDEO]] as const) {
+        await open(page, url, theme);
+        await page.locator('[data-pace-button]').first().click();
+        await expect(page.getByRole('dialog', { name: 'Pace' })).toBeVisible();
+        all.push(...await audit(page, `pace desktop ${theme} ${mode}`), ...await trapFindings(page, 'Pace'));
+      }
+      expectClean(all);
+    });
+
+    test('on a phone', async ({ page }) => {
+      await page.setViewportSize(PHONE);
+      const all: Finding[] = [];
+      for (const [mode, url] of [['image', IMAGE], ['video', VIDEO]] as const) {
+        await open(page, url, theme);
+        await page.locator('[data-pace-button]').first().click();
+        await expect(page.getByRole('dialog', { name: 'Pace' })).toBeVisible();
+        all.push(...await audit(page, `pace phone ${theme} ${mode}`, { phone: true }), ...await trapFindings(page, 'Pace'));
+      }
+      expectClean(all);
+    });
+  });
+
   /*
    * Signed out (D-177): the account menu says so, and exporting a Pro design
    * asks to sign in first, in the shared question window.

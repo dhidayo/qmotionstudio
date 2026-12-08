@@ -5,7 +5,7 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { beat, cardCount, cardProps, defineScene, depthGroup, easeInOut, FOCUS, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, sampled, wrapSteps, type Pose, type Stage } from './kit';
+import { beat, cardCount, cardProps, defineScene, depthGroup, easeInOut, FOCUS, focusCurve, glow, headlineAndStage, headlineSlot, isTall, lerp, linger, sampled, focusClock, stepsIn, wrapSteps, type Pose, type Stage } from './kit';
 import { boldPeak, focusIn, frac, lingerAt, smoother, type Box } from './emphasis';
 
 /**
@@ -101,9 +101,9 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
   const stepsAt = (ms: number): number => {
     if (snap) {
       const b = beat(ms, durationMs, n, 0.32);
-      return b.index + b.eased;
+      return b.held;
     }
-    return linger((ms / durationMs) * n * laps);
+    return linger(focusClock(ms, durationMs, n * laps));
   };
   /** The card `steps` round from the front of the ring, as a pose. */
   const ringPose = (steps: number, turn: number): Pose => {
@@ -157,7 +157,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         focusAt: { x: stage.cx, y: low ? cy - r : cy + r },
         stepMs: 80,
         pose: (i, ms) => {
-          const at = lingerAt((ms / durationMs) * n * laps, -centre);
+          const at = lingerAt(focusClock(ms, durationMs, n * laps), -centre);
           const a = ((i + at) / n) * TAU;
           const base: Pose = { x: stage.cx + Math.sin(a) * r, y: cy - Math.cos(a) * r, z: -Math.cos(a), scale: low ? lerp(0.7, 1, (Math.cos(a) + 1) / 2) : 1 };
           return focusIn(base, focusCurve(wrapSteps(i + at - centre, n)), stage, box(i), bold(i, peak));
@@ -171,7 +171,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         focusAt: { x: stage.cx, y: stage.cy },
         stepMs: 80,
         pose: (i, ms) => {
-          const at = linger((ms / durationMs) * n * laps);
+          const at = linger(focusClock(ms, durationMs, n * laps));
           const t = ((i + at) / n) * TAU;
           const depth = Math.cos(t);
           const base = depthPose(stage.cx + Math.sin(t) * rx * 1.1, stage.cy + Math.sin(t) * Math.cos(t) * ry * 1.6, depth);
@@ -189,11 +189,13 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
       const grid = frac(mid);
       const reach = Math.min(Math.max(mid, 0.5), Math.max(grid === 0 ? 1 : grid, Math.round(1.58 - grid) + grid));
       const swings = Math.max(1, Math.round(laps * 2));
+      // A swing passes about four photos' worth of steps; slower where the scene is short (D-183).
+      const paced = stepsIn(durationMs, swings * 4 * reach) / (4 * reach);
       return {
         focusAt: { x: stage.cx, y: pivotY + length },
         stepMs: 80,
         pose: (i, ms) => {
-          const swing = lingerAt(Math.sin((ms / durationMs) * TAU * swings) * reach, -mid);
+          const swing = lingerAt(Math.sin((ms / durationMs) * TAU * paced) * reach, -mid);
           const steps = swing + (i - mid);
           const a = steps * spread;
           const depth = Math.cos(a * 2);
@@ -212,7 +214,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
         focusAt: { x: stage.cx, y: centreY - radius },
         stepMs: 80,
         pose: (i, ms) => {
-          const at = lingerAt((ms / durationMs) * n * laps, -n / 2);
+          const at = lingerAt(focusClock(ms, durationMs, n * laps), -n / 2);
           const s = frac((i + at) / n);
           const a = -arc + s * arc * 2;
           const crown = Math.cos((a / arc) * (Math.PI / 2));
@@ -239,7 +241,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
             return focusIn({ x: stage.cx + Math.sin(a) * R * 0.5 * breathe, y: stage.cy - Math.cos(a) * R * 0.5 * breathe, scale: 0.8, z: 1 }, 0, stage, box(i), bold(i));
           }
           // Card k is at the foot when `steps` is half the ring round.
-          const steps = k + 0.5 - lingerAt((ms / durationMs) * 0.5 * outer, outer / 2 - 0.5);
+          const steps = k + 0.5 - lingerAt(focusClock(ms, durationMs, 0.5 * outer), outer / 2 - 0.5);
           const a = (steps / outer) * TAU;
           const base: Pose = { x: stage.cx + Math.sin(a) * R * breathe, y: stage.cy - Math.cos(a) * R * breathe, scale: 0.66, z: 0 };
           return focusIn(base, focusCurve(wrapSteps(steps - outer / 2, outer)), stage, box(i), bold(i, 1.3));
@@ -259,7 +261,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const other = i % 2 === 1;
           const k = Math.floor(i / 2);
           const count = other ? second : first;
-          const at = linger((ms / durationMs) * laps * first * 2) / 2;
+          const at = linger(focusClock(ms, durationMs, laps * first * 2)) / 2;
           const steps = other ? wrapSteps(k - at + 0.5, count) : wrapSteps(k + at, count);
           const tilt = other ? -0.36 : 0.36;
           const a = (steps / count) * TAU;
@@ -299,7 +301,7 @@ function poseFor(shape: Shape, p: SceneVariant['params'], stage: Stage, n: numbe
           const open = easeInOut(Math.min(1, ms / (durationMs * 0.25)));
           const close = easeInOut(Math.max(0, (ms - durationMs * 0.8) / (durationMs * 0.2)));
           const spread = open * (1 - close);
-          const steps = wrapSteps(i - linger((ms / durationMs) * n * 0.35), n);
+          const steps = wrapSteps(i - linger(focusClock(ms, durationMs, n * 0.35)), n);
           const ring = ringPose(steps, 40 * spread);
           const base: Pose = {
             ...ring,

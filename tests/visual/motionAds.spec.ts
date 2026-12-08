@@ -21,9 +21,9 @@ const LAUNCH_STORY_MS = 30_000;
 /** Absolute times, derived in the ad template's own comments. */
 const BEAT = {
   one: 1_800,
-  crossFadeMid: 3_700,     // beats 1→2, 600ms fade centred on 3700
-  pushMid: 7_550,          // beats 2→3, 500ms push
-  flashPeak: 10_500,       // beats 3→4, 400ms white flash, peaks at the midpoint
+  crossFadeMid: 3_450,     // beats 1→2, 700ms fade centred on 3450 (D-183)
+  pushMid: 7_150,          // beats 2→3, 700ms push
+  flashPeak: 9_500,        // beats 3→4, 600ms white flash, peaks at the midpoint
   seven: 23_800,           // no transition running
 } as const;
 
@@ -76,7 +76,7 @@ async function fingerprint(page: Page): Promise<number[]> {
 }
 
 /** quick-pitch, with D-004's overlaps taken out. */
-const QUICK_PITCH_MS = 15_000;
+const QUICK_PITCH_MS = 17_000;
 
 /** Neutralises an overlay's entrance and exit, so it is fully drawn throughout. */
 async function setPresets(page: Page, preset: string): Promise<void> {

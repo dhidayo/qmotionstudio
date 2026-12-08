@@ -182,6 +182,7 @@ function SceneMotion(): React.JSX.Element {
     return scene ? sceneLengthMs(scene) : 0;
   });
   const endInteraction = useEditor((s) => s.endInteraction);
+  const video = useEditor((s) => s.project.mode === 'motionAd');
 
   return (
     <Section title="Speed and movement">
@@ -198,6 +199,12 @@ function SceneMotion(): React.JSX.Element {
             className="h-1 w-full accent-[var(--c-accent)]"
           />
         </Row>
+      )}
+      {/* The same speed as Pace beside Play (D-183), which sets every scene at once. */}
+      {look && (
+        <p className="m-0 text-[11px] text-ink-muted" data-speed-pace-note>
+          {video ? 'This scene only. Pace, beside Play, sets the whole video.' : 'The same as Pace, beside Play.'}
+        </p>
       )}
       <TuningControls
         tuning={motion ?? NO_TUNING}

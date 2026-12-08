@@ -5,7 +5,7 @@ import { flag, num, pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots, untagged } from '../_shared/photo';
-import { cardCount, cardProps, defineScene, depthGroup, FOCUS, focusCurve, headlineAndStage, headlineSlot, kf, linger, part, rect, sampled, shapeSlot } from './kit';
+import { cardCount, cardProps, defineScene, depthGroup, FOCUS, focusCurve, headlineAndStage, headlineSlot, kf, linger, PACE, part, rect, sampled, shapeSlot } from './kit';
 import { boldPeak, focusIn, lingerAt } from './emphasis';
 
 /**
@@ -61,7 +61,12 @@ export function create(variant: SceneVariant): SceneTemplate {
     const along = (vertical ? design.h : Math.hypot(design.w, design.h)) + step * 2;
     const perLane = Math.ceil(along / step) + 1;
     const span = perLane * step;
-    const cycleMs = durationMs / Math.max(1, Math.round(num(p, 'loops', 1)));
+    // Paced (D-183): the lanes run no faster than one photo reaching the
+    // centre per turn — half a card per turn where two lanes share the focus.
+    const laneSpeed = (lane: number): number => (shape === 'columns' ? 0.6 + (lane % 3) * 0.3 : shape === 'mosaic' ? 0.8 + (lane % 2) * 0.4 : 1);
+    const centreLanes = lanes % 2 === 1 ? [(lanes - 1) / 2] : [lanes / 2 - 1, lanes / 2];
+    const fastest = Math.max(...centreLanes.map(laneSpeed));
+    const cycleMs = Math.max(durationMs / Math.max(1, Math.round(num(p, 'loops', 1))), perLane * fastest * PACE.turnMs * (centreLanes.length > 1 ? 2 : 1));
 
     const layers: Layer[] = [backgroundLayer(inputs, ctx)];
     if (shape === 'filmstrip') {
@@ -85,7 +90,7 @@ export function create(variant: SceneVariant): SceneTemplate {
 
     // The lanes that carry the focus: the middle one, or the middle two
     // taking turns, half a card apart (D-157).
-    const focusLanes = lanes % 2 === 1 ? [(lanes - 1) / 2] : [lanes / 2 - 1, lanes / 2];
+    const focusLanes = centreLanes;
     const sharing = focusLanes.length > 1;
     const peak = shape === 'filmstrip' ? 1.12 : lanes === 1 ? FOCUS.peak : 1.3;
     // D-181: the photo in focus grows well past its lane to fill most of the
@@ -102,15 +107,17 @@ export function create(variant: SceneVariant): SceneTemplate {
     for (let lane = 0; lane < lanes; lane++) {
       const offsetAcross = (lane - (lanes - 1) / 2) * (across / lanes);
       const direction = directionOf(lane);
-      const speed = shape === 'columns' ? 0.6 + (lane % 3) * 0.3 : shape === 'mosaic' ? 0.8 + (lane % 2) * 0.4 : 1;
+      const speed = laneSpeed(lane);
       const stagger = staggerOf(lane) + (sharing && lane === focusLanes[1] && sameBeat ? 0.5 : 0);
       const focused = focusLanes.includes(lane);
       /** How far the lane has run, in card steps; a focus lane lingers as each photo reaches the centre. */
       const run = (ms: number): number => {
         const raw = (ms / cycleMs) * perLane * speed;
         if (!focused) return direction * raw;
-        if (sharing) return direction * (linger((raw - perLane / 2) * 2) / 2 + perLane / 2);
-        return lingerAt(direction * raw, stagger - perLane / 2);
+        // Started a little early, so the photo in focus as the scene opens has most of a turn (D-183).
+        const lead = sharing ? PACE.lead / 2 : PACE.lead;
+        if (sharing) return direction * (linger((raw - lead - perLane / 2) * 2) / 2 + perLane / 2);
+        return lingerAt(direction * (raw - lead), stagger - perLane / 2);
       };
       for (let c = 0; c < perLane; c++) {
         const photo = photos[k % n];

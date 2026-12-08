@@ -5,7 +5,7 @@ import { pick, text, type SceneVariant } from '../catalog';
 import type { SceneTemplate, TextSlotDef } from '../schema';
 import { backgroundLayer } from '../_shared/chrome';
 import { fillSlots } from '../_shared/photo';
-import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, headlineAndStage, headlineSlot, isTall, kf, labelSlot, lerp, part, placeText, rect, sampled, shapeSlot, type Pose, type Stage } from './kit';
+import { cardCount, cardProps, clamp01, defineScene, depthGroup, easeInOut, easeOutBack, FOCUS, headlineAndStage, headlineSlot, isTall, kf, labelSlot, lerp, part, placeText, rect, sampled, shapeSlot, turnsIn, visitedCard, type Pose, type Stage } from './kit';
 import { listEntries } from '../_shared/numbering';
 import { slotWords } from '../_shared/text';
 import { BOLD, boldPeak, focusIn, roomyPoint, scaled } from './emphasis';
@@ -60,13 +60,25 @@ export function create(variant: SceneVariant): SceneTemplate {
 
     // The playhead: travels the line once, moving to each milestone at the
     // start of its turn and resting there for the rest of it.
+    // Paced (D-183): a stop is a turn of at least `PACE.turnMs`; where the
+    // scene is too short for every milestone, the playhead stops at fewer of
+    // them — the first, the last and some spread between — and passes the
+    // rest, which arrive on the line without taking the focus.
+    const stops = turnsIn(durationMs, n);
+    const turn = durationMs / stops;
+    const stopAt = (k: number): number => visitedCard(k, n, stops);
+    const stopped = new Set(Array.from({ length: stops }, (_, k) => stopAt(k)));
     const playhead = (ms: number): number => {
-      const turn = durationMs / n;
-      const k = Math.min(n - 1, Math.floor(ms / turn));
+      const k = Math.min(stops - 1, Math.floor(ms / turn));
       const local = (ms - k * turn) / turn;
-      const from = Math.max(0, k - 1) / Math.max(1, n - 1);
-      const to = k / Math.max(1, n - 1);
+      const from = stopAt(Math.max(0, k - 1)) / Math.max(1, n - 1);
+      const to = stopAt(k) / Math.max(1, n - 1);
       return lerp(from, to, easeInOut(local / 0.35));
+    };
+    /** When the playhead reaches milestone `i`: the start of the turn that carries it there. */
+    const reachedMs = (i: number): number => {
+      for (let k = 0; k < stops; k++) if (stopAt(k) >= i) return k * turn;
+      return durationMs;
     };
 
     const layers: Layer[] = [backgroundLayer(inputs, ctx)];
@@ -139,7 +151,8 @@ export function create(variant: SceneVariant): SceneTemplate {
       const peak = boldPeak(room, swung, BOLD.fill, shape === 'focus' ? 1.2 : 1.12);
       const pose = (ms: number): Pose => {
         const head = playhead(ms);
-        const near = 1 - Math.min(1, Math.abs(head - s) * Math.max(1, n - 1));
+        // A milestone the playhead passes without stopping arrives, but is not the focus.
+        const near = stopped.has(i) ? 1 - Math.min(1, Math.abs(head - s) * Math.max(1, n - 1)) : 0;
         const arrived = clamp01((head - s) * Math.max(1, n - 1) + 1);
         const pop = Math.max(0.001, easeOutBack(arrived));
         const sway = shape === 'hang' ? Math.sin(ms / 700 + i) * 5 : 0;
@@ -159,7 +172,7 @@ export function create(variant: SceneVariant): SceneTemplate {
         slot: shapeSlot(`stop${i + 1}`, `Stop ${i + 1}`), ...(i < words.length ? { follows: entry } : {}),
         w: u * (shape === 'metro' ? 0.04 : 0.026), h: u * (shape === 'metro' ? 0.04 : 0.026), x: at.x, y: at.y, ellipse: true,
         fill: shape === 'metro' ? roleFill('bg') : roleFill('accent'), stroke: { paint: roleFill('accent'), width: Math.max(3, u * 0.006) },
-        tracks: sampled(0, durationMs, 80, (ms) => { const near = 1 - Math.min(1, Math.abs(playhead(ms) - s) * Math.max(1, n - 1)); return { x: at.x, y: at.y, scale: 1 + near * 0.5 }; }),
+        tracks: sampled(0, durationMs, 80, (ms) => { const near = stopped.has(i) ? 1 - Math.min(1, Math.abs(playhead(ms) - s) * Math.max(1, n - 1)) : 0; return { x: at.x, y: at.y, scale: 1 + near * 0.5 }; }),
       }));
       const label = entryText(ctx, labels, inputs, {
         sizePx: u * 0.034, maxWidthPx: size * 1.4,
@@ -167,7 +180,7 @@ export function create(variant: SceneVariant): SceneTemplate {
         y: vertical ? at.y - u * 0.02 : at.y + (offset < 0 || shape === 'arc' ? u * 0.03 : -u * 0.075),
         anchorX: vertical ? (side < 0 ? 0 : 1) : 0.5,
         fill: roleFill('accent'),
-        reveal: { kind: 'kinetic', unit: 'line', motion: 'rise', startMs: Math.max(0, (durationMs / n) * i - 200), durationMs: 450, staggerMs: 0 },
+        reveal: { kind: 'kinetic', unit: 'line', motion: 'rise', startMs: Math.max(0, reachedMs(i) - 200), durationMs: 450, staggerMs: 0 },
         item: i,
         label: `Milestone ${i + 1}`,
       }, words[i] ?? '');

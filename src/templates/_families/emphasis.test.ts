@@ -25,11 +25,24 @@ describe('heldTurns (D-157)', () => {
 
 describe('loopTurns', () => {
   it('starts and ends on the first card, so a loop has no seam', () => {
-    expect(loopTurns(0, 0, 5, 10_000)).toBe(1);
-    expect(loopTurns(10_000, 0, 5, 10_000)).toBe(1);
-    expect(loopTurns(2_000, 1, 5, 10_000)).toBe(1);
-    expect(loopTurns(1_000, 0, 5, 10_000)).toBeCloseTo(0.5, 5);
-    expect(loopTurns(1_000, 1, 5, 10_000)).toBeCloseTo(0.5, 5);
+    // Five turns of 2.6s (D-183's pace), so every card has one.
+    expect(loopTurns(0, 0, 5, 13_000)).toBe(1);
+    expect(loopTurns(13_000, 0, 5, 13_000)).toBe(1);
+    expect(loopTurns(2_600, 1, 5, 13_000)).toBe(1);
+    expect(loopTurns(1_300, 0, 5, 13_000)).toBeCloseTo(0.5, 5);
+    expect(loopTurns(1_300, 1, 5, 13_000)).toBeCloseTo(0.5, 5);
+  });
+
+  it('runs held turns start to end when the loop is too short for every card (D-183)', () => {
+    // Five cards in 6s: two turns of 3s, the first card's starting at once and whole.
+    expect(loopTurns(0, 0, 5, 6_000)).toBe(1);
+    expect(loopTurns(1_400, 0, 5, 6_000)).toBe(1);
+    const lit = new Set<number>();
+    for (let ms = 0; ms < 6_000; ms += 50) {
+      const f = [0, 1, 2, 3, 4].map((i) => loopTurns(ms, i, 5, 6_000));
+      lit.add(f.indexOf(Math.max(...f)));
+    }
+    expect(lit.size).toBe(2);
   });
 });
 
@@ -37,8 +50,8 @@ describe('lingerAt', () => {
   it('lingers where position + offset is whole, keeping those points', () => {
     expect(lingerAt(2.5, 0.5)).toBeCloseTo(2.5, 10);
     expect(lingerAt(3.5, -0.5)).toBeCloseTo(3.5, 10);
-    // Slow there: a small step moves less than it would without lingering.
-    expect(lingerAt(2.501, 0.5) - lingerAt(2.5, 0.5)).toBeCloseTo(0.001 * (1 - FOCUS.hold), 6);
+    // Slow there: the easing runs twice (D-183), so a small step moves (1 − hold)² of itself.
+    expect(lingerAt(2.501, 0.5) - lingerAt(2.5, 0.5)).toBeCloseTo(0.001 * (1 - FOCUS.hold) ** 2, 6);
     expect(lingerAt(1.2, 0)).toBeCloseTo(linger(1.2), 10);
   });
 
@@ -97,11 +110,11 @@ describe('turns for keyframed and short designs (D-157, part 2)', () => {
   it('turnsAlong gives every card a turn when there is time, and spreads fewer turns when not', () => {
     const lit = (ms: number, n: number, to: number): number[] => Array.from({ length: n }, (_, i) => turnsAlong(ms, i, n, 1000, to));
     const leaders = new Set<number>();
-    for (let ms = 1000; ms < 9000; ms += 100) leaders.add(leader(lit(ms, 4, 9000)));
+    for (let ms = 1000; ms < 11_400; ms += 100) leaders.add(leader(lit(ms, 4, 11_400)));
     expect([...leaders].sort()).toEqual([0, 1, 2, 3]);
-    // Five cards in 1.5s: two turns of at least 700ms, at cards spread along the row.
+    // Five cards in 5.5s: two turns of at least 2.6s (D-183), at cards spread along the row.
     const short = new Set<number>();
-    for (let ms = 1000; ms < 2500; ms += 50) short.add(leader(lit(ms, 5, 2500)));
+    for (let ms = 1000; ms < 6500; ms += 50) short.add(leader(lit(ms, 5, 6500)));
     expect([...short].sort()).toEqual([1, 3]);
   });
 

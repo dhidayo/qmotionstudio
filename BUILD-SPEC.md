@@ -38,7 +38,7 @@ that plays once and rests on its picture moment, exported as a PNG or JPG pictur
 - Per-photo controls: frame ratio, size mode, crop mode.
 
 ### 1.2 Video mode (id `motionAd`)
-The user picks a multi-scene template (typically 7–10 scenes, 15–35s), fills the
+The user picks a multi-scene template (typically 3–8 scenes, about 10–30s; D-183), fills the
 scenes with their own content, optionally adds overlay layers and a music track,
 and exports a longer ad.
 
@@ -53,6 +53,12 @@ and exports a longer ad.
 - Scenes play sequentially with transitions between them.
 - Play, Pause and Replay are the Export colour, the studio's accent budget being
   Export and Play (D-176, D-182).
+- Pace beside Play (D-183): "Pace: Steady" opens Calm (0.7×), Steady (1×, the
+  default) and Lively (1.4×), each with the length it then plays, and a fine slider.
+  It sets every scene's speed (`look.speed`) in one undo step; scenes at different
+  speeds read "Mixed". The same control in Image mode sets the design's speed.
+- Films run about 10–30s at Steady, within the free 30s, with 0.7s transitions
+  (0.6s for a white flash).
 - A track timeline: the scenes, then a Layers group (overlay layers L1, L2 … with
   effects in the gaps) and an Audio group (music and library sounds), each shown only
   while something is in it, folding to its scenes. A moving element's motion is drawn
@@ -60,7 +66,7 @@ and exports a longer ad.
 - Exports video only (D-155).
 - Overlay layers can be photo, text, custom media (with its own sound, volume and
   mute, D-163), shape, sticker or number (D-158), each with its own time range.
-- Free tier capped at 15 seconds of output; Pro removes the cap.
+- Free tier capped at 30 seconds of output (D-183; 15 until then); Pro removes the cap.
 
 ### 1.3 Shared
 - Aspect presets: 16:9, 4:3, 1:1, 4:5, 9:16. Switching re-lays-out, it does not crop.
@@ -346,6 +352,10 @@ type Template = {
 **Focus (D-157).** Photo designs keep one photo in focus at every moment, using the
 shared helpers in `kit.ts` and `emphasis.ts`; every multi-photo variant declares a
 `posterAtMs` on a focus peak, and `focus.test.ts` measures every design.
+Paced (D-183): a turn in focus lasts at least `PACE.turnMs` (2.6s: about 2s fully
+in focus and 0.6s to hand over), so a short scene features fewer photos rather than
+flickering through all of them (`turnsIn`, `stepsIn`, `focusClock`, `turnLength` in
+`kit.ts`); `filmPace.test.ts` holds every film to it at Steady.
 
 **Parts (D-159).** A decoration the person may change is a part: a shape slot
 (`shapeSlot(name, label, {tint, text, pick})`) on a shape, mask or `part()` group,
@@ -470,7 +480,7 @@ Put everything behind a single module:
 // src/entitlements/index.ts
 export type Tier = 'free' | 'pro';
 export type Limits = {
-  maxDurationMs: number;       // free: 15_000 for motionAd, 60_000 for showcase
+  maxDurationMs: number;       // free: 30_000 for motionAd (D-183), 60_000 for showcase
   proTemplates: boolean;
   customMedia: boolean;
   maxImageShortEdge: number;   // pictures: free 1080, pro 2160 (D-155)
@@ -483,7 +493,7 @@ a real API call later must touch this file and nothing else.
 
 Gating points: template cards show a PRO badge and are filterable; exceeding the free
 duration shows the inline upsell seen in the reference UI, offering either upgrade or
-"remove this scene to keep working with the first 15 seconds"; custom media is Pro;
+"remove this scene to keep working with the first 30 seconds" (of a video; D-183); custom media is Pro;
 free exports carry a small watermark.
 
 **Do not build auth, payments or a server in v1.** Design so they slot in later.
