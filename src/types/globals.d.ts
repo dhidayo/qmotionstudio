@@ -16,10 +16,16 @@ interface WorkerGlobalScope {
   readonly fonts: FontFaceSet;
 }
 
-/** Build-time switches. Read through `src/entitlements` only. */
+/** Build-time switches. */
 interface ImportMetaEnv {
-  /** "1" to allow switching tier inside a production build (D-093). */
+  /** "1" to allow switching tier inside a production build (D-093). Read through `src/entitlements` only. */
   readonly VITE_TIER_TOGGLE?: string;
+  /**
+   * The Turnstile site key for "Email me a code" (D-187). Cloudflare's test
+   * key, 1x00000000000000000000AA, when unset: the owner's real key is set
+   * for the production build.
+   */
+  readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
 
 export {};

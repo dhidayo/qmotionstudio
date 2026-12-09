@@ -49,7 +49,8 @@ const FIVE_SCENES = '/?template=film-product-launch&aspect=9:16&perf=1';
 
 /** The suite's first-visit state (tests/support/storage.ts), so no question covers the editor. */
 const SEEDED = [
-  { name: 'ms.session', value: '{"kind":"device","since":0}' },
+  { name: 'ms.account', value: '1' },
+  { name: 'ms.devAccount', value: '{"email":"tester@example.test","plan":"free"}' },
   { name: 'ms.quickstart', value: 'done' },
   { name: 'ms.workspace', value: 'both' },
   { name: 'ms.timeline', value: 'open' },

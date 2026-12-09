@@ -1,4 +1,5 @@
 import { currentRoute } from '@/entry/session';
+import { startAccount } from '@/account/account';
 import { pageDidNotLoad } from '@/entry/failed';
 import './styles/index.css';
 
@@ -13,6 +14,9 @@ import './styles/index.css';
  */
 const host = document.getElementById('root');
 if (!host) throw new Error('Missing #root — index.html and main.tsx have diverged.');
+
+// Who is signed in, asked of the server once as either page opens (D-187); neither waits for it.
+startAccount();
 
 if (currentRoute() === 'studio') {
   import('@/studio/boot')

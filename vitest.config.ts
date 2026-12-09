@@ -7,7 +7,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'server/**/*.test.ts', 'deploy/**/*.test.ts'],
     // Playwright owns tests/ — keep Vitest out of it.
     exclude: ['tests/**', 'node_modules/**'],
   },

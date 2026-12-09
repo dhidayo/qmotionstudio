@@ -2,8 +2,11 @@
 //
 // "On the landing page, I should be able to click on Open Studio … and if
 // logged in, redirect to the designer view until signed out to come back to
-// landing page." `/` is the landing page and `/studio` the editor. Signing in
-// is on this device for now: a flag in this browser's storage (src/entry/session.ts).
+// landing page." `/` is the landing page and `/studio` the editor. Signed in is
+// an account on the server (D-187); this browser keeps only a mark that it was
+// signed in when last asked, `ms.account` (src/account/account.ts), which the
+// app corrects as soon as the server answers. The old record of signing in on
+// this device, `ms.session`, is removed here, as each page opens.
 //
 // Decided here, in a plain script that runs as the page is read, so a person
 // who is signed in never sees the landing page flash before the editor, and
@@ -20,7 +23,7 @@
 // Signed out, `/` stays the landing page.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
-  var SESSION_KEY = 'ms.session';
+  var SIGNED_IN_MARK = 'ms.account';
   var root = document.documentElement;
   var route = 'landing';
   try {
@@ -28,7 +31,10 @@
     var params = new URLSearchParams(location.search);
     var linked = EDITOR_PARAMS.some(function (name) { return params.has(name); });
     var signedIn = false;
-    try { signedIn = localStorage.getItem(SESSION_KEY) !== null; } catch (error) { signedIn = false; }
+    try {
+      localStorage.removeItem('ms.session');
+      signedIn = localStorage.getItem(SIGNED_IN_MARK) !== null;
+    } catch (error) { signedIn = false; }
 
     if (path === '/studio') {
       route = 'studio';

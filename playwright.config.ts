@@ -47,10 +47,14 @@ export default defineConfig({
    * disjoint, which is both more honest and, at about 2.7 minutes end to end,
    * faster than the contended run it replaces.
    */
+  /*
+   * tests/accounts runs against the Worker, not Vite: its own config
+   * (playwright.accounts.config.ts, `npm run e2e:accounts`), D-187.
+   */
   projects: [
     {
       name: 'app',
-      testIgnore: /export\.spec\.ts/,
+      testIgnore: [/export\.spec\.ts/, /[\\/]accounts[\\/]/],
       grepInvert: /@perf/,
       use: { ...devices['Desktop Chrome'] },
     },
@@ -85,7 +89,7 @@ export default defineConfig({
      */
     {
       name: 'perf',
-      testIgnore: /export\.spec\.ts/,
+      testIgnore: [/export\.spec\.ts/, /[\\/]accounts[\\/]/],
       grep: /@perf/,
       fullyParallel: false,
       dependencies: ['app'],

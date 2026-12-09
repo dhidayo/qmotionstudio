@@ -19,6 +19,8 @@ export type DialogChoice = {
   readonly onSelect: () => void;
   /** The one filled button; the first choice is focused whichever it is. */
   readonly primary?: boolean;
+  /** An answer that cannot be undone, such as deleting an account (D-187): the danger pill, never filled red. */
+  readonly danger?: boolean;
 };
 
 export function ConfirmDialog({ title, children, choices, onCancel, aside, testId }: {
@@ -103,7 +105,7 @@ export function ConfirmDialog({ title, children, choices, onCancel, aside, testI
               key={choice.label}
               type="button"
               onClick={choice.onSelect}
-              className={`ui-btn ${button} ${choice.primary === true ? 'ui-btn--primary' : 'ui-btn--secondary font-medium'}`}
+              className={`ui-btn ${button} ${choice.danger === true ? 'ui-btn--danger font-semibold' : choice.primary === true ? 'ui-btn--primary' : 'ui-btn--secondary font-medium'}`}
             >
               {choice.label}
             </button>

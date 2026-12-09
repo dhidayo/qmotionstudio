@@ -1,4 +1,5 @@
-import { enteringAfresh, requestSignIn } from '@/entry/session';
+import { enteringAfresh } from '@/entry/session';
+import { requestSignIn } from '@/account/signIn';
 
 /**
  * Going into the studio from the landing page (D-175): "I should be able to
@@ -41,7 +42,7 @@ export function openStudio(search = ''): void {
     });
 }
 
-/** The header's Sign in: signs in (on this device, for now), then opens the studio. */
+/** The header's Sign in: the sign-in sheet (D-187), then the studio once signed in. */
 export function signInAndOpenStudio(): void {
   void requestSignIn().then((signedIn) => { if (signedIn) openStudio(); });
 }

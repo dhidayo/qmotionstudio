@@ -28,19 +28,25 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173.
+Then open http://localhost:5173. The studio works signed out. For real sign-in
+(accounts, D-187), copy `.dev.vars.example` to `.dev.vars` and run
+`npm run dev:full` instead: see [server/README.md](server/README.md).
 
 ## Scripts
 
 | Command | What it does |
 |---|---|
 | `npm run dev` | Dev server with hot reload |
+| `npm run dev:full` | The same, with `/api` passed to the Worker under `wrangler dev` (accounts) |
+| `npm run worker:dev` | The Worker alone on :8787, serving the last build |
+| `npm run db:migrate:local` | Apply `server/migrations` to the local D1 |
 | `npm run build` | Typecheck, then production build |
 | `npm run typecheck` | `tsc --noEmit` |
 | `npm run lint` | ESLint, including the worker-safety import boundary |
 | `npm test` | Vitest unit tests |
 | `npm run e2e` | Playwright visual regression |
 | `npm run lint:templates` | Validate templates and check manifest agreement |
+| `npm run e2e:accounts` | Accounts tests against the Worker (`tests/accounts`) |
 | `npm run e2e:prod` | The same suite against the production build (`npm run build` first) |
 | `npm run thumbs` | Regenerate template posters and preview loops (needs `npm run dev`) |
 | `npm run samples` | Regenerate the bundled sample photos |

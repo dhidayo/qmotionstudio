@@ -526,8 +526,8 @@ function Pricing(): React.JSX.Element {
             <li>Images up to {free.maxImageShortEdge} pixels on the short side</li>
             <li>Videos up to {seconds(free.maxDurationMs)}</li>
             <li>A small mark on what you export</li>
-            {/* Only while the plan can be switched (D-122): then it is true. */}
-            {TIER_SWITCHABLE && <li>While the test release lasts, switch Pro on from your account menu to try all of it</li>}
+            {/* Only where the plan can be switched (D-122, D-187): a development build. */}
+            {TIER_SWITCHABLE && <li>In a development build, the account menu's switch tries Pro's limits</li>}
           </ul>
           <OpenStudio />
         </Reveal>

@@ -1,0 +1,62 @@
+// The Cloudflare Worker that serves Q Motion Studio and its account API (D-187).
+// Free plan only: Workers, static assets and D1. No Queues, no paid features.
+// Nothing here is deployed yet; see server/README.md for what the owner sets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "q-motion-studio",
+  "main": "server/index.ts",
+  "compatibility_date": "2026-12-01",
+  // Better Auth needs AsyncLocalStorage, which comes with Node compatibility.
+  "compatibility_flags": ["nodejs_compat"],
+
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    // Any address that is not a file is the app's page (route-boot.js decides what it opens).
+    "not_found_handling": "single-page-application",
+    // Code runs only for the API; pages and files never start the Worker.
+    "run_worker_first": ["/api/*"]
+  },
+
+  // Production. The owner creates the database (wrangler d1 create q-motion-studio)
+  // and puts its id here; the secrets are set with `wrangler secret put`.
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "q-motion-studio",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "server/migrations"
+    }
+  ],
+  // The development tools (the dev mailbox, the test keys' fixed answers) are not in this build.
+  "define": { "__DEV_TOOLS__": "false" },
+  "vars": {
+    // Placeholders: the Worker refuses to start in production until they are real.
+    "APP_URL": "https://studio.example.com",
+    "EXTRA_ORIGINS": "",
+    "PASSKEY_RP_ID": "studio.example.com",
+    "EMAIL_FROM": "Q Motion Studio <sign-in@studio.example.com>"
+  },
+
+  "env": {
+    // `npm run dev:full` and the browser tests: a local D1, the dev mailbox, http.
+    "dev": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "q-motion-studio-dev",
+          "database_id": "00000000-0000-0000-0000-000000000001",
+          "migrations_dir": "server/migrations"
+        }
+      ],
+      "define": { "__DEV_TOOLS__": "true" },
+      "vars": {
+        "APP_URL": "http://localhost:8787",
+        // Vite's dev servers, which forward /api here.
+        "EXTRA_ORIGINS": "http://localhost:5173,http://localhost:5474",
+        "PASSKEY_RP_ID": "localhost",
+        "EMAIL_FROM": "Q Motion Studio <sign-in@example.test>"
+      }
+    }
+  }
+}

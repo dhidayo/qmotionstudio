@@ -9,6 +9,12 @@ coverage/
 .env.*
 !.env.example
 
+# The Worker's local secrets and local D1 (D-187); the example is committed.
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
+
 # Thumbnails and samples ARE committed — see DECISIONS.md D-032. They are
 # generated (`npm run thumbs`, `npm run samples`) but the library grid needs
 # them at runtime, and a fresh clone should not show broken images.

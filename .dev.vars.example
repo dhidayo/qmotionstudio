@@ -1,0 +1,19 @@
+# Local secrets for `wrangler dev --env dev` (D-187). Copy to `.dev.vars`, which git ignores.
+# Every value here is for local development only. Production secrets are set with
+# `wrangler secret put NAME` and never written into the repository.
+
+# Any 32+ characters locally. In production: openssl rand -base64 32
+BETTER_AUTH_SECRET=local-development-only-secret-not-for-production
+
+# Cloudflare's public Turnstile test secret: every check passes.
+TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
+
+# Comma-separated addresses that get the admin role when they sign in.
+ADMIN_EMAILS=admin@example.test
+
+# Not real: enough to start the Google redirect locally. Production uses the owner's Google Cloud client.
+GOOGLE_CLIENT_ID=local-development.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=local-development-google-secret
+
+# Empty locally: codes go to the dev mailbox (/api/dev/mailbox). Production uses Resend.
+RESEND_API_KEY=

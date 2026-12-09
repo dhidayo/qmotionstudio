@@ -1,25 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { useEditor } from '@/state/store';
 import { applyThemeChoice, readThemeChoice, type ThemeChoice } from '@/entry/theme';
-import { readSession, requestSignIn, signOut } from '@/entry/session';
-import { TIER_SWITCHABLE, useEntitlements } from '@/entitlements';
+import { forgetAccount, getAccountState, isDevAccount, refreshAccount, useAccount, type Account } from '@/account/account';
+import { confirmItIsYou, requestSignIn } from '@/account/signIn';
+import { effectivePlan } from '@/entitlements/plan';
+import { TIER_SWITCHABLE } from '@/entitlements';
 import { TierSwitch } from './TierSwitch';
+import { ConfirmDialog } from './ConfirmDialog';
 import { useOverlays } from './overlays';
 import { readInputCaps } from './platform';
 import { saveAndLeave } from './reload';
 import { useDialogFocus } from './useDialogFocus';
 
 /**
- * The account: a circle at the end of the top bar, and its menu (D-175).
+ * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
  *
  * The owner: "the profile picture circle and when you click, I have your
- * accounts and subscription, preference, and sign out." There are no
- * accounts yet (BUILD-SPEC §12), so it says what is true today — signed in
- * on this device, the plan as the test switch has it, the storage this
- * device holds — and that accounts are coming. Laid out so a real account
- * fills the same places: a name and picture in the circle and the heading,
- * the plan from a subscription, Sign out from the account. It carries the
- * Free/Pro test switch and the theme, which used to sit loose in the bar.
+ * accounts and subscription, preference, and sign out." With real accounts
+ * (D-187) it shows the account's email and plan, the storage this device
+ * holds, and what can be done with the account: add a passkey, sign out,
+ * sign out of every device, delete it. Deleting needs a fresh code or a
+ * passkey, and says plainly that projects on this device stay. The theme and
+ * help are here either way; the Free/Pro switch only in development builds.
  *
  * A small window, not a list of commands: it holds a switch and a choice of
  * three, so it is a dialog with its own focus (D-169), closed by Escape, by
@@ -27,9 +29,9 @@ import { useDialogFocus } from './useDialogFocus';
  * from the phone's top bar, the width of the screen.
  *
  * Signed out (D-177: "users do not need to login before they do anything on
- * the app"), it says so, "Not signed in", and offers Sign in in place of
- * Sign out; the plan, the theme and help are the same either way. Signing in
- * here keeps the person in the studio, where they are.
+ * the app"), it says so, "Not signed in", and offers Sign in; the plan, the
+ * theme and help are the same either way. Signing in here keeps the person in
+ * the studio, where they are.
  */
 export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX.Element {
   /** Where the window opens: under the circle, wherever the bar puts it. Null while closed. */
@@ -51,7 +53,7 @@ export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX
         className={`grid shrink-0 place-items-center rounded-full ${phone ? 'size-11' : 'size-9'}`}
       >
         <span className={CIRCLE + ' size-8'}>
-          <PersonGlyph />
+          <Avatar />
         </span>
       </button>
       {top !== null && <AccountWindow anchor={button} top={top} phone={phone} onClose={() => { setTop(null); }} />}
@@ -59,8 +61,14 @@ export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX
   );
 }
 
-/** The circle: a neutral person until accounts bring a picture or initials. */
+/** The circle: the account's initial when signed in, a neutral person when not. */
 const CIRCLE = 'grid place-items-center rounded-full border border-edge-strong bg-sunk text-ink';
+
+function Avatar(): React.JSX.Element {
+  const account = useAccount().account;
+  const initial = account?.email.trim().charAt(0).toUpperCase() ?? '';
+  return initial === '' ? <PersonGlyph /> : <span aria-hidden className="text-[13px] font-semibold">{initial}</span>;
+}
 
 function PersonGlyph(): React.JSX.Element {
   return (
@@ -97,6 +105,18 @@ const THEMES: readonly { readonly id: ThemeChoice; readonly label: string }[] = 
   { id: 'system', label: 'System' },
 ];
 
+const PLAN_NAMES = { free: 'Free', pro: 'Pro', team: 'Team' } as const;
+
+function planLine(account: Account): string {
+  const plan = effectivePlan(account.plan, account.planEndsAt, Date.now());
+  const name = PLAN_NAMES[plan];
+  if (plan === 'free' || account.planEndsAt === null) return name;
+  const ends = new Date(account.planEndsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  return `${name}, until ${ends}`;
+}
+
+type Confirming = null | 'sign-out' | 'everywhere' | 'delete';
+
 function AccountWindow({ anchor, top, phone, onClose }: {
   anchor: React.RefObject<HTMLButtonElement>;
   top: number;
@@ -104,20 +124,23 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   onClose: () => void;
 }): React.JSX.Element {
   const box = useRef<HTMLDivElement>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<Confirming>(null);
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [theme, setTheme] = useState<ThemeChoice>(readThemeChoice);
-  const { tier } = useEntitlements();
   const used = useStorageUsed();
-  const [session, setSession] = useState(readSession);
+  const state = useAccount();
+  const account = state.account;
   const keyboard = readInputCaps().keyboard;
 
-  useDialogFocus(box, { onEscape: onClose });
+  useDialogFocus(box, { onEscape: onClose, active: confirming !== 'delete' });
 
-  // A press anywhere else closes it, and goes on to do what it was for.
+  // A press anywhere else closes it, and goes on to do what it was for; the sign-in sheet over it counts as part of it.
   useEffect(() => {
     const away = (event: PointerEvent): void => {
       const target = event.target as Node | null;
       if (target && (box.current?.contains(target) || anchor.current?.contains(target))) return;
+      if (target instanceof Element && target.closest('[data-sign-in-host]')) return;
       onClose();
     };
     document.addEventListener('pointerdown', away, true);
@@ -133,23 +156,71 @@ function AccountWindow({ anchor, top, phone, onClose }: {
     }
   };
 
-  const leave = (): void => {
-    signOut();
-    // Saved first, as a reload is (D-171); the projects stay on this device.
-    saveAndLeave(useEditor.getState().project, '/');
-  };
+  /** Saved first, as a reload is (D-171); the projects stay on this device. */
+  const leave = (url: string): void => { saveAndLeave(useEditor.getState().project, url); };
 
   const enter = (): void => {
-    void requestSignIn().then(() => {
-      setSession(readSession());
+    void requestSignIn({ leave }).then((signedIn) => {
+      if (!signedIn) return;
       // The button pressed is gone; focus stays in the window, on what took its place.
-      requestAnimationFrame(() => { box.current?.querySelector<HTMLElement>('[data-sign-out]')?.focus(); });
+      requestAnimationFrame(() => { box.current?.querySelector<HTMLElement>('[data-add-passkey]')?.focus(); });
     });
   };
 
-  const since = session && session.since > 0
-    ? new Date(session.since).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
-    : null;
+  /** Sign out, or out of every device: the server ends the session(s), then the landing page. */
+  const end = async (everywhere: boolean): Promise<void> => {
+    setProblem(null);
+    if (isDevAccount()) { forgetAccount(); leave('/'); return; }
+    setBusy(true);
+    const api = await import('@/account/api');
+    const result = await (everywhere ? api.signOutEverywhere() : api.signOut());
+    setBusy(false);
+    // Already ended on the server (another device signed out everywhere) is still signed out.
+    if (!result.ok && result.status !== 401) { setProblem(result.message); return; }
+    forgetAccount();
+    leave('/');
+  };
+
+  const addPasskey = async (): Promise<void> => {
+    if (account === null) return;
+    setProblem(null);
+    setBusy(true);
+    const { addPasskey: add } = await import('@/account/passkeys');
+    const name = `Added ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+    let result = await add(name);
+    // The server wants a recent sign-in for this: confirm it is you, then once more.
+    if (!result.ok && (result.code === 'SESSION_NOT_FRESH' || result.status === 403)) {
+      setBusy(false);
+      if (!await confirmItIsYou(account.email, 'add a passkey')) return;
+      if (getAccountState().account?.id !== account.id) { setProblem('That passkey belongs to another account. Nothing was added.'); return; }
+      setBusy(true);
+      result = await add(name);
+    }
+    setBusy(false);
+    if (!result.ok) { setProblem(result.message); return; }
+    useEditor.getState().showToast('Passkey added. Next time, sign in with it on this device.');
+  };
+
+  const deleteAccount = async (): Promise<void> => {
+    if (account === null) return;
+    setConfirming(null);
+    setProblem(null);
+    if (!await confirmItIsYou(account.email, 'delete your account')) return;
+    // A passkey of another account would have signed that one in: delete nothing.
+    if (getAccountState().account?.id !== account.id) {
+      setProblem('That passkey belongs to another account, which is now signed in. Nothing was deleted.');
+      return;
+    }
+    setBusy(true);
+    const { deleteAccount: remove } = await import('@/account/api');
+    const result = await remove();
+    setBusy(false);
+    if (!result.ok) { setProblem(result.message); void refreshAccount(); return; }
+    forgetAccount();
+    leave('/');
+  };
+
+  const row = 'ui-menu-item flex min-h-11 w-full items-center px-2 text-left hover:bg-sunk disabled:opacity-50';
 
   return (
     <div
@@ -166,15 +237,15 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       style={{ top, maxHeight: `calc(100dvh - ${top + 12}px - env(safe-area-inset-bottom, 0px))` }}
     >
       <div className="flex items-center gap-3 px-2 pb-3 pt-2">
-        <span className={CIRCLE + ' size-10'}><PersonGlyph /></span>
+        <span className={CIRCLE + ' size-10'}><Avatar /></span>
         <div className="min-w-0">
-          <p className="ui-dialog-title m-0" data-account-state={session ? 'signed-in' : 'signed-out'}>
-            {session ? 'On this device' : 'Not signed in'}
+          <p className="ui-dialog-title m-0 truncate" data-account-state={account ? 'signed-in' : 'signed-out'}>
+            {account ? account.email : 'Not signed in'}
           </p>
           <p className="ui-dialog-note m-0">
-            {session === null
+            {account === null
               ? 'Everything works signed out. Exports with Pro features ask you to sign in.'
-              : since ? `Signed in here since ${since}` : 'Signed in on this device'}
+              : account.role === 'admin' ? 'Signed in, admin' : 'Signed in'}
           </p>
         </div>
       </div>
@@ -182,18 +253,23 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       <Section title="Your account and plan">
         <div className="flex min-h-11 items-center justify-between gap-3">
           <span>Plan</span>
-          {TIER_SWITCHABLE ? <TierSwitch size="large" tall={phone} /> : <span className="font-semibold capitalize">{tier}</span>}
+          <span className="font-semibold" data-plan>{account ? planLine(account) : 'Free'}</span>
         </div>
         {TIER_SWITCHABLE && (
-          <p className="m-0 text-[12px] text-ink-muted">A test switch while the app is in its test release: try it as Free or as Pro.</p>
+          <>
+            <div className="flex min-h-11 items-center justify-between gap-3">
+              <span>Developer switch</span>
+              <TierSwitch size="large" tall={phone} />
+            </div>
+            <p className="m-0 text-[12px] text-ink-muted">Development builds only: try the app with Free or Pro limits, whatever the plan.</p>
+          </>
         )}
         <div className="flex min-h-9 items-center justify-between gap-3">
           <span>Stored on this device</span>
           <span className="tabular text-ink-muted" data-storage-used>{used ?? '…'}</span>
         </div>
         <p className="m-0 rounded-md bg-sunk px-2.5 py-2 text-[12px] text-ink-muted">
-          Accounts are coming: sign in anywhere, keep your designs online and work on them with others.
-          Today your projects are kept in this browser.
+          Your projects are kept in this browser, on this device, signed in or not.
         </p>
       </Section>
 
@@ -230,36 +306,79 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         </button>
       </Section>
 
-      <div className="mt-1 border-t border-edge px-1 pt-2">
-        {session === null ? (
-          <button
-            type="button"
-            data-account-sign-in
-            onClick={enter}
-            className="ui-menu-item flex min-h-11 w-full items-center px-2 text-left hover:bg-sunk"
-          >
+      <div className="mt-1 flex flex-col border-t border-edge px-1 pt-2">
+        {problem !== null && (
+          <p role="alert" data-account-problem className="m-0 mb-1 rounded-md px-2 py-1.5 text-[12.5px]" style={{ color: 'var(--c-danger)' }}>{problem}</p>
+        )}
+        {account === null ? (
+          <button type="button" data-account-sign-in onClick={enter} className={row}>
             Sign in
-            <span className="ml-auto text-[12px] text-ink-faint">On this device, for now</span>
+            <span className="ml-auto text-[12px] text-ink-faint">Google, email or passkey</span>
           </button>
-        ) : confirming ? (
-          <div role="group" aria-label="Sign out" className="flex flex-col gap-2 p-1">
-            <p className="m-0 text-[13px]">Sign out? Your designs stay on this device.</p>
+        ) : confirming === 'sign-out' || confirming === 'everywhere' ? (
+          <div role="group" aria-label={confirming === 'sign-out' ? 'Sign out' : 'Sign out of every device'} className="flex flex-col gap-2 p-1">
+            <p className="m-0 text-[13px]">
+              {confirming === 'sign-out'
+                ? 'Sign out? Your designs stay on this device.'
+                : 'Sign out on every device, this one too? Your designs stay on each device.'}
+            </p>
             <div className="flex gap-2">
-              <button type="button" data-sign-out-confirm onClick={leave} className={`ui-btn ui-btn--danger flex-1 ${phone ? 'min-h-11' : ''}`}>Sign out</button>
-              <button type="button" onClick={() => { setConfirming(false); }} className={`ui-btn ui-btn--secondary flex-1 ${phone ? 'min-h-11' : ''}`}>Cancel</button>
+              <button
+                type="button"
+                data-sign-out-confirm={confirming}
+                disabled={busy}
+                onClick={() => { void end(confirming === 'everywhere'); }}
+                className={`ui-btn ui-btn--danger flex-1 ${phone ? 'min-h-11' : ''}`}
+              >
+                {confirming === 'sign-out' ? 'Sign out' : 'Sign out everywhere'}
+              </button>
+              <button type="button" onClick={() => { setConfirming(null); }} className={`ui-btn ui-btn--secondary flex-1 ${phone ? 'min-h-11' : ''}`}>Cancel</button>
             </div>
           </div>
         ) : (
-          <button
-            type="button"
-            data-sign-out
-            onClick={() => { setConfirming(true); }}
-            className="ui-menu-item flex min-h-11 w-full items-center px-2 text-left hover:bg-sunk"
-          >
-            Sign out
-          </button>
+          <>
+            <button type="button" data-add-passkey disabled={busy} onClick={() => { void addPasskey(); }} className={row}>
+              Add a passkey
+              <span className="ml-auto text-[12px] text-ink-faint">Sign in with this device</span>
+            </button>
+            <button type="button" data-sign-out disabled={busy} onClick={() => { setConfirming('sign-out'); }} className={row}>
+              Sign out
+            </button>
+            <button type="button" data-sign-out-everywhere disabled={busy} onClick={() => { setConfirming('everywhere'); }} className={row}>
+              Sign out of every device
+            </button>
+            <button
+              type="button"
+              data-delete-account
+              disabled={busy}
+              onClick={() => { setConfirming('delete'); }}
+              className={row}
+              style={{ color: 'var(--c-danger)' }}
+            >
+              Delete my account
+            </button>
+          </>
         )}
       </div>
+
+      {confirming === 'delete' && account !== null && (
+        <ConfirmDialog
+          title="Delete your account?"
+          testId="delete-account"
+          onCancel={() => { setConfirming(null); }}
+          choices={[
+            { label: 'Keep my account', onSelect: () => { setConfirming(null); } },
+            { label: 'Delete my account', onSelect: () => { void deleteAccount(); }, danger: true },
+          ]}
+        >
+          <p>
+            This deletes the account <strong className="text-ink">{account.email}</strong> for good: how you sign in, your
+            passkeys, your plan and anything kept with the account online. It cannot be undone.
+          </p>
+          <p>Projects on this device stay on this device. You can keep working on them signed out.</p>
+          <p>Next, confirm it is you with a code or your passkey.</p>
+        </ConfirmDialog>
+      )}
     </div>
   );
 }

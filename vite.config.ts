@@ -3,7 +3,7 @@ import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { fileURLToPath, URL } from 'node:url';
-import { ROUTE_BOOT, apacheHtaccess, cloudflareHeaders, cloudflareRedirects, headersFor } from './deploy/headers';
+import { ROUTE_BOOT, apacheHtaccess, cloudflareAssetsIgnore, cloudflareHeaders, cloudflareRedirects, headersFor } from './deploy/headers';
 import { OPENER_MODULES } from './deploy/openers';
 import { LAYOUT_MEDIA, LAYOUT_MODULES } from './deploy/layouts';
 import { PAGE_MODULES } from './deploy/routes';
@@ -11,9 +11,10 @@ import { PAGE_MODULES } from './deploy/routes';
 /**
  * The host configuration, from one definition (D-094).
  *
- * Writes `_headers` and `_redirects` for Cloudflare Pages and `.htaccess` for
- * Apache/cPanel into the build, and sends the same headers from `vite preview` — so
- * `npm run e2e:prod` runs the whole suite under the real security policy
+ * Writes `_headers` and `_redirects` for Cloudflare (the Worker's asset layer,
+ * D-187, and Pages) and `.htaccess` for Apache/cPanel into the build, with
+ * `.assetsignore` keeping the last off the Worker; and sends the same headers
+ * from `vite preview` — so `npm run e2e:prod` runs the whole suite under the real security policy
  * rather than discovering on launch day that it blocks something.
  */
 function hostConfig(): Plugin {
@@ -24,6 +25,7 @@ function hostConfig(): Plugin {
       this.emitFile({ type: 'asset', fileName: '_headers', source: cloudflareHeaders() });
       this.emitFile({ type: 'asset', fileName: '_redirects', source: cloudflareRedirects() });
       this.emitFile({ type: 'asset', fileName: '.htaccess', source: apacheHtaccess() });
+      this.emitFile({ type: 'asset', fileName: '.assetsignore', source: cloudflareAssetsIgnore() });
     },
   };
 }
@@ -189,7 +191,14 @@ export default defineConfig({
          * opens as the right page. Files with an extension are not pages.
          */
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+$/],
+        /*
+         * Nor is anything under /api (D-187): the account server's answers,
+         * and Google's return to /api/auth/callback/google, which must reach
+         * the server rather than be answered with the cached page. Nothing
+         * under /api is cached at all: no rule below matches it, and the
+         * precache holds only the build's files.
+         */
+        navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+$/, /^\/api(\/|$)/],
         // Takes over the open page as soon as it is ready, as it did when the
         // plugin registered it; a late registration must not mean "offline
         // only from the next visit".
@@ -246,6 +255,14 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 5173,
     strictPort: true,
+    /*
+     * The account API (D-187): `npm run dev:full` sets API_PROXY and runs the
+     * Worker (`wrangler dev`) beside Vite, so /api is the local server and its
+     * local D1. Plain `npm run dev` has no API; the studio works signed out.
+     * The browser's own address is kept (changeOrigin off): the server checks
+     * it against its trusted origins.
+     */
+    proxy: process.env['API_PROXY'] ? { '/api': { target: process.env['API_PROXY'], changeOrigin: false } } : {},
   },
   build: {
     target: 'es2022',

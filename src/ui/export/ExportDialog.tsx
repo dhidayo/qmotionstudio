@@ -341,7 +341,6 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         </div>
         </>)}
       </div>
-      {signIn.prompt}
     </div>
   );
 }
@@ -603,7 +602,6 @@ function ImageExport({
           {state.kind === 'done' ? 'Export again' : 'Export image'}
         </Button>
       </div>
-      {signIn.prompt}
     </div>
   );
 }

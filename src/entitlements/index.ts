@@ -1,15 +1,15 @@
 /**
- * §12. Free/Pro gating is real in the UI and stubbed in the backend for v1.
+ * §12. Free/Pro gating, read from the signed-in account's plan (D-187).
  *
- * Swapping in a real API call later must touch this file and nothing else, so
- * both a plain function and a hook are exported: the renderer needs the limits
+ * Both a plain function and a hook are exported: the renderer needs the limits
  * too (§6.4 draws the free-tier watermark) and it cannot call a React hook
  * without breaking D-001.
  */
 import { useSyncExternalStore } from 'react';
-import { OPEN_TEST_RELEASE } from './testRelease';
+import { accountTier, subscribeAccount } from '@/account/account';
+import type { Tier } from './plan';
 
-export type Tier = 'free' | 'pro';
+export type { Tier } from './plan';
 
 export type Limits = {
   readonly maxDurationMs: number;
@@ -56,46 +56,45 @@ export function getLimits(tier: Tier, mode: Mode): Limits {
   };
 }
 
-// ── v1 stub: tier lives in local state with a dev toggle ────────────────────
+// ── The tier: the signed-in plan, and a developer's switch ──────────────────
 
 /**
- * Whether the tier can be switched from inside the app (D-093).
+ * Whether the tier can be switched from inside the app (D-093, D-187).
  *
- * v1 has no payments (§12), so the only road to Pro is a switch — a
- * developer's tool. Shipped, it handed Pro to anyone who clicked the badge in
- * the top bar or the "Go Pro" button, which made every Pro limit decoration.
- *
- * On in development. Off in a production build unless that build is made
- * with `VITE_TIER_TOGGLE=1`, which is for a private staging copy and for
- * `npm run e2e:prod` — and while the open test release lasts (D-122,
- * `testRelease.ts`), on the public site too. When real subscriptions arrive,
- * this and `setTier` are what they replace.
+ * The tier is the signed-in account's plan (D-187, `src/account/account.ts`):
+ * Pro and Team give Pro's limits, signed out is Free. The switch is a
+ * developer's tool to see either set of limits without changing a plan, so it
+ * exists only in development, or in a build made with `VITE_TIER_TOGGLE=1` for
+ * a private test copy. The owner: "keep any developer tier switch available
+ * only in development builds". The open test release's public switch (D-122)
+ * ended with real accounts.
  */
-export const TIER_SWITCHABLE: boolean =
-  import.meta.env.DEV || import.meta.env.VITE_TIER_TOGGLE === '1' || OPEN_TEST_RELEASE;
+export const TIER_SWITCHABLE: boolean = import.meta.env.DEV || import.meta.env.VITE_TIER_TOGGLE === '1';
 
 const TIER_KEY = 'ms.tier';
-let currentTier: Tier = readTier();
+/** The switch's choice, over the plan; null when nobody has pressed it. */
+let override: Tier | null = readOverride();
 const listeners = new Set<() => void>();
 
-function readTier(): Tier {
+function readOverride(): Tier | null {
   // A tier left in storage by a development session, or typed in by hand,
   // must not survive into a build where nobody can choose it.
-  if (!TIER_SWITCHABLE) return 'free';
+  if (!TIER_SWITCHABLE) return null;
   try {
-    return localStorage.getItem(TIER_KEY) === 'pro' ? 'pro' : 'free';
+    const stored = localStorage.getItem(TIER_KEY);
+    return stored === 'pro' || stored === 'free' ? stored : null;
   } catch {
-    return 'free';
+    return null;
   }
 }
 
 export function getTier(): Tier {
-  return currentTier;
+  return override ?? accountTier();
 }
 
 export function setTier(tier: Tier): void {
   if (!TIER_SWITCHABLE) return;
-  currentTier = tier;
+  override = tier;
   try {
     localStorage.setItem(TIER_KEY, tier);
   } catch {
@@ -106,7 +105,9 @@ export function setTier(tier: Tier): void {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  return () => listeners.delete(listener);
+  // Signing in or out changes the plan, and with it the tier.
+  const stop = subscribeAccount(listener);
+  return () => { listeners.delete(listener); stop(); };
 }
 
 export function useEntitlements(mode: Mode = 'showcase'): { tier: Tier; limits: Limits } {

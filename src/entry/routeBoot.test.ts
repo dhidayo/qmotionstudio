@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { SESSION_KEY } from './session';
+import { SIGNED_IN_MARK as SESSION_KEY } from '../account/account';
 import { PAGE_PATHS, cloudflareHeaders, cloudflareRedirects, apacheHtaccess, headersFor } from '../../deploy/headers';
 
 /**
@@ -24,6 +24,7 @@ function run(url: string, stored: Record<string, string> = {}): Run {
     localStorage: {
       getItem: (k: string) => store.get(k) ?? null,
       setItem: (k: string, v: string) => { store.set(k, v); },
+      removeItem: (k: string) => { store.delete(k); },
     },
     history: { state: null, replaceState: (_s: unknown, _t: string, next: string) => { current = next; } },
     document: { documentElement: { dataset }, getElementById: () => null, head: { appendChild: () => undefined } },
@@ -35,7 +36,8 @@ function run(url: string, stored: Record<string, string> = {}): Run {
   return { route: dataset['route'], url: current, stored: store };
 }
 
-const SIGNED_IN = { [SESSION_KEY]: '{"kind":"device","since":1}' };
+/** The mark the app keeps once the server says this browser is signed in (D-187). */
+const SIGNED_IN = { [SESSION_KEY]: '1' };
 
 describe('the address decides the page (D-175)', () => {
   it('shows the landing page at / to someone not signed in', () => {
@@ -78,6 +80,16 @@ describe('the address decides the page (D-175)', () => {
     for (const name of read) expect(run(`/?${name}=1`).route, name).toBe('studio');
   });
 
+  it('forgets the old signing in on this device, which no longer signs anyone in (D-187)', () => {
+    const result = run('/', { 'ms.session': '{"kind":"device","since":1}' });
+    expect(result).toMatchObject({ route: 'landing', url: '/' });
+    expect(result.stored.has('ms.session')).toBe(false);
+    // Alongside a real account's mark, only the old record goes.
+    const both = run('/', { 'ms.session': '{"kind":"device","since":1}', ...SIGNED_IN });
+    expect(both.route).toBe('studio');
+    expect([...both.stored.keys()]).toEqual([SESSION_KEY]);
+  });
+
   it('shows the landing page at an address the app does not have', () => {
     expect(run('/nowhere')).toMatchObject({ route: 'landing', url: '/' });
   });
@@ -108,7 +120,8 @@ describe('every host serves the page at /studio (D-175)', () => {
   });
 
   it('rewrites /studio to the page on Cloudflare, Netlify and Apache', () => {
-    expect(cloudflareRedirects()).toContain('/studio /index.html 200');
+    // To `/`: Workers' asset layer answers `/index.html` with a redirect to `/` (D-187).
+    expect(cloudflareRedirects()).toContain('/studio / 200');
     expect(apacheHtaccess()).toContain('RewriteRule ^ /index.html [L]');
   });
 });
