@@ -23,7 +23,8 @@ describe('starter projects (D-149)', () => {
     expect(plain.aspect).toBe('9:16');
     expect(plain.mode).toBe('showcase');
     expect(plain.name).toBe('Untitled project');
-    expect(plain.scenes[0]?.inputs.photos).toHaveLength(4);
+    // Parallax Depth's own three planes (D-185), not a blanket four.
+    expect(plain.scenes[0]?.inputs.photos).toHaveLength(3);
   });
 
   it('social opens the polaroid gallery at 4:5 with seven photos, or the frame asked for', () => {

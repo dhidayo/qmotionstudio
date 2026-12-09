@@ -100,6 +100,11 @@ describe('the library', () => {
     // teaches the user that the tabs are not worth opening (D-086).
     expect(Math.min(...counts.values())).toBeGreaterThanOrEqual(5);
   });
+
+  it('tells a link the same photo slots as the design itself, its opening number included (D-185)', () => {
+    // A link, a thumbnail and Start here open a design from the manifest alone (D-029), on `default` spots.
+    for (const t of scenes) expect(TEMPLATE_MANIFEST.find((s) => s.id === t.id)?.photoSlots, t.id).toEqual(t.photoSlots);
+  });
 });
 
 describe.each(scenes.map((t) => [t.id, t] as const))('%s', (_id, template) => {

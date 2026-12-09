@@ -4236,3 +4236,30 @@ Rejected:
 - Encoding the plain-background product shots and headshots at a higher quality to reach 60 KB: no visible gain at 0.72.
 - Rotating every group's first photo by a hash of the design's id: films and products read better with a chosen subject, so only the photo groups take turns.
 - Keeping the landscapes in the landing hero for their lighter weight: four warm, human photographs cost slightly less.
+
+## D-185 — every person once: designs open on their own number of photo spots
+
+The owner: "Yes, fix the team headshot repeats." Meet the Team and Hiring Roles draw six people, but a link, Start here or a thumbnail opened them on four photo spots (a flat `DEFAULT_PHOTO_COUNT`), and a design with fewer photos than places cycles through them, so the first two headshots appeared twice. It was not only the team: 106 of the library's photo designs draw at least their slot `default` (`cardCount` in `kit.ts`), so every deck, ring, flow, halo, tile, timeline and depth design whose default is above four opened with repeats, posters included. Seven whose default is below four (Parallax Depth, Pull Focus, Spotlight, Flip Cards, Panels, Picture in Picture, Phrase Swap) opened with spots to spare, and How It Works, a design of words that takes photos only when given them, opened on four samples; it now opens without.
+
+**A design opens on its own number.** `openingPhotoCount()` (`src/document/defaults.ts`) reads the slot `default` the manifest now carries for every scene design, held equal to the template's own by `library.test.ts`, so there is no second table to keep. `createScene` and `createProject` use it, and through them the link and thumbnail route (`store.ts`), the All workspace's opener (now three spots on Parallax Depth) and the landing. Picking a design (the library, Start here, the scene picker's replace) gives a scene of samples exactly the new design's number, dealt from its own list; a scene holding the person's photos keeps every spot and grows with samples to that number if it has fewer (`fitPhotos`). A new scene and a film beat already took the design's default or the beat's own count.
+
+**Designs that drew more than their spots.** Each was given enough spots, or made to draw only its spots, whichever kept its look:
+- Single marquee rows (Endless Ticker, Film Strip, Rising Pillar) now hold every photo, and open on as many as a 9:16 row shows: 8, 8 and 7, from 6, 7 and 6. The first photo used to come round again beside itself where the row wrapped.
+- The marquee walls (Tilted Rows, Offset Mosaic, Drift Columns) open on 10, the whole of their list, from 8–9. A wall of 15–48 tiles still repeats past its list, by design.
+- Slot Reels opens on 4, the fewest reels it draws; on 3 its fourth reel showed the first photo.
+- Timelines draw a stop for each photo rather than at least their default, because a stop is a milestone with its own words: a film's "Day 1 … Day 5" was five labels and a sixth, unlabelled stop showing the first day again.
+- Eight film beats with fewer photos than their design draws now have its number: the weekend recap's polaroid drop (5) and film strip (8), the travel diary's Ken Burns (4), the recipe's close-up (4), the outfit carousel's coverflow (6), the property listing's rack focus (5), and the two photo walls (10).
+
+**The landing** plays the polaroid pass on seven prints, so its light set is seven photographs (adding the stage speaker, the creator's desk and the candle): 404 KB, from 267 KB, fetched after the page has drawn.
+
+A person's photos fewer than a team's six: the team opens on theirs once each, in the first spots, and headshots in the rest, whether picked from the library or dealt by a film (`dealPhotos`), never their photo twice.
+
+`src/state/openingPhotos.test.ts` opens every photo design and every film beat by each route — a link, Start here and the library from each workspace's starter and from an empty video, a new scene, every film, the landing — in every frame shape it takes. It checks that its spots repeat no sample within the design's list (ten at least), and that it draws no spot as two photographs: given one spot more, a design that cycles draws its earlier spots less (`src/templates/_test/drawnPhotos.ts`). Slices, reflections, reel faces and a row's wrap are the same photograph in pieces and do not count. Changed tests: `createProject()` and the All opener have three spots, and picking the team from four samples gives six people. Posters, frame-shape stills and loops were regenerated for the 124 designs and films whose opening changed, at thumbs revision 6.
+
+Rejected:
+- Raising the blanket four: a single-photo design would carry spots it never draws, and a design of three planes one it never shows.
+- A table of each design's "people count": the slot `default` already says how many a design draws.
+- Making the decks, rings and flows draw only as many as their spots: a ring of three cards or a coverflow of four looks empty, the reason they draw their default at least.
+- Giving the marquee walls as many spots as tiles: forty-eight is past the twelve §14 allows, and they repeat by design.
+- Keeping a scene of samples at its old count when a design is picked: four samples into the team showed two people twice, and a link to the same design opened it differently.
+- Four landing photographs and a shorter polaroid pass: the landing would show a design the studio does not open.

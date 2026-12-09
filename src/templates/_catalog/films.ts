@@ -244,14 +244,14 @@ const BUSINESS_PROMOS: readonly AdTemplate[] = [
 const SOCIAL_STORIES: readonly AdTemplate[] = [
   film('social-weekend-recap', 'Weekend Recap', 'Social Stories', 'sunshine',
     'A photo dump with a story: the weekend dropped in, Saturday, Sunday, and a nudge to tag a friend.', [
-      { scene: 'hero-polaroid-drop', ms: 6_000, photos: 4, texts: { headline: 'The weekend, in photos' } },
-      { scene: 'mq-film-strip', ms: 6_000, via: PUSH, photos: 5, texts: { headline: 'Saturday: markets and long lunches' } },
+      { scene: 'hero-polaroid-drop', ms: 6_000, photos: 5, texts: { headline: 'The weekend, in photos' } },
+      { scene: 'mq-film-strip', ms: 6_000, via: PUSH, photos: 8, texts: { headline: 'Saturday: markets and long lunches' } },
       { scene: 'pop-scatter', ms: 7_400, via: FADE, photos: 4, texts: { headline: 'Sunday, slower', caption: 'Sea air and second coffees' } },
       { scene: 'type-wave', ms: 2_800, via: ZOOM, texts: { headline: 'Same again next week?', subline: 'Tag who you were with' } },
     ]),
   film('social-travel-diary', 'Travel Diary', 'Social Stories', 'tide',
     'A trip, day by day: where you went, the best bits, and a goodbye to the city.', [
-      { scene: 'reveal-ken-burns', ms: 6_000, photos: 3, texts: { headline: 'Five days in Lisbon' } },
+      { scene: 'reveal-ken-burns', ms: 6_000, photos: 4, texts: { headline: 'Five days in Lisbon' } },
       { scene: 'tl-clothesline', ms: 6_000, via: WIPE, photos: 5, texts: { headline: 'Where the days went', milestones: 'Day 1, Day 2, Day 3, Day 4, Day 5' } },
       { scene: 'kinetic-list', ms: 4_000, via: UP, photos: 1, texts: { title: 'The best bits', item1: 'Custard tarts at 8am', item2: 'Sunset at the miradouro', item3: 'Tram 28, twice', item4: 'Getting lost in Alfama' } },
       { scene: 'type-soft-focus', ms: 3_000, via: FADE, texts: { headline: 'Obrigada, Lisbon', subline: 'Already planning the next trip' } },
@@ -261,7 +261,7 @@ const SOCIAL_STORIES: readonly AdTemplate[] = [
       { scene: 'kinetic-statement', ms: 3_000, photos: 1, texts: { headline: '2026, my year in review', footer: '@yourname' } },
       { scene: 'tl-spine', ms: 6_000, via: UP, photos: 6, texts: { headline: 'Twelve months, six moments', milestones: 'Jan, Mar, May, Jul, Sep, Dec' } },
       { scene: 'el-metric-cards', ms: 3_600, via: WIPE, texts: { headline: 'By the numbers', stat1: '14', label1: 'new cities', stat2: '2,315', label2: 'photos taken', stat3: '1', label3: 'half marathon' } },
-      { scene: 'mq-photo-wall', ms: 6_000, via: ZOOM, photos: 9, texts: { headline: 'Thank you for all of it' } },
+      { scene: 'mq-photo-wall', ms: 6_000, via: ZOOM, photos: 10, texts: { headline: 'Thank you for all of it' } },
       { scene: 'type-cross-dissolve', ms: 3_000, via: FADE, texts: { headline: 'Here is to 2027', alt: 'Bring it on' } },
     ]),
   film('social-birthday', 'Birthday Wishes', 'Social Stories', 'blush',
@@ -295,7 +295,7 @@ const SOCIAL_STORIES: readonly AdTemplate[] = [
     ]),
   film('social-recipe', 'Recipe Steps', 'Social Stories', 'ember',
     'A recipe people save: the dish, what you need, four steps in photos, and the finished plate.', [
-      { scene: 'reveal-close-up', ms: 6_000, photos: 2, texts: { headline: 'Jollof rice in 30 minutes' } },
+      { scene: 'reveal-close-up', ms: 6_000, photos: 4, texts: { headline: 'Jollof rice in 30 minutes' } },
       { scene: 'el-checklist', ms: 3_400, via: WIPE, texts: { headline: 'You will need', item1: 'Long-grain rice', item2: 'Tomatoes, peppers, onion', item3: 'Stock, thyme and bay' } },
       { scene: 'biz-process-photos', ms: 6_000, via: PUSH, photos: 4, texts: { headline: 'Four easy steps', steps: 'Blend, Fry, Simmer, Steam', stepNumbers: '1' } },
       { scene: 'pd-spotlight', ms: 3_600, via: ZOOM, photos: 1, texts: { headline: 'Smoky, rich and gone in minutes', subline: 'Save this for Sunday' } },
@@ -311,7 +311,7 @@ const SOCIAL_STORIES: readonly AdTemplate[] = [
   film('social-outfit-carousel', 'Outfit Carousel', 'Social Stories', 'lilac',
     'A week of outfits: the looks together, one a day, the three to pick from, and a question for comments.', [
       { scene: 'hero-with-flanks', ms: 6_000, photos: 5, texts: { headline: 'Five looks, one week' } },
-      { scene: 'flow-coverflow-snap', ms: 6_000, via: PUSH, photos: 5, texts: { headline: 'Monday to Friday' } },
+      { scene: 'flow-coverflow-snap', ms: 6_000, via: PUSH, photos: 6, texts: { headline: 'Monday to Friday' } },
       { scene: 'pd-range', ms: 7_000, via: SCALE, photos: 3, texts: { headline: 'Pick a favourite', name1: 'Office', name2: 'Weekend', name3: 'Evening' } },
       { scene: 'type-punch-swap', ms: 2_800, via: FLASH, texts: { headline: 'Which day wins?', alt: 'Tell me below.' } },
     ]),
@@ -346,7 +346,7 @@ const BUSINESS_FILMS: readonly AdTemplate[] = [
     ]),
   film('promo-property', 'Property Listing', 'Business Promos', 'bone',
     'A home for sale or to let: the rooms, the facts, every space, the price and a viewing.', [
-      { scene: 'hero-rack-focus', ms: 6_000, photos: 4, texts: { headline: 'Just listed in Surbiton' } },
+      { scene: 'hero-rack-focus', ms: 6_000, photos: 5, texts: { headline: 'Just listed in Surbiton' } },
       { scene: 'pd-spec-sheet', ms: 3_600, via: WIPE, photos: 1, texts: { headline: 'Room to grow', spec1: '3 bedrooms, 2 bathrooms', spec2: 'South-facing garden', spec3: '8 minutes to the station' } },
       { scene: 'split-grid', ms: 7_000, via: PUSH, photos: 4, texts: { headline: 'Light in every room', caption: 'Viewings this week' } },
       END('Offers over £495,000', 'Your Agency', 'Book a viewing', 'youragency.co.uk'),
@@ -376,7 +376,7 @@ const BUSINESS_FILMS: readonly AdTemplate[] = [
   film('promo-event-recap', 'Event Recap', 'Business Promos', 'navy',
     'After the event: the headcount, the day in photos, the speakers, a guest’s words, next year’s date.', [
       { scene: 'kinetic-counter', ms: 3_400, photos: 1, texts: { figure: '600', label: 'founders in one room', source: 'Growth Summit 2026, Lagos' } },
-      { scene: 'mq-photo-wall', ms: 6_000, via: ZOOM, photos: 8, texts: { headline: 'What a day' } },
+      { scene: 'mq-photo-wall', ms: 6_000, via: ZOOM, photos: 10, texts: { headline: 'What a day' } },
       { scene: 'biz-speakers', ms: 7_000, via: PUSH, photos: 4, texts: { headline: 'Thank you to our speakers', names: 'Amaka Obi, James Park, Laura King, Musa Bello' } },
       { scene: 'type-quote', ms: 3_400, via: FADE, texts: { headline: 'The most useful day I have spent all year.', subline: '— a summit guest' } },
       END('See you next year', 'Growth Summit', 'Early tickets', 'growthsummit.com'),

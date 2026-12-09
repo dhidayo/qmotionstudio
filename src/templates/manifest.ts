@@ -33,8 +33,13 @@ export type TemplateSummary = {
   readonly tier: Tier;
   readonly isNew?: boolean;
   readonly supportedAspects: readonly Aspect[];
-  /** Scene templates only; an ad's counts belong to its own beats. */
-  readonly photoSlots: { readonly min: number; readonly max: number };
+  /**
+   * Scene templates only; an ad's counts belong to its own beats. `default`
+   * is the number of spots the design opens with (D-185): the number it
+   * draws, so a link, a thumbnail or a pick never shows a sample twice. The
+   * same as the template's own, which `library.test.ts` holds it to.
+   */
+  readonly photoSlots: { readonly min: number; readonly max: number; readonly default?: number };
   /** Scene count and total run time, for an ad card's second line. */
   readonly sceneCount?: number;
   readonly durationMs?: number;
@@ -117,7 +122,7 @@ function sceneSummary(variant: SceneVariant): TemplateSummary {
     tier: variant.tier ?? 'free',
     ...(variant.isNew === true ? { isNew: true } : {}),
     supportedAspects: ALL_ASPECTS,
-    photoSlots: { min: variant.photos.min, max: variant.photos.max },
+    photoSlots: { min: variant.photos.min, max: variant.photos.max, default: variant.photos.default },
     blurb: variant.blurb,
     ...(variant.posterAtMs === undefined ? {} : { posterAtMs: variant.posterAtMs }),
     ...(look === undefined ? {} : { look }),
@@ -163,7 +168,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     kind: 'scene',
     tier: 'free',
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 0, max: 0 },
+    photoSlots: { min: 0, max: 0, default: 0 },
     blurb: 'A background and nothing else, to build on from scratch.',
     listed: false,
   },
@@ -269,7 +274,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Each photo drifts apart in soft pieces as the next settles beneath.',
     // Mid-scatter, so the card shows the exit rather than a still photo. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -284,7 +289,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'pro',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Each photo is lifted away in fine pieces on a passing breeze.',
     // Mid-sweep: part of the photo still whole, part carried off. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -299,7 +304,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'pro',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Each photo softens and fades as points of light rise from it.',
     // Half dissolved, with the motes at their brightest. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -314,7 +319,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Each photo turns away like an album page, uncovering the next.',
     // Half-way through the turn, with the next photo showing beneath. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -329,7 +334,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Each photo drifts up and away as the next rises into place.',
     // Both photos in the air at once, passing in the same direction. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -344,7 +349,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Full-frame photos that ease back and dissolve through soft focus.',
     // The first photo sharp and settled, before the first hand-over. Timed for the 10s scene a
     // `?template=` link opens, which is what `npm run thumbs` photographs.
@@ -358,7 +363,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     look: 'cream',
     tier: 'free',
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 6 },
+    photoSlots: { min: 2, max: 6, default: 3 },
     blurb: 'Photos on receding planes drifting at different speeds.',
     // The default moment, named: the nearest plane leads throughout (D-157).
     posterAtMs: 3_200,
@@ -372,7 +377,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['1:1', '4:5', '9:16', '4:3'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'A stack of cards dealing forward one at a time.',
     // Mid-turn, after the stack has settled and before the next card leaves.
     posterAtMs: 4_200,
@@ -386,7 +391,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 8 },
+    photoSlots: { min: 2, max: 8, default: 4 },
     blurb: 'Photos travelling out of a vanishing point and past the camera.',
     // Mid-flight, with arrivals at three different distances.
     posterAtMs: 3_800,
@@ -400,7 +405,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 6 },
+    photoSlots: { min: 2, max: 6, default: 3 },
     blurb: 'A shelf of photos with one brought forward and lit, taking turns.',
     // Once the first photo has reached the front and settled.
     posterAtMs: 1_800,
@@ -414,7 +419,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'pro',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 4 },
+    photoSlots: { min: 2, max: 4, default: 3 },
     blurb: 'Photos at fixed depths while the focus racks through them.',
     // After the first rack has settled and the type is in.
     posterAtMs: 1_600,
@@ -427,7 +432,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     look: 'linen',
     tier: 'free',
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 3, max: 8 },
+    photoSlots: { min: 3, max: 8, default: 5 },
     blurb: 'Photos fanned across an arc, springing in from the centre, then lifted one by one.',
     posterAtMs: 3_200,
   },
@@ -439,7 +444,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     look: 'navy',
     tier: 'pro',
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 6 },
+    photoSlots: { min: 2, max: 6, default: 4 },
     blurb: 'A tilted row sweeping past, slowing as each photo grows upright at the centre.',
     posterAtMs: 3_200,
   },
@@ -452,7 +457,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 7 },
+    photoSlots: { min: 2, max: 7, default: 4 },
     blurb: 'Photos falling into a diagonal stair, one beat after another.',
     // Once the last card has landed and stopped bouncing.
     posterAtMs: 2_200,
@@ -466,7 +471,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 6 },
+    photoSlots: { min: 2, max: 6, default: 3 },
     blurb: 'Photos turning through one card on a vertical axis.',
     // Mid-turn and fully face-on — never near a flip, which is an edge.
     posterAtMs: 1_500,
@@ -480,7 +485,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'pro',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 3, max: 8 },
+    photoSlots: { min: 3, max: 8, default: 6 },
     blurb: 'Photos set around a turning ring, each facing outward.',
     // After every spoke has sprung out, with the hub type in.
     posterAtMs: 2_400,
@@ -494,7 +499,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 2 },
+    photoSlots: { min: 2, max: 2, default: 2 },
     blurb: 'Two photos meeting on a seam — before and after, side by side.',
     // After the halves have landed and the type has arrived.
     posterAtMs: 2_000,
@@ -508,7 +513,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 3, max: 9 },
+    photoSlots: { min: 3, max: 9, default: 4 },
     blurb: 'Photos assembling into a grid, one beat after another.',
     // Once the sheet has filled.
     posterAtMs: 2_600,
@@ -522,7 +527,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 1, max: 1 },
+    photoSlots: { min: 1, max: 1, default: 1 },
     blurb: 'A photo beside a block of colour holding the whole message.',
     // Once the button has settled — the last thing to arrive.
     posterAtMs: 2_900,
@@ -536,7 +541,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 5 },
+    photoSlots: { min: 2, max: 5, default: 3 },
     blurb: 'The frame divided into equal panels, arriving from alternating ends.',
     // After the panels have landed and the centre band is up.
     posterAtMs: 2_500,
@@ -550,7 +555,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'pro',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 2, max: 4 },
+    photoSlots: { min: 2, max: 4, default: 3 },
     blurb: 'One photo filling the frame with the rest inset along the bottom.',
     // Once the insets have risen into place.
     posterAtMs: 2_700,
@@ -563,7 +568,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     look: 'midnight',
     tier: 'free',
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 1, max: 1 },
+    photoSlots: { min: 1, max: 1, default: 1 },
     blurb: 'A full-bleed photo under a headline that types itself in.',
   },
   {
@@ -575,7 +580,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'pro',
     isNew: true,
     supportedAspects: ['1:1', '4:5', '9:16', '16:9'],
-    photoSlots: { min: 1, max: 3 },
+    photoSlots: { min: 1, max: 3, default: 2 },
     blurb: 'Two phrases trading places over a masked photo.',
     // Before the phrase swap, so the poster shows the primary headline.
     posterAtMs: 3_000,
@@ -589,7 +594,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 1, max: 1 },
+    photoSlots: { min: 1, max: 1, default: 1 },
     blurb: 'One figure, what it measures, and where it came from.',
     // After the figure, the rule and the label are all in.
     posterAtMs: 2_600,
@@ -603,7 +608,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 1, max: 1 },
+    photoSlots: { min: 1, max: 1, default: 1 },
     blurb: 'A heading and up to four lines, each arriving with its own mark.',
     // Once every line has dropped.
     posterAtMs: 2_800,
@@ -617,7 +622,7 @@ export const TEMPLATE_MANIFEST: readonly TemplateSummary[] = [
     tier: 'free',
     isNew: true,
     supportedAspects: ['16:9', '4:3', '1:1', '4:5', '9:16'],
-    photoSlots: { min: 1, max: 1 },
+    photoSlots: { min: 1, max: 1, default: 1 },
     blurb: 'Somebody\u2019s words, their face, and their name.',
     // After the attribution has faded up.
     posterAtMs: 2_600,
@@ -657,7 +662,7 @@ export function sceneTemplates(): readonly TemplateSummary[] {
  * keep the loops, so an unchanged address goes on showing yesterday's picture
  * — a dark card for a design that now opens in cream (D-121).
  */
-export const THUMBS_REVISION = 5;
+export const THUMBS_REVISION = 6;
 
 export function posterUrl(id: string): string {
   return `/thumbs/${id}.webp?v=${THUMBS_REVISION}`;

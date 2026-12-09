@@ -1483,13 +1483,24 @@ export function setPictureMoment(atMs: number | null): Action {
  * design of words alone, starts on the new design's own number of samples
  * (`default`) rather than drawing empty frames: samples are fetched when a
  * scene names them, so these ids are never strangers to the media store.
+ *
+ * The new design's own number of spots is where it starts (D-185), as a link
+ * to it opens: a design draws at least that many photographs, cycling
+ * through what it has, so the team's six people from four spots showed two
+ * faces twice. A scene of samples alone takes exactly that number; one with
+ * the person's photos keeps every spot it has and grows with samples to
+ * that number if it has fewer.
  */
 export function fitPhotos(
   photos: readonly PhotoInput[],
   slots: { min: number; max: number; default?: number },
   pool: readonly string[],
 ): readonly PhotoInput[] {
-  const wanted = photos.length === 0 ? (slots.default ?? slots.min) : photos.length;
+  const own = photos.some((spot) => !isSampleSpot(spot.mediaId));
+  const natural = slots.default;
+  const wanted = natural === undefined
+    ? (photos.length === 0 ? slots.min : photos.length)
+    : own ? Math.max(photos.length, natural) : natural;
   const target = Math.round(clamp(wanted, slots.min, slots.max));
   if (target === photos.length) return photos;
   if (target < photos.length) return shrunk(photos, target);

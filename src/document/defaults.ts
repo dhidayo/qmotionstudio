@@ -1,4 +1,5 @@
 import type { Aspect, Palette } from '@/core/types';
+import { summaryFor } from '@/templates/manifest';
 import { designSamples } from '@/templates/samplePhotos';
 import {
   SCHEMA_VERSION,
@@ -102,17 +103,29 @@ function photoSpot(mediaId: string): PhotoInput {
 }
 
 /**
- * `photoCount` defaults to four, which suits most templates. Callers that know
- * the template's slots should pass them: a scene carrying four photographs
- * onto a one-slot template left the inspector's stepper reading "4 of 1" and
- * three unused images in the payload handed to the export worker.
+ * The spots of a scene whose design is not in the library: the render-core
+ * fixture, the aspect test card, an id from a newer version.
  */
 export const DEFAULT_PHOTO_COUNT = 4;
+
+/**
+ * How many spots a design opens with (D-185): its own `default`, from the
+ * slot range the manifest carries for it, so every route — a link, a
+ * thumbnail, Start here, the landing, a new scene — opens it on the number
+ * of photos it draws, each a different sample. A blanket four gave a design
+ * that draws six people two of them twice (the team, hiring), since a design
+ * with fewer photos than places cycles through them.
+ */
+export function openingPhotoCount(templateId: string): number {
+  const slots = summaryFor(templateId)?.photoSlots;
+  if (slots === undefined) return DEFAULT_PHOTO_COUNT;
+  return Math.max(slots.min, Math.min(slots.default ?? DEFAULT_PHOTO_COUNT, slots.max));
+}
 
 export function createScene(
   templateId: string,
   durationMs = DEFAULT_SCENE_MS,
-  photoCount = DEFAULT_PHOTO_COUNT,
+  photoCount = openingPhotoCount(templateId),
 ): Scene {
   return {
     id: id('scn'),
@@ -230,7 +243,7 @@ export function createProject(options?: {
   aspect?: Aspect;
   mode?: Project['mode'];
   templateId?: string;
-  /** Sized to the template's own slot range by the caller that knows it. */
+  /** The design's own number (openingPhotoCount) unless the caller asks for another. */
   photoCount?: number;
   /** The design's own look (D-121), from the caller that knows the design. */
   look?: LookSettings;

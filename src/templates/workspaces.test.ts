@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASPECTS } from '@/core/types';
 import { designSamples } from './samplePhotos';
+import { openingPhotoCount } from '@/document/defaults';
 import { getLimits } from '@/entitlements';
 import { adFilm } from './catalog';
 import { CATEGORIES, summaryFor, templatesForMode } from './manifest';
@@ -36,7 +37,7 @@ describe('workspaces (D-149)', () => {
     expect(new Set(Object.values(WORKSPACES).map((w) => w.startHereCaption)).size, 'each caption its own').toBe(WORKSPACE_IDS.length);
     expect(both.leadIn).toEqual({});
     expect(defaultFolded('both')).toEqual([]);
-    expect(both.opener).toEqual({ templateId: 'depth-parallax', aspect: '9:16', photoCount: 4, durationMs: 10_000 });
+    expect(both.opener).toEqual({ templateId: 'depth-parallax', aspect: '9:16', photoCount: 3, durationMs: 10_000 });
   });
 
   it('social opens on photo galleries, business on business posts, news on dates', () => {
@@ -80,6 +81,8 @@ describe('workspaces (D-149)', () => {
       expect(photoCount).toBeGreaterThanOrEqual(summary?.photoSlots.min ?? 0);
       expect(photoCount).toBeLessThanOrEqual(summary?.photoSlots.max ?? 0);
       expect(photoCount).toBeLessThanOrEqual(designSamples(templateId).length);
+      // The design's own number (D-185), as a link to it would open.
+      expect(photoCount, templateId).toBe(openingPhotoCount(templateId));
     }
     expect(openers.size, 'each workspace opens on its own design').toBe(WORKSPACE_IDS.length);
   });

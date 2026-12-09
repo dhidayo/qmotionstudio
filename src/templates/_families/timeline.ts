@@ -36,7 +36,9 @@ export function create(variant: SceneVariant): SceneTemplate {
 
   const build = (inputs: SceneInputs, ctx: BuildContext): Layer[] => {
     const { durationMs, design } = ctx;
-    const n = cardCount(inputs, variant, 3);
+    // A stop for each photograph (D-185): a stop is a milestone with its own words, so five days are
+    // five stops, not a sixth that shows the first day's photograph again. With none, the design's own number.
+    const n = inputs.photos.length > 0 ? Math.max(3, Math.min(inputs.photos.length, variant.photos.max)) : cardCount(inputs, variant, 3);
     const photos = fillSlots(inputs.photos, n);
     const { headline: head, stage } = headlineAndStage(ctx, inputs, headline);
     const u = Math.min(design.w, design.h);

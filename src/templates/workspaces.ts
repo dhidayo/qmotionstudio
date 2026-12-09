@@ -1,5 +1,5 @@
 import type { Aspect } from '@/core/types';
-import { DEFAULT_PHOTO_COUNT, DEFAULT_SCENE_MS, DEFAULT_TEMPLATE_ID } from '@/document/defaults';
+import { DEFAULT_SCENE_MS, DEFAULT_TEMPLATE_ID, openingPhotoCount } from '@/document/defaults';
 import type { TemplateSummary } from './manifest';
 import {
   DESIGN_PURPOSES, VIDEO_PURPOSES, purposeOf,
@@ -200,7 +200,7 @@ export const WORKSPACES: Readonly<Record<WorkspaceId, Workspace>> = {
     },
     startHereCaption: 'A little of everything',
     foldOthers: false,
-    opener: { templateId: DEFAULT_TEMPLATE_ID, aspect: '9:16', photoCount: DEFAULT_PHOTO_COUNT, durationMs: DEFAULT_SCENE_MS },
+    opener: { templateId: DEFAULT_TEMPLATE_ID, aspect: '9:16', photoCount: openingPhotoCount(DEFAULT_TEMPLATE_ID), durationMs: DEFAULT_SCENE_MS },
     tour: { design: null, photos: null, skipPhotos: false },
     toast: 'Purpose: All. Every design, in the usual order.',
   },

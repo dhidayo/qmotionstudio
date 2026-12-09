@@ -5,6 +5,7 @@ import { openStudio, prefetchStudio, signInAndOpenStudio, whenSettled } from './
 import type { HeroPlayer } from './lazy';
 import type * as Lazy from './lazy';
 import type { ShowcaseCard, ShowcaseFilter } from './lazy';
+import { HERO_DESIGNS } from './heroDesigns';
 import './landing.css';
 
 /**
@@ -24,7 +25,7 @@ import './landing.css';
  * as the designs come near, and every motion still for "reduce motion".
  */
 
-const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=5`;
+const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=6`;
 
 export function Landing(): React.JSX.Element {
   // The studio's code, fetched once this page is drawn and settled, so Open Studio opens at once.
@@ -179,11 +180,6 @@ function Header(): React.JSX.Element {
 }
 
 /* ── Hero ────────────────────────────────────────────────────────────────── */
-
-const HERO_DESIGNS = [
-  { templateId: 'flow-polaroid-pass', aspect: '9:16' },
-  { templateId: 'tn-youtube-bold', aspect: '1:1' },
-] as const;
 
 const STRIP = ['pd-spotlight', 'halo-breathe', 'quick-pitch', 'tile-pulse', 'bp-brand-guidelines'] as const;
 

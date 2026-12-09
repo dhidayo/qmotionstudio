@@ -297,10 +297,21 @@ describe('switching template reconciles the photo count', () => {
     const product = actions.setTemplate('pd-lineup', { photoSlots: { min: 2, max: 5 } }).apply(own, scope(0));
     expect(product.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(['mine', ...designSamples('pd-lineup').slice(0, 3)]);
 
-    const team = actions.setTemplate('biz-team', { photoSlots: { min: 3, max: 9 } }).apply(withPhotos(4), scope(0));
+    // The team's own six spots (D-185), six different people: four spots showed two of them twice.
+    const team = actions.setTemplate('biz-team', { photoSlots: { min: 3, max: 9, default: 6 } }).apply(withPhotos(4), scope(0));
     expect(team.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual([
       'sample:c01-headshot-woman', 'sample:c02-headshot-man', 'sample:c03-headshot-young', 'sample:c04-headshot-senior',
+      'sample:a10-happy-portrait', 'sample:c07-shop-owner',
     ]);
+  });
+
+  it('opens a scene of samples on the new design’s own number, and keeps a person’s photos however many (D-185)', () => {
+    const samples = actions.setTemplate('hero-triptych', { photoSlots: { min: 3, max: 8, default: 6 } }).apply(withPhotos(7), scope(0));
+    expect(samples.scenes[0]?.inputs.photos.map((p) => p.mediaId)).toEqual(designSamples('hero-triptych').slice(0, 6));
+
+    const own = actions.addYourPhotos(['mine-1', 'mine-2', 'mine-3', 'mine-4', 'mine-5', 'mine-6', 'mine-7'], { maxPhotos: 7 }).apply(withPhotos(7), scope(0));
+    const kept = actions.setTemplate('hero-triptych', { photoSlots: { min: 3, max: 8, default: 6 } }).apply(own, scope(0));
+    expect(kept.scenes[0]?.inputs.photos).toHaveLength(7);
   });
 
   it('gives a scene with no spots the new design’s own number of samples, not empty frames', () => {

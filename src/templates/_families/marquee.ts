@@ -59,7 +59,8 @@ export function create(variant: SceneVariant): SceneTemplate {
     const card = laneSize * 0.92;
     const step = card * (shape === 'filmstrip' ? 1.08 : 1.12);
     const along = (vertical ? design.h : Math.hypot(design.w, design.h)) + step * 2;
-    const perLane = Math.ceil(along / step) + 1;
+    // A single row holds every photo (D-185): one cut short to the frame left the last spots never shown.
+    const perLane = Math.max(Math.ceil(along / step) + 1, lanes === 1 ? n : 0);
     const span = perLane * step;
     // Paced (D-183): the lanes run no faster than one photo reaching the
     // centre per turn — half a card per turn where two lanes share the focus.

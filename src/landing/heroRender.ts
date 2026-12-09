@@ -1,6 +1,6 @@
 import type { Aspect } from '@/core/types';
 import type { Project } from '@/document/types';
-import { createProject } from '@/document/defaults';
+import { createProject, openingPhotoCount } from '@/document/defaults';
 import { totalDurationMs } from '@/document/select/timeline';
 import { createRenderRig, type MediaResolver, type RenderRig } from '@/core/render/rig';
 import { renderFrame } from '@/core/render/renderFrame';
@@ -8,7 +8,6 @@ import { loadFonts } from '@/fonts/registry';
 import { loadTemplate } from '@/templates/registry';
 import { loadArtFor } from '@/core/art/load';
 import { designLook } from '@/templates/looks';
-import { summaryFor } from '@/templates/manifest';
 import { restMomentMs } from '@/templates/restMoment';
 import { sampleMediaId, sampleUrl, type SampleName } from '@/media/samples';
 
@@ -35,13 +34,15 @@ export type HeroDesign = {
 
 /**
  * Warm, human and unlike each other (D-184) — a party, the sea, a shop and
- * what it sells — and light: about 265KB together, less than the landscapes
- * they replace. Four, because the polaroid pass shows four at the least and must
- * not show one twice. Each design starts on a different one, so the two
- * pictures do not open on the same photograph.
+ * what it sells, a talk, a desk, a candle — and light: about 410KB together.
+ * Seven, because the polaroid pass opens on seven prints (D-185) and must not
+ * show one twice; with four, three of them came round again. Each design
+ * starts on a different one, so the two pictures do not open on the same
+ * photograph.
  */
 export const HERO_PHOTOS: readonly SampleName[] = [
   'a06-celebration-dance', 'a08-beach-friends', 'c07-shop-owner', 'b03-latte',
+  'c06-conference-speaker', 'a07-creator-desk', 'b07-candle',
 ];
 const PHOTOS = HERO_PHOTOS;
 
@@ -80,14 +81,13 @@ async function decodePhotos(): Promise<Map<string, ImageBitmap>> {
   return bitmaps;
 }
 
-function projectFor(design: HeroDesign, turn: number): Project {
-  const slots = summaryFor(design.templateId)?.photoSlots;
-  const photoCount = slots ? Math.max(slots.min, Math.min(PHOTOS.length, slots.max)) : 1;
+/** A hero design as the studio opens it (D-185): its own number of spots, each a different one of the light photographs. */
+export function heroProject(design: HeroDesign, turn: number): Project {
   const project = createProject({
     templateId: design.templateId,
     aspect: design.aspect,
     look: designLook(design.templateId),
-    photoCount,
+    photoCount: Math.min(openingPhotoCount(design.templateId), PHOTOS.length),
   });
   // The light photographs, in place of the design's own, each design from its own turn.
   return {
@@ -136,7 +136,7 @@ export async function startHero(
     loadFonts(document.fonts),
     ...designs.map((design) => loadTemplate(design.templateId)),
     // Whatever effects and stickers they draw with (D-180).
-    ...designs.map((design, i) => loadArtFor(projectFor(design, i))),
+    ...designs.map((design, i) => loadArtFor(heroProject(design, i))),
   ]);
   const media: MediaResolver = {
     getBitmap: (id) => bitmaps.get(id) ?? null,
@@ -148,7 +148,7 @@ export async function startHero(
     const canvas = canvases[i];
     const ctx = canvas?.getContext('2d', { alpha: false });
     if (!canvas || !ctx) return;
-    const project = projectFor(design, i);
+    const project = heroProject(design, i);
     const durationMs = totalDurationMs(project);
     stages.push({
       canvas,

@@ -3,7 +3,7 @@ import type { Aspect } from '@/core/types';
 import type { Project, ProjectMode, SlotKey } from '@/document/types';
 import type { SaveState } from '@/ui/persist/saveState';
 import {
-  createProject, DEFAULT_PHOTO_COUNT, DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID,
+  createProject, DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID,
 } from '@/document/defaults';
 import { starterProject } from './starter';
 import { readWorkspace } from './workspace';
@@ -277,24 +277,18 @@ function initialProject(): Project {
   else if (pendingAd !== null) templateId = PLACEHOLDER_TEMPLATE_ID;
   else if (params.template) templateId = params.template;
 
-  /*
-   * The eager manifest knows every template's slot range without loading its
-   * code (D-029), so the opening scene is sized to the template it is actually
-   * about to render rather than to a flat four.
-   */
-  const slots = templateId === undefined ? undefined : summaryFor(templateId)?.photoSlots;
-  const photoCount = slots
-    ? Math.max(slots.min, Math.min(DEFAULT_PHOTO_COUNT, slots.max))
-    : undefined;
-
   // A plain visit opens on the design picked for this person's workspace (D-149).
   if (templateId === undefined) return starterProject(readWorkspace(), { aspect: params.aspect ?? undefined });
 
+  /*
+   * The eager manifest knows every template's slot range without loading its
+   * code (D-029), so the opening scene has the design's own number of spots
+   * (D-185), each a different sample: createProject's default.
+   */
   const project = createProject({
     templateId,
     look: designLook(templateId),
     ...(params.aspect === null ? {} : { aspect: params.aspect }),
-    ...(photoCount === undefined ? {} : { photoCount }),
   });
 
   // `?duration=` plays the scene at the design's own length, so a still at its `posterAtMs` is on a focus peak (D-181).

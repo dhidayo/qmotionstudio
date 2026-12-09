@@ -79,13 +79,13 @@ const DEPTHS: readonly SceneVariant[] = [
 const lanes = variant('marquee', 'Flow Track');
 
 const MARQUEES: readonly SceneVariant[] = [
-  focusedAt(6_600, lanes('mq-endless-ticker', 'Endless Ticker', 'A single row of photos that never stops scrolling, each featured as it passes the middle.', { shape: 'ticker', loops: 1, headline: 'Always something new' }, { min: 3, max: 10, default: 6 })),
-  focusedAt(5_300, lanes('mq-tilted-rows', 'Tilted Marquee Rows', 'Tilted rows of photos running opposite ways, the middle row featuring each photo in turn.', { shape: 'tilted', lanes: 3, angle: -12, loops: 1, headline: 'Made with love' }, { min: 4, max: 12, default: 8 })),
-  focusedAt(4_500, lanes('mq-offset-mosaic', 'Offset Mosaic Scroll', 'Rows of photos offset like brickwork, the middle row featuring each photo in turn.', { shape: 'mosaic', lanes: 3, loops: 1, headline: 'Our portfolio' }, { min: 4, max: 12, default: 9 })),
-  focusedAt(6_700, lanes('mq-drift-columns', 'Drift Columns', 'Columns of photos drifting upward at their own pace, the middle one featuring each photo.', { shape: 'columns', lanes: 3, loops: 1, headline: 'In full colour' }, { min: 4, max: 12, default: 9 })),
+  focusedAt(6_600, lanes('mq-endless-ticker', 'Endless Ticker', 'A single row of photos that never stops scrolling, each featured as it passes the middle.', { shape: 'ticker', loops: 1, headline: 'Always something new' }, { min: 3, max: 10, default: 8 })),
+  focusedAt(5_300, lanes('mq-tilted-rows', 'Tilted Marquee Rows', 'Tilted rows of photos running opposite ways, the middle row featuring each photo in turn.', { shape: 'tilted', lanes: 3, angle: -12, loops: 1, headline: 'Made with love' }, { min: 4, max: 12, default: 10 })),
+  focusedAt(4_500, lanes('mq-offset-mosaic', 'Offset Mosaic Scroll', 'Rows of photos offset like brickwork, the middle row featuring each photo in turn.', { shape: 'mosaic', lanes: 3, loops: 1, headline: 'Our portfolio' }, { min: 4, max: 12, default: 10 })),
+  focusedAt(6_700, lanes('mq-drift-columns', 'Drift Columns', 'Columns of photos drifting upward at their own pace, the middle one featuring each photo.', { shape: 'columns', lanes: 3, loops: 1, headline: 'In full colour' }, { min: 4, max: 12, default: 10 })),
   focusedAt(3_000, lanes('mq-photo-wall', 'Photo Wall', 'Four columns of photos scrolling in opposite directions, the middle two taking turns to feature one.', { shape: 'wall', lanes: 4, loops: 1, headline: 'The wall of fame' }, { min: 6, max: 12, default: 12 })),
-  focusedAt(2_700, lanes('mq-rising-pillar', 'Rising Pillar', 'A single column of photos rising in a loop, each featured at the centre.', { shape: 'pillar', loops: 1, headline: 'Rise up' }, { min: 3, max: 8, default: 6 })),
-  focusedAt(5_400, lanes('mq-film-strip', 'Film Strip', 'Photos framed on a film strip with sprocket holes, each frame lifting as it passes the middle.', { shape: 'filmstrip', loops: 1, headline: 'Behind the scenes' }, { min: 3, max: 10, default: 7 })),
+  focusedAt(2_700, lanes('mq-rising-pillar', 'Rising Pillar', 'A single column of photos rising in a loop, each featured at the centre.', { shape: 'pillar', loops: 1, headline: 'Rise up' }, { min: 3, max: 8, default: 7 })),
+  focusedAt(5_400, lanes('mq-film-strip', 'Film Strip', 'Photos framed on a film strip with sprocket holes, each frame lifting as it passes the middle.', { shape: 'filmstrip', loops: 1, headline: 'Behind the scenes' }, { min: 3, max: 10, default: 8 })),
 ];
 
 const tiles = variant('tiles', 'Tile Field');
@@ -99,7 +99,7 @@ const TILES: readonly SceneVariant[] = [
   focusedAt(3_200, tiles('tile-domino', 'Domino Wave', 'Tiles tip back like dominoes while one stays standing, featured, and they stand again.', { shape: 'domino', beats: 3, headline: 'One thing leads to another' }, { min: 4, max: 12, default: 8 }, 10_000)),
   focusedAt(5_500, tiles('tile-spiral', 'Spiral Unlock', 'The lattice unlocks from the centre outward, features a few photos, then closes again.', { shape: 'spiral', headline: 'Unlock more' }, { min: 4, max: 12, default: 9 }, 10_000)),
   focusedAt(2_700, tiles('tile-column-fall', 'Column Fall', 'Columns of photos slide down and restack, featuring a new photo with each beat.', { shape: 'columnFall', beats: 4, headline: 'Fresh every week' }, { min: 3, max: 12, default: 6 }, 10_000)),
-  focusedAt(3_200, tiles('tile-slot-reels', 'Slot Reels', 'Reels spin and settle like a slot machine, lighting up a winner each time.', { shape: 'reels', beats: 3, headline: 'Spin to win' }, { min: 3, max: 9, default: 3 }, 10_000)),
+  focusedAt(3_200, tiles('tile-slot-reels', 'Slot Reels', 'Reels spin and settle like a slot machine, lighting up a winner each time.', { shape: 'reels', beats: 3, headline: 'Spin to win' }, { min: 3, max: 9, default: 4 }, 10_000)),
   focusedAt(3_100, tiles('tile-masonry', 'Masonry Rise', 'Brickwork columns of photos rise and settle, each photo featured in turn.', { shape: 'masonry', headline: 'Built with care' }, { min: 4, max: 12, default: 9 })),
   focusedAt(3_900, tiles('tile-radar', 'Radar Sweep', 'A radar arm sweeps the lattice, lighting each photo it passes.', { shape: 'radar', headline: 'Always scanning' }, { min: 6, max: 12, default: 9 })),
   focusedAt(3_200, tiles('tile-honeycomb', 'Honeycomb Pulse', 'A honeycomb of photos, each lifting forward in turn.', { shape: 'honeycomb', headline: 'Better together' }, { min: 6, max: 12, default: 10 })),
