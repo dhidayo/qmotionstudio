@@ -4286,3 +4286,32 @@ Rejected:
 - Loops at a lower resolution: a phone card shows them about 510 device pixels wide, so 540 is what they need.
 - Re-encoding the existing WebP and WebM files: each would carry its earlier losses twice.
 - Rendering loops frame by frame and encoding them with ffmpeg: steadier and smaller, but a new pipeline and a tool outside §4.
+
+## D-191 — one design in every frame size, with a caption for sharing
+
+The owner's plan, phase 1, editor lane: "Resize for every platform: one design, four frame sizes; caption copied for the share sheet." CapCut offers a resize; ours had to work on the live site with no account and no server, and keep every plan limit as it is.
+
+**Sizes in Export.** Below Save as (and, for an image, below the picture moment) Export lists the five frame shapes in a fixed order, the tall ones first: 9:16 Story (Reels, TikTok, Shorts, Stories), 4:5 Portrait (Instagram and Facebook feed), 1:1 Square (Instagram, LinkedIn, Facebook posts), 16:9 Wide (YouTube, X, LinkedIn video) and 4:3 Classic (slides, blog posts). Each row has a checkbox, the pixel size it will be saved at and, once ticked, the design drawn small in that frame by the exporter's own renderer on a rig of its own, a moment after it is ticked or the design changes; an unticked row shows only the frame's outline, so nothing is drawn that nobody asked to see. The shape being edited is ticked to begin with and marked Editing, so Export does exactly what it did until another is ticked. The names and platforms live in one place, `src/export/sizes.ts` (`FRAME_SIZES`), which the phone's Frame shape sheet now reads too, so the two never describe a shape differently.
+
+**What a design cannot take.** A shape is offered only where every scene's design lists it in `supportedAspects` (§6.5); otherwise the row is greyed, its box disabled, and it says why: "Not available. Card Stack is not made for this shape." The shape being edited is always offered, since it is the one on screen.
+
+**Making several.** Each ticked size is made one after another through the existing paths: a video through the export worker (or the real-time fallback), a picture through `renderStill`. Each is the same document with only `aspect` changed, made and let go; the project is never touched, and the frame shape switch still says what it said. The progress says "Size 2 of 3 · 4:5 Portrait" over the usual bar, Cancel stops the run, and what was finished is kept. A picture in another shape takes the matching size (`matchingPreset`): the same preset where the shape has it, else the same short edge, else the first the plan can save. A YouTube thumbnail chosen at 16:9 therefore saves the other shapes at 1080, as PNG.
+
+**Names.** A video of the edited shape alone keeps its name (`my-post-1080p.mp4`); any other shape, or several, is named by its shape: `my-post-9x16.mp4`, `my-post-1x1.mp4`. Pictures already carry their pixel size (`my-post-1080x1920.png`, D-155), which differs per shape, so they keep it.
+
+**Saving and sharing.** On a computer each file downloads as it finishes (Chrome asks once whether the site may save several files), and Export lists them with their sizes. The app's ZIP writer (`zip.ts`) is its own few dozen lines, not a dependency, and the files are wanted one by one on the platforms they are for, so no ZIP. On a phone nothing goes to Files behind the person's back (D-125): one Save to Photos shares every file through the share sheet where `navigator.canShare({ files })` takes them together, and a phone that takes one at a time gets one button per size, each ticked off as it goes. Save to Files instead is still there.
+
+**The caption.** A plain text field in Export, saved with the project as `Project.caption` (optional; projects saved before it have none, so no migration), one undo step per run of typing. It counts characters as people do (an emoji is one) and notes the limits: X 280, Instagram 2,200, TikTok 2,200, LinkedIn 3,000. Past the limit of a platform of a ticked size it says so in red, by platform: "Too long for X, which takes 280. Shorten it before you post there." It is read out when the platforms it is too long for change, not on every key. Sharing passes it as the share's `text` where the phone accepts it and copies it to the clipboard in the same tap, with the notice "Caption copied. Paste it into your post.", since most apps drop the text when files come with it. Saving instead offers Copy caption, with the same notice.
+
+**Limits kept.** Every size of one export uses the same settings, the same watermark and the same length, from the same `useEntitlements` as before, and the sign-in for Pro content (D-177) is asked once at Export, before the first size; nothing is gated differently per size. A Pro picture size still disables Export, whatever is ticked, and the matched sizes never pass the plan's short edge. Video stays 720p or 1080p for everyone. Nothing new is Pro.
+
+On a phone the checkboxes are 24 pixels (WCAG 2.5.8); the whole row is the label. Each box is named by its shape ("9:16 Story, the size you are editing") and described by its platforms or its reason.
+
+Tests: `src/export/sizes.test.ts` (platforms, availability, names, matched picture sizes, caption counting, warnings, the caption action); `tests/visual/resize.spec.ts` (the list and its previews, an unavailable size, three pictures at their own sizes with the project unchanged, 4K kept Pro, a Pro design asking once, the caption saved across a reload with its warning, Copy caption, sharing several at once with the caption as text and copied, and one at a time); `tests/visual/resize-export.spec.ts` (a video in two sizes, named by shape, each its own size).
+
+Rejected:
+- Changing the project's aspect for each export and back: an export runs alongside the live editor, and a half-finished run would leave the project in the wrong shape.
+- A ZIP of the sizes: nobody posts a ZIP, a phone's share sheet cannot open one into Photos, and it would hold every video in memory at once.
+- Encoding the sizes at the same time: each 1080p encode is CPU-bound (D-042), and several at once are slower than in turn and can run a phone out of memory.
+- Offering every shape whatever the design: a design not made for a shape draws badly there, which is why it does not list it.
+- Per-platform caption fields: one caption, warned about where it is too long, is what people paste.

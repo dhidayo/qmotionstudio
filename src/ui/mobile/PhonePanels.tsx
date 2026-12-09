@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { FRAME_SIZES } from '@/export/sizes';
 import { ASPECTS, type Aspect } from '@/core/types';
 import type { PreviewClock } from '@/core/time/clock';
 import { useEditor } from '@/state/store';
@@ -127,13 +128,8 @@ function ElementPanel({ onClose, section }: { onClose: () => void; section: stri
   return <BottomSheet title="Settings" onClose={onClose} tall><SectionTabs initial={section}>{body}</SectionTabs></BottomSheet>;
 }
 
-const SHAPES: Readonly<Record<Aspect, string>> = {
-  '9:16': 'Story · reels, TikTok',
-  '4:5': 'Portrait · Instagram feed',
-  '1:1': 'Square · posts',
-  '4:3': 'Classic',
-  '16:9': 'Wide · YouTube, web',
-};
+// Named and placed as Export's Sizes say it (D-191): one wording for a shape everywhere.
+const shapeLine = (aspect: Aspect): string => `${FRAME_SIZES[aspect].name} · ${FRAME_SIZES[aspect].platforms}`;
 
 /**
  * The frame shape, chosen from one button rather than five in a row. Each
@@ -165,7 +161,7 @@ function AspectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold tabular">{value}</span>
-                <span className="block text-[13px] text-ink-muted">{SHAPES[value]}</span>
+                <span className="block text-[13px] text-ink-muted">{shapeLine(value)}</span>
               </span>
               {on && <Icon name="check" size={18} />}
             </button>

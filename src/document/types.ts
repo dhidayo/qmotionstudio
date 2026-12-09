@@ -514,6 +514,12 @@ export type Project = {
    */
   readonly pictureAtMs?: number;
   /**
+   * The words to post with it (D-191): plain text, written in Export and
+   * copied for the share sheet. Absent, as on every project saved before
+   * it, is no caption.
+   */
+  readonly caption?: string;
+  /**
    * D-013. Set when the project was expanded from a multi-scene ad template.
    * Provenance only — scenes stay a flat array, exactly as §5 specifies.
    */
