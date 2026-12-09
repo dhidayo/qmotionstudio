@@ -46,6 +46,28 @@ const MISSING_ONLY = process.argv.includes('--missing');
 const LOOP_FPS = 24;
 
 /**
+ * How the pictures are encoded (D-186). Posters and frame-shape stills are
+ * WebP at 0.72, where they were 0.82 and 0.86: compared with a lossless
+ * render at twice the size a card shows them, faces and the pale and dark
+ * gradients are the same at 0.72, and the files about a third lighter. At
+ * 0.66 cheeks begin to soften, for 6% less. The loop is VP9 at 550 kbps,
+ * from 900: the same frames at twice their size, rooftops and faces alike,
+ * and 450 kbps began to smooth fine detail.
+ */
+const STILL_QUALITY = 0.72;
+const POSTER_QUALITY = 0.72;
+const LOOP_BITRATE = 550_000;
+/** At most this many takes of a loop, keeping the one with the most frames. */
+const LOOP_TAKES = 4;
+
+/**
+ * `--shard=2/3`: only every third design, starting with the second, so a
+ * full run can be split across processes against one dev server. Each loop
+ * records in real time, so more than two or three at once can drop frames.
+ */
+const SHARD = /^--shard=(\d+)\/(\d+)$/.exec(process.argv.find((arg) => arg.startsWith('--shard=')) ?? '');
+
+/**
  * Page-side helpers, injected as source.
  *
  * tsx compiles this file with esbuild, which has `keepNames` on and rewrites
@@ -118,6 +140,18 @@ window.__thumb = {
     const recorder = new MediaRecorder(stream, { mimeType: mimeType, videoBitsPerSecond: bitrate });
     const chunks = [];
 
+    // How many frames the stream carried: a busy machine draws fewer, and the loop stutters (D-186).
+    let frames = 0;
+    const counter = new MediaStreamTrackProcessor({ track: stream.getVideoTracks()[0].clone() }).readable.getReader();
+    (function count() {
+      counter.read().then(function (next) {
+        if (next.done) return;
+        frames++;
+        next.value.close();
+        count();
+      }, function () {});
+    })();
+
     return new Promise(function (resolvePromise, rejectPromise) {
       recorder.ondataavailable = function (event) {
         if (event.data.size > 0) chunks.push(event.data);
@@ -126,13 +160,13 @@ window.__thumb = {
       recorder.onstop = function () {
         const blob = new Blob(chunks, { type: 'video/webm' });
         const reader = new FileReader();
-        reader.onloadend = function () { resolvePromise(String(reader.result)); };
+        reader.onloadend = function () { resolvePromise({ data: String(reader.result), frames: frames }); };
         reader.onerror = function () { rejectPromise(new Error('could not read the recorded blob')); };
         reader.readAsDataURL(blob);
       };
 
       recorder.start();
-      setTimeout(function () { recorder.stop(); }, ms);
+      setTimeout(function () { recorder.stop(); counter.cancel(); }, ms);
     });
   }
 };
@@ -157,7 +191,7 @@ function selected(): readonly TemplateSummary[] {
   const pending = MISSING_ONLY
     ? listed.filter((t) => t.supportedAspects.some((aspect) => !existsSync(resolve(OUT_DIR, `${t.id}.${aspect.replace(':', 'x')}.webp`))))
     : listed;
-  if (filters.length === 0) return pending;
+  if (filters.length === 0) return sharded(pending);
 
   const matched = pending.filter((t) =>
     filters.some((f) => t.id.toLowerCase().includes(f) || t.category.toLowerCase().includes(f)),
@@ -165,7 +199,14 @@ function selected(): readonly TemplateSummary[] {
   if (matched.length === 0 && !MISSING_ONLY) {
     throw new Error(`Nothing matches ${filters.join(', ')}. Known ids: ${TEMPLATE_MANIFEST.map((t) => t.id).join(', ')}`);
   }
-  return matched;
+  return sharded(matched);
+}
+
+function sharded(list: readonly TemplateSummary[]): readonly TemplateSummary[] {
+  if (!SHARD) return list;
+  const part = Number(SHARD[1]);
+  const parts = Number(SHARD[2]);
+  return list.filter((_, i) => i % parts === part - 1);
 }
 
 async function main(): Promise<void> {
@@ -266,7 +307,7 @@ async function renderTemplate(page: Page, summary: TemplateSummary): Promise<Res
      */
     const still = await page.evaluate(
       (o: { q: number; edge: number }) => (globalThis as unknown as { __thumb: { posterAt: (q: number, e: number) => string } }).__thumb.posterAt(o.q, o.edge),
-      { q: 0.82, edge: ASPECT_POSTER_SHORT_EDGE },
+      { q: STILL_QUALITY, edge: ASPECT_POSTER_SHORT_EDGE },
     );
     await writeFile(resolve(OUT_DIR, `${summary.id}.${aspect.replace(':', 'x')}.webp`), decodeDataUrl(still));
   }
@@ -281,21 +322,34 @@ async function renderTemplate(page: Page, summary: TemplateSummary): Promise<Res
 
   const posterData = await page.evaluate(
     (q: number) => (globalThis as unknown as { __thumb: { poster: (n: number) => string } }).__thumb.poster(q),
-    0.86,
+    POSTER_QUALITY,
   );
   const posterBytes = decodeDataUrl(posterData);
   await writeFile(resolve(OUT_DIR, `${summary.id}.webp`), posterBytes);
 
-  // Loop: play from the start and record the canvas stream.
-  await openTemplate(page, summary.id, posterAspect, null, settleMs, length);
-  const loopData = await page.evaluate(
-    (o: { ms: number; fps: number; bitrate: number }) =>
-      (globalThis as unknown as {
-        __thumb: { record: (ms: number, fps: number, bitrate: number) => Promise<string> };
-      }).__thumb.record(o.ms, o.fps, o.bitrate),
-    { ms: LOOP_MS, fps: LOOP_FPS, bitrate: 900_000 },
-  );
-  const loopBytes = decodeDataUrl(loopData);
+  /*
+   * Loop: play from the start and record the canvas stream. MediaRecorder
+   * records in real time, so on a busy machine a heavy design draws fewer
+   * frames than the loop asks for and plays back in jerks. A take that
+   * carried under 44 of its 48 frames is recorded again, and the fullest of
+   * LOOP_TAKES is kept; one still short is named in the log (D-186).
+   */
+  const wanted = (LOOP_MS / 1000) * LOOP_FPS;
+  let best: { data: string; frames: number } | null = null;
+  for (let take = 0; take < LOOP_TAKES && (best === null || best.frames < wanted - 4); take++) {
+    await openTemplate(page, summary.id, posterAspect, null, settleMs, length);
+    const recorded = await page.evaluate(
+      (o: { ms: number; fps: number; bitrate: number }) =>
+        (globalThis as unknown as {
+          __thumb: { record: (ms: number, fps: number, bitrate: number) => Promise<{ data: string; frames: number }> };
+        }).__thumb.record(o.ms, o.fps, o.bitrate),
+      { ms: LOOP_MS, fps: LOOP_FPS, bitrate: LOOP_BITRATE },
+    );
+    if (best === null || recorded.frames > best.frames) best = recorded;
+  }
+  if (best === null) throw new Error('no loop recorded');
+  if (best.frames < wanted - 4) console.warn(`  ${summary.id}: loop carried ${best.frames} of ${wanted} frames; run it again on a quieter machine`);
+  const loopBytes = decodeDataUrl(best.data);
   await writeFile(resolve(OUT_DIR, `${summary.id}.webm`), loopBytes);
 
   return {

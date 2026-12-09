@@ -9,7 +9,8 @@ import { loadTemplate } from '@/templates/registry';
 import { loadArtFor } from '@/core/art/load';
 import { designLook } from '@/templates/looks';
 import { restMomentMs } from '@/templates/restMoment';
-import { sampleMediaId, sampleUrl, type SampleName } from '@/media/samples';
+import { sampleMediaId } from '@/media/samples';
+import { HERO_PHOTOS, heroPhotoUrl } from './heroDesigns';
 
 /**
  * The landing page's product picture, drawn by the app's own renderer (D-175).
@@ -20,9 +21,9 @@ import { sampleMediaId, sampleUrl, type SampleName } from '@/media/samples';
  *
  * A chunk of its own, loaded once the page has drawn: the designs' stills
  * are on screen first (Hero in Landing.tsx), and this takes their place when
- * it is ready. Kept light for phones: four light sample photographs,
- * decoded no larger than the picture shows them, a backing store no sharper
- * than twice the screen, and nothing drawn while the picture is off screen,
+ * it is ready. Kept light for phones: seven sample photographs in small
+ * copies no larger than the picture shows them (D-186), a backing store
+ * no sharper than twice the screen, and nothing drawn while the picture is off screen,
  * the tab is hidden, or the person has asked for less motion — then it holds
  * the design's own picture moment (D-155) and draws nothing more.
  */
@@ -32,22 +33,7 @@ export type HeroDesign = {
   readonly aspect: Aspect;
 };
 
-/**
- * Warm, human and unlike each other (D-184) — a party, the sea, a shop and
- * what it sells, a talk, a desk, a candle — and light: about 410KB together.
- * Seven, because the polaroid pass opens on seven prints (D-185) and must not
- * show one twice; with four, three of them came round again. Each design
- * starts on a different one, so the two pictures do not open on the same
- * photograph.
- */
-export const HERO_PHOTOS: readonly SampleName[] = [
-  'a06-celebration-dance', 'a08-beach-friends', 'c07-shop-owner', 'b03-latte',
-  'c06-conference-speaker', 'a07-creator-desk', 'b07-candle',
-];
 const PHOTOS = HERO_PHOTOS;
-
-/** The longest edge a photograph is decoded at: these pictures are never larger. */
-const PHOTO_EDGE = 900;
 
 /** A moment's pause on the last frame before the design starts again. */
 const HOLD_MS = 1_200;
@@ -61,22 +47,10 @@ export type HeroPlayer = {
 async function decodePhotos(): Promise<Map<string, ImageBitmap>> {
   const bitmaps = new Map<string, ImageBitmap>();
   await Promise.all(PHOTOS.map(async (name) => {
-    const response = await fetch(sampleUrl(name));
+    // The hero's own small copy (D-186): already the size the picture draws it.
+    const response = await fetch(heroPhotoUrl(name));
     if (!response.ok) throw new Error(`Sample ${name}: ${response.status}`);
-    const blob = await response.blob();
-    const probe = await createImageBitmap(blob);
-    const scale = Math.min(1, PHOTO_EDGE / Math.max(probe.width, probe.height));
-    if (scale === 1) {
-      bitmaps.set(sampleMediaId(name), probe);
-      return;
-    }
-    const sized = await createImageBitmap(probe, {
-      resizeWidth: Math.round(probe.width * scale),
-      resizeHeight: Math.round(probe.height * scale),
-      resizeQuality: 'high',
-    });
-    probe.close();
-    bitmaps.set(sampleMediaId(name), sized);
+    bitmaps.set(sampleMediaId(name), await createImageBitmap(await response.blob()));
   }));
   return bitmaps;
 }

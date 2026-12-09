@@ -5,7 +5,7 @@ import { openStudio, prefetchStudio, signInAndOpenStudio, whenSettled } from './
 import type { HeroPlayer } from './lazy';
 import type * as Lazy from './lazy';
 import type { ShowcaseCard, ShowcaseFilter } from './lazy';
-import { HERO_DESIGNS } from './heroDesigns';
+import { HERO_DESIGNS, heroPhotoUrl } from './heroDesigns';
 import './landing.css';
 
 /**
@@ -25,7 +25,8 @@ import './landing.css';
  * as the designs come near, and every motion still for "reduce motion".
  */
 
-const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=6`;
+/** `?v=` is THUMBS_REVISION (templates/manifest.ts), written out so the page's first chunk does not load the manifest. */
+const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=7`;
 
 export function Landing(): React.JSX.Element {
   // The studio's code, fetched once this page is drawn and settled, so Open Studio opens at once.
@@ -314,9 +315,9 @@ function HowItWorks(): React.JSX.Element {
         </Reveal>
         <Reveal as="li" className="lp-step">
           <div className="lp-step-art lp-photos" aria-hidden>
-            {/* Three of the hero's own photographs (D-184): already fetched, nothing more to download. */}
+            {/* Three of the hero's own photographs, its small copies (D-184, D-186): already fetched, nothing more to download. */}
             {(['a06-celebration-dance', 'b03-latte', 'c07-shop-owner'] as const).map((name) => (
-              <img key={name} src={`/samples/${name}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
+              <img key={name} src={heroPhotoUrl(name)} alt="" width={84} height={84} loading="lazy" decoding="async" />
             ))}
           </div>
           <h3>Add your photos</h3>

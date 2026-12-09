@@ -4263,3 +4263,26 @@ Rejected:
 - Giving the marquee walls as many spots as tiles: forty-eight is past the twelve §14 allows, and they repeat by design.
 - Keeping a scene of samples at its old count when a design is picked: four samples into the team showed two people twice, and a link to the same design opened it differently.
 - Four landing photographs and a shorter polaroid pass: the landing would show a design the studio does not open.
+
+## D-186 — lighter pictures: small hero photos, leaner posters and loops
+
+The owner: "Can you minify the pictures? Or optimize the pictures so the page size is lighter?" Measured on the production build, a phone opening the landing page downloaded 577 KB of pictures and a desktop 692 KB, most of it the hero's seven full sample photographs (404 KB). The first screen of Designs on a phone fetched 195 KB of stills and 479 KB of loops. Nothing visible was to be lost.
+
+**The hero draws small copies.** The hero fetched the full photographs (895×1120 and the like) and shrank them to 900 pixels. A canvas measuring what it draws showed the polaroid pass needs a print at most 535 pixels tall (its 264×469 picture on a desktop, at twice the screen; 396 on a phone), and the thumbnail design 220. Prints are cropped to fill, so for photographs of 4:5 or wider the height is what counts. `npm run samples` now also writes `public/samples/hero/<name>.webp`, 540 tall (432×540 for a 4:5, 960×540 for the stage speaker), at the samples' quality 0.72, resampled with `createImageBitmap`, which is crisper than the canvas's own smoothing; `--hero` writes only those. The seven come to 125 KB, from 404 KB, and the hero never enlarges one. At twice the size the latte's foam is a shade softer than the old draw; at the size a phone shows it the two are the same. "Add your photos" on the landing shows three of the same copies, so they cost nothing more; it used to show the full ones. `HERO_PHOTOS` moved to `heroDesigns.ts` so the script can name them without loading the renderer, and the service worker keeps the copies with the other pictures. The full samples, their size and quality (D-184) are unchanged byte for byte, and the studio and exports still draw them.
+
+**Posters and frame-shape stills at WebP 0.72**, from 0.86 and 0.82. Nine designs were rendered as `npm run thumbs` does and saved lossless beside WebP at 0.5 to 0.82, then compared at twice the size a card shows them: headshots (Meet the Team), faces on the beach (Portrait Lift), a pale gradient with thin rings (Pulse Halo) and a dark gradient (Unbox). At 0.72 faces and gradients looked the same as at 0.82 (SSIM 0.984 against 0.989); at 0.66 cheeks began to soften, for 6% less. Every poster and still was regenerated with `npm run thumbs`, not re-encoded: posters 37 KB to 24 KB on average, stills 14.0 KB to 10.6 KB.
+
+**Loops at 550 kbps**, from 900. Recorded at 350 to 900 kbps, frames from the same moment matched 900 at 550 and 650 (rooftops, braids, faces at twice their size); 450 began to smooth fine detail. All 279 loops were regenerated: 41.6 MB to 30.4 MB, 153 KB to 111 KB each. The saving is less than the bitrate suggests because the new loops carry more frames, 47 of 48 on average against 45. MediaRecorder records in real time, and on a busy machine heavy designs (decks, rings, depth) drew as few as 20 of the 48 frames a loop asks for, and would stutter. `gen-thumbs` now counts the frames each take carries, records again up to four takes when it falls more than four short, keeps the fullest and names any still short; every loop now has at least as many frames as the one it replaced. `--shard=i/n` splits a full run across processes. Thumbs revision 7, and the landing's `?v=7`.
+
+Measured again with the same script: the landing page on a phone 577 KB to 261 KB of pictures, on a desktop 692 KB to 350 KB; the first screen of Designs on a phone 195 KB to 155 KB of stills and 479 KB to 360 KB of loops. The studio's opening is unchanged at 282 KB: it draws the full samples it may export. In the repository, `public/thumbs` went from 71 MB to 51 MB.
+
+Not changed: the landing's strip draws five square stills at 64 pixels from files made for 360; a smaller set would save about 40 KB but is 279 more files to keep.
+
+Rejected:
+- Hero copies 640 or 720 pixels: nothing measured needs more than 540 tall, and 720 cost 204 KB for no visible change.
+- Hero copies at a higher quality: 0.8 and 0.9 cost 155 and 267 KB, and the slight softness at twice the size came from resampling, not from the encoder.
+- Stills and posters at 0.6 or 0.66: faces soften, for 6 to 12% less than 0.72.
+- Loops at 450 kbps or lower: fine detail smooths; at 350 it blocks.
+- Loops at a lower resolution: a phone card shows them about 510 device pixels wide, so 540 is what they need.
+- Re-encoding the existing WebP and WebM files: each would carry its earlier losses twice.
+- Rendering loops frame by frame and encoding them with ffmpeg: steadier and smaller, but a new pipeline and a tool outside §4.

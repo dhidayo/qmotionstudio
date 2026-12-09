@@ -203,11 +203,11 @@ export default defineConfig({
         skipWaiting: false,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => /^\/(thumbs|samples)\/[^/]+\.webp$/.test(url.pathname),
+            urlPattern: ({ url }) => /^\/(thumbs|samples|samples\/hero)\/[^/]+\.webp$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'pictures',
-              // Every card's poster, and the samples, with room to grow.
+              // Every card's poster, and the samples and the landing's copies of them, with room to grow.
               expiration: { maxEntries: 600 },
             },
           },
