@@ -962,9 +962,7 @@
   box-shadow: var(--shadow-md);
 }
 .lp-plan--pro {
-  background: transparent;
-  border-style: dashed;
-  box-shadow: none;
+  background: var(--lp-tint);
 }
 .lp-price {
   margin: 6px 0 18px;
@@ -973,9 +971,6 @@
   font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--lp-accent-text);
-}
-.lp-plan--pro .lp-price {
-  color: var(--c-ink-muted);
 }
 .lp-plan ul {
   display: grid;
@@ -999,9 +994,6 @@
   border-left: 2px solid var(--lp-accent);
   border-bottom: 2px solid var(--lp-accent);
   transform: rotate(-45deg);
-}
-.lp-plan--pro li::before {
-  border-color: var(--c-ink-faint);
 }
 .lp-plan .lp-cta {
   margin-top: auto;

@@ -4306,3 +4306,42 @@ Rejected:
 - The dev mailbox behind an environment variable: a variable can be set in production by mistake; a build flag cannot be reached at all.
 - Signing in before the studio opens: D-177 keeps the studio open to everyone.
 - Moving projects to the account: the owner keeps them on the device. The account holds identity and plan only.
+
+## D-188 — plans, prices, a currency selector and a 7-day Pro trial
+
+The owner approved the plans and their prices, in US dollars a month:
+
+| Plan | Price | Cloud storage |
+|---|---|---|
+| Free | $0 | 1 GB |
+| Pro | $3 | 20 GB |
+| Team 3 | $15 | 75 GB shared |
+| Team 5 | $22.50 | 125 GB shared |
+| Team 10 | $35 | 250 GB shared |
+| Team 20 | $55 | 500 GB shared |
+| Team 50 | $100 | 1.25 TB shared |
+| Custom (more than 50 people) | priced by the admin calculator (D-189), from $2.00 a person | 25 GB a person |
+
+Extra storage is $3 per 100 GB a month. Yearly billing charges ten months for twelve. Free keeps today's limits exactly: the watermark, 30-second videos (60 for an image), pictures to 1080 pixels on the short side. Pro has no watermark, full-length videos (2 minutes), pictures to 4K, Pro designs and your own clips; cloud save, direct posting, results and the inbox are labelled Coming soon because they are not built. Team is Pro for every member on one bill, members managed by the team owner; team spaces, a shared brand kit, a shared inbox and client review are Coming soon.
+
+**One source.** The catalogue is data in `src/plans/catalogue.ts` (US cents a month), with the price maths beside it: yearly, a person, extra storage, an order's total. `src/plans/limits.ts` holds each plan's limits and storage; a test holds them equal to `getLimits()` until entitlements read them from there. The server lays the admin's prices (`plan_price_override` in D1) over the defaults and ignores unknown keys and unreasonable values, so the admin console (D-189) can change a price without a release and a typo cannot take a plan off the page.
+
+**The trial.** Seven days of Pro, started with one tap, no card. One per account, keyed on the user id and on a SHA-256 of the normalised email (lower case, no "+tag", Gmail's dots ignored), so a second account on the same address is refused and the address itself is not kept. No team trials, and none on a paid plan. On day 5 an email and a notice in the studio say it ends in two days, with a link to order Pro. At the end the account is Free again by itself: the plan is worked out from the end time, so nothing has to run. Trial storage is 5 GB; if a trial ends with more than 1 GB stored, files stay readable for 30 days with no new uploads until an upgrade. The admin can list who is on a trial (`listTrials`).
+
+**Currencies.** Prices are set in US dollars and shown in the visitor's currency at today's rate: US dollar, pound, euro, naira, cedi, Kenyan shilling, rand, Egyptian pound, CFA franc, Canadian and Australian dollars and rupee. The default comes from the browser's language and country (en-NG is naira), and a choice is remembered on that browser. Amounts are rounded once, from the whole price: two places, or whole units for the naira, the shilling and the CFA franc. Converted prices say "about" (≈ on screen) with the US dollar price beneath, and the note: "Prices in other currencies are approximate and use today's rate. The rate is fixed for 24 hours when you place an order." `snapshotQuote` fixes a price for 24 hours for the order form (D-190), and `POST /api/plans/quote` does it on the server.
+
+The rates come from ExchangeRate-API's open access (open.er-api.com): free, no key, updated daily, and it includes the naira, which the European Central Bank's rates and Frankfurter do not. The server fetches at most once a day and keeps the rates in D1 with their time. A failed fetch serves the last good rates with their date, and tries again at most hourly; with none, the page shows US dollars only. The page credits "Rates by ExchangeRate-API" with a link, as its terms ask. Tests play back a recorded answer and never reach the network.
+
+**The pricing page.** `/pricing`, in the landing page's look, linked from the landing header and footer, the landing page's own pricing section and Export's watermark note in the studio (a new tab, so the export stays open). Free, Pro and Team cards; monthly or yearly; the currency; a team size list (3, 5, 10, 20, 50 or Custom) with each size's price, price a person and storage; questions on the trial, files after a trial, currencies, ordering ("Orders are confirmed by hand until online payment arrives"), yearly billing, teams and what is coming. Order buttons go to `/order`, a placeholder that repeats the choice and says nothing has been ordered, for D-190's form to replace. Start 7-day free trial signs in first where nobody is (today's `requestSignIn`), then starts the trial; before the accounts service is deployed it says "Trials start once accounts are live. Nothing has changed on your account." `public/route-boot.js` opens `/pricing` and `/order` for everyone, signed in or not, with the landing page's code; each is a chunk of its own. The accessibility audit covers both pages, in both themes, on a computer and a phone.
+
+**Left for integration.** With D-187: mount `handlePlansApi` in the Worker, run `runDailyPlanJobs` from a daily cron with the existing email sender, have entitlements use `planWithTrial` and `limitsFor`, and call `refreshTrialStatus()` after sign-in for the studio's notice (server/plans/README.md has the lines). With D-189: price overrides and the trial list. With D-190: the order form at `/order` and the quote endpoint. Open for the owner: what happens to a lapsed trial's files after the 30 days.
+
+Rejected:
+- The European Central Bank's rates (Frankfurter): no naira.
+- Fetching rates in the browser: every visitor would call a third party, the security policy would need a new origin, and there would be no last good rates to fall back on.
+- Converting monthly prices and multiplying by ten for a year: rounding twelve times drifts from the real yearly price.
+- Showing prices in other currencies without saying they are approximate, or without the US dollar price: an order is confirmed in a fixed rate, not today's guess.
+- Keeping the trial's email address in its own table: a hash recognises it again without keeping it.
+- A job that switches accounts back to Free when a trial ends: worked out from the end time, a missed job can never leave someone on Pro.
+- A team trial: the owner chose Pro only.
+- Hiding unbuilt features from the plan cards: the owner asked for honest Coming soon labels.

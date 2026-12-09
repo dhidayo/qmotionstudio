@@ -700,3 +700,42 @@ for (const theme of ['light', 'dark'] as const) {
     }
   });
 }
+
+/*
+ * The pricing and order pages (D-188), signed out as a first visit is, in
+ * both themes, on a computer and a phone: the plans, the team's size list
+ * open, every question open, and the order placeholder. The contrast check
+ * reads what is on screen, so each part is scrolled into view in turn.
+ */
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the pricing page, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(`plans, team size, questions and the order page, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        await page.goto('/pricing');
+        await expect(page.locator('[data-pricing-loaded="true"]')).toBeAttached();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const phone = where === 'phone';
+        const all: Finding[] = [...await audit(page, `pricing ${where} ${theme}`, { phone, focus: true })];
+        for (const plan of ['free', 'pro', 'team']) {
+          await page.locator(`[data-plan="${plan}"]`).scrollIntoViewIfNeeded();
+          all.push(...await audit(page, `pricing ${plan} ${where} ${theme}`, { phone }));
+        }
+        await page.locator('[data-team-size]').click();
+        await page.locator('[data-team-option="custom"]').scrollIntoViewIfNeeded();
+        all.push(...await audit(page, `pricing team size ${where} ${theme}`, { phone }));
+        for (const summary of await page.locator('[data-faq] summary').all()) await summary.click();
+        await page.locator('#faq-title').scrollIntoViewIfNeeded();
+        all.push(...await audit(page, `pricing questions ${where} ${theme}`, { phone }));
+        await page.goto('/order?plan=pro&billing=monthly&currency=USD');
+        await expect(page.locator('[data-order-summary]')).toBeVisible();
+        all.push(...await audit(page, `order ${where} ${theme}`, { phone, focus: true }));
+        expectClean(all);
+      });
+    }
+  });
+}

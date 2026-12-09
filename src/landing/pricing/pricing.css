@@ -1,0 +1,501 @@
+/*
+ * The pricing and order pages (D-188), on the landing page's choices (.lp,
+ * landing.css): the same clay, the same cards, the same type. Only what the
+ * plans need is added here, under `.pr`.
+ */
+
+.pr-hero {
+  padding-top: clamp(40px, 7vw, 84px);
+}
+.pr-hero .lp-display {
+  max-width: 18ch;
+}
+.pr-hero .lp-lede {
+  max-width: 38rem;
+  margin-bottom: 28px;
+}
+
+/* ── Billing and currency ── */
+.pr-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+}
+.pr-billing {
+  display: inline-flex;
+  gap: 4px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-panel);
+}
+.pr-billing label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding-inline: 18px;
+  border-radius: var(--r-pill);
+  color: var(--c-ink-muted);
+  font-size: 15px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease, color var(--t-fast) ease;
+}
+.pr-billing input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.pr-billing label.is-on {
+  background: var(--c-ink);
+  color: var(--c-panel);
+}
+.pr-billing label:has(input:focus-visible) {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.pr-save {
+  padding: 2px 8px;
+  border-radius: var(--r-pill);
+  background: var(--lp-tint);
+  color: var(--lp-accent-text);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+.pr-billing label.is-on .pr-save {
+  background: color-mix(in srgb, var(--c-panel) 16%, transparent);
+  color: var(--c-panel);
+}
+.pr-currency {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--c-ink-muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+.pr-currency select {
+  min-height: 44px;
+  max-width: min(78vw, 300px);
+  padding: 0 36px 0 14px;
+  border: 1px solid var(--c-edge-field);
+  border-radius: var(--r-pill);
+  background-color: var(--c-panel);
+  color: var(--c-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* ── The cards ── */
+.pr-plans {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 22px;
+  align-items: start;
+  margin-top: 40px;
+}
+@media (max-width: 1020px) {
+  .pr-plans {
+    grid-template-columns: 1fr;
+    max-width: 560px;
+  }
+}
+.pr-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 28px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-2xl);
+  background: var(--c-panel);
+  box-shadow: var(--shadow-md);
+}
+@media (max-width: 640px) {
+  .pr-card {
+    padding: 22px 18px;
+  }
+}
+.pr-card--pro {
+  border: 2px solid var(--lp-accent);
+}
+.pr-badge {
+  /* On the card's edge, so the three plans' names line up. */
+  position: absolute;
+  top: -14px;
+  left: 26px;
+  margin: 0;
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: var(--lp-accent);
+  color: var(--lp-accent-ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.lp .pr-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 26px;
+  font-weight: 740;
+  letter-spacing: -0.02em;
+}
+.pr-for {
+  margin: 6px 0 18px;
+  color: var(--c-ink-muted);
+}
+.pr-price {
+  margin-bottom: 6px;
+}
+.pr-amount {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 4px;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(34px, 3.4vw, 42px);
+  font-weight: 760;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+.pr-amount--from {
+  font-size: 28px;
+}
+.pr-approx {
+  color: var(--c-ink-muted);
+  font-size: 0.7em;
+}
+.pr-period {
+  color: var(--c-ink-muted);
+  font-family: var(--font-body, inherit);
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.pr-usd,
+.pr-saving,
+.pr-per {
+  margin: 4px 0 0;
+  color: var(--c-ink-muted);
+  font-size: 14.5px;
+}
+.pr-saving {
+  color: var(--lp-accent-text);
+  font-weight: 650;
+}
+.pr-per {
+  color: var(--c-ink);
+  font-weight: 600;
+}
+.pr-storage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 14px 0 18px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.pr-soon {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: var(--r-pill);
+  background: var(--c-sunk);
+  color: var(--c-ink-muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+.lp .pr-cta {
+  width: 100%;
+  justify-content: center;
+}
+.pr-cta + .pr-cta,
+.pr-trial + .pr-cta {
+  margin-top: 10px;
+}
+.pr-fine,
+.pr-trial-result {
+  margin: 8px 0 0;
+  color: var(--c-ink-muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+.pr-trial-result:empty {
+  display: none;
+}
+.pr-trial-result {
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--c-sunk);
+  color: var(--c-ink);
+  text-align: left;
+}
+
+.pr-features {
+  display: grid;
+  gap: 10px;
+  margin: 24px 0 0;
+  padding: 20px 0 0;
+  border-top: 1px solid var(--c-edge);
+  list-style: none;
+}
+.pr-features li {
+  position: relative;
+  padding-left: 26px;
+  color: var(--c-ink);
+  font-size: 15px;
+}
+.pr-features li::before {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 0.45em;
+  width: 12px;
+  height: 7px;
+  border-left: 2px solid var(--lp-accent);
+  border-bottom: 2px solid var(--lp-accent);
+  transform: rotate(-45deg);
+}
+.pr-features li.is-soon {
+  color: var(--c-ink-muted);
+}
+.pr-features li.is-soon::before {
+  border-color: var(--c-ink-faint);
+}
+
+/* ── The team's size ── */
+.pr-size {
+  margin-bottom: 18px;
+}
+.pr-size-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  padding: 6px 14px;
+  border: 1px solid var(--c-edge-field);
+  border-radius: var(--r-lg);
+  background: var(--c-panel-alt);
+  color: var(--c-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.pr-size-label {
+  color: var(--c-ink-muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.pr-size-value {
+  flex: 1;
+  font-weight: 700;
+}
+.pr-chevron {
+  transition: transform var(--t-fast) var(--lp-ease);
+}
+.pr-size-button[aria-expanded='true'] .pr-chevron {
+  transform: rotate(180deg);
+}
+.pr-size-list {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 6px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-lg);
+  background: var(--c-panel);
+  box-shadow: var(--shadow-md);
+}
+.pr-size-list label {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 48px;
+  padding: 8px 12px 8px 44px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.pr-size-list label.is-on {
+  background: var(--lp-tint);
+}
+@media (hover: hover) {
+  .pr-size-list label:hover {
+    background: var(--c-sunk);
+  }
+}
+.pr-size-list input {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  /* 24px at least, a target on its own as well as through its row (WCAG 2.5.8). */
+  width: 24px;
+  height: 24px;
+  margin: -12px 0 0;
+  accent-color: var(--lp-accent);
+}
+.pr-opt-name {
+  font-weight: 700;
+}
+.pr-opt-price {
+  justify-self: end;
+  text-align: right;
+  font-size: 14px;
+  font-weight: 650;
+}
+.pr-opt-each {
+  display: block;
+  color: var(--c-ink-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+@media (max-width: 420px) {
+  .pr-size-list label {
+    grid-template-columns: 1fr;
+  }
+  .pr-opt-price {
+    justify-self: start;
+    text-align: left;
+  }
+  .pr-opt-each {
+    display: inline;
+  }
+}
+.pr-seats {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 12px 0 0;
+  font-weight: 650;
+}
+.pr-seats input {
+  width: 110px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--c-edge-field);
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  font: inherit;
+}
+.pr-seats + .pr-per {
+  margin: 10px 0 18px;
+}
+
+/* ── Notes under the cards ── */
+.pr-notes {
+  display: grid;
+  gap: 10px;
+  margin-top: 28px;
+  color: var(--c-ink-muted);
+  font-size: 15px;
+}
+.pr-notes p {
+  margin: 0;
+  max-width: 60rem;
+}
+.pr-notes strong {
+  color: var(--c-ink);
+}
+.pr-rates a {
+  color: var(--lp-accent-text);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* ── Questions ── */
+.pr-faq-list {
+  display: grid;
+  gap: 10px;
+  max-width: 52rem;
+  margin-top: 28px;
+}
+.pr-faq-list details {
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-xl);
+  background: var(--c-panel);
+}
+.pr-faq-list summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+  padding: 12px 20px;
+  border-radius: var(--r-xl);
+  cursor: pointer;
+  list-style: none;
+}
+.pr-faq-list summary::-webkit-details-marker {
+  display: none;
+}
+.pr-faq-list summary::after {
+  content: '+';
+  flex: none;
+  color: var(--lp-accent-text);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1;
+}
+.pr-faq-list details[open] summary::after {
+  content: '\2212';
+}
+.lp .pr-faq-list h3 {
+  font-size: 18px;
+}
+.pr-faq-list details p {
+  margin: 0;
+  padding: 0 20px 16px;
+  color: var(--c-ink-muted);
+  line-height: 1.65;
+}
+
+/* ── The order page ── */
+.pr-summary {
+  display: grid;
+  gap: 0;
+  max-width: 34rem;
+  margin: 0 0 28px;
+  padding: 6px 20px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-xl);
+  background: var(--c-panel);
+}
+.pr-summary div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--c-edge);
+}
+.pr-summary div:last-child {
+  border-bottom: 0;
+}
+.pr-summary dt {
+  color: var(--c-ink-muted);
+}
+.pr-summary dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
+
+/* The current page in the header and footer. */
+.lp-links a[aria-current='page'],
+.lp-footer-links a[aria-current='page'] {
+  color: var(--c-ink);
+  background-color: var(--c-sunk);
+}

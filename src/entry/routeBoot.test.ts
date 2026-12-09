@@ -90,6 +90,17 @@ describe('the address decides the page (D-175)', () => {
     expect([...both.stored.keys()]).toEqual([SESSION_KEY]);
   });
 
+  it('opens the pricing and order pages for everyone, signed in or not (D-188)', () => {
+    for (const path of ['/pricing', '/order']) {
+      expect(run(path), path).toMatchObject({ route: 'landing', url: path });
+      expect(run(path, SIGNED_IN), path).toMatchObject({ route: 'landing', url: path });
+      expect(run(`${path}/`, SIGNED_IN).route, path).toBe('landing');
+    }
+    expect(run('/order?plan=pro&billing=yearly', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/order?plan=pro&billing=yearly' });
+    // The editor's own links still open the editor.
+    expect(run('/pricing?template=pop-float').route).toBe('studio');
+  });
+
   it('shows the landing page at an address the app does not have', () => {
     expect(run('/nowhere')).toMatchObject({ route: 'landing', url: '/' });
   });
@@ -110,7 +121,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names both pages', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio']);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order']);
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {
@@ -122,6 +133,9 @@ describe('every host serves the page at /studio (D-175)', () => {
   it('rewrites /studio to the page on Cloudflare, Netlify and Apache', () => {
     // To `/`: Workers' asset layer answers `/index.html` with a redirect to `/` (D-187).
     expect(cloudflareRedirects()).toContain('/studio / 200');
+    expect(cloudflareRedirects()).toContain('/pricing / 200');
+    expect(cloudflareRedirects()).toContain('/order / 200');
+    expect(headersFor('/pricing')['Cache-Control']).toBe('no-cache');
     expect(apacheHtaccess()).toContain('RewriteRule ^ /index.html [L]');
   });
 });

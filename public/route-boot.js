@@ -21,9 +21,15 @@
 // "users do not need to login before they do anything on the app"): `/studio`,
 // where the installed app opens, simply opens the studio, signed in or not.
 // Signed out, `/` stays the landing page.
+//
+// The landing site's other pages (D-188), `/pricing` and `/order`, are drawn
+// by the landing page's code and open for everyone, signed in or not: a
+// person in the studio follows "See Pro plans" to the prices, not back into
+// the studio.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
+  var SITE_PAGES = ['/pricing', '/order'];
   var root = document.documentElement;
   var route = 'landing';
   try {
@@ -38,6 +44,8 @@
 
     if (path === '/studio') {
       route = 'studio';
+    } else if (SITE_PAGES.indexOf(path) !== -1 && !linked) {
+      route = 'landing';
     } else if (linked || signedIn) {
       route = 'studio';
       history.replaceState(history.state, '', '/studio' + location.search + location.hash);

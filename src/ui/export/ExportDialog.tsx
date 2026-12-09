@@ -286,8 +286,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         )}
 
         {limits.watermark && (
-          <p className="mb-3 text-[11.5px] text-ink-muted">
-            Free exports carry a small watermark.
+          <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note>
+            Free exports carry a small watermark. <PlansLink />
           </p>
         )}
 
@@ -561,7 +561,7 @@ function ImageExport({
           <strong className="text-pro">Pro</strong> saves pictures up to 4K. Free pictures go up to {limits.maxImageShortEdge} pixels on the short side.
         </p>
       )}
-      {limits.watermark && !locked && <p className="mb-3 text-[11.5px] text-ink-muted">Free pictures carry the small watermark.</p>}
+      {limits.watermark && !locked && <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note>Free pictures carry the small watermark. <PlansLink /></p>}
 
       {state.kind === 'running' && <p className="mb-3 text-[12px] text-ink-muted" role="status">Drawing the picture…</p>}
       {state.kind === 'error' && <p className="mb-3 text-[11.5px] text-danger">{state.message}</p>}
@@ -737,5 +737,17 @@ function Progress({ progress }: { progress: ExportProgress }): React.JSX.Element
         <span style={{ transform: `scaleX(${pct / 100})` }} />
       </div>
     </div>
+  );
+}
+
+/**
+ * Pro's prices, from the watermark's note (D-188): the pricing page, in a new
+ * tab, so the export and the design stay where they are.
+ */
+function PlansLink(): React.JSX.Element {
+  return (
+    <a href="/pricing" target="_blank" rel="noopener" data-plans-link className="font-semibold text-ink underline underline-offset-2">
+      See Pro plans<span className="sr-only"> (opens in a new tab)</span>
+    </a>
   );
 }

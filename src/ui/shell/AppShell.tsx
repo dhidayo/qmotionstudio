@@ -32,6 +32,8 @@ import { ContextMenu } from './ContextMenu';
 import { SoundPicker } from '@/ui/audio/SoundPicker';
 import { PhotoInputs } from '@/ui/editing/useAddYourPhotos';
 import { SceneTip } from '@/ui/onboarding/SceneTip';
+import { TrialReminder } from '@/ui/plans/TrialReminder';
+import { setTrialStatus } from '@/plans/trialNotice';
 import { usePlayOnce } from './usePlayOnce';
 import { PHONE_LAYOUT, WIDE_LAYOUT } from './layouts';
 import {
@@ -384,6 +386,8 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       audio: {
         clipStartMs: (): number | null => project.audio[0]?.startMs ?? null,
       },
+      /** The trial's day-5 notice (D-188), set as the accounts service will set it. */
+      trial: { setStatus: setTrialStatus },
     };
   }, [rig, clock, project.audio]);
 
@@ -448,6 +452,8 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <PhotoInputs />
       {/* Where to add scenes, once, after switching an image to Video (D-165). */}
       <SceneTip />
+      {/* The trial's day-5 notice (D-188): nothing until the accounts service reports a trial. */}
+      <TrialReminder />
       <Toast />
       <ContextMenu />
       {/* The pickers, each fetched the first time it opens (D-173). */}

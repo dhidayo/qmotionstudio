@@ -24,13 +24,27 @@ export function bootLanding(host: HTMLElement): void {
 
   // The same two faces the editor uses, already preloaded by the page.
   const ready = Promise.race([loadFonts(document.fonts), wait(FONT_WAIT_MS)]);
-  void ready.catch(() => undefined).then(() => {
-    root.render(
-      <StrictMode>
-        <Landing />
-      </StrictMode>,
-    );
+  // The site's other pages (D-188), each a chunk of its own: the landing page does not carry them.
+  const page = sitePage(location.pathname);
+  const content: Promise<React.JSX.Element> = page === 'pricing'
+    ? import('./pricing/PricingPage').then(({ PricingPage }) => <PricingPage />)
+    : page === 'order'
+      ? import('./pricing/OrderPage').then(({ OrderPage }) => <OrderPage />)
+      : Promise.resolve(<Landing />);
+  void Promise.all([ready.catch(() => undefined), content]).then(([, element]) => {
+    root.render(<StrictMode>{element}</StrictMode>);
+  }).catch(async (error: unknown) => {
+    const { pageDidNotLoad } = await import('@/entry/failed');
+    pageDidNotLoad(host, 'landing', error);
   });
+}
+
+/** Which of the site's pages this address is (public/route-boot.js has already chosen the landing code). */
+export function sitePage(pathname: string): 'home' | 'pricing' | 'order' {
+  const path = pathname.replace(/\/+$/, '');
+  if (path === '/pricing') return 'pricing';
+  if (path === '/order') return 'order';
+  return 'home';
 }
 
 function wait(ms: number): Promise<void> {

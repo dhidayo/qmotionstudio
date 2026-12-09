@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { TIER_SWITCHABLE, getLimits } from '@/entitlements';
+import { DEFAULT_CATALOGUE, formatStorage } from '@/plans/catalogue';
+import { formatMoney } from '@/plans/currency';
 import { applyThemeChoice, followSystemTheme, readThemeChoice, resolveTheme, type Theme } from '@/entry/theme';
 import { openStudio, prefetchStudio, signInAndOpenStudio, whenSettled } from './enter';
 import type { HeroPlayer } from './lazy';
@@ -81,7 +83,7 @@ function useOnScreen<T extends Element>(margin = '0px'): [React.RefObject<T>, bo
  * the page is read in, said once. With an observer, not a scroll listener,
  * and not at all under reduced motion (landing.css).
  */
-function Reveal({ children, className = '', as = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'li' }): React.JSX.Element {
+export function Reveal({ children, className = '', as = 'div' }: { children: ReactNode; className?: string; as?: 'div' | 'li' }): React.JSX.Element {
   const ref = useRef<HTMLDivElement & HTMLLIElement>(null);
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -106,7 +108,7 @@ function useTheme(): [Theme, () => void] {
   return [theme, toggle];
 }
 
-function ThemeButton({ className = '' }: { className?: string }): React.JSX.Element {
+export function ThemeButton({ className = '' }: { className?: string }): React.JSX.Element {
   const [theme, toggle] = useTheme();
   const next = theme === 'dark' ? 'light' : 'dark';
   return (
@@ -125,7 +127,7 @@ function ThemeButton({ className = '' }: { className?: string }): React.JSX.Elem
   );
 }
 
-function Arrow(): React.JSX.Element {
+export function Arrow(): React.JSX.Element {
   return (
     <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="lp-arrow">
       <path d="M5 12h14M13 6l6 6-6 6" />
@@ -134,7 +136,7 @@ function Arrow(): React.JSX.Element {
 }
 
 /** Open Studio: in the header, the hero and the last call alike. It does not sign in (D-177). */
-function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent' | 'ink'; className?: string }): React.JSX.Element {
+export function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent' | 'ink'; className?: string }): React.JSX.Element {
   return (
     <button
       type="button"
@@ -154,18 +156,34 @@ function Mark({ size = 28 }: { size?: number }): React.JSX.Element {
 
 /* ── Header ──────────────────────────────────────────────────────────────── */
 
-function Header(): React.JSX.Element {
+/**
+ * Which page of the site is open: the landing page itself, or one of its
+ * other pages (D-188: /pricing, /order), where the landing page's sections
+ * are links back to it rather than to places on this page.
+ */
+export type SitePage = 'home' | 'pricing' | 'order';
+
+function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
+  const home = page === 'home' ? '' : '/';
+  return (
+    <>
+      <li><a href={`${home}#designs`}>Templates</a></li>
+      <li><a href={`${home}#how`}>How it works</a></li>
+      <li><a href="/pricing" aria-current={page === 'pricing' ? 'page' : undefined}>Pricing</a></li>
+    </>
+  );
+}
+
+export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main">
-        <a href="#main" className="lp-brand" aria-label="Q Motion Studio, top of the page">
+        <a href={page === 'home' ? '#main' : '/'} className="lp-brand" aria-label={page === 'home' ? 'Q Motion Studio, top of the page' : 'Q Motion Studio, home'}>
           <Mark />
           <span>Q Motion Studio</span>
         </a>
         <ul className="lp-links">
-          <li><a href="#designs">Templates</a></li>
-          <li><a href="#how">How it works</a></li>
-          <li><a href="#pricing">Pricing</a></li>
+          <SiteLinks page={page} />
         </ul>
         <div className="lp-nav-end">
           <ThemeButton className="lp-hide-sm" />
@@ -506,25 +524,30 @@ function Today(): React.JSX.Element {
 
 /* ── Pricing ─────────────────────────────────────────────────────────────── */
 
+export function durationWords(ms: number): string {
+  return ms >= 60_000 ? `${ms / 60_000} minute${ms === 60_000 ? '' : 's'}` : `${ms / 1_000} seconds`;
+}
+
 function Pricing(): React.JSX.Element {
-  // From the plans themselves (src/entitlements), so the page and the studio never disagree.
+  // From the plans themselves (src/entitlements, src/plans), so the page and the studio never disagree.
   const free = getLimits('free', 'motionAd');
   const pro = getLimits('pro', 'motionAd');
-  const seconds = (ms: number): string => (ms >= 60_000 ? `${ms / 60_000} minute${ms === 60_000 ? '' : 's'}` : `${ms / 1_000} seconds`);
+  const usd = (cents: number): string => formatMoney(cents / 100, 'USD');
+  const smallestTeam = DEFAULT_CATALOGUE.teams[0];
   return (
     <section id="pricing" className="lp-section lp-wrap" aria-labelledby="pricing-title">
       <Reveal>
         <h2 id="pricing-title" className="lp-h2">Pricing.</h2>
-        <p className="lp-sub">Free while Q Motion Studio is in its test release. Pro is coming.</p>
+        <p className="lp-sub">Start free, for as long as you like. Try Pro free for 7 days, with no card.</p>
       </Reveal>
       <div className="lp-plans">
         <Reveal className="lp-plan lp-plan--free">
           <h3>Free</h3>
-          <p className="lp-price">Everything, for now</p>
+          <p className="lp-price">{usd(0)}</p>
           <ul>
             <li>Every free design, in Image and Video</li>
             <li>Images up to {free.maxImageShortEdge} pixels on the short side</li>
-            <li>Videos up to {seconds(free.maxDurationMs)}</li>
+            <li>Videos up to {durationWords(free.maxDurationMs)}</li>
             <li>A small mark on what you export</li>
             {/* Only where the plan can be switched (D-122, D-187): a development build. */}
             {TIER_SWITCHABLE && <li>In a development build, the account menu's switch tries Pro's limits</li>}
@@ -533,15 +556,18 @@ function Pricing(): React.JSX.Element {
         </Reveal>
         <Reveal className="lp-plan lp-plan--pro">
           <h3>Pro</h3>
-          <p className="lp-price">Coming</p>
+          <p className="lp-price">{usd(DEFAULT_CATALOGUE.pro.monthlyCents)} a month</p>
           <ul>
-            <li>Pro designs</li>
-            <li>Your own video clips in a design</li>
-            <li>Images up to {pro.maxImageShortEdge} pixels, for 4K and print</li>
-            <li>Videos up to {seconds(pro.maxDurationMs)}</li>
             <li>No mark on what you export</li>
+            <li>Videos up to {durationWords(pro.maxDurationMs)}</li>
+            <li>Images up to {pro.maxImageShortEdge} pixels, for 4K and print</li>
+            <li>Pro designs, and your own video clips</li>
+            {smallestTeam && <li>Teams from {usd(smallestTeam.monthlyCents)} a month for {smallestTeam.seats} people, with {formatStorage(smallestTeam.storageGb)} shared</li>}
           </ul>
-          <p className="lp-plan-note">Prices when Pro arrives.</p>
+          <a href="/pricing" className="ui-btn ui-btn--secondary lp-cta" data-see-plans>
+            See plans and prices
+            <Arrow />
+          </a>
         </Reveal>
       </div>
     </section>
@@ -562,7 +588,7 @@ function LastCall(): React.JSX.Element {
   );
 }
 
-function Footer(): React.JSX.Element {
+export function Footer({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
   return (
     <footer className="lp-footer">
       <div className="lp-wrap lp-footer-row">
@@ -572,9 +598,7 @@ function Footer(): React.JSX.Element {
         </div>
         <nav aria-label="Footer">
           <ul className="lp-footer-links">
-            <li><a href="#designs">Templates</a></li>
-            <li><a href="#how">How it works</a></li>
-            <li><a href="#pricing">Pricing</a></li>
+            <SiteLinks page={page} />
           </ul>
         </nav>
         <ThemeButton />
