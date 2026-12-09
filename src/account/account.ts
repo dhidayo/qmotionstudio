@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import { effectivePlan, parsePlan, tierForPlan, type Plan, type Tier } from '@/entitlements/plan';
+import { planWithTrial } from '@/plans/trial';
+import { getTrialStatus, refreshTrialStatus, setTrialStatus } from '@/plans/trialNotice';
 
 /**
  * The signed-in account, as the app knows it (D-187).
@@ -25,6 +27,8 @@ export type Account = {
   readonly plan: Plan;
   /** ISO date the plan ends, if it does. */
   readonly planEndsAt: string | null;
+  /** A team plan's size (D-189), or null. */
+  readonly planSeats: number | null;
   readonly role: 'admin' | 'user';
 };
 
@@ -66,6 +70,9 @@ function set(next: AccountState, known = true): void {
     }
   }
   for (const listener of listeners) listener();
+  // The trial (D-188, D-189): asked of the server once someone is signed in, forgotten on signing out.
+  if (known && next.status === 'signed-in' && !isDevAccount()) void refreshTrialStatus();
+  else if (next.status === 'signed-out') setTrialStatus(null);
 }
 
 export function getAccountState(): AccountState {
@@ -85,10 +92,27 @@ export function isSignedIn(): boolean {
   return state.status === 'signed-in';
 }
 
-/** The tier the signed-in plan gives now; Free signed out. */
-export function accountTier(now: number = Date.now()): Tier {
+/**
+ * The plan in force now (D-189): the account's own plan after its end date,
+ * or Pro while a 7-day trial runs on a Free account (D-188's `planWithTrial`).
+ * Free signed out.
+ */
+export function accountPlan(now: number = Date.now()): Plan {
   if (state.status !== 'signed-in') return 'free';
-  return tierForPlan(effectivePlan(state.account.plan, state.account.planEndsAt, now));
+  const paid = effectivePlan(state.account.plan, state.account.planEndsAt, now);
+  const trial = getTrialStatus();
+  const running = trial !== null && trial.state !== 'none' ? { startedAt: trial.startedAt, endsAt: trial.endsAt } : null;
+  return planWithTrial(paid, running, now);
+}
+
+/** Whether the plan in force is a trial's Pro, not a paid plan. */
+export function onTrial(now: number = Date.now()): boolean {
+  return state.status === 'signed-in' && effectivePlan(state.account.plan, state.account.planEndsAt, now) === 'free' && accountPlan(now) === 'pro';
+}
+
+/** The tier the plan in force gives now; Free signed out. */
+export function accountTier(now: number = Date.now()): Tier {
+  return tierForPlan(accountPlan(now));
 }
 
 /** The server's user, as far as the app needs it. Anything missing or odd reads as the safe answer. */
@@ -97,12 +121,14 @@ export function toAccount(user: unknown): Account | null {
   const u = user as Record<string, unknown>;
   if (typeof u['id'] !== 'string' || typeof u['email'] !== 'string') return null;
   const ends = u['planEndsAt'];
+  const seats = u['planSeats'];
   return {
     id: u['id'],
     email: u['email'],
     name: typeof u['name'] === 'string' ? u['name'] : '',
     plan: parsePlan(u['plan']),
     planEndsAt: typeof ends === 'string' ? ends : null,
+    planSeats: typeof seats === 'number' && Number.isInteger(seats) && seats > 0 ? seats : null,
     role: u['role'] === 'admin' ? 'admin' : 'user',
   };
 }

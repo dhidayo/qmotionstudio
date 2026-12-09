@@ -18,6 +18,38 @@ export function orderProUrl(appUrl: string): string {
   return `${appUrl.replace(/\/+$/, '')}/order?plan=pro&billing=monthly&from=trial`;
 }
 
+/**
+ * A lapsed trial's files (the owner, D-189): 7 days and 1 day before the
+ * online copies over Free's 1 GB are deleted. Says plainly what goes, what
+ * stays, and how to keep it.
+ */
+export function lapsedFilesEmail(input: { readonly deleteAt: number; readonly days: 7 | 1; readonly appUrl: string }): Email {
+  const day = formatDay(input.deleteAt);
+  const link = orderProUrl(input.appUrl);
+  const when = input.days === 1 ? 'tomorrow' : 'in 7 days';
+  const subject = input.days === 1
+    ? 'Your online files over 1 GB are deleted tomorrow'
+    : 'Your online files over 1 GB are deleted in 7 days';
+  const lines = [
+    `Your Pro trial of Q Motion Studio has ended, and you have more than Free's 1 GB stored online. Those files have been readable for 30 days.`,
+    `On ${day} (${when}), the online copies above 1 GB will be deleted. Your most recent files, up to 1 GB, stay.`,
+    'Projects on your own devices are not touched.',
+    'To keep everything online, order Pro here:',
+    link,
+  ];
+  const text = `${lines.join('\n\n')}\n`;
+  const html = [
+    '<!doctype html><html lang="en-GB"><body style="font-family: system-ui, sans-serif; line-height: 1.5; color: #1f1a17;">',
+    `<p>${escape(lines[0] ?? '')}</p>`,
+    `<p>On <strong>${escape(day)}</strong> (${escape(when)}), the online copies above 1 GB will be deleted. Your most recent files, up to 1 GB, stay.</p>`,
+    `<p>${escape(lines[2] ?? '')}</p>`,
+    `<p>${escape(lines[3] ?? '')}</p>`,
+    `<p><a href="${escape(link)}">Order Pro</a></p>`,
+    '</body></html>',
+  ].join('');
+  return { subject, text, html };
+}
+
 export function trialReminderEmail(input: { readonly endsAt: number; readonly appUrl: string }): Email {
   const day = formatDay(input.endsAt);
   const link = orderProUrl(input.appUrl);

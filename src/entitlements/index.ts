@@ -6,8 +6,10 @@
  * without breaking D-001.
  */
 import { useSyncExternalStore } from 'react';
-import { accountTier, subscribeAccount } from '@/account/account';
-import type { Tier } from './plan';
+import { accountPlan, subscribeAccount } from '@/account/account';
+import { limitsFor, tierOfPlan } from '@/plans/limits';
+import { subscribeTrialStatus } from '@/plans/trialNotice';
+import type { Plan, Tier } from './plan';
 
 export type { Tier } from './plan';
 
@@ -37,23 +39,13 @@ export function watermarked(): boolean {
   return getTier() === 'free';
 }
 
+/**
+ * The limits a tier gives (§12). Read from the plans' one table since the
+ * plans and the accounts were joined (D-188, D-189): `limitsFor` in
+ * src/plans/limits.ts, which the server reads too. Team is Pro's.
+ */
 export function getLimits(tier: Tier, mode: Mode): Limits {
-  if (tier === 'pro') {
-    return {
-      maxDurationMs: mode === 'motionAd' ? 120_000 : 60_000,
-      proTemplates: true,
-      customMedia: true,
-      maxImageShortEdge: 2160,
-      watermark: false,
-    };
-  }
-  return {
-    maxDurationMs: mode === 'motionAd' ? 30_000 : 60_000,
-    proTemplates: false,
-    customMedia: false,
-    maxImageShortEdge: 1080,
-    watermark: true,
-  };
+  return limitsFor(tier, mode);
 }
 
 // ── The tier: the signed-in plan, and a developer's switch ──────────────────
@@ -88,8 +80,16 @@ function readOverride(): Tier | null {
   }
 }
 
+/**
+ * The plan in force (D-189): the account's plan with its 7-day trial
+ * (`planWithTrial`), or in development the switch's choice over it.
+ */
+export function getPlan(): Plan {
+  return override ?? accountPlan();
+}
+
 export function getTier(): Tier {
-  return override ?? accountTier();
+  return tierOfPlan(getPlan());
 }
 
 export function setTier(tier: Tier): void {
@@ -105,12 +105,13 @@ export function setTier(tier: Tier): void {
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener);
-  // Signing in or out changes the plan, and with it the tier.
-  const stop = subscribeAccount(listener);
-  return () => { listeners.delete(listener); stop(); };
+  // Signing in or out changes the plan, and with it the tier; so does a trial starting or ending (D-189).
+  const stopAccount = subscribeAccount(listener);
+  const stopTrial = subscribeTrialStatus(listener);
+  return () => { listeners.delete(listener); stopAccount(); stopTrial(); };
 }
 
 export function useEntitlements(mode: Mode = 'showcase'): { tier: Tier; limits: Limits } {
-  const tier = useSyncExternalStore(subscribe, getTier, getTier);
-  return { tier, limits: getLimits(tier, mode) };
+  const plan = useSyncExternalStore(subscribe, getPlan, getPlan);
+  return { tier: tierOfPlan(plan), limits: limitsFor(plan, mode) };
 }

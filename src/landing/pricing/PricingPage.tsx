@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { getLimits } from '@/entitlements';
-import { isSignedIn } from '@/account/account';
+import { getAccountState, isSignedIn, refreshAccount } from '@/account/account';
 import { requestSignIn } from '@/account/signIn';
 import { startTrial, type TrialStart } from '@/plans/api';
 import {
@@ -10,6 +10,7 @@ import {
 import { BASE_CURRENCY, RATES_ATTRIBUTION, availableCurrencies, formatPrice, type Rates } from '@/plans/currency';
 import { TRIAL_STORAGE_GB } from '@/plans/limits';
 import { TRIAL_DAYS } from '@/plans/trial';
+import { setTrialStatus } from '@/plans/trialNotice';
 import { Footer, Header, OpenStudio, durationWords } from '../Landing';
 import { orderHref, usePlans } from './usePlans';
 import '../landing.css';
@@ -236,10 +237,15 @@ function TrialButton(): React.JSX.Element {
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; result: TrialStart }>({ kind: 'idle' });
 
   const start = async (): Promise<void> => {
+    // The account may still be on its way from the server: wait for it rather than ask to sign in twice.
+    if (getAccountState().status === 'checking') await refreshAccount();
     // Signing in first where nobody is (D-187's sign-in sheet).
     if (!isSignedIn() && !await requestSignIn()) return;
     setState({ kind: 'busy' });
-    setState({ kind: 'done', result: await startTrial() });
+    const result = await startTrial();
+    // The studio's plan follows at once (D-189): Pro, without the watermark.
+    if (result.ok) setTrialStatus(result.status);
+    setState({ kind: 'done', result });
   };
 
   const result = state.kind === 'done' ? state.result : null;

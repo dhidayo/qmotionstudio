@@ -1,7 +1,8 @@
+import { effectivePlan } from '../../src/entitlements/plan';
 import { DEFAULT_CATALOGUE, GB, type PlanId } from '../../src/plans/catalogue';
 import {
-  DAY_MS, TRIAL_GRACE_DAYS, TRIAL_REMINDER_AFTER_DAYS, canStartTrial, normaliseEmail, trialEndsAt, trialStatus,
-  type Trial, type TrialRefusal, type TrialStatus,
+  DAY_MS, GRACE_WARNING_DAYS, TRIAL_GRACE_DAYS, TRIAL_REMINDER_AFTER_DAYS, canStartTrial, normaliseEmail, trialEndsAt, trialStatus,
+  type LapsedState, type Trial, type TrialRefusal, type TrialStatus,
 } from '../../src/plans/trial';
 import type { PlansDb } from './db';
 
@@ -112,6 +113,62 @@ export async function settleEndedTrial(db: PlansDb, trial: Trial, storedBytes: n
   return { readOnlyUntil };
 }
 
+/* ── Lapsed trials (the owner, D-189) ────────────────────────────────────── */
+
+export type LapsedTrial = LapsedState & {
+  readonly userId: string;
+  /** The account's own plan now, after its end date; null when the account has been deleted. */
+  readonly paidPlan: PlanId | null;
+};
+
+type LapsedRow = {
+  user_id: string;
+  ends_at: number;
+  read_only_until: number | null;
+  grace_warned_7_at: number | null;
+  grace_warned_1_at: number | null;
+  grace_closed_at: number | null;
+  user_exists: number | null;
+  plan: string | null;
+  plan_ends_at: string | number | null;
+};
+
+/**
+ * Lapsed trials with files over Free's allowance whose first email is due or
+ * past, and whose grace is still open. For the daily job.
+ */
+export async function lapsedTrials(db: PlansDb, now: number): Promise<LapsedTrial[]> {
+  const { results } = await db.prepare(
+    'select t."user_id", t."ends_at", t."read_only_until", t."grace_warned_7_at", t."grace_warned_1_at", t."grace_closed_at", '
+    + 'u."id" is not null as "user_exists", u."plan", u."planEndsAt" as "plan_ends_at" '
+    + 'from "plan_trial" t left join "user" u on u."id" = t."user_id" '
+    + 'where t."read_only_until" is not null and t."grace_closed_at" is null and t."read_only_until" - ? <= ? '
+    + 'order by t."read_only_until"',
+  ).bind(GRACE_WARNING_DAYS[0] * DAY_MS, now).all<LapsedRow>();
+  return results.map((r) => ({
+    userId: r.user_id,
+    endsAt: r.ends_at,
+    readOnlyUntil: r.read_only_until,
+    warned7At: r.grace_warned_7_at,
+    warned1At: r.grace_warned_1_at,
+    closedAt: r.grace_closed_at,
+    paidPlan: r.user_exists === 1 ? effectivePlan(r.plan, r.plan_ends_at, now) : null,
+  }));
+}
+
+export async function markGraceWarned(db: PlansDb, userId: string, days: 7 | 1, now: number): Promise<void> {
+  const column = days === 7 ? 'grace_warned_7_at' : 'grace_warned_1_at';
+  await db.prepare(`update "plan_trial" set "${column}" = ? where "user_id" = ? and "${column}" is null`).bind(now, userId).run();
+}
+
+export type GraceOutcome = 'deleted' | 'upgraded' | 'account-gone';
+
+/** Ends a lapsed trial's grace: the copies over 1 GB were deleted, or there was no need. */
+export async function closeGrace(db: PlansDb, userId: string, outcome: GraceOutcome, now: number): Promise<void> {
+  await db.prepare('update "plan_trial" set "grace_closed_at" = ?, "grace_outcome" = ? where "user_id" = ? and "grace_closed_at" is null')
+    .bind(now, outcome, userId).run();
+}
+
 export type TrialListing = {
   readonly userId: string;
   readonly email: string | null;
@@ -121,6 +178,14 @@ export type TrialListing = {
   readonly endsAt: number;
   readonly reminderSentAt: number | null;
   readonly readOnlyUntil: number | null;
+  /** When the daily job recorded the end, and what was stored then. */
+  readonly settledAt: number | null;
+  readonly storedBytesAtEnd: number | null;
+  /** The lapsed-files emails and the deletion (D-189). */
+  readonly graceWarned7At: number | null;
+  readonly graceWarned1At: number | null;
+  readonly graceClosedAt: number | null;
+  readonly graceOutcome: string | null;
 };
 
 /**
@@ -138,17 +203,66 @@ export async function listTrials(
   const limit = Math.min(Math.max(1, Math.floor(options.limit ?? 50)), 500);
   const offset = Math.max(0, Math.floor(options.offset ?? 0));
   const { results } = await db.prepare(
-    'select t."user_id", u."email", u."name", t."started_at", t."ends_at", t."reminder_sent_at", t."read_only_until" '
+    'select t."user_id", u."email", u."name", t."started_at", t."ends_at", t."reminder_sent_at", t."read_only_until", '
+    + 't."ended_at", t."stored_bytes_at_end", t."grace_warned_7_at", t."grace_warned_1_at", t."grace_closed_at", t."grace_outcome" '
     + `from "plan_trial" t left join "user" u on u."id" = t."user_id" ${where} order by t."started_at" desc limit ? offset ?`,
-  ).bind(...binds, limit, offset).all<Row & { email: string | null; name: string | null; read_only_until: number | null }>();
-  return results.map((r) => ({
+  ).bind(...binds, limit, offset).all<Row & ListingRow>();
+  return results.map((r) => toListing(r, options.now));
+}
+
+type ListingRow = {
+  email: string | null;
+  name: string | null;
+  read_only_until: number | null;
+  ended_at: number | null;
+  stored_bytes_at_end: number | null;
+  grace_warned_7_at: number | null;
+  grace_warned_1_at: number | null;
+  grace_closed_at: number | null;
+  grace_outcome: string | null;
+};
+
+function toListing(r: Row & ListingRow, now: number): TrialListing {
+  return {
     userId: r.user_id,
     email: r.email,
     name: r.name,
-    state: r.ends_at > options.now ? 'active' : 'ended',
+    state: r.ends_at > now ? 'active' : 'ended',
     startedAt: r.started_at,
     endsAt: r.ends_at,
     reminderSentAt: r.reminder_sent_at,
     readOnlyUntil: r.read_only_until,
-  }));
+    settledAt: r.ended_at,
+    storedBytesAtEnd: r.stored_bytes_at_end,
+    graceWarned7At: r.grace_warned_7_at,
+    graceWarned1At: r.grace_warned_1_at,
+    graceClosedAt: r.grace_closed_at,
+    graceOutcome: r.grace_outcome,
+  };
+}
+
+/** One account's trial with its grace, for the admin's view of that account (D-189). */
+export async function trialListingFor(db: PlansDb, userId: string, now: number): Promise<TrialListing | null> {
+  const row = await db.prepare(
+    'select t."user_id", u."email", u."name", t."started_at", t."ends_at", t."reminder_sent_at", t."read_only_until", '
+    + 't."ended_at", t."stored_bytes_at_end", t."grace_warned_7_at", t."grace_warned_1_at", t."grace_closed_at", t."grace_outcome" '
+    + 'from "plan_trial" t left join "user" u on u."id" = t."user_id" where t."user_id" = ?',
+  ).bind(userId).first<Row & ListingRow>();
+  return row ? toListing(row, now) : null;
+}
+
+/**
+ * The admin moves a trial's end (D-189): later to extend it, or now to end it.
+ * A trial given more time after it ended is open again, so its end is settled
+ * afresh by the daily job and any grace it had is cleared.
+ */
+export async function setTrialEnd(db: PlansDb, userId: string, endsAt: number, now: number): Promise<void> {
+  if (endsAt > now) {
+    await db.prepare(
+      'update "plan_trial" set "ends_at" = ?, "ended_at" = null, "stored_bytes_at_end" = null, "read_only_until" = null, '
+      + '"grace_warned_7_at" = null, "grace_warned_1_at" = null, "grace_closed_at" = null, "grace_outcome" = null where "user_id" = ?',
+    ).bind(endsAt, userId).run();
+  } else {
+    await db.prepare('update "plan_trial" set "ends_at" = ? where "user_id" = ?').bind(endsAt, userId).run();
+  }
 }

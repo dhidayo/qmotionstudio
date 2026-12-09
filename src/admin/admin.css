@@ -1,0 +1,665 @@
+/*
+ * The admin console (D-189), in the studio's design system (DESIGN.md): its
+ * tokens, its type, its fields, buttons, chips and segmented controls. Only
+ * the layout is here: a bar, a list of sections, and pages of panels and
+ * tables that turn into cards on a phone.
+ */
+
+.adm {
+  min-height: 100dvh;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.adm-skip {
+  position: absolute;
+  left: 12px;
+  top: -60px;
+  z-index: 70;
+  padding: 10px 14px;
+  border-radius: var(--r-md);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  box-shadow: var(--shadow-sm);
+}
+.adm-skip:focus {
+  top: 12px;
+}
+
+.adm-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--c-edge);
+  background: var(--c-panel);
+}
+.adm-brand {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+.adm-brand span {
+  color: var(--c-ink-muted);
+  font-weight: 600;
+}
+.adm-who {
+  margin-left: auto;
+  color: var(--c-ink-muted);
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+.adm-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  min-height: calc(100dvh - 57px);
+}
+
+.adm-nav {
+  border-right: 1px solid var(--c-edge);
+  padding: 16px 12px;
+  background: var(--c-panel);
+}
+.adm-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.adm-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-md, 10px);
+  color: var(--c-ink-muted);
+  text-decoration: none;
+  font-weight: 500;
+}
+.adm-nav a:hover {
+  background: var(--c-sunk);
+  color: var(--c-ink);
+}
+.adm-nav a[aria-current='page'] {
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+  font-weight: 600;
+}
+.adm-nav a:focus-visible,
+.adm a:focus-visible,
+.adm button:focus-visible,
+.adm summary:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.adm-main {
+  padding: 24px 28px 48px;
+  min-width: 0;
+  max-width: 1180px;
+}
+.adm-main:focus {
+  outline: none;
+}
+
+.adm-h1 {
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+  margin: 0 0 4px;
+}
+.adm-h1:focus {
+  outline: none;
+}
+.adm-lede {
+  color: var(--c-ink-muted);
+  margin: 0 0 20px;
+  max-width: 70ch;
+}
+.adm-h2 {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  margin: 0 0 4px;
+}
+.adm-h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+.adm-h3.adm-gap {
+  margin-top: 24px;
+}
+
+.adm-panel {
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg, 14px);
+  background: var(--c-panel);
+  padding: 16px 18px;
+  margin-bottom: 16px;
+}
+.adm-panel > .adm-note:last-child {
+  margin-bottom: 0;
+}
+.adm-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  align-items: start;
+}
+
+.adm-stats {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  margin: 0 0 20px;
+  padding: 0;
+  list-style: none;
+}
+.adm-stat {
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg, 14px);
+  background: var(--c-panel);
+  padding: 14px 16px;
+}
+.adm-stat-label {
+  color: var(--c-ink-muted);
+  font-size: 13px;
+  margin: 0;
+}
+.adm-stat-value {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  margin: 2px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-note {
+  color: var(--c-ink-muted);
+  font-size: 13px;
+  margin: 0 0 12px;
+}
+.adm-status {
+  min-height: 20px;
+  font-size: 13px;
+  margin: 8px 0 0;
+}
+.adm-status[data-tone='bad'],
+.adm-error {
+  color: var(--c-danger);
+}
+.adm-status[data-tone='good'] {
+  color: var(--c-ink);
+}
+
+/* Forms */
+.adm-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.adm-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.adm-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.adm-field > span,
+.adm-legend {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--c-ink);
+  padding: 0;
+}
+.adm-field small {
+  color: var(--c-ink-muted);
+  font-size: 12px;
+}
+.adm-field .ui-field,
+.adm .ui-field {
+  min-height: 40px;
+  padding: 0 10px;
+  font: inherit;
+}
+.adm textarea.ui-field {
+  padding: 8px 10px;
+  min-height: 88px;
+}
+.adm fieldset {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.adm-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  margin-right: 16px;
+  cursor: pointer;
+}
+.adm-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--c-accent);
+}
+.adm .ui-btn {
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+.adm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+/* Tables: a table on a computer; each row a card on a phone. */
+.adm-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg, 14px);
+  background: var(--c-panel);
+}
+.adm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.adm-table caption {
+  text-align: left;
+  padding: 12px 14px 4px;
+  color: var(--c-ink-muted);
+  font-size: 13px;
+}
+.adm-table th,
+.adm-table td {
+  text-align: left;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--c-edge);
+  vertical-align: top;
+}
+.adm-table th {
+  font-weight: 600;
+  color: var(--c-ink-muted);
+  font-size: 12.5px;
+  white-space: nowrap;
+  background: var(--c-sunk);
+}
+/* A row's own heading (a breakdown's line): read as text, not as a column heading. */
+.adm-table tbody th {
+  background: none;
+  color: var(--c-ink);
+  font-weight: 400;
+  font-size: 13.5px;
+  white-space: normal;
+}
+.adm-table tr:last-child td,
+.adm-table tr:last-child th {
+  border-bottom: 0;
+}
+.adm-table td.num,
+.adm-table th.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.adm-table a {
+  color: var(--c-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.adm-table tfoot td {
+  font-weight: 700;
+  background: var(--c-sunk);
+}
+
+.adm-tag {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--c-edge-strong);
+  color: var(--c-ink);
+  white-space: nowrap;
+}
+.adm-tag[data-tone='pro'] {
+  background: var(--c-pro-soft);
+}
+.adm-tag[data-tone='bad'] {
+  color: var(--c-danger);
+  border-color: currentColor;
+}
+
+.adm-dl {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 6px 16px;
+  margin: 0;
+}
+.adm-dl dt {
+  color: var(--c-ink-muted);
+}
+.adm-dl dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.adm-pager {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  flex-wrap: wrap;
+}
+
+.adm-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  color: var(--c-ink);
+  margin-bottom: 4px;
+}
+
+.adm-result {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.adm-changed {
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+
+.adm-notfound {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--c-bg);
+  color: var(--c-ink);
+  text-align: center;
+}
+.adm-notfound h1 {
+  font-family: var(--font-display);
+  font-size: 28px;
+  margin: 0 0 8px;
+}
+.adm-notfound a {
+  color: var(--c-ink);
+}
+
+/* A phone: the sections become a row of chips under the bar, and tables become cards. */
+/* Section pieces */
+.adm-fields {
+  display: grid;
+  gap: 12px 16px;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  align-items: start;
+}
+.adm-unit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.adm-unit > .ui-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.adm-unit > select.ui-field {
+  flex: 0 0 auto;
+  width: auto;
+}
+.adm-unit > span {
+  color: var(--c-ink-muted);
+}
+.adm-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+}
+.adm-seg .ui-seg-opt {
+  min-height: 36px;
+  padding: 0 14px;
+  font-size: 14px;
+}
+.adm-steps {
+  margin: 8px 0 12px;
+  padding-left: 20px;
+  max-width: 75ch;
+}
+.adm-steps li + li {
+  margin-top: 4px;
+}
+.adm-history {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.adm-warnings {
+  margin: 12px 0 0;
+  padding: 10px 14px 10px 30px;
+  border-radius: var(--r-md, 10px);
+  background: var(--c-sunk);
+}
+.adm-diff {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.adm-diff del {
+  color: var(--c-ink-muted);
+}
+.adm-diff ins {
+  text-decoration: none;
+  font-weight: 600;
+}
+.adm-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--c-ink);
+  text-decoration: underline;
+  cursor: pointer;
+}
+/* Passkeys and recovery codes (D-189) */
+.adm-gate {
+  display: grid;
+  place-items: start center;
+  padding: 48px 16px;
+}
+.adm-gate-box {
+  width: 100%;
+  max-width: 520px;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg, 14px);
+  background: var(--c-panel);
+  padding: 24px;
+}
+.adm-gate-box .adm-h1:focus {
+  outline: none;
+}
+.adm-gate-lede {
+  font-size: 16px;
+  margin: 0 0 8px;
+}
+.adm-gate-more {
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--c-edge);
+}
+.adm-mono {
+  font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  letter-spacing: 0.04em;
+}
+.adm-warning {
+  border: 1px solid var(--c-edge-strong);
+  border-left: 4px solid var(--c-accent);
+  border-radius: var(--r-md, 10px);
+  background: var(--c-accent-soft);
+  padding: 10px 14px;
+  margin: 0 0 16px;
+}
+.adm-warning p {
+  margin: 0;
+}
+.adm-warning p + p {
+  margin-top: 6px;
+}
+.adm-warning a {
+  color: var(--c-ink);
+  font-weight: 600;
+  text-decoration: underline;
+}
+.adm-list {
+  list-style: none;
+  margin: 0 0 12px;
+  padding: 0;
+}
+.adm-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-edge);
+}
+.adm-codes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px 24px;
+  margin: 0;
+  padding-left: 24px;
+  font-size: 16px;
+}
+.adm-calc {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .adm-calc {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 760px) {
+  /* Big enough for a thumb: the radios, and a card's link to its account. */
+  .adm-choice input {
+    width: 24px;
+    height: 24px;
+  }
+  .adm-table--cards td > a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .adm-bar {
+    padding: 10px 16px;
+  }
+  .adm-body {
+    display: block;
+  }
+  .adm-nav {
+    border-right: 0;
+    border-bottom: 1px solid var(--c-edge);
+    padding: 8px 12px;
+    overflow-x: auto;
+  }
+  .adm-nav ul {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .adm-nav a {
+    white-space: nowrap;
+    min-height: 44px;
+    border: 1px solid var(--c-edge);
+    border-radius: 999px;
+  }
+  .adm-main {
+    padding: 18px 16px 40px;
+  }
+  .adm-h1 {
+    font-size: 21px;
+  }
+  .adm .ui-btn,
+  .adm .ui-field,
+  .adm-choice {
+    min-height: 44px;
+  }
+  .adm-table-wrap {
+    border: 0;
+    background: none;
+    overflow: visible;
+  }
+  .adm-table--cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .adm-table--cards,
+  .adm-table--cards tbody,
+  .adm-table--cards tr,
+  .adm-table--cards td {
+    display: block;
+  }
+  .adm-table--cards tr {
+    border: 1px solid var(--c-edge);
+    border-radius: var(--r-lg, 14px);
+    background: var(--c-panel);
+    margin-bottom: 10px;
+    padding: 6px 0;
+  }
+  .adm-table--cards td {
+    border: 0;
+    padding: 4px 14px;
+    display: grid;
+    grid-template-columns: 9.5em minmax(0, 1fr);
+    gap: 8px;
+  }
+  .adm-table--cards td.num {
+    text-align: left;
+  }
+  .adm-table--cards td::before {
+    content: attr(data-label);
+    color: var(--c-ink-muted);
+    font-size: 12.5px;
+  }
+  .adm-dl {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0 0;
+  }
+  .adm-dl dd {
+    margin-bottom: 8px;
+  }
+}

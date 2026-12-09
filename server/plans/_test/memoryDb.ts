@@ -48,12 +48,18 @@ class Statement implements PlansStatement {
 
 export type MemoryDb = PlansDb & { readonly sqlite: DatabaseSync };
 
-/** A fresh database. `migrated` applies 0100_plans_and_trials.sql, and a `user` table like the accounts service's (D-187). */
+/**
+ * A fresh database. `migrated` applies 0100_plans_and_trials.sql and 0200_admin.sql (D-189), over a `user`
+ * and an `audit_log` table like the accounts service's (D-187).
+ */
 export function memoryDb(migrated = true): MemoryDb {
   const sqlite = new DatabaseSync(':memory:');
   if (migrated) {
     sqlite.exec('create table "user" ("id" text not null primary key, "name" text not null, "email" text not null unique, "plan" text, "planEndsAt" date)');
+    sqlite.exec('create table "audit_log" ("id" text not null primary key, "at" integer not null, "action" text not null, "actor_id" text, '
+      + '"target_type" text, "target_id" text, "detail" text, "ip" text)');
     sqlite.exec(readFileSync(new URL('../../migrations/0100_plans_and_trials.sql', import.meta.url), 'utf8'));
+    sqlite.exec(readFileSync(new URL('../../migrations/0200_admin.sql', import.meta.url), 'utf8'));
   }
   return { sqlite, prepare: (sql) => new Statement(sqlite, sql) };
 }

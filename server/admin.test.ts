@@ -25,12 +25,28 @@ describe('the admin rule (D-187)', () => {
     expect(isAdmin({ ...user, role: 'user' }, admins)).toBe(false);
   });
 
-  it('guards: no session is 401, not admin is 403, admin passes', () => {
+  it('guards: no session is 401, not admin is 403, an admin with a passkey passes', () => {
     const user = { id: 'u1', email: 'admin@example.test', emailVerified: true, role: 'admin' };
-    expect(requireAdmin({ user }, admins)).toBe(user);
+    const passkey = { signInMethod: 'passkey' };
+    expect(requireAdmin({ user, session: passkey }, admins)).toBe(user);
     expect(() => requireAdmin(null, admins)).toThrow(Refusal);
     try { requireAdmin(null, admins); } catch (error) { expect((error as Refusal).status).toBe(401); }
-    try { requireAdmin({ user: { ...user, email: 'x@example.test' } }, admins); } catch (error) { expect((error as Refusal).status).toBe(403); }
+    try { requireAdmin({ user: { ...user, email: 'x@example.test' }, session: passkey }, admins); } catch (error) { expect((error as Refusal).status).toBe(403); }
+  });
+
+  it('lets an admin in only with a passkey; a recovery code only where allowed (D-189)', () => {
+    const user = { id: 'u1', email: 'admin@example.test', emailVerified: true, role: 'admin' };
+    const refusal = (run: () => unknown): Refusal | null => { try { run(); return null; } catch (error) { return error as Refusal; } };
+    for (const method of ['email-code', 'google', 'other', undefined, null, 'PASSKEY']) {
+      const r = refusal(() => requireAdmin({ user, session: { signInMethod: method } }, admins));
+      expect(r?.status, String(method)).toBe(403);
+      expect(r?.code, String(method)).toBe('PASSKEY_REQUIRED');
+    }
+    expect(refusal(() => requireAdmin({ user }, admins))?.code).toBe('PASSKEY_REQUIRED');
+    expect(refusal(() => requireAdmin({ user, session: { signInMethod: 'recovery' } }, admins))?.code).toBe('NEW_PASSKEY_REQUIRED');
+    expect(requireAdmin({ user, session: { signInMethod: 'recovery' } }, admins, { allowRecovery: true })).toBe(user);
+    // Someone who is not an admin hears only "not an admin", whatever the method.
+    expect(refusal(() => requireAdmin({ user: { ...user, role: 'user' }, session: { signInMethod: 'email-code' } }, admins))?.code).toBe('FORBIDDEN');
   });
 
   it('stores the role at sign-in, records it, and removes it when the list changes', async () => {

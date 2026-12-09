@@ -116,9 +116,9 @@ export type StorageAccess = {
 /**
  * What someone may do with their cloud files (D-188). On a trial, 5 GB. After
  * a trial with more than Free's allowance stored, reading only, for 30 days
- * from the end; what happens after those 30 days is for the owner to decide
- * (server/plans/README.md), and until then reading stops. Otherwise uploads go
- * on while there is room.
+ * from the end; then the online copies above Free's allowance are deleted
+ * (the owner, D-189: `lapsedSchedule` below), and until that has run, reading
+ * stays stopped. Otherwise uploads go on while there is room.
  */
 export function storageAccess(input: {
   readonly paidPlan: PlanId;
@@ -138,6 +138,65 @@ export function storageAccess(input: {
     return { limitBytes, canRead: now < until, canUpload: false, readOnlyUntil: until };
   }
   return { limitBytes, canRead: true, canUpload: usedBytes < limitBytes, readOnlyUntil: null };
+}
+
+/* ── A lapsed trial's files (the owner, D-189) ───────────────────────────── */
+
+/** The emails before the 30 days end: a week before, and the day before. */
+export const GRACE_WARNING_DAYS = [7, 1] as const;
+
+export type LapsedSchedule = {
+  /** Files over Free's allowance are readable until then (ms). */
+  readonly readableUntil: number;
+  /** The first email: 7 days before. */
+  readonly firstWarningAt: number;
+  /** The last email: 1 day before. */
+  readonly lastWarningAt: number;
+  /** When the online copies above Free's allowance are deleted: as the 30 days end. */
+  readonly deleteAt: number;
+};
+
+/**
+ * The owner's rule for a trial that ends with more than Free's 1 GB stored
+ * online: the files stay readable for 30 days after the trial ends; emails go
+ * 7 days and 1 day before those 30 days end; then the online copies above
+ * 1 GB are deleted. Projects on a device are never touched.
+ */
+export function lapsedSchedule(endsAt: number): LapsedSchedule {
+  const readableUntil = endsAt + TRIAL_GRACE_DAYS * DAY_MS;
+  return {
+    readableUntil,
+    firstWarningAt: readableUntil - GRACE_WARNING_DAYS[0] * DAY_MS,
+    lastWarningAt: readableUntil - GRACE_WARNING_DAYS[1] * DAY_MS,
+    deleteAt: readableUntil,
+  };
+}
+
+/** Where a lapsed trial's grace stands, as the daily job finds it. */
+export type LapsedState = {
+  readonly endsAt: number;
+  /** Set when the trial ended with more than Free's allowance stored; null means nothing to do. */
+  readonly readOnlyUntil: number | null;
+  readonly warned7At: number | null;
+  readonly warned1At: number | null;
+  /** Set once the copies were deleted, or the grace was closed without it (an upgrade). */
+  readonly closedAt: number | null;
+};
+
+export type LapsedStep = 'warn-7' | 'warn-1' | 'delete' | null;
+
+/**
+ * The one thing the daily job should do now for a lapsed trial, or null.
+ * Deleting comes first once it is due; a job that missed the 7-day email and
+ * runs inside the last day sends only the 1-day one, never two at once.
+ */
+export function lapsedStep(state: LapsedState, now: number): LapsedStep {
+  if (state.readOnlyUntil === null || state.closedAt !== null) return null;
+  const schedule = lapsedSchedule(state.endsAt);
+  if (now >= schedule.deleteAt) return 'delete';
+  if (now >= schedule.lastWarningAt) return state.warned1At === null ? 'warn-1' : null;
+  if (now >= schedule.firstWarningAt) return state.warned7At === null ? 'warn-7' : null;
+  return null;
 }
 
 /** What the studio is told about the signed-in person's trial (`GET /api/plans/trial`). */

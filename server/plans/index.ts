@@ -1,14 +1,18 @@
 /**
- * The plans service (D-188), for the accounts Worker (D-187) to mount.
- * See server/plans/README.md for the few lines that join them.
+ * The plans service (D-188), mounted by the accounts Worker (D-187) in
+ * server/app.ts and server/index.ts (D-189). See server/plans/README.md.
  */
 export { handlePlansApi, parseQuoteRequest, type PlansContext } from './routes';
 export { runDailyPlanJobs, type JobDeps, type JobReport } from './jobs';
-export { loadCatalogue, setPriceOverride, clearPriceOverride, applyOverrides, OVERRIDE_KEYS } from './catalogue';
+export {
+  loadCatalogue, setPriceOverride, clearPriceOverride, applyOverrides, listPriceOverrides, OVERRIDE_KEYS, type StoredOverride,
+} from './catalogue';
 export { getRates, refreshRates, parseOpenErApi, RATES_URL } from './rates';
 export {
   startTrial, getTrial, statusFor, listTrials, dueReminders, markReminderSent, endedUnsettled, settleEndedTrial, emailKey,
-  type Account, type TrialListing,
+  lapsedTrials, markGraceWarned, closeGrace, trialListingFor, setTrialEnd,
+  type Account, type TrialListing, type LapsedTrial, type GraceOutcome,
 } from './trials';
-export { trialReminderEmail, orderProUrl } from './emails';
+export { trialReminderEmail, lapsedFilesEmail, orderProUrl, type Email } from './emails';
+export { NO_CLOUD_STORAGE, type CloudStorage } from './storage';
 export type { PlansDb, PlansStatement } from './db';

@@ -172,3 +172,102 @@ export function parseCatalogue(value: unknown): Catalogue | null {
     yearly: { monthsCharged: yearly['monthsCharged'] },
   };
 }
+
+/* ── The admin's price changes (D-189) ───────────────────────────────────── */
+
+/**
+ * The settings the admin console may change, each a whole number: prices in
+ * US cents a month, storage in gigabytes, and the months a year charges. The
+ * server lays them over `DEFAULT_CATALOGUE` (server/plans/catalogue.ts).
+ */
+export const OVERRIDE_KEYS: readonly string[] = [
+  'free.storageGb',
+  'pro.monthlyCents',
+  'pro.storageGb',
+  ...DEFAULT_CATALOGUE.teams.flatMap((t) => [`team.${String(t.seats)}.monthlyCents`, `team.${String(t.seats)}.storageGb`]),
+  'custom.perPersonCentsFrom',
+  'custom.storageGbPerPerson',
+  'extraStorage.monthlyCents',
+  'yearly.monthsCharged',
+];
+
+/** The most any price may be: $10,000 a month. A slip of a few zeros is refused, not published. */
+export const MAX_OVERRIDE_CENTS = 1_000_000;
+/** The most storage any one setting may give: 1,000 TB. */
+export const MAX_OVERRIDE_GB = 1_000_000;
+
+/**
+ * Why a change cannot be made, in plain words, or null when it can. The
+ * server refuses what this refuses, and the console says so beside the field.
+ */
+export function overrideProblem(key: string, value: unknown): string | null {
+  if (!OVERRIDE_KEYS.includes(key)) return 'That is not a setting the catalogue has.';
+  if (typeof value !== 'number' || !Number.isFinite(value)) return 'Enter a number.';
+  if (!Number.isInteger(value)) return key.endsWith('Cents') ? 'Use whole cents.' : 'Use a whole number.';
+  if (value < 0) return 'It cannot be less than nothing.';
+  if (key === 'yearly.monthsCharged') return value >= 1 && value <= 12 ? null : 'Between 1 and 12 months.';
+  if (key.endsWith('storageGb') || key.endsWith('PerPerson')) {
+    if (value < 1) return 'At least 1 GB.';
+    return value <= MAX_OVERRIDE_GB ? null : 'That is more storage than any plan should give.';
+  }
+  // Every price key that remains is a paid one: Free's price is not a setting.
+  if (value < 1) return 'A paid plan needs a price. Use at least 1 cent.';
+  return value <= MAX_OVERRIDE_CENTS ? null : 'That is more than $10,000 a month. Check the number.';
+}
+
+export type Override = { readonly key: string; readonly value: number };
+
+/**
+ * The defaults with the admin's changes laid over them (D-188, D-189). A key
+ * it does not know, or a value `overrideProblem` refuses, is ignored, so a
+ * mistyped row can never take a plan off the page.
+ */
+export function applyOverrides(base: Catalogue, overrides: readonly Override[]): Catalogue {
+  const get = (key: string, fallback: number): number => {
+    let value = fallback;
+    for (const o of overrides) if (o.key === key && overrideProblem(o.key, o.value) === null) value = o.value;
+    return value;
+  };
+  return {
+    free: { monthlyCents: 0, storageGb: get('free.storageGb', base.free.storageGb) },
+    pro: { monthlyCents: get('pro.monthlyCents', base.pro.monthlyCents), storageGb: get('pro.storageGb', base.pro.storageGb) },
+    teams: base.teams.map((t): TeamBundle => ({
+      seats: t.seats,
+      monthlyCents: get(`team.${String(t.seats)}.monthlyCents`, t.monthlyCents),
+      storageGb: get(`team.${String(t.seats)}.storageGb`, t.storageGb),
+    })),
+    custom: {
+      perPersonCentsFrom: get('custom.perPersonCentsFrom', base.custom.perPersonCentsFrom),
+      storageGbPerPerson: get('custom.storageGbPerPerson', base.custom.storageGbPerPerson),
+    },
+    extraStorage: { blockGb: base.extraStorage.blockGb, monthlyCents: get('extraStorage.monthlyCents', base.extraStorage.monthlyCents) },
+    yearly: { monthsCharged: get('yearly.monthsCharged', base.yearly.monthsCharged) },
+  };
+}
+
+/**
+ * Things worth a second look in a catalogue that is otherwise valid: a
+ * bigger team costing no more in all, or more a person, than a smaller one,
+ * and custom teams starting above the largest bundle's price a person.
+ * Shown in the console's preview; they do not stop a change.
+ */
+export function catalogueWarnings(catalogue: Catalogue): string[] {
+  const warnings: string[] = [];
+  const teams = [...catalogue.teams].sort((a, b) => a.seats - b.seats);
+  for (let i = 1; i < teams.length; i++) {
+    const smaller = teams[i - 1];
+    const bigger = teams[i];
+    if (!smaller || !bigger) continue;
+    if (bigger.monthlyCents <= smaller.monthlyCents) {
+      warnings.push(`Team of ${String(bigger.seats)} costs no more than Team of ${String(smaller.seats)}.`);
+    }
+    if (bigger.monthlyCents / bigger.seats > smaller.monthlyCents / smaller.seats) {
+      warnings.push(`Team of ${String(bigger.seats)} costs more a person than Team of ${String(smaller.seats)}.`);
+    }
+  }
+  const largest = teams[teams.length - 1];
+  if (largest && catalogue.custom.perPersonCentsFrom > largest.monthlyCents / largest.seats) {
+    warnings.push(`Custom teams start above Team of ${String(largest.seats)}'s price a person.`);
+  }
+  return warnings;
+}

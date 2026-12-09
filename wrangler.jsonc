@@ -28,6 +28,10 @@
       "migrations_dir": "server/migrations"
     }
   ],
+  // The plans' daily job (D-188, D-189: rates, the trial's emails, lapsed trials' files), at
+  // 06:17 UTC. Cron Triggers are free on every plan; the job is a few small D1 queries.
+  "triggers": { "crons": ["17 6 * * *"] },
+
   // The development tools (the dev mailbox, the test keys' fixed answers) are not in this build.
   "define": { "__DEV_TOOLS__": "false" },
   "vars": {

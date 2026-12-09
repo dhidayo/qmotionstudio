@@ -4345,3 +4345,50 @@ Rejected:
 - A job that switches accounts back to Free when a trial ends: worked out from the end time, a missed job can never leave someone on Pro.
 - A team trial: the owner chose Pro only.
 - Hiding unbuilt features from the plan cards: the owner asked for honest Coming soon labels.
+
+## D-189 — the admin console, and plans and trials wired into the accounts Worker
+
+The owner asked for two things. First, D-188's plans and trial joined to D-187's accounts: the plans API in the Worker, the daily job on a cron, entitlements that read the plan with its trial, and the trial button that signs in first. Second, a platform admin console at `/admin`, for the people in `ADMIN_EMAILS` only, to see and manage accounts, plans, trials, prices and the custom plan calculator, with every change in the audit log. Later the owner added that the console needs a passkey, with recovery codes for a lost one (below). It is built and tested locally; nothing is deployed, and no dependency was added.
+
+**The wiring.** `handlePlansApi` is mounted in `server/app.ts` with the signed-in account. `runDailyPlanJobs` runs from the Worker's `scheduled` handler on a daily Cron Trigger (`17 6 * * *`, free on Cloudflare), sending the day-5 email through the existing sender. The session carries `planSeats` (a team's size), and entitlements read `planWithTrial` and `limitsFor`, so a trial gives Pro in the studio straight away and a lapsed trial is Free again without any job running. The pricing page waits for the account check before asking anyone to sign in, so a signed-in visitor is never asked twice.
+
+**How admin access is protected.** In order, on the server, for every `/api/admin/*` call:
+1. `requireAdmin`: a session (401 without one), an address on `ADMIN_EMAILS` that agrees with the stored role (403 otherwise), and a session signed in with a passkey (403 `PASSKEY_REQUIRED`).
+2. A limit per admin: 300 reads and 60 changes a minute, counted in D1.
+3. A change must come from the site's own Origin and be sent as JSON, so another site cannot post a form at it.
+4. A change needs a passkey sign-in from the last 10 minutes; older, the console asks for the passkey again ("Confirm it is you") and retries.
+5. Each change is written to `audit_log` with who, when, the target and small before and after facts, never secrets.
+
+Answers are `Cache-Control: no-store`, and the page says `noindex`. The console is a chunk of its own, fetched only at `/admin`, so an ordinary visitor never downloads it. Anyone who is not an admin sees a plain "Not found", which says nothing about the console. Admins cannot suspend or delete their own account from the console. Deleting an account needs its email address typed in full, and suspending needs a reason, which is kept.
+
+**The sections.**
+- Overview: accounts by the plan in force, those on a Pro trial, new in the last 7 and 30 days, trials ending this week, and suspended.
+- Users: search by email, a table with the plan, its end, the trial, created, last sign-in and status. Each account opens to its facts and history. There the admin can change the plan (Free, Pro or Team, seats, an end date), extend or end a trial, suspend with a reason, reinstate, sign out of every device, or delete.
+- Trials: on trial now, ended, or all, with the lapsed-files rule beside them.
+- Pricing: every catalogue price as an override, with a preview against the defaults and warnings when the catalogue stops making sense (a bigger team costing no more than a smaller one, say). Reset to defaults, today's exchange rates with Refresh now, and the calculator's rates.
+- Custom plan calculator: below.
+- Audit log: filters by action, admin, target and dates, with before and after shown side by side, newest first.
+- Orders: a placeholder until D-190.
+- Passkeys and recovery codes: below.
+
+**The calculator** (`src/plans/customQuote.ts`), for teams of more than 50. In US cents a month: people at `perPersonCentsFrom` ($2.00 a person); storage at 25 GB a person, plus whole 100 GB blocks at $3 above that; priority support at a monthly fee; a percentage discount off those three; and X posts passed on at cost ($0.015 a post, $0.20 with a link), never discounted. A year charges the catalogue's 10 months for 12, but 12 months of posts. Each payment then carries a fee allowance, so that after the processor's 2.9% + $0.30 the price is what is left: total = (net + fixed) / (1 - percent). Our cost is R2 at $0.015 a GB a month as if the storage were full, the posts and the fees; the margin is the total less that. Each line is rounded to a cent once, so the figures on screen add up. The server works a quote out again from the stored prices and rates before it saves it, so a saved quote never takes the browser's word for it. Saved quotes are listed for D-190's order form.
+
+**A lapsed trial's files** (the owner's rule, `lapsedSchedule` in `src/plans/trial.ts`). A trial that ends with more than Free's 1 GB stored online keeps its files readable for 30 days. Emails go 7 days and 1 day before those 30 days end, and then the online copies above 1 GB are deleted. Projects on a device are never touched. An account that upgrades in the meantime keeps everything. The daily job takes one step at a time, so a missed day never sends two emails at once. Until cloud storage exists, `NO_CLOUD_STORAGE` counts and deletes nothing.
+
+**Passkeys and recovery codes for admins** (the owner's addition). The console and every `/api/admin` call work only for a session signed in with a passkey. Better Auth's session hook records `signInMethod` on each session (passkey, email code, Google or recovery code) from the endpoint that made it, and `requireAdmin` checks it on the server. An admin signed in another way sees "The admin console needs a passkey. Sign in with your passkey." with the button that starts it. The 10-minute rule for changes also needs a passkey: a recent code sign-in is not enough. Admins are asked for at least two passkeys, on different devices. The console shows how many they have and warns while there is only one, and removing the last one is refused. Once an admin has a passkey, another can be added only from a passkey or recovery-code session, so a stolen inbox cannot add one. There are 10 recovery codes, each 12 characters (about 60 bits), shown once with a download as a text file, and stored only as an HMAC with the server's secret. Each works once, after signing in another way, instead of a passkey: it opens a recovery session that can only add a new passkey, which the console asks for straight away. Making new codes replaces all the old ones. Using a code, adding or removing a passkey, and making codes are written to `audit_log` and emailed to the admin, and wrong codes are audited too. Attempts are limited to 5 an hour per admin and 10 an hour per IP address, under Better Auth's own limit on the route.
+
+**Free plan.** A daily Cron Trigger, D1 and `waitUntil` only; no Queues or Durable Objects. The heaviest admin request is a few small D1 queries and one HMAC.
+
+Tests: `server/*.test.ts` for the admin API (each route's guard, Origin and JSON, freshness, limits, every change and its audit), the plans wiring, the lapsed-files job, passkey-only access, the recovery codes (shown once, hashed, used once, replaced, limited, audited and emailed) and the last passkey. `src/plans/customQuote.test.ts` checks the calculator's maths against a worked example. `tests/accounts/admin.spec.ts` runs against `wrangler dev` with Chromium's virtual authenticator: the first passkey from the gate, a non-admin's Not found and 401 or 403 on every route, a plan change reaching the studio's entitlements, suspend and reinstate, signing out everywhere, deleting, the audit log, a price override on the pricing page, trials and the watermark, the passkeys panel and codes shown once, a recovery code on a new device, and a stale sign-in asking for the passkey again. The accessibility audit covers each section, the dialogs and the passkey screens on a computer and a phone.
+
+D-190 adds the order form at `/order` and fills the Orders section: an order is placed against the catalogue or a saved quote, at the rate held for 24 hours, and an admin confirms it by hand, which sets the plan, seats and end date in one step, under the same guard and audit. Online payment comes after that.
+
+Rejected:
+- A separate admin site or Worker: a second deployment to keep secure, and the same accounts either way.
+- Admin by a database role alone: a changed row could make an admin; the server's list must agree.
+- Letting any sign-in reach the console: an emailed code is only as safe as the inbox, and Google only as safe as that account.
+- Recovery codes that sign in on their own: a code would become a password. They only stand in for the passkey after a normal sign-in.
+- Storing recovery codes encrypted, or hashed without a secret: a copy of the database must not be enough to try them.
+- Working out quotes in the browser only: a saved price must be the server's sum.
+- Deleting a lapsed trial's files at the end of the trial: the owner chose 30 days with two warnings.
+- Cloudflare Queues for the emails, or a job per trial: paid only, and one daily cron does it.

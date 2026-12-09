@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useEditor } from '@/state/store';
 import { applyThemeChoice, readThemeChoice, type ThemeChoice } from '@/entry/theme';
-import { forgetAccount, getAccountState, isDevAccount, refreshAccount, useAccount, type Account } from '@/account/account';
+import { forgetAccount, getAccountState, isDevAccount, onTrial, refreshAccount, useAccount, type Account } from '@/account/account';
+import { getTrialStatus, subscribeTrialStatus } from '@/plans/trialNotice';
 import { confirmItIsYou, requestSignIn } from '@/account/signIn';
 import { effectivePlan } from '@/entitlements/plan';
 import { TIER_SWITCHABLE } from '@/entitlements';
@@ -108,8 +109,14 @@ const THEMES: readonly { readonly id: ThemeChoice; readonly label: string }[] = 
 const PLAN_NAMES = { free: 'Free', pro: 'Pro', team: 'Team' } as const;
 
 function planLine(account: Account): string {
+  // A Free account on its 7-day trial has Pro until the trial ends (D-188, D-189).
+  const trial = getTrialStatus();
+  if (onTrial() && trial !== null && trial.state === 'active') {
+    const day = new Date(trial.endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long' });
+    return `Pro trial, until ${day}`;
+  }
   const plan = effectivePlan(account.plan, account.planEndsAt, Date.now());
-  const name = PLAN_NAMES[plan];
+  const name = plan === 'team' && account.planSeats !== null ? `Team of ${String(account.planSeats)}` : PLAN_NAMES[plan];
   if (plan === 'free' || account.planEndsAt === null) return name;
   const ends = new Date(account.planEndsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
   return `${name}, until ${ends}`;
@@ -131,6 +138,8 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   const used = useStorageUsed();
   const state = useAccount();
   const account = state.account;
+  // The plan line follows the trial too.
+  useSyncExternalStore(subscribeTrialStatus, getTrialStatus, getTrialStatus);
   const keyboard = readInputCaps().keyboard;
 
   useDialogFocus(box, { onEscape: onClose, active: confirming !== 'delete' });

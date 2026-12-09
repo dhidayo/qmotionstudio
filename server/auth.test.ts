@@ -104,8 +104,12 @@ describe('the Worker’s API, in Node (D-187)', () => {
     const body = await session.json() as { user: { email: string; plan: string; role: string; emailVerified: boolean } };
     expect(body.user).toMatchObject({ email: 'admin@example.test', plan: 'free', role: 'admin', emailVerified: true });
 
+    // An admin, but signed in by an emailed code: the console needs a passkey (D-189), and the session says how it began.
     const whoami = await handleApi(new Request('http://localhost:8787/api/admin/whoami', { headers: { Cookie: cookie.split(';')[0] ?? '' } }), env, runtime);
-    expect(whoami.status).toBe(200);
+    expect(whoami.status).toBe(403);
+    expect(await whoami.json()).toMatchObject({ code: 'PASSKEY_REQUIRED', message: 'The admin console needs a passkey. Sign in with your passkey.' });
+    const stored = await env.DB.prepare('SELECT signInMethod FROM session').first<{ signInMethod: string }>();
+    expect(stored?.signInMethod).toBe('email-code');
   });
 
   it('refuses a code request without Turnstile, and the routes it does not use', async () => {

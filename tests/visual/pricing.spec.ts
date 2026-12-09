@@ -154,14 +154,16 @@ test.describe('signed out', () => {
     await context.close();
   });
 
-  test('Start 7-day free trial signs in first, then says the trial is not open before accounts', async ({ page }) => {
+  test('Start 7-day free trial asks the visitor to sign in first, and starts nothing until they do', async ({ page }) => {
+    let asked = false;
+    await page.route('**/api/plans/trial', async (route) => { asked = true; await route.abort(); });
     await openPricing(page);
-    expect(await page.evaluate(() => localStorage.getItem('ms.session'))).toBeNull();
     await page.locator('[data-start-trial]').click();
-    await expect(page.locator('[data-trial-result]')).toHaveText('Trials start once accounts are live. Nothing has changed on your account.');
-    // Signed in on this device (today's sign-in), and still on the pricing page.
-    expect(await page.evaluate(() => localStorage.getItem('ms.session'))).not.toBeNull();
+    // D-187's sign-in sheet, on the pricing page; no trial is asked for while nobody is signed in.
+    await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
+    await expect(page.locator('[data-trial-result]')).toHaveCount(0);
     await expect(page).toHaveURL(/\/pricing$/);
+    expect(asked).toBe(false);
   });
 
   test('Order Pro goes to the order placeholder, with the choice', async ({ page }) => {

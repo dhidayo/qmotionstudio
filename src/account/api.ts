@@ -31,6 +31,11 @@ export function explain(status: number, code: string): string {
     case 'SESSION_NOT_FRESH':
     case 'SESSION_EXPIRED': return 'For your safety, confirm it is you first.';
     case 'UNAUTHORIZED': return 'You are signed out. Sign in again.';
+    // The admin console's passkeys and recovery codes (D-189).
+    case 'PASSKEY_REQUIRED': return 'Sign in with one of your passkeys to do that.';
+    case 'LAST_PASSKEY': return 'This is your last passkey. Add another before removing it: the admin console needs one.';
+    case 'RECOVERY_CODE_REFUSED': return 'That recovery code does not work. Check it, or use another.';
+    case 'TOO_MANY_REQUESTS': return 'Too many tries. Wait an hour, then try again.';
     default: break;
   }
   if (status === 429) return 'Too many tries. Wait a minute, then try again.';

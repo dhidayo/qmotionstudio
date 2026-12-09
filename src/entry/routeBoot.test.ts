@@ -101,6 +101,15 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/pricing?template=pop-float').route).toBe('studio');
   });
 
+  it('opens /admin with the landing page’s code for everyone, signed in or not (D-189)', () => {
+    // The console's own code decides what to show: "Not found" to anyone but an admin.
+    expect(run('/admin')).toMatchObject({ route: 'landing', url: '/admin' });
+    expect(run('/admin', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/admin' });
+    expect(run('/admin/', SIGNED_IN).route).toBe('landing');
+    // Somewhere under it that is not the console is the landing page, as any unknown address.
+    expect(run('/admin/elsewhere')).toMatchObject({ route: 'landing', url: '/' });
+  });
+
   it('shows the landing page at an address the app does not have', () => {
     expect(run('/nowhere')).toMatchObject({ route: 'landing', url: '/' });
   });
@@ -121,7 +130,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names both pages', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order']);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/admin']);
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {
@@ -137,5 +146,13 @@ describe('every host serves the page at /studio (D-175)', () => {
     expect(cloudflareRedirects()).toContain('/order / 200');
     expect(headersFor('/pricing')['Cache-Control']).toBe('no-cache');
     expect(apacheHtaccess()).toContain('RewriteRule ^ /index.html [L]');
+  });
+
+  it('serves /admin as the page, never cached and never listed by search engines (D-189)', () => {
+    expect(cloudflareRedirects()).toContain('/admin / 200');
+    expect(headersFor('/admin')).toMatchObject({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
+    expect(headersFor('/pricing')['X-Robots-Tag']).toBeUndefined();
+    expect(cloudflareHeaders()).toContain('/admin\n  Cache-Control: no-cache\n  X-Robots-Tag: noindex, nofollow');
+    expect(apacheHtaccess()).toContain('Header set X-Robots-Tag "noindex, nofollow"');
   });
 });

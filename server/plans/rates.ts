@@ -85,6 +85,19 @@ export async function getRates(db: PlansDb, fetcher: typeof fetch, now: number):
   return refreshRates(db, fetcher, now, last);
 }
 
+/**
+ * Keeps rates as if just fetched. For the development build's stand-in for
+ * the network (server/dev.ts: the browser tests post the recorded answer in
+ * tests/fixtures), never reached in production.
+ */
+export async function storeRates(db: PlansDb, rates: Rates, now: number): Promise<void> {
+  await db.prepare(
+    'insert into "exchange_rates" ("base", "rates", "provider_updated_at", "fetched_at", "attempted_at") values (?, ?, ?, ?, ?) '
+    + 'on conflict ("base") do update set "rates" = excluded."rates", "provider_updated_at" = excluded."provider_updated_at", '
+    + '"fetched_at" = excluded."fetched_at", "attempted_at" = excluded."attempted_at"',
+  ).bind('USD', JSON.stringify(rates.rates), rates.updatedAt, rates.fetchedAt, now).run();
+}
+
 /** Fetches now and keeps the answer; for the daily job, and for `getRates` when the rates are old. */
 export async function refreshRates(db: PlansDb, fetcher: typeof fetch, now: number, previous: Rates | null = null): Promise<RatesAnswer> {
   const fresh = await fetchFresh(fetcher, now);

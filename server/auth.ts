@@ -5,6 +5,8 @@ import { createAccessControl } from 'better-auth/plugins/access';
 import { emailOTP } from 'better-auth/plugins/email-otp';
 import { passkey } from '@better-auth/passkey';
 import { roleFor, type Role } from './admin';
+import { adminRecovery } from './adminRecovery';
+import { signInMethodFor } from './adminSecurity';
 import { recordAudit } from './audit';
 import type { AppConfig } from './config';
 import type { D1Database } from './env';
@@ -111,6 +113,14 @@ export async function syncRole(db: D1Database, userId: string, admins: ReadonlyS
   return role;
 }
 
+/** When the account last signed in, for the admin console's list (D-189). */
+export async function recordSignIn(db: D1Database, userId: string, now: number = Date.now()): Promise<void> {
+  await db
+    .prepare('INSERT INTO user_activity (user_id, last_sign_in_at) VALUES (?1, ?2) ON CONFLICT(user_id) DO UPDATE SET last_sign_in_at = ?2')
+    .bind(userId, now)
+    .run();
+}
+
 export function authOptions(config: AppConfig, deps: AuthDeps) {
   const hosts = config.origins.map((origin) => new URL(origin).host);
   return {
@@ -131,6 +141,8 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
         // The plan (D-187): set by orders and the admin console later, never by the person.
         plan: { type: 'string', required: false, defaultValue: 'free', input: false },
         planEndsAt: { type: 'date', required: false, input: false },
+        // A team plan's size (D-189): set by the admin console, and by orders later (D-190).
+        planSeats: { type: 'number', required: false, input: false },
       },
       deleteUser: {
         enabled: true,
@@ -141,6 +153,10 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
     },
 
     session: {
+      additionalFields: {
+        // How the session was signed in (D-189): the admin console needs 'passkey'. Set by the hook below.
+        signInMethod: { type: 'string', required: false, input: false },
+      },
       expiresIn: SESSION_DAYS * 24 * 60 * 60,
       updateAge: 24 * 60 * 60,
       freshAge: FRESH_MINUTES * 60,
@@ -189,14 +205,30 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
         ac: access,
         roles,
       }),
+      adminRecovery(config, {
+        ...deps,
+        ipOf: (headers) => {
+          for (const name of ipHeaders(config.dev)) {
+            const value = headers?.get(name);
+            if (value) return value;
+          }
+          return null;
+        },
+      }),
     ],
 
     databaseHooks: {
       session: {
         create: {
           // Every sign-in, by any method, makes a session: the moment to check the list.
-          before: async (session) => {
+          // And the moment to record how: the endpoint that makes the session says (D-189).
+          before: async (session, context) => {
             await syncRole(deps.db, session.userId, config.adminEmails);
+            return { data: { ...session, signInMethod: signInMethodFor(context?.path) } };
+          },
+          // After, not before: a sign-in the admin plugin refuses (a suspended account) is not a sign-in (D-189).
+          after: async (session) => {
+            await recordSignIn(deps.db, session.userId);
           },
         },
       },
@@ -219,6 +251,8 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
         '/passkey/verify-authentication': { window: 60, max: 10 },
         '/sign-in/social': { window: 60, max: 10 },
         '/delete-user': { window: 600, max: 5 },
+        // Recovery codes (D-189): ten tries an address an hour here, and five an admin (server/adminRecovery.ts).
+        '/admin-recovery/sign-in': { window: 3600, max: 10 },
       },
     },
 

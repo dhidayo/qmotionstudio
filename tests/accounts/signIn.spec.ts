@@ -137,8 +137,9 @@ test('admin@example.test gets the admin role, and another address does not', asy
   await signInByApi(page, ADMIN_EMAIL);
   const admin = await sessionOf(page.request);
   expect(admin?.user.role).toBe('admin');
-  expect((await page.request.get('/api/admin/whoami')).status()).toBe(200);
-  expect((await page.request.get('/api/auth/admin/list-users')).status()).toBe(200);
+  // An admin, but by an emailed code: the console and its API need a passkey (D-189, tests/accounts/admin.spec.ts).
+  expect((await page.request.get('/api/admin/whoami')).status()).toBe(403);
+  expect((await page.request.get('/api/auth/admin/list-users')).status()).toBe(403);
 
   const other = await browser.newContext({ baseURL: ORIGIN });
   await asNewVisitor(other);

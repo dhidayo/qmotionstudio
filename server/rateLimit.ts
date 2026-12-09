@@ -1,0 +1,51 @@
+import type { D1Database } from './env';
+import type { LimitVerdict } from './limits';
+
+/**
+ * Limits on the Worker's own routes (D-189): the plans API and the admin
+ * console. Better Auth limits its own routes (server/auth.ts); these are not
+ * Better Auth's, so they are limited here the same way: in D1, because each
+ * request may land on a different Worker, with one statement per request so
+ * two at once cannot both slip under, and keyed by a hash so the table holds
+ * no addresses.
+ */
+
+export type ApiLimit = { readonly name: string; readonly windowMs: number; readonly max: number };
+
+export const API_LIMITS = {
+  /** Starting a trial: ten tries a visitor in ten minutes. */
+  trialStart: { name: 'trial-start', windowMs: 10 * 60_000, max: 10 },
+  /** Fixing a price for an order: thirty a visitor a minute. */
+  quote: { name: 'quote', windowMs: 60_000, max: 30 },
+  /** The admin console's reads: three hundred an admin a minute, plenty for paging and searching. */
+  adminRead: { name: 'admin-read', windowMs: 60_000, max: 300 },
+  /** Its changes: sixty an admin a minute. */
+  adminWrite: { name: 'admin-write', windowMs: 60_000, max: 60 },
+  /** Recovery codes, strictly: five tries an admin an hour, and ten an address. */
+  recoveryCodeAccount: { name: 'recovery-code-account', windowMs: 60 * 60_000, max: 5 },
+  recoveryCodeIp: { name: 'recovery-code-ip', windowMs: 60 * 60_000, max: 10 },
+} as const satisfies Record<string, ApiLimit>;
+
+async function keyFor(limit: ApiLimit, who: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${limit.name}:${who}`));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+/** Counts one more request from `who` (an IP address or an account id) and says whether it may go ahead. */
+export async function takeApiAllowance(db: D1Database, limit: ApiLimit, who: string, now: number = Date.now()): Promise<LimitVerdict> {
+  const key = await keyFor(limit, who);
+  const row = await db
+    .prepare(
+      `INSERT INTO api_rate_limit (key, count, window_start) VALUES (?1, 1, ?2)
+       ON CONFLICT(key) DO UPDATE SET
+         count = CASE WHEN ?2 - window_start >= ?3 THEN 1 ELSE count + 1 END,
+         window_start = CASE WHEN ?2 - window_start >= ?3 THEN ?2 ELSE window_start END
+       RETURNING count, window_start`,
+    )
+    .bind(key, now, limit.windowMs)
+    .first<{ count: number; window_start: number }>();
+  // Now and then the old windows are cleared away: one cheap statement.
+  if (Math.random() < 0.02) await db.prepare('DELETE FROM api_rate_limit WHERE window_start < ?').bind(now - 60 * 60_000).run();
+  if (row === null || row.count <= limit.max) return { allowed: true };
+  return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((row.window_start + limit.windowMs - now) / 1000)) };
+}

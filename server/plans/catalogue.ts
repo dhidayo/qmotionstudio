@@ -1,5 +1,13 @@
-import { DEFAULT_CATALOGUE, type Catalogue, type TeamBundle } from '../../src/plans/catalogue';
+import { DEFAULT_CATALOGUE, OVERRIDE_KEYS, applyOverrides, overrideProblem, type Catalogue, type Override } from '../../src/plans/catalogue';
 import type { PlansDb } from './db';
+
+export { OVERRIDE_KEYS, applyOverrides };
+export type { Override };
+
+/** The same rule the console checks against (src/plans/catalogue.ts `overrideProblem`). */
+function valid(key: string, value: number): boolean {
+  return overrideProblem(key, value) === null;
+}
 
 /**
  * The catalogue with the admin console's prices (D-188, D-189).
@@ -10,50 +18,6 @@ import type { PlansDb } from './db';
  * can never take a plan off the page. Without the table (a database the
  * migration has not reached), the defaults stand.
  */
-
-/** The settings the admin may change, each a whole number. */
-export const OVERRIDE_KEYS: readonly string[] = [
-  'free.storageGb',
-  'pro.monthlyCents',
-  'pro.storageGb',
-  ...DEFAULT_CATALOGUE.teams.flatMap((t) => [`team.${t.seats}.monthlyCents`, `team.${t.seats}.storageGb`]),
-  'custom.perPersonCentsFrom',
-  'custom.storageGbPerPerson',
-  'extraStorage.monthlyCents',
-  'yearly.monthsCharged',
-];
-
-export type Override = { readonly key: string; readonly value: number };
-
-function valid(key: string, value: number): boolean {
-  if (!OVERRIDE_KEYS.includes(key) || !Number.isInteger(value) || value < 0 || value > 100_000_000) return false;
-  if (key === 'yearly.monthsCharged') return value >= 1 && value <= 12;
-  if (key.endsWith('storageGb') || key.endsWith('PerPerson')) return value >= 1;
-  return true;
-}
-
-export function applyOverrides(base: Catalogue, overrides: readonly Override[]): Catalogue {
-  const get = (key: string, fallback: number): number => {
-    let value = fallback;
-    for (const o of overrides) if (o.key === key && valid(o.key, o.value)) value = o.value;
-    return value;
-  };
-  return {
-    free: { monthlyCents: 0, storageGb: get('free.storageGb', base.free.storageGb) },
-    pro: { monthlyCents: get('pro.monthlyCents', base.pro.monthlyCents), storageGb: get('pro.storageGb', base.pro.storageGb) },
-    teams: base.teams.map((t): TeamBundle => ({
-      seats: t.seats,
-      monthlyCents: get(`team.${t.seats}.monthlyCents`, t.monthlyCents),
-      storageGb: get(`team.${t.seats}.storageGb`, t.storageGb),
-    })),
-    custom: {
-      perPersonCentsFrom: get('custom.perPersonCentsFrom', base.custom.perPersonCentsFrom),
-      storageGbPerPerson: get('custom.storageGbPerPerson', base.custom.storageGbPerPerson),
-    },
-    extraStorage: { blockGb: base.extraStorage.blockGb, monthlyCents: get('extraStorage.monthlyCents', base.extraStorage.monthlyCents) },
-    yearly: { monthsCharged: get('yearly.monthsCharged', base.yearly.monthsCharged) },
-  };
-}
 
 export async function loadCatalogue(db: PlansDb): Promise<Catalogue> {
   try {
@@ -77,4 +41,18 @@ export async function setPriceOverride(db: PlansDb, key: string, value: number, 
 /** For the admin console (D-189): back to the default price. */
 export async function clearPriceOverride(db: PlansDb, key: string): Promise<void> {
   await db.prepare('delete from "plan_price_override" where "key" = ?').bind(key).run();
+}
+
+export type StoredOverride = Override & { readonly updatedAt: number; readonly updatedBy: string | null };
+
+/** Every stored change, for the admin console (D-189), known keys only. */
+export async function listPriceOverrides(db: PlansDb): Promise<StoredOverride[]> {
+  try {
+    const { results } = await db.prepare('select "key", "value", "updated_at", "updated_by" from "plan_price_override" order by "key"')
+      .all<{ key: string; value: number; updated_at: number; updated_by: string | null }>();
+    return results.filter((r) => OVERRIDE_KEYS.includes(r.key))
+      .map((r) => ({ key: r.key, value: r.value, updatedAt: r.updated_at, updatedBy: r.updated_by }));
+  } catch {
+    return [];
+  }
 }

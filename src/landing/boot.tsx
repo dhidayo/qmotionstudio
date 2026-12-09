@@ -30,7 +30,10 @@ export function bootLanding(host: HTMLElement): void {
     ? import('./pricing/PricingPage').then(({ PricingPage }) => <PricingPage />)
     : page === 'order'
       ? import('./pricing/OrderPage').then(({ OrderPage }) => <OrderPage />)
-      : Promise.resolve(<Landing />);
+      : page === 'admin'
+        // The admin console (D-189): its own chunk, fetched only at /admin, never by an ordinary visit.
+        ? import('@/admin/AdminConsole').then(({ AdminConsole }) => <AdminConsole />)
+        : Promise.resolve(<Landing />);
   void Promise.all([ready.catch(() => undefined), content]).then(([, element]) => {
     root.render(<StrictMode>{element}</StrictMode>);
   }).catch(async (error: unknown) => {
@@ -40,10 +43,11 @@ export function bootLanding(host: HTMLElement): void {
 }
 
 /** Which of the site's pages this address is (public/route-boot.js has already chosen the landing code). */
-export function sitePage(pathname: string): 'home' | 'pricing' | 'order' {
+export function sitePage(pathname: string): 'home' | 'pricing' | 'order' | 'admin' {
   const path = pathname.replace(/\/+$/, '');
   if (path === '/pricing') return 'pricing';
   if (path === '/order') return 'order';
+  if (path === '/admin') return 'admin';
   return 'home';
 }
 

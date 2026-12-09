@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { NOINDEX } from '../src/admin/noindex';
 import { contentSecurityPolicy, securityHeaders } from './securityHeaders';
 
 /**
@@ -25,8 +26,17 @@ export const ROUTE_BOOT_HASH = `sha256-${createHash('sha256').update(ROUTE_BOOT,
 /** The Content Security Policy, reasoned in deploy/securityHeaders.ts. */
 export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
 
-/** The addresses that are the page itself rather than a file (D-175), the pricing and order pages too (D-188). */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order'];
+/** The addresses that are the page itself rather than a file (D-175), the pricing and order pages too (D-188), and the admin console (D-189). */
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/admin'];
+
+/**
+ * Pages search engines must not list (D-189): the admin console. Said by a
+ * header, which works before any code runs, and by the page's own
+ * `<meta name="robots">` once it is drawn. Not in robots.txt, which would
+ * only advertise the address.
+ */
+export const NOINDEX_PATHS: readonly string[] = ['/admin'];
+export { NOINDEX };
 
 /** Sent with every response. */
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = securityHeaders(ROUTE_BOOT_HASH);
@@ -62,7 +72,11 @@ export function cloudflareHeaders(): string {
   ];
   for (const rule of CACHE_RULES) lines.push(rule.pattern, `  Cache-Control: ${rule.value}`, '');
   // The site root and the studio serve index.html (D-175), so they need the same rule.
-  for (const page of PAGE_PATHS) lines.push(page, '  Cache-Control: no-cache', '');
+  for (const page of PAGE_PATHS) {
+    lines.push(page, '  Cache-Control: no-cache');
+    if (NOINDEX_PATHS.includes(page)) lines.push(`  X-Robots-Tag: ${NOINDEX}`);
+    lines.push('');
+  }
   return lines.join('\n');
 }
 
@@ -82,6 +96,8 @@ export function cloudflareRedirects(): string {
     // The pricing and order pages (D-188) are the same page, drawn by the landing page's code.
     '/pricing / 200',
     '/order / 200',
+    // The admin console (D-189), the same page again; its code is fetched only there.
+    '/admin / 200',
     '',
   ].join('\n');
 }
@@ -135,6 +151,7 @@ export function apacheHtaccess(): string {
       const folder = rule.pattern.slice(0, -2);
       return `  <If "%{REQUEST_URI} =~ m#^${folder}/#">\n    Header set Cache-Control "${rule.value}"\n  </If>`;
     }),
+    ...NOINDEX_PATHS.map((page) => `  <If "%{REQUEST_URI} =~ m#^${page}/?$#">\n    Header set X-Robots-Tag "${NOINDEX}"\n  </If>`),
     '</IfModule>',
     '',
     '# Text compresses well; the media and fonts are already compressed.',
@@ -152,6 +169,7 @@ export function headersFor(path: string): Record<string, string> {
   const page = clean.length > 1 ? clean.replace(/\/+$/, '') : clean;
   // The site root and the studio are both the page itself (D-175).
   const target = PAGE_PATHS.includes(page) ? '/index.html' : clean;
+  if (NOINDEX_PATHS.includes(page)) headers['X-Robots-Tag'] = NOINDEX;
   for (const rule of CACHE_RULES) {
     const hit = rule.pattern.endsWith('/*')
       ? target.startsWith(rule.pattern.slice(0, -1))

@@ -1,5 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
+import { fakeAdmin } from '../support/fakeAdmin';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 /**
@@ -737,5 +738,76 @@ for (const theme of ['light', 'dark'] as const) {
         expectClean(all);
       });
     }
+  });
+}
+
+/*
+ * The admin console (D-189), as an admin, in both themes, on a computer and
+ * a phone: every section, an account's page and its Suspend window. The API
+ * is the stand-in in tests/support/fakeAdmin.ts; the real one is tested in
+ * tests/accounts/admin.spec.ts. And the Not found page that anyone else sees.
+ */
+async function openAdmin(page: Page, theme: 'light' | 'dark', hash: string): Promise<void> {
+  await page.goto(`/admin${hash}`);
+  await expect(page.locator('[data-admin-console]')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+  await expect(page.getByText('Loading…')).toHaveCount(0);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the admin console, ${theme}`, () => {
+    test.describe.configure({ timeout: 240_000 });
+    // No development stand-in account: the session comes from the fake service.
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(`every section, an account and the Suspend window, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        await fakeAdmin(page);
+        const phone = where === 'phone';
+        const all: Finding[] = [];
+        for (const hash of ['#overview', '#users', '#users/u2', '#trials', '#pricing', '#calculator', '#audit', '#orders', '#security']) {
+          await openAdmin(page, theme, hash);
+          all.push(...await audit(page, `admin ${hash} ${where} ${theme}`, { phone, focus: hash === '#overview' }));
+        }
+        await openAdmin(page, theme, '#users/u2');
+        await page.locator('[data-action="suspend"]').click();
+        await expect(page.getByRole('dialog', { name: 'Suspend this account?' })).toBeVisible();
+        all.push(...await audit(page, `admin suspend ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Suspend this account?'));
+        // New recovery codes, shown once (D-189).
+        await openAdmin(page, theme, '#security');
+        await page.locator('[data-make-codes]').click();
+        await page.getByRole('dialog', { name: 'Make new recovery codes?' }).getByRole('button', { name: 'Make codes' }).click();
+        await expect(page.locator('[data-recovery-codes] li')).toHaveCount(10);
+        all.push(...await audit(page, `admin codes shown ${where} ${theme}`, { phone }));
+        expectClean(all);
+      });
+    }
+
+    test('the passkey screens: signed in by a code, and in by a recovery code', async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+      await fakeAdmin(page, { method: 'email-code' });
+      await page.goto('/admin');
+      await expect(page.locator('[data-admin-gate="passkey-required"]')).toBeVisible();
+      const all = await audit(page, `admin passkey required ${theme}`, { focus: true });
+      await page.unrouteAll();
+      await fakeAdmin(page, { method: 'recovery', recoveryCodesLeft: 3 });
+      await page.goto('/admin');
+      await expect(page.locator('[data-admin-gate="new-passkey"]')).toBeVisible();
+      all.push(...await audit(page, `admin new passkey ${theme}`));
+      expectClean(all);
+    });
+
+    test('Not found, for anyone but an admin', async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+      await fakeAdmin(page, { admin: false });
+      await page.goto('/admin');
+      await expect(page.locator('[data-not-found]')).toBeVisible();
+      expectClean(await audit(page, `admin not found ${theme}`, { focus: true }));
+    });
   });
 }
