@@ -14,6 +14,8 @@ import { takeCodeAllowance } from './limits';
 import { NO_CLOUD_STORAGE, handlePlansApi, runDailyPlanJobs, type Account, type JobReport } from './plans';
 import { runDailyOrderJobs, type OrderJobReport } from './orders/jobs';
 import { handleOrdersApi } from './orders/routes';
+import { handleCloudApi } from './cloud/routes';
+import { r2CloudStorage } from './cloud/store';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { verifyTurnstile } from './turnstile';
 
@@ -46,7 +48,7 @@ function setup(env: Env, runtime: Runtime): Setup {
   if (known) return known;
   const config = readConfig(env, runtime.dev);
   const sender = senderFor(env, runtime, config);
-  const auth = createAuth(config, { db: env.DB, sender, waitUntil: runtime.waitUntil, log });
+  const auth = createAuth(config, { db: env.DB, media: env.MEDIA, sender, waitUntil: runtime.waitUntil, log });
   const made = { config, auth, sender, waitUntil: runtime.waitUntil };
   setups.set(env, made);
   return made;
@@ -263,6 +265,19 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
     const path = url.pathname.replace(/\/+$/, '');
     const plans = await handlePlans(request, env, made, path);
     if (plans) return finish(plans);
+    // Cloud save (D-195): projects, versions and media kept with the account.
+    const cloud = await handleCloudApi(request, path, {
+      db: env.DB,
+      bucket: env.MEDIA,
+      config: made.config,
+      now: Date.now(),
+      ip: clientIp(request, made.config.dev),
+      account: async () => {
+        const account = await plansAccount(made.auth, request, Date.now());
+        return account === null ? null : { id: account.id, paidPlan: account.paidPlan };
+      },
+    });
+    if (cloud) return finish(cloud);
     // Orders by hand and team seats (D-190).
     const orders = await handleOrdersApi(request, {
       db: env.DB,
@@ -305,6 +320,8 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
 export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport & OrderJobReport> {
   const made = setup(env, runtime);
   const sender = senderFor(env, runtime, made.config);
+  // The online copies (D-195) once R2 is bound; before that, nothing is stored online.
+  const storage = env.MEDIA === undefined ? NO_CLOUD_STORAGE : r2CloudStorage(env.DB, env.MEDIA, () => now);
   const report = await runDailyPlanJobs(env.DB, {
     fetch: (input, init) => fetch(input, init),
     now,
@@ -315,14 +332,14 @@ export async function runScheduled(env: Env, runtime: Runtime, now: number = Dat
       if (user === null) return;
       await sender.send({ to: user.email, ...email });
     },
-    storage: NO_CLOUD_STORAGE,
+    storage,
   });
   const orders = await runDailyOrderJobs(env.DB, {
     now,
     appUrl: made.config.appUrl,
     paymentDetails: made.config.paymentDetails,
     send: (to, email) => sender.send({ to, ...email }),
-    storage: NO_CLOUD_STORAGE,
+    storage,
   });
   console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders })}`);
   return { ...report, ...orders };

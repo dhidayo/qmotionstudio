@@ -31,6 +31,12 @@ export const API_LIMITS = {
   /** Recovery codes, strictly: five tries an admin an hour, and ten an address. */
   recoveryCodeAccount: { name: 'recovery-code-account', windowMs: 60 * 60_000, max: 5 },
   recoveryCodeIp: { name: 'recovery-code-ip', windowMs: 60 * 60_000, max: 10 },
+  /** Cloud save's reads (D-195): six hundred an account a minute, for opening a project and its media on a new device. */
+  cloudRead: { name: 'cloud-read', windowMs: 60_000, max: 600 },
+  /** Its saves, deletes and restores: one hundred and twenty an account a minute; saves are debounced. */
+  cloudWrite: { name: 'cloud-write', windowMs: 60_000, max: 120 },
+  /** Media uploads, counting each part: six hundred an account in ten minutes (about 4.8 GB in 8 MB parts). */
+  cloudUpload: { name: 'cloud-upload', windowMs: 10 * 60_000, max: 600 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {

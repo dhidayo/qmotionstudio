@@ -26,6 +26,44 @@ export interface D1Database {
   exec(query: string): Promise<unknown>;
 }
 
+/**
+ * R2, as cloud save uses it (D-195): whole objects, and large ones in parts.
+ * Written out for the same reason as D1's types above; only what is called.
+ */
+export interface R2ObjectBody {
+  readonly key: string;
+  readonly size: number;
+  readonly body: ReadableStream<Uint8Array>;
+  readonly httpMetadata?: { readonly contentType?: string };
+}
+
+export interface R2Object {
+  readonly key: string;
+  readonly size: number;
+}
+
+export interface R2UploadedPart {
+  readonly partNumber: number;
+  readonly etag: string;
+}
+
+export interface R2MultipartUpload {
+  readonly key: string;
+  readonly uploadId: string;
+  uploadPart(partNumber: number, value: ArrayBuffer | Uint8Array): Promise<R2UploadedPart>;
+  complete(parts: R2UploadedPart[]): Promise<R2Object>;
+  abort(): Promise<void>;
+}
+
+export interface R2Bucket {
+  head(key: string): Promise<R2Object | null>;
+  get(key: string): Promise<R2ObjectBody | null>;
+  put(key: string, value: ArrayBuffer | Uint8Array, options?: { readonly httpMetadata?: { readonly contentType?: string } }): Promise<R2Object | null>;
+  delete(keys: string | string[]): Promise<void>;
+  createMultipartUpload(key: string, options?: { readonly httpMetadata?: { readonly contentType?: string } }): Promise<R2MultipartUpload>;
+  resumeMultipartUpload(key: string, uploadId: string): R2MultipartUpload;
+}
+
 /** Workers static assets: the built app in `dist/`. */
 export interface AssetsBinding {
   fetch(request: Request): Promise<Response>;
@@ -34,6 +72,12 @@ export interface AssetsBinding {
 export interface Env {
   readonly DB: D1Database;
   readonly ASSETS: AssetsBinding;
+  /**
+   * Cloud save's photos, clips and tracks (D-195). Optional: until R2 is
+   * switched on for the account, a Worker without it answers the cloud
+   * routes with "not available" and everything else works as before.
+   */
+  readonly MEDIA?: R2Bucket;
 
   // Settings (wrangler.jsonc `vars`).
   /** The site's own address, such as https://studio.example.com. */

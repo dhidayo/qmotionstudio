@@ -66,3 +66,14 @@ export function storageGbFor(
 export function storageBytesFor(...args: Parameters<typeof storageGbFor>): number {
   return storageGbFor(...args) * GB;
 }
+
+/**
+ * Cloud save (D-195): how many versions of each project the account keeps.
+ * The newest are kept and the oldest trimmed after each save; the current
+ * version is never trimmed. A team is Pro for every member.
+ */
+export const CLOUD_VERSIONS_KEPT: Readonly<Record<LimitsTier, number>> = { free: 5, pro: 30 };
+
+export function cloudVersionsFor(plan: PlanId): number {
+  return CLOUD_VERSIONS_KEPT[tierOfPlan(plan)];
+}

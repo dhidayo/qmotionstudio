@@ -28,6 +28,9 @@
       "migrations_dir": "server/migrations"
     }
   ],
+  // Cloud save's photos, clips and tracks (D-195). The owner creates the bucket
+  // (wrangler r2 bucket create q-motion-studio-media) before the first deploy.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "q-motion-studio-media" }],
   // The plans' daily job (D-188, D-189: rates, the trial's emails, lapsed trials' files), at
   // 06:17 UTC. Cron Triggers are free on every plan; the job is a few small D1 queries.
   "triggers": { "crons": ["17 6 * * *"] },
@@ -53,6 +56,8 @@
           "migrations_dir": "server/migrations"
         }
       ],
+      // Local only: wrangler dev keeps it under --persist-to, nothing on Cloudflare.
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "q-motion-studio-media-dev" }],
       "define": { "__DEV_TOOLS__": "true" },
       "vars": {
         "APP_URL": "http://localhost:8787",
@@ -78,6 +83,7 @@
           "migrations_dir": "server/migrations"
         }
       ],
+      "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "qms-media-staging" }],
       "define": { "__DEV_TOOLS__": "false" },
       "vars": {
         "APP_URL": "https://qms-staging.cloudpointsystems.com.ng",

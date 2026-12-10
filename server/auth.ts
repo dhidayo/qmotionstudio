@@ -9,7 +9,8 @@ import { adminRecovery } from './adminRecovery';
 import { signInMethodFor } from './adminSecurity';
 import { recordAudit } from './audit';
 import type { AppConfig } from './config';
-import type { D1Database } from './env';
+import { deleteEverything } from './cloud/store';
+import type { D1Database, R2Bucket } from './env';
 import type { EmailSender } from './email/send';
 import { signInCodeEmail } from './email/templates';
 
@@ -80,6 +81,8 @@ const roles = {
 
 export type AuthDeps = {
   readonly db: D1Database;
+  /** Cloud save's media (D-195), deleted with the account. Absent until R2 is bound. */
+  readonly media?: R2Bucket | undefined;
   readonly sender: EmailSender;
   readonly waitUntil: (promise: Promise<unknown>) => void;
   readonly log: (line: string) => void;
@@ -218,6 +221,20 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
     ],
 
     databaseHooks: {
+      // However an account goes (its owner, or an admin), what it kept online goes with it (D-195).
+      user: {
+        delete: {
+          after: async (user) => {
+            const gone = await deleteEverything(deps.db, deps.media, user.id);
+            if (gone.projects > 0 || gone.media > 0) {
+              await recordAudit(deps.db, {
+                action: 'cloud.account-data.deleted', targetType: 'user', targetId: user.id,
+                detail: { projects: gone.projects, media: gone.media, bytes: gone.bytes },
+              });
+            }
+          },
+        },
+      },
       session: {
         create: {
           // Every sign-in, by any method, makes a session: the moment to check the list.
