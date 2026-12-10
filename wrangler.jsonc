@@ -61,6 +61,30 @@
         "PASSKEY_RP_ID": "localhost",
         "EMAIL_FROM": "Q Motion Studio <sign-in@example.test>"
       }
+    },
+    // The private test version (D-192), behind Cloudflare Access. Deployed by
+    // Workers Builds from the accounts-prep branch with `--env staging`. No
+    // workers.dev address: the account's one carries a personal name.
+    "staging": {
+      "name": "qms-accounts-staging",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "qms-staging.cloudpointsystems.com.ng", "custom_domain": true }],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "qms-accounts-staging",
+          "database_id": "0786c1bb-8f60-480e-bb4b-71b3dc4376e8",
+          "migrations_dir": "server/migrations"
+        }
+      ],
+      "define": { "__DEV_TOOLS__": "false" },
+      "vars": {
+        "APP_URL": "https://qms-staging.cloudpointsystems.com.ng",
+        "EXTRA_ORIGINS": "",
+        "PASSKEY_RP_ID": "qms-staging.cloudpointsystems.com.ng",
+        "EMAIL_FROM": "Q Motion Studio <sign-in@cloudpointsystems.com.ng>"
+      }
     }
   }
 }
