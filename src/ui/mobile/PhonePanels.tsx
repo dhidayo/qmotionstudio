@@ -29,6 +29,7 @@ import { TRANSITION_KINDS, usesDirection } from '@/core/render/transitions';
 import * as actions from '@/document/actions';
 import { TRANSITION_LABELS } from '@/ui/timeline/transitionLabels';
 import { Icon } from './Icon';
+import { BRAND } from '@/brand';
 
 /**
  * Every phone panel, one at a time, each a bottom sheet (D-109). The panels
@@ -239,7 +240,7 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
         {row('Open…', () => { onClose(); setProjectsOpen(true); }, 'Your projects')}
-        {row('Save project file', () => { file.save(); }, '.qmotion')}
+        {row('Save project file', () => { file.save(); }, BRAND.projectFile.extension)}
         {row('Open project file…', () => { file.open(); })}
         {row('Save as a copy and keep working on it', () => { void saveAs(`${name} copy`); onClose(); })}
         {row('Make a copy', () => { void makeCopy(); onClose(); })}

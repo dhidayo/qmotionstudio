@@ -2,6 +2,7 @@ import type { Company } from '../company';
 import type { LegalDoc } from '../LegalLayout';
 import { LEGAL_PAGES } from '../pages';
 import { ContactLine } from '../parts';
+import { BRAND } from '@/brand';
 
 /**
  * The refund and cancellation policy (D-194), for when paid plans are
@@ -15,7 +16,7 @@ export function refundsDoc(company: Company): LegalDoc {
   return {
     info,
     summary: [
-      'Today Q Motion Studio is free, so there is nothing to refund. This policy applies when paid plans are offered.',
+      `Today ${BRAND.name} is free, so there is nothing to refund. This policy applies when paid plans are offered.`,
       'You can cancel a plan at any time. It stays active until the end of the period you paid for.',
       'In the UK and the EU you can cancel within 14 days of buying. If you asked us to start at once, you pay only for the days you used.',
       'The 7-day Pro trial takes no card, so it costs nothing and there is nothing to refund.',

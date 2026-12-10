@@ -6,6 +6,7 @@ import { legalDocFor } from './docs';
 import { legalPageFor } from './pages';
 import '@/landing/landing.css';
 import './legal.css';
+import { BRAND } from '@/brand';
 
 /**
  * The legal pages (D-194): a chunk of their own, drawn without the editor or
@@ -15,7 +16,7 @@ import './legal.css';
 export function bootLegal(host: HTMLElement): void {
   const info = legalPageFor(location.pathname) ?? legalPageFor('/privacy');
   if (!info) throw new Error('No legal page to show.');
-  document.title = `${info.title} | Q Motion Studio`;
+  document.title = `${info.title} | ${BRAND.name}`;
   const root = createRoot(host);
   root.render(
     <StrictMode>

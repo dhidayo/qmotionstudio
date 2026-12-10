@@ -1,5 +1,6 @@
 import { SEEDED_STORAGE, seededState } from '../support/storage';
 import { expect, test, type Page } from '@playwright/test';
+import { BRAND } from '../../src/brand';
 
 /**
  * Designs as building blocks, and projects as files (D-140, D-141).
@@ -69,7 +70,7 @@ test('a project saved as a file opens on another device with its photos', async 
   const downloading = page.waitForEvent('download');
   await menu(page, /^Save project file/);
   const download = await downloading;
-  expect(download.suggestedFilename()).toMatch(/\.qmotion$/);
+  expect(download.suggestedFilename().endsWith(BRAND.projectFile.extension)).toBe(true);
   const path = await download.path();
 
   // Another device: nothing of the first one's storage.
@@ -97,7 +98,7 @@ test('a file that is not a project is refused, and the open project stays', asyn
   await page.waitForSelector('canvas');
   const choosing = page.waitForEvent('filechooser');
   await menu(page, /^Open project file/);
-  await (await choosing).setFiles({ name: 'notes.qmotion', mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip') });
-  await expect(toast(page)).toContainText(/not a Q Motion Studio project|damaged/);
+  await (await choosing).setFiles({ name: `notes${BRAND.projectFile.extension}`, mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip') });
+  await expect(toast(page)).toContainText(new RegExp(`not a ${BRAND.name} project|damaged`));
   await expect(page.locator('canvas')).toBeVisible();
 });

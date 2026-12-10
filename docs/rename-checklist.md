@@ -1,0 +1,74 @@
+# Rename checklist
+
+What to do on the day the product's name and .com domain are final (D-197). Work through it in order. Nothing here needs doing before then.
+
+Run `npm run rename:check` first and last. It prints every place the name, the domain and the project file extension come from, and fails if any of them is written outside `src/brand.ts`.
+
+## 1. The code (one file)
+
+Edit `src/brand.ts`:
+
+- `name`: the new product name. Page titles, the header, the boot screen, the landing page, the footer, the legal pages, error messages, the PWA manifest's `name`, the legal trading name and the export watermark all follow it.
+- `shortName`: the name under the installed app's icon. Keep it to about 12 characters.
+- `watermark`: follows `name` by itself ("Made with …"). Change it only if the line should say something else.
+- `fileStem`: the file name used when an untitled design is exported (`motion-studio-1280x720.jpg`). Optional.
+- `siteUrl` and `domain`: the new address, for example `https://example.com` and `example.com`.
+- `supportEmail`: the real address, with `isPlaceholder: false`, once the mailbox exists.
+- `social`: any handles, for example `{ instagram: '@example' }`.
+- `projectFile`: only if the project file's extension changes. Put the new extension first in `acceptedExtensions` and **keep `.qmotion` in the list**, so files people saved before the rename still open. Leave `format` as it is; it is never shown.
+
+Do not rename these, even though they carry the old working title: the IndexedDB stores `motion-studio-projects`, `-media`, `-meta` and `-fonts` (renaming them loses every project people have on their devices), the package name and the Vite plugin names. `npm run rename:check` lists them as ids.
+
+Then run every check (`npx tsc -b`, `npx eslint .`, `npx vitest run`, `npm run lint:templates`, `npx vite build` and the Playwright suite). The visual suite's reference pictures that show the name (the studio's header, the landing page, the legal pages, the boot screen and any export with the watermark) will differ: look at each difference, then update the pictures with `--update-snapshots`.
+
+## 2. The logo and pictures
+
+The pictures do not spell the name out, but they are the "Q":
+
+- `brand/q-mark.svg` (the source drawing) and `public/favicon.svg` (the browser icon). Both also carry the name in their `<title>`.
+- The PNGs made from it by `npm run brand`: `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png`, `favicon-48.png` and `brand-q.png`.
+- `brand/q-source-dark.webp` and `brand/q-source-light.webp`: the owner's original artwork, kept as a record.
+
+If the mark changes, redraw `brand/q-mark.svg`, copy it to `public/favicon.svg`, set both `<title>`s and run `npm run brand`.
+
+## 3. Legal
+
+- `src/legal/company.ts`: the trading name follows `src/brand.ts`. Fill in the real legal entities, addresses, legal contact email and privacy officer as they become known, and move `lastUpdated` to the day the pages change.
+- Read each legal page (`/privacy`, `/terms`, `/cookies`, `/refunds`, `/accessibility`) once on the preview after the rename.
+- If the legal entity's name changes too, the terms and privacy policy must say so; tell existing users (a notice on the landing page is enough while there are no accounts).
+
+## 4. Hosting and domain (Cloudflare)
+
+- **Cloudflare Pages** (project `qmotionstudio`): add the new .com as a custom domain, and `www` if wanted. Keep `qmotionstudio.pages.dev` working for at least a few months and redirect it to the new address once the new one is proven (a Bulk Redirect or a Page Rule, not a code change).
+- **Cloudflare Access applications**: the preview protection (`qms-previews`, `*.qmotionstudio.pages.dev`) and the staging test version (`qms-staging…`) are matched by host name. Add the new host names to each application, or create matching ones, before pointing anything at them.
+- **Turnstile**: add the new host names to the widget's allowed hostnames (both the live and the staging one), or sign-in's bot check fails on the new address.
+
+## 5. Accounts (on `accounts-prep`, once it is merged)
+
+In `wrangler.jsonc`, for production and for `staging`:
+
+- `APP_URL`: the new address, for example `https://example.com`.
+- `PASSKEY_RP_ID`: the new domain, for example `example.com`.
+- `EMAIL_FROM`: for example `New Name <sign-in@example.com>`.
+- The Worker's `name` and the D1 `database_name` can stay as they are; they are never shown. Renaming the database means a new database and a migration of every account.
+
+In `server/` on that branch, the product name is still written in `server/auth.ts` (Better Auth's `appName` and the passkey `rpName`), `server/email/templates.ts` and `server/orders/emails.ts` (`PRODUCT`) and `server/plans/emails.ts`. Point them at `src/brand.ts` when the branch is merged; the guard test will list them.
+
+Outside the code:
+
+- **Google OAuth** (Google Cloud console, the OAuth client): add the new address to the authorised JavaScript origins, and `https://<new domain>/api/auth/callback/google` to the authorised redirect URIs. Change the consent screen's app name, home page, privacy policy and terms links. Keep the old entries until the old address is retired.
+- **Resend**: add and verify the new sending domain (its DNS records), then change `EMAIL_FROM`. Keep the old domain verified until no email goes from it.
+- Secrets set with `wrangler secret put` do not carry the name and need no change.
+
+## 6. Later
+
+- App store names, when the app is in a store: the listing name, the bundle or package id (which can never change once published, so choose it with the final name) and the store screenshots.
+- Social accounts and their handles, then `BRAND.social`.
+
+## What users lose
+
+- **Passkeys.** A passkey belongs to the address it was made on (`PASSKEY_RP_ID`). Passkeys made on the old address do not work on the new one. People sign in another way (Google or an email link) and add a new passkey; say so on the sign-in page for a few weeks.
+- **What is stored in the browser.** Projects, photos, fonts and settings live in the browser under the site's address. A person who opens the new address starts with an empty studio; their work is still at the old address. Before redirecting the old address, ask people to save a project file (Menu → Save project file) and open it on the new address, or keep the old address serving the app for a while.
+- **The installed app.** An app installed from the old address keeps opening the old address. People install it again from the new one.
+- **Test accounts.** Accounts made on the staging test version stay on the test database (`qms-accounts-staging`); they are not moved to production and do not carry over.
+- **Saved project files** keep working: the new version still opens `.qmotion` files.

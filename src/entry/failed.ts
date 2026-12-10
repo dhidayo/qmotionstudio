@@ -1,3 +1,5 @@
+import { BRAND } from '@/brand';
+
 /**
  * A page whose code did not download says so, with Reload (D-171, D-175).
  *
@@ -6,7 +8,7 @@
  * so only a reload asks the network again.
  */
 export function pageDidNotLoad(host: HTMLElement, page: 'landing' | 'studio' | 'legal', error: unknown): void {
-  console.error(`Q Motion Studio: the ${page === 'studio' ? 'studio' : 'page'} did not load.`, error);
+  console.error(`${BRAND.name}: the ${page === 'studio' ? 'studio' : 'page'} did not load.`, error);
   const offline = typeof navigator !== 'undefined' && !navigator.onLine;
   const box = document.createElement('div');
   box.className = 'grid h-full place-items-center p-6 text-center';

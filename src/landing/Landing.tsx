@@ -8,6 +8,7 @@ import { HERO_DESIGNS, heroPhotoUrl } from './heroDesigns';
 import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
+import { BRAND } from '@/brand';
 
 /**
  * The landing page (D-175), in Soft editorial · Clay at full warmth (D-174).
@@ -130,9 +131,9 @@ function Header(): React.JSX.Element {
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main">
-        <a href="#main" className="lp-brand" aria-label="Q Motion Studio, top of the page">
+        <a href="#main" className="lp-brand" aria-label={`${BRAND.name}, top of the page`}>
           <Mark />
-          <span>Q Motion Studio</span>
+          <span>{BRAND.name}</span>
         </a>
         <ul className="lp-links">
           <li><a href="#designs">Templates</a></li>
@@ -215,7 +216,7 @@ function HeroStage(): React.JSX.Element {
         })
         .catch((error: unknown) => {
           // The stills stay: the page is whole without the moving picture.
-          console.warn('Q Motion Studio: the landing picture stayed still.', error);
+          console.warn(`${BRAND.name}: the landing picture stayed still.`, error);
         });
     };
     const cancel = whenSettled(start, 1_500);
@@ -232,11 +233,11 @@ function HeroStage(): React.JSX.Element {
   const drawn = player !== null;
   return (
     <div ref={stage} className="lp-stage" data-hero data-hero-playing={playing ? 'true' : 'false'}>
-      <figure className="lp-frame lp-frame--tall" aria-label="A gallery design for a phone, made in Q Motion Studio">
+      <figure className="lp-frame lp-frame--tall" aria-label={`A gallery design for a phone, made in ${BRAND.name}`}>
         <img src={THUMB('flow-polaroid-pass', '9:16')} alt="" width={270} height={480} />
         <canvas ref={tall} aria-hidden data-hero-canvas className={drawn ? 'is-drawn' : ''} />
       </figure>
-      <figure className="lp-frame lp-frame--square" aria-label="A video thumbnail design, made in Q Motion Studio">
+      <figure className="lp-frame lp-frame--square" aria-label={`A video thumbnail design, made in ${BRAND.name}`}>
         <img src={THUMB('tn-youtube-bold', '1:1')} alt="" width={240} height={240} />
         <canvas ref={square} aria-hidden data-hero-canvas className={drawn ? 'is-drawn' : ''} />
       </figure>
@@ -490,7 +491,7 @@ function Pricing(): React.JSX.Element {
     <section id="pricing" className="lp-section lp-wrap" aria-labelledby="pricing-title">
       <Reveal>
         <h2 id="pricing-title" className="lp-h2">Pricing.</h2>
-        <p className="lp-sub">Free while Q Motion Studio is in its test release. Pro is coming.</p>
+        <p className="lp-sub">Free while {BRAND.name} is in its test release. Pro is coming.</p>
       </Reveal>
       <div className="lp-plans">
         <Reveal className="lp-plan lp-plan--free">

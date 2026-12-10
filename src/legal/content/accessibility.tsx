@@ -2,6 +2,7 @@ import { formatDate, type Company } from '../company';
 import type { LegalDoc } from '../LegalLayout';
 import { LEGAL_PAGES } from '../pages';
 import { ContactLine } from '../parts';
+import { BRAND } from '@/brand';
 
 /**
  * The accessibility statement (D-194). It names the standard we aim for,
@@ -22,7 +23,7 @@ export function accessibilityDoc(company: Company): LegalDoc {
   return {
     info,
     summary: [
-      'We want everyone to be able to use Q Motion Studio, including people who use a keyboard, a screen reader, zoom or other assistive technology.',
+      `We want everyone to be able to use ${BRAND.name}, including people who use a keyboard, a screen reader, zoom or other assistive technology.`,
       'We aim to meet the Web Content Accessibility Guidelines (WCAG) 2.2 at level AA. We meet most of it, but not all yet, so the site is partly conformant.',
       'Below we list what does not work well yet, and what you can do instead.',
       `If something stops you, tell us. We reply within ${String(REPLY_WORKING_DAYS)} working days.`,
@@ -123,7 +124,7 @@ export function accessibilityDoc(company: Company): LegalDoc {
         body: (
           <>
             <p>
-              If you cannot use part of Q Motion Studio, or this statement is wrong, please tell us. Say which page or
+              If you cannot use part of {BRAND.name}, or this statement is wrong, please tell us. Say which page or
               tool it was, what you were trying to do, and which device, browser and assistive technology you use, if
               you are happy to.
             </p>
