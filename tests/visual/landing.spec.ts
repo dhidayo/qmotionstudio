@@ -226,6 +226,8 @@ test.describe('signed out, in the studio', () => {
     await exportImage(page).click();
     await expect(prompt(page)).toBeVisible();
     await expect(prompt(page)).toContainText('This export uses Pro features (a Pro design). Sign in to export it.');
+    // The notice every sign-in shows (D-194), with the Terms and the Privacy policy.
+    await expect(prompt(page).locator('[data-consent-notice]')).toContainText('By continuing you agree to the Terms');
     // Focus starts in the email field, for a keyboard.
     await expect(prompt(page).getByLabel('Email')).toBeFocused();
     await signInByCode(page);

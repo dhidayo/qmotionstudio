@@ -48,7 +48,7 @@ async function frame(page: Page): Promise<string> {
   return page.evaluate(() => document.querySelector('canvas')?.toDataURL('image/png') ?? '');
 }
 
-test('the YouTube Bold brand mark is picked, recoloured, deleted and put back exactly', async ({ page }) => {
+test('the Bold Thumbnail brand mark is picked, recoloured, deleted and put back exactly', async ({ page }) => {
   await open(page, 'tn-youtube-bold');
   const before = await frame(page);
 

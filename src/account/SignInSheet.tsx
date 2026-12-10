@@ -3,6 +3,7 @@ import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { useLayout } from '@/ui/shell/useLayout';
 import { readInputCaps } from '@/ui/shell/platform';
 import { Icon } from '@/ui/mobile/Icon';
+import { SignInNotice } from '@/ui/shell/LegalLinks';
 import { refreshAccount } from './account';
 import { sendCode, signInWithCode, startGoogle } from './api';
 import { passkeysSupported, signInWithPasskey } from './passkeys';
@@ -24,6 +25,12 @@ import { turnstileToken } from './turnstile';
  *
  * Offline it says so at once, and nothing in it waits for a network that is
  * not there; the studio behind it works as before.
+ *
+ * Signing in carries the notice every sign-in shows (D-194,
+ * docs/legal/form-consents.md): "By continuing you agree to the Terms and
+ * confirm you have read the Privacy policy", under the ways in and before any
+ * of them is pressed. A notice, not a checkbox, and never marketing. An error
+ * is tied to the field it is about, and the code field takes a pasted code.
  */
 
 export type SheetOptions = {
@@ -47,6 +54,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
   const phone = useLayout() === 'phone';
   const titleId = useId();
   const noteId = useId();
+  const errorId = useId();
   const box = useRef<HTMLDivElement>(null);
   const emailField = useRef<HTMLInputElement>(null);
   const codeField = useRef<HTMLInputElement>(null);
@@ -183,7 +191,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
             </p>
           )}
           {error !== null && (
-            <p role="alert" data-sign-in-error className="m-0 rounded-md px-3 py-2 text-[13px]" style={{ color: 'var(--c-danger)', background: 'color-mix(in srgb, var(--c-danger) 9%, transparent)' }}>
+            <p id={errorId} role="alert" data-sign-in-error className="m-0 rounded-md px-3 py-2 text-[13px]" style={{ color: 'var(--c-danger)', background: 'color-mix(in srgb, var(--c-danger) 9%, transparent)' }}>
               {error}
             </p>
           )}
@@ -230,6 +238,8 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                       placeholder="name@example.com"
                       value={email}
                       onChange={(event) => { setEmail(event.target.value); }}
+                      aria-invalid={error !== null ? true : undefined}
+                      aria-describedby={error !== null ? errorId : undefined}
                       className={field}
                     />
                   </>
@@ -264,6 +274,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                   ? 'This checks it is you before a change that cannot be undone.'
                   : 'No passwords. Your projects stay on this device whether or not you sign in.'}
               </p>
+              {!confirm && <SignInNotice className="m-0 text-[12px] text-ink-muted" />}
             </>
           ) : (
             <form
@@ -279,10 +290,11 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 pattern="[0-9]*"
-                maxLength={6}
                 placeholder="123456"
                 value={code}
                 onChange={(event) => { setCode(event.target.value.replace(/\D/g, '').slice(0, 6)); }}
+                aria-invalid={error !== null ? true : undefined}
+                aria-describedby={error !== null ? errorId : undefined}
                 className={`${field} tabular tracking-[0.3em]`}
               />
               <button type="submit" data-verify-code disabled={offline || busy !== null} className={`ui-btn ui-btn--primary w-full ${button}`}>

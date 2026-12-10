@@ -221,6 +221,11 @@ function strokeBolt(ctx: Ctx2D, points: readonly [number, number][], width: numb
   ctx.stroke();
 }
 
+/** The shortest gap between two flashes: just over a third of a second, so never more than three a second (D-194). */
+export const MIN_FLASH_GAP_MS = 340;
+/** Lightning's fastest rate: two flashes a strike, so 1.4 strikes is 2.8 flashes a second (D-194). */
+export const MAX_STRIKES_PER_SECOND = 1.4;
+
 const lightning: FrameEffectDef = {
   id: 'lightning',
   name: 'Lightning',
@@ -229,7 +234,7 @@ const lightning: FrameEffectDef = {
   defaultMs: 2_000,
   defaultIntensity: 0.9,
   params: [
-    { kind: 'number', key: 'rate', label: 'Strikes per second', min: 0.3, max: 3, step: 0.1, default: 0.9 },
+    { kind: 'number', key: 'rate', label: 'Strikes per second', min: 0.3, max: MAX_STRIKES_PER_SECOND, step: 0.1, default: 0.9 },
     color('#dbe8ff'),
     { kind: 'number', key: 'gloom', label: 'Storm gloom', min: 0, max: 100, default: 40, suffix: '%' },
   ],
@@ -239,7 +244,9 @@ const lightning: FrameEffectDef = {
     const { w, h } = s.design;
     const u = s.unit;
     const tint = s.params.color('color');
-    const period = 1000 / s.params.num('rate');
+    // Each strike flashes twice (the strike and its return stroke), so at most
+    // 1.4 strikes a second keeps it under three flashes a second (WCAG 2.3.1, D-194).
+    const period = 1000 / Math.min(MAX_STRIKES_PER_SECOND, s.params.num('rate'));
 
     ctx.save();
     const gloom = (s.params.num('gloom') / 100) * 0.4 * a;
@@ -299,7 +306,9 @@ const flash: FrameEffectDef = {
     { kind: 'number', key: 'count', label: 'Flashes', min: 1, max: 8, step: 1, default: 1 },
   ],
   draw(ctx, s) {
-    const n = Math.max(1, Math.round(s.params.num('count')));
+    // Never more than three flashes a second (WCAG 2.3.1, D-194): a short
+    // effect gives fewer flashes than asked rather than a strobe.
+    const n = Math.max(1, Math.min(Math.round(s.params.num('count')), Math.floor(s.dur / MIN_FLASH_GAP_MS)));
     let peak = 0;
     for (let c = 0; c < n; c++) {
       const dt = s.t - (c * s.dur) / n;

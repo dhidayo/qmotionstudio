@@ -12,6 +12,8 @@ import { useOverlays } from './overlays';
 import { readInputCaps } from './platform';
 import { saveAndLeave } from './reload';
 import { useDialogFocus } from './useDialogFocus';
+import { LegalRows, SignInNotice } from './LegalLinks';
+import { setPreviewsPaused, usePreviewsPaused } from '@/ui/library/previewMotion';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
@@ -141,6 +143,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   // The plan line follows the trial too.
   useSyncExternalStore(subscribeTrialStatus, getTrialStatus, getTrialStatus);
   const keyboard = readInputCaps().keyboard;
+  const previewsPaused = usePreviewsPaused();
 
   useDialogFocus(box, { onEscape: onClose, active: confirming !== 'delete' });
 
@@ -299,8 +302,16 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             ))}
           </div>
         </div>
+        {/* Design previews that play by themselves can be paused (WCAG 2.2.2, D-194). */}
+        <Toggle
+          checked={previewsPaused}
+          onChange={setPreviewsPaused}
+          label="Pause moving previews"
+          phone={phone}
+        />
         <p className="m-0 text-[12px] text-ink-muted">
-          Motion follows your device: with Reduce motion on, the studio&apos;s own panels stop moving. Your designs still play.
+          Motion follows your device: with Reduce motion on, the studio&apos;s own panels and previews stop moving. Your
+          designs still play.
         </p>
       </Section>
 
@@ -313,6 +324,8 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           <span>Help and shortcuts</span>
           <span className="text-[12px] text-ink-faint">{keyboard ? '?' : 'Gestures'}</span>
         </button>
+        {/* The legal pages and the accessibility statement, each in a new tab (D-194). */}
+        <LegalRows phone={phone} />
       </Section>
 
       <div className="mt-1 flex flex-col border-t border-edge px-1 pt-2">
@@ -320,10 +333,14 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           <p role="alert" data-account-problem className="m-0 mb-1 rounded-md px-2 py-1.5 text-[12.5px]" style={{ color: 'var(--c-danger)' }}>{problem}</p>
         )}
         {account === null ? (
+          <>
           <button type="button" data-account-sign-in onClick={enter} className={row}>
             Sign in
             <span className="ml-auto text-[12px] text-ink-faint">Google, email or passkey</span>
           </button>
+          {/* The same notice as every sign-in (D-194, docs/legal/form-consents.md). */}
+          <SignInNotice className="m-0 px-2 pb-1 text-[12px] text-ink-muted" />
+          </>
         ) : confirming === 'sign-out' || confirming === 'everywhere' ? (
           <div role="group" aria-label={confirming === 'sign-out' ? 'Sign out' : 'Sign out of every device'} className="flex flex-col gap-2 p-1">
             <p className="m-0 text-[13px]">
@@ -385,6 +402,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             passkeys, your plan and anything kept with the account online. It cannot be undone.
           </p>
           <p>Projects on this device stay on this device. You can keep working on them signed out.</p>
+          <p>We delete your account details within 30 days. Order records are kept for 6 years because tax law requires it.</p>
           <p>Next, confirm it is you with a code or your passkey.</p>
         </ConfirmDialog>
       )}
@@ -398,5 +416,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="ui-overline m-0 text-ink-muted">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** A switch row in the menu: the words are its name, and its state is read as on or off. */
+function Toggle({ checked, onChange, label, phone }: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  phone: boolean;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      data-pause-previews-setting
+      onClick={() => { onChange(!checked); }}
+      className={`ui-menu-item flex w-full items-center justify-between gap-3 px-0 text-left ${phone ? 'min-h-11' : 'min-h-9'}`}
+    >
+      <span>{label}</span>
+      <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full border ${checked ? 'border-ink bg-ink' : 'border-edge-strong bg-sunk'}`}>
+        <span className={`absolute top-0.5 size-3.5 rounded-full ${checked ? 'left-[18px] bg-panel' : 'left-0.5 bg-ink-muted'}`} />
+      </span>
+    </button>
   );
 }

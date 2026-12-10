@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { NOINDEX } from '../src/admin/noindex';
+import { LEGAL_PATHS } from './routes';
 import { contentSecurityPolicy, securityHeaders } from './securityHeaders';
 
 /**
@@ -26,8 +27,12 @@ export const ROUTE_BOOT_HASH = `sha256-${createHash('sha256').update(ROUTE_BOOT,
 /** The Content Security Policy, reasoned in deploy/securityHeaders.ts. */
 export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
 
-/** The addresses that are the page itself rather than a file (D-175), the pricing and order pages too (D-188), and the admin console (D-189). */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', '/admin'];
+/**
+ * The addresses that are the page itself rather than a file (D-175), the
+ * pricing and order pages too (D-188), the admin console (D-189), a team's
+ * seats (D-190) and the legal pages (D-194).
+ */
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', '/admin', ...LEGAL_PATHS];
 
 /**
  * Pages search engines must not list (D-189): the admin console. Said by a
@@ -96,8 +101,12 @@ export function cloudflareRedirects(): string {
     // The pricing and order pages (D-188) are the same page, drawn by the landing page's code.
     '/pricing / 200',
     '/order / 200',
+    // A team's seats (D-190), the same page again.
+    '/team / 200',
     // The admin console (D-189), the same page again; its code is fetched only there.
     '/admin / 200',
+    // The legal pages (D-194), the same page at their own addresses.
+    ...LEGAL_PATHS.map((path) => `${path} / 200`),
     '',
   ].join('\n');
 }
@@ -167,7 +176,7 @@ export function headersFor(path: string): Record<string, string> {
   const headers: Record<string, string> = { ...SECURITY_HEADERS };
   const clean = path.split('?')[0] ?? path;
   const page = clean.length > 1 ? clean.replace(/\/+$/, '') : clean;
-  // The site root and the studio are both the page itself (D-175).
+  // The site root, the studio and the legal pages are all the page itself (D-175, D-194).
   const target = PAGE_PATHS.includes(page) ? '/index.html' : clean;
   if (NOINDEX_PATHS.includes(page)) headers['X-Robots-Tag'] = NOINDEX;
   for (const rule of CACHE_RULES) {

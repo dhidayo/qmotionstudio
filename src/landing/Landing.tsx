@@ -1,13 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TIER_SWITCHABLE, getLimits } from '@/entitlements';
 import { DEFAULT_CATALOGUE, formatStorage } from '@/plans/catalogue';
 import { formatMoney } from '@/plans/currency';
-import { applyThemeChoice, followSystemTheme, readThemeChoice, resolveTheme, type Theme } from '@/entry/theme';
 import { openStudio, prefetchStudio, signInAndOpenStudio, whenSettled } from './enter';
 import type { HeroPlayer } from './lazy';
 import type * as Lazy from './lazy';
 import type { ShowcaseCard, ShowcaseFilter } from './lazy';
-import { HERO_DESIGNS } from './heroDesigns';
+import { HERO_DESIGNS, heroPhotoUrl } from './heroDesigns';
+import { Mark, ThemeButton } from './chrome';
+import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 
 /**
@@ -27,7 +28,8 @@ import './landing.css';
  * as the designs come near, and every motion still for "reduce motion".
  */
 
-const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=6`;
+/** `?v=` is THUMBS_REVISION (templates/manifest.ts), written out so the page's first chunk does not load the manifest. */
+const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=7`;
 
 export function Landing(): React.JSX.Element {
   // The studio's code, fetched once this page is drawn and settled, so Open Studio opens at once.
@@ -101,32 +103,6 @@ export function Reveal({ children, className = '', as = 'div' }: { children: Rea
   return <Tag ref={ref} className={`lp-reveal ${shown ? 'is-in' : ''} ${className}`}>{children}</Tag>;
 }
 
-function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => resolveTheme(readThemeChoice()));
-  useEffect(() => followSystemTheme(setTheme), []);
-  const toggle = useCallback(() => { setTheme(applyThemeChoice(theme === 'dark' ? 'light' : 'dark')); }, [theme]);
-  return [theme, toggle];
-}
-
-export function ThemeButton({ className = '' }: { className?: string }): React.JSX.Element {
-  const [theme, toggle] = useTheme();
-  const next = theme === 'dark' ? 'light' : 'dark';
-  return (
-    <button type="button" onClick={toggle} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`} className={`lp-iconbtn ${className}`}>
-      {theme === 'dark' ? (
-        <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
-          <circle cx="12" cy="12" r="4.2" />
-          <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
-        </svg>
-      ) : (
-        <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-        </svg>
-      )}
-    </button>
-  );
-}
-
 export function Arrow(): React.JSX.Element {
   return (
     <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="lp-arrow">
@@ -148,10 +124,6 @@ export function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent
       {tone === 'accent' && <Arrow />}
     </button>
   );
-}
-
-function Mark({ size = 28 }: { size?: number }): React.JSX.Element {
-  return <img src="/favicon.svg" alt="" width={size} height={size} className="lp-mark" />;
 }
 
 /* ── Header ──────────────────────────────────────────────────────────────── */
@@ -218,7 +190,7 @@ function Hero(): React.JSX.Element {
           Your photos, <em>moving</em> in minutes.
         </h1>
         <p className="lp-lede">
-          Pick a design, add your photos and export a post or a video that moves. No editing skills needed.
+          Pick a design, add your photos and export a post or a video that moves. You do not need to have edited before.
         </p>
         <div className="lp-actions">
           <OpenStudio />
@@ -332,9 +304,9 @@ function HowItWorks(): React.JSX.Element {
         </Reveal>
         <Reveal as="li" className="lp-step">
           <div className="lp-step-art lp-photos" aria-hidden>
-            {/* Three of the hero's own photographs (D-184): already fetched, nothing more to download. */}
+            {/* Three of the hero's own photographs, its small copies (D-184, D-186): already fetched, nothing more to download. */}
             {(['a06-celebration-dance', 'b03-latte', 'c07-shop-owner'] as const).map((name) => (
-              <img key={name} src={`/samples/${name}.webp`} alt="" width={84} height={84} loading="lazy" decoding="async" />
+              <img key={name} src={heroPhotoUrl(name)} alt="" width={84} height={84} loading="lazy" decoding="async" />
             ))}
           </div>
           <h3>Add your photos</h3>
@@ -454,7 +426,7 @@ function Modes(): React.JSX.Element {
         <Reveal className="lp-mode lp-mode--video">
           <div className="lp-mode-copy">
             <h3>Video</h3>
-            <p>Scenes in order, with sound and transitions between them. Export an MP4 up to 1080p for any feed.</p>
+            <p>Scenes in order, with sound and transitions between them. Export an MP4 up to 1080p for your social feeds.</p>
             <p className="lp-mode-foot">Reels, TikTok, Stories and ads</p>
           </div>
           <img src={THUMB('story-big-news', '9:16')} alt="A video design: a news announcement" width={180} height={320} loading="lazy" decoding="async" />
@@ -494,8 +466,11 @@ function Features(): React.JSX.Element {
           <p>Once it has opened, the studio keeps working without a connection, and saves as you go. Install it like an app.</p>
         </Reveal>
         <Reveal className="lp-tile lp-tile--ink">
-          <h3>Made for everyone</h3>
-          <p>Keyboard shortcuts, screen reader labels, clear contrast in light and dark, and less motion when you ask for it.</p>
+          <h3>Built with access in mind</h3>
+          <p>
+            Keyboard shortcuts, screen reader labels, clear contrast in light and dark, and less motion when you ask for
+            it. Our <a href="/accessibility" className="lp-tile-link">accessibility statement</a> says what works and what does not yet.
+          </p>
         </Reveal>
       </div>
     </section>
@@ -514,8 +489,8 @@ function Today(): React.JSX.Element {
           to make or export them.
         </p>
         <p>
-          Accounts are on the way, with storage to keep designs online and work on them with others. When they arrive,
-          you will choose what goes online.
+          We are working on accounts, which may add online storage and sharing. If they do, you will choose what goes
+          online, and our <a href="/privacy" className="lp-inline-link">privacy policy</a> will say what is kept.
         </p>
       </Reveal>
     </section>
@@ -588,24 +563,21 @@ function LastCall(): React.JSX.Element {
   );
 }
 
+/**
+ * The shared footer (D-194): the site's own links, then the legal pages in
+ * the same place as on every page. On the landing site's other pages (D-188)
+ * the sections link back to the landing page.
+ */
 export function Footer({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
+  const home = page === 'home' ? '' : '/';
   return (
-    <footer className="lp-footer">
-      <div className="lp-wrap lp-footer-row">
-        <div className="lp-brand lp-brand--static">
-          <Mark size={24} />
-          <span>Q Motion Studio</span>
-        </div>
-        <nav aria-label="Footer">
-          <ul className="lp-footer-links">
-            <SiteLinks page={page} />
-          </ul>
-        </nav>
-        <ThemeButton />
-      </div>
-      <p className="lp-wrap lp-small">
-        Q Motion Studio is in development. Features may change, so export anything you want to keep.
-      </p>
-    </footer>
+    <SiteFooter
+      home={page === 'home'}
+      links={[
+        { href: `${home}#designs`, label: 'Templates' },
+        { href: `${home}#how`, label: 'How it works' },
+        { href: '/pricing', label: 'Pricing' },
+      ]}
+    />
   );
 }

@@ -5,7 +5,7 @@
  * Chrome remembers a module that failed and fails every later import of it,
  * so only a reload asks the network again.
  */
-export function pageDidNotLoad(host: HTMLElement, page: 'landing' | 'studio', error: unknown): void {
+export function pageDidNotLoad(host: HTMLElement, page: 'landing' | 'studio' | 'legal', error: unknown): void {
   console.error(`Q Motion Studio: the ${page === 'studio' ? 'studio' : 'page'} did not load.`, error);
   const offline = typeof navigator !== 'undefined' && !navigator.onLine;
   const box = document.createElement('div');

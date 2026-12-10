@@ -1527,6 +1527,22 @@ export function setAspect(aspect: Project['aspect']): Action {
   };
 }
 
+/** The caption posted with the design (D-191): one undo step per run of typing, saved with the project. */
+export function setCaption(caption: string): Action {
+  return {
+    label: 'Edit caption',
+    coalesceKey: 'caption',
+    apply: (project) => {
+      if ((project.caption ?? '') === caption) return project;
+      if (caption === '') {
+        const { caption: _old, ...rest } = project;
+        return { ...rest, updatedAt: Date.now() };
+      }
+      return { ...project, caption, updatedAt: Date.now() };
+    },
+  };
+}
+
 export function renameProject(name: string): Action {
   return {
     label: 'Rename project',

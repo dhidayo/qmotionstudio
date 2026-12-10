@@ -1,5 +1,6 @@
 import type { Aspect, Size } from '@/core/types';
 import { renderSizeFor } from '@/core/math/aspect';
+import { fileStem } from './config';
 
 /**
  * What an image can be saved as (D-155).
@@ -83,13 +84,19 @@ export function defaultImagePreset(aspect: Aspect, maxShortEdge: number): ImageP
   return presets.find((preset) => preset.shortEdge <= maxShortEdge) ?? first;
 }
 
+/**
+ * The size another frame shape is saved at alongside the chosen one (D-191):
+ * the same size where that shape has it, else the same short edge, else the
+ * first this plan can save. Never past the plan: the chosen size is only
+ * saved once the plan allows it, and the fallback is the plan's own.
+ */
+export function matchingPreset(aspect: Aspect, chosen: ImagePreset, maxShortEdge: number): ImagePreset {
+  const presets = IMAGE_PRESETS[aspect];
+  const same = presets.find((preset) => preset.id === chosen.id) ?? presets.find((preset) => preset.shortEdge === chosen.shortEdge);
+  return same !== undefined && same.shortEdge <= maxShortEdge ? same : defaultImagePreset(aspect, maxShortEdge);
+}
+
 /** `my-post-1080x1350.png` — the size in the name, so two sizes never overwrite each other. */
 export function imageFileName(projectName: string, size: Size, format: ImageFormat): string {
-  const stem = projectName
-    .trim()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/\s+/g, '-')
-    .toLowerCase();
-  const safe = stem.length > 0 ? stem : 'motion-studio';
-  return `${safe}-${size.w}x${size.h}.${format === 'png' ? 'png' : 'jpg'}`;
+  return `${fileStem(projectName)}-${size.w}x${size.h}.${format === 'png' ? 'png' : 'jpg'}`;
 }

@@ -1,3 +1,4 @@
+import { LegalLinks } from '@/ui/shell/LegalLinks';
 import { useCallback, useEffect, useRef } from 'react';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import * as actions from '@/document/actions';
@@ -99,7 +100,9 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
           e.target.value = '';
         }}
       />
-      <p className="mt-2 text-center text-[11.5px] text-ink-muted">It stays on this device — nothing is uploaded to a server.</p>
+      <p className="mt-2 text-center text-[11.5px] text-ink-muted" data-privacy-notice>
+        It stays on this device. Nothing is uploaded to a server. <LegalLinks only={['privacy']} />
+      </p>
       {uploadState.error !== null && (
         <p className="mt-2 text-[12px] text-danger">{uploadState.error}</p>
       )}

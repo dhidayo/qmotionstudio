@@ -37,32 +37,29 @@ const VIDEO = '/?template=quick-pitch&aspect=9:16&frozen=2000';
  */
 const ACCEPTED: readonly { readonly match: RegExp; readonly reason: string }[] = [
   {
-    match: /^contrast: .*data-disclaimer/,
-    reason: 'The test-release note under the picture is 9px faint print by design; it is repeated in Help and goes before release.',
-  },
-  {
     match: /data-perf-overlay/,
     reason: 'The frame-time overlay is a developer tool: shown only in development or with ?perf, never to the people using the app.',
   },
 ];
 
-/**
- * The same two exceptions, as axe excludes (D-172): the developer overlay
- * from every rule, the test-release note from contrast alone.
+/*
+ * The developer overlay, as an axe exclude (D-172). The test-release note's
+ * old contrast exception is gone (D-194): it is muted, not faint, and clears
+ * 4.5:1 like every other word.
  */
 const AXE_EXCLUDED: readonly { readonly selector: string; readonly rules?: readonly string[]; readonly reason: string }[] = [
   { selector: '[data-perf-overlay]', reason: 'The frame-time overlay is a developer tool, never shown to the people using the app.' },
-  { selector: '[data-disclaimer]', rules: ['color-contrast'], reason: 'The test-release note is 9px faint print by design; it is repeated in Help and goes before release.' },
 ];
 
-const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
+// WCAG 2.2 A and AA since D-194, which adds target size (2.5.8) among others.
+const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
 
 // axe takes a few seconds a screen, and a test audits up to eight screens.
 test.describe.configure({ timeout: 120_000 });
 // Every part of the audit sets its theme, mode and windows through the dev-only handle (D-171).
 test.skip(process.env['PW_PROD'] === '1', 'Reads the dev-only editor handle, which the production build rightly omits.');
 
-/** axe's WCAG 2.1 A and AA rules over the whole page, the picture's canvas aside (it has no DOM to judge). */
+/** axe's WCAG 2.2 A and AA rules over the whole page, the picture's canvas aside (it has no DOM to judge). */
 async function axeFindings(page: Page): Promise<Finding[]> {
   let builder = new AxeBuilder({ page }).withTags(AXE_TAGS);
   for (const excluded of AXE_EXCLUDED) if (excluded.rules === undefined) builder = builder.exclude(excluded.selector);
@@ -855,6 +852,50 @@ for (const theme of ['light', 'dark'] as const) {
       await page.goto('/admin');
       await expect(page.locator('[data-not-found]')).toBeVisible();
       expectClean(await audit(page, `admin not found ${theme}`, { focus: true }));
+    });
+  });
+}
+
+/*
+ * The legal pages (D-194): the same audit, both themes, on a computer (with
+ * Tab through the page) and a phone, and at 320 pixels wide (WCAG 1.4.10)
+ * with nothing scrolling sideways. They are for everyone, signed in or not.
+ */
+const LEGAL = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'] as const;
+
+async function openLegal(page: Page, path: string, theme: 'light' | 'dark'): Promise<void> {
+  await page.emulateMedia({ colorScheme: theme });
+  await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+  await page.goto(path);
+  await page.waitForSelector('[data-legal-page]');
+  await page.waitForTimeout(300);
+}
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the legal pages, ${theme}`, () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+
+    test('on a computer', async ({ page }) => {
+      await page.setViewportSize(DESKTOP);
+      const all: Finding[] = [];
+      for (const path of LEGAL) {
+        await openLegal(page, path, theme);
+        all.push(...await audit(page, `legal desktop ${theme} ${path}`, { focus: true }));
+      }
+      expectClean(all);
+    });
+
+    test('on a phone, and at 320 pixels wide', async ({ page }) => {
+      const all: Finding[] = [];
+      for (const path of LEGAL) {
+        await page.setViewportSize(PHONE);
+        await openLegal(page, path, theme);
+        all.push(...await audit(page, `legal phone ${theme} ${path}`, { phone: true }), ...await overflowFindings(page, path));
+        await page.setViewportSize({ width: 320, height: 640 });
+        await page.waitForTimeout(150);
+        all.push(...await overflowFindings(page, `${path} at 320`));
+      }
+      expectClean(all);
     });
   });
 }

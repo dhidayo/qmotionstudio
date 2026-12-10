@@ -107,6 +107,7 @@ function preloadOpeners(): Plugin {
         for (const fileName of wide) if (!phone.has(fileName)) media.set(fileName, LAYOUT_MEDIA.wide);
 
         const landing = closure(chunkOf(PAGE_MODULES.landing, 'deploy/routes.ts'), new Set());
+        const legal = closure(chunkOf(PAGE_MODULES.legal, 'deploy/routes.ts'), new Set());
 
         const link = (fileName: string, query?: string): string =>
           `<link rel="modulepreload" crossorigin href="/${fileName}"${query === undefined ? '' : ` media="${query}"`}>`;
@@ -126,7 +127,12 @@ function preloadOpeners(): Plugin {
          */
         const tag = '<script src="/route-boot.js"></script>';
         if (!html.includes(tag)) throw new Error(`index.html must load the boot script as ${tag}.`);
-        return html.replace(tag, `${studio}${template('landing-preload', [...landing].map((fileName) => link(fileName)))}<script>${ROUTE_BOOT}</script>`);
+        const pages = [
+          template('landing-preload', [...landing].map((fileName) => link(fileName))),
+          // The legal pages (D-194): their own small chunk, nothing of the editor's.
+          template('legal-preload', [...legal].map((fileName) => link(fileName))),
+        ].join('');
+        return html.replace(tag, `${studio}${pages}<script>${ROUTE_BOOT}</script>`);
       },
     },
   };
@@ -212,11 +218,11 @@ export default defineConfig({
         skipWaiting: false,
         runtimeCaching: [
           {
-            urlPattern: ({ url }) => /^\/(thumbs|samples)\/[^/]+\.webp$/.test(url.pathname),
+            urlPattern: ({ url }) => /^\/(thumbs|samples|samples\/hero)\/[^/]+\.webp$/.test(url.pathname),
             handler: 'CacheFirst',
             options: {
               cacheName: 'pictures',
-              // Every card's poster, and the samples, with room to grow.
+              // Every card's poster, and the samples and the landing's copies of them, with room to grow.
               expiration: { maxEntries: 600 },
             },
           },

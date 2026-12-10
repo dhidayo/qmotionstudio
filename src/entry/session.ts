@@ -28,9 +28,10 @@ export function enteringAfresh(): void {
   }
 }
 
-export type Route = 'landing' | 'studio';
+export type Route = 'landing' | 'studio' | 'legal';
 
 /** What `route-boot.js` decided for this page; the editor where it did not run (a test harness). */
 export function currentRoute(): Route {
-  return document.documentElement.dataset['route'] === 'landing' ? 'landing' : 'studio';
+  const route = document.documentElement.dataset['route'];
+  return route === 'landing' || route === 'legal' ? route : 'studio';
 }

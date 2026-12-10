@@ -28,10 +28,14 @@
 // the studio. `/team` (D-190), a team owner's seats and invitations, opens the
 // same way. `/admin`, the platform admin's console (D-189), opens the same
 // way; its own code says "Not found" to anyone but an admin.
+//
+// The legal pages (D-194) open for everyone, signed in or not: a person who
+// is signed in still needs to read the terms without being sent to the editor.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
   var SITE_PAGES = ['/pricing', '/order', '/team', '/admin'];
+  var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
   var root = document.documentElement;
   var route = 'landing';
   try {
@@ -46,6 +50,8 @@
 
     if (path === '/studio') {
       route = 'studio';
+    } else if (LEGAL_PATHS.indexOf(path) !== -1) {
+      route = 'legal';
     } else if (SITE_PAGES.indexOf(path) !== -1 && !linked) {
       route = 'landing';
     } else if (linked || signedIn) {

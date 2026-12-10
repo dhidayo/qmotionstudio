@@ -89,14 +89,18 @@ export function frameCount(durationMs: number, fps: number): number {
   return Math.max(1, Math.round((durationMs / 1000) * fps));
 }
 
-export function fileNameFor(projectName: string, settings: ExportSettings): string {
+/** The project's name as the start of a file name: `My post!` is `my-post`. */
+export function fileStem(projectName: string): string {
   const stem = projectName
     .trim()
     .replace(/[^\w\s-]/g, '')
     .replace(/\s+/g, '-')
     .toLowerCase();
-  const safe = stem.length > 0 ? stem : 'motion-studio';
-  return `${safe}-${settings.shortEdge}p.${FILE_EXTENSION[settings.format]}`;
+  return stem.length > 0 ? stem : 'motion-studio';
+}
+
+export function fileNameFor(projectName: string, settings: ExportSettings): string {
+  return `${fileStem(projectName)}-${settings.shortEdge}p.${FILE_EXTENSION[settings.format]}`;
 }
 
 /** What the UI needs to explain a format that is not available (§11.9). */

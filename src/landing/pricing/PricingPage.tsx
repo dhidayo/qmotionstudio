@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { getLimits } from '@/entitlements';
-import { getAccountState, isSignedIn, refreshAccount } from '@/account/account';
+import { getAccountState, isSignedIn, refreshAccount, useAccount } from '@/account/account';
 import { requestSignIn } from '@/account/signIn';
 import { startTrial, type TrialStart } from '@/plans/api';
 import {
@@ -11,6 +11,7 @@ import { BASE_CURRENCY, RATES_ATTRIBUTION, availableCurrencies, formatPrice, typ
 import { TRIAL_STORAGE_GB } from '@/plans/limits';
 import { TRIAL_DAYS } from '@/plans/trial';
 import { setTrialStatus } from '@/plans/trialNotice';
+import { SignInNotice } from '@/ui/shell/LegalLinks';
 import { Footer, Header, OpenStudio, durationWords } from '../Landing';
 import { orderHref, usePlans } from './usePlans';
 import '../landing.css';
@@ -249,6 +250,8 @@ function TrialButton(): React.JSX.Element {
   };
 
   const result = state.kind === 'done' ? state.result : null;
+  // Signed out, the sign-in sheet shows the notice first; signed in, it is here, by the button (docs/legal/form-consents.md).
+  const signedIn = useAccount().status === 'signed-in';
   return (
     <div className="pr-trial">
       <button
@@ -261,6 +264,7 @@ function TrialButton(): React.JSX.Element {
         {state.kind === 'busy' ? 'Starting your trial…' : `Start ${TRIAL_DAYS}-day free trial`}
       </button>
       <p className="pr-fine">No card needed. Back to Free by itself after {TRIAL_DAYS} days.</p>
+      {signedIn && result?.ok !== true && <SignInNotice className="pr-fine" />}
       <p className="pr-trial-result" role="status" data-trial-result={result ? (result.ok ? 'started' : result.reason) : undefined}>
         {result && trialMessage(result)}
       </p>

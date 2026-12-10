@@ -69,6 +69,8 @@ test('a video export completes under the CSP, signed out', async ({ page }) => {
   await page.waitForTimeout(800);
   await page.getByTitle(/^Export \(/).click();
   const dialog = page.getByRole('dialog', { name: 'Export' });
+  // The window is drawn before it is asked what it holds: counting too early finds no "Save as".
+  await expect(dialog.getByRole('heading', { name: 'Export' })).toBeVisible();
   const saveAs = dialog.getByRole('group', { name: 'Save as' });
   if (await saveAs.count() > 0) await saveAs.getByRole('button', { name: 'Video', exact: true }).click();
   await dialog.getByRole('button', { name: 'MP4 · H.264' }).click();

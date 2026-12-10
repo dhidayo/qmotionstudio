@@ -45,7 +45,7 @@ const BUSINESS_POSTS: readonly SceneVariant[] = [
 ];
 
 const THUMBNAILS: readonly SceneVariant[] = [
-  cover('tn-youtube-bold', 'YouTube Bold', 'A loud video thumbnail: huge words, a highlighted phrase and your photo in a frame.', 'sunshine',
+  cover('tn-youtube-bold', 'Bold Thumbnail', 'A loud video thumbnail: huge words, a highlighted phrase and your photo in a frame.', 'sunshine',
     { kind: 'youtube', frame: 'rounded', backing: 'disc', dots: true, headline: 'Marketing Tips', highlight: 'That Work', brand: 'Your Channel' }),
   cover('tn-podcast-episode', 'Podcast Episode', 'An episode cover: host and guest in circles, the title and a sound wave that keeps moving.', 'orchid',
     { kind: 'podcast', frame: 'circle', backing: 'ring', eyebrow: 'EPISODE 24', headline: 'Building a Brand from Zero', guest: 'with Amaka Obi', brand: 'The Growth Show', footer: 'Listen on all podcast apps' }, TWO_PHOTOS),

@@ -370,7 +370,8 @@ const EMPHASIS: readonly ElementEffectDef[] = [
   emphasis({
     id: 'flicker', name: 'Flicker', blurb: 'Blinks like a failing neon sign.',
     defaultMs: 1_500, defaultIntensity: 0.7, params: [],
-    motion(s, o) { if (rand(s.seed, Math.floor(s.t / 60), 1) > 0.65) o.opacity *= 1 - 0.75 * s.intensity; },
+    // A blink at most every 340ms, so it never flashes more than three times a second (WCAG 2.3.1, D-194).
+    motion(s, o) { if (rand(s.seed, Math.floor(s.t / 340), 1) > 0.65) o.opacity *= 1 - 0.75 * s.intensity; },
   }),
 ];
 

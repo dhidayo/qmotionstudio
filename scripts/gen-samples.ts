@@ -1,6 +1,7 @@
 import { chromium } from '@playwright/test';
 import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { HERO_PHOTO_HEIGHT, HERO_PHOTOS } from '../src/landing/heroDesigns';
 import { isLiveSample, LEGACY_SAMPLES, SAMPLE_NAMES, type SampleName } from '../src/media/sampleNames';
 
 /**
@@ -17,6 +18,11 @@ import { isLiveSample, LEGACY_SAMPLES, SAMPLE_NAMES, type SampleName } from '../
  * landscapes that saved projects may still name. Provenance is recorded in
  * assets/samples/PROVENANCE.md.
  *
+ * It also writes the landing hero's small copies of its seven photographs
+ * into `public/samples/hero/` (D-186): the hero draws them at most 540
+ * pixels tall, and fetching the full ones cost 404KB for pixels nobody saw.
+ * `--hero` writes only those.
+ *
  * ── Why Chromium and not an image library ─────────────────────────────────
  * §4 fixes the dependency list, and adding `sharp` to resize eight files once
  * is not a trade worth making. Playwright is already a devDependency and its
@@ -32,6 +38,8 @@ import { isLiveSample, LEGACY_SAMPLES, SAMPLE_NAMES, type SampleName } from '../
 
 const SOURCE_DIR = resolve(process.cwd(), 'assets/samples');
 const OUT_DIR = resolve(process.cwd(), 'public/samples');
+const HERO_DIR = resolve(OUT_DIR, 'hero');
+const HERO_ONLY = process.argv.includes('--hero');
 
 /**
  * Longest edge of the encoded file.
@@ -81,7 +89,7 @@ function qualityFor(name: SampleName): number {
 }
 
 const PAGE_SOURCE = `
-window.__encode = function (dataUrl, maxLongEdge, quality) {
+window.__encode = function (dataUrl, maxLongEdge, quality, height) {
   return new Promise(function (resolvePromise, rejectPromise) {
     const image = new Image();
     image.onerror = function () { rejectPromise(new Error('the source would not decode')); };
@@ -92,7 +100,7 @@ window.__encode = function (dataUrl, maxLongEdge, quality) {
 
       // Downscale only. Upscaling a source to hit a target invents detail and
       // costs bytes for it.
-      const scale = Math.min(1, maxLongEdge / Math.max(srcW, srcH));
+      const scale = Math.min(1, height ? height / srcH : maxLongEdge / Math.max(srcW, srcH));
       const w = Math.round(srcW * scale);
       const h = Math.round(srcH * scale);
 
@@ -102,11 +110,24 @@ window.__encode = function (dataUrl, maxLongEdge, quality) {
       const ctx = canvas.getContext('2d');
       if (!ctx) { rejectPromise(new Error('no 2d context')); return; }
 
+      const done = function () {
+        resolvePromise({ dataUrl: canvas.toDataURL('image/webp', quality), w: w, h: h, srcW: srcW, srcH: srcH });
+      };
+      // A hero copy shrinks a photograph to half: resampled by createImageBitmap,
+      // which keeps it as crisp as the hero drew it from the full one (D-186);
+      // drawImage's own smoothing left it a little soft.
+      if (height && scale < 1) {
+        createImageBitmap(image, { resizeWidth: w, resizeHeight: h, resizeQuality: 'high' }).then(function (bitmap) {
+          ctx.drawImage(bitmap, 0, 0);
+          done();
+        }, rejectPromise);
+        return;
+      }
+
       ctx.imageSmoothingEnabled = true;
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(image, 0, 0, w, h);
-
-      resolvePromise({ dataUrl: canvas.toDataURL('image/webp', quality), w: w, h: h, srcW: srcW, srcH: srcH });
+      done();
     };
     image.src = dataUrl;
   });
@@ -136,7 +157,7 @@ function mimeFor(path: string): string {
 }
 
 async function main(): Promise<void> {
-  await mkdir(OUT_DIR, { recursive: true });
+  await mkdir(HERO_DIR, { recursive: true });
 
   const found = await sources();
 
@@ -175,6 +196,7 @@ async function main(): Promise<void> {
   await page.addScriptTag({ content: PAGE_SOURCE });
 
   let totalKB = 0;
+  let heroKB = 0;
 
   let written = 0;
 
@@ -185,13 +207,28 @@ async function main(): Promise<void> {
     const sourceBytes = await readFile(path);
     const sourceUrl = `data:${mimeFor(path)};base64,${sourceBytes.toString('base64')}`;
 
-    const encode = (quality: number): Promise<Encoded> => page.evaluate(
-      (input: { url: string; max: number; quality: number }) =>
+    const encode = (quality: number, height = 0): Promise<Encoded> => page.evaluate(
+      (input: { url: string; max: number; quality: number; height: number }) =>
         (globalThis as unknown as {
-          __encode: (u: string, m: number, q: number) => Promise<Encoded>;
-        }).__encode(input.url, input.max, input.quality),
-      { url: sourceUrl, max: MAX_LONG_EDGE, quality },
+          __encode: (u: string, m: number, q: number, h: number) => Promise<Encoded>;
+        }).__encode(input.url, input.max, input.quality, input.height),
+      { url: sourceUrl, max: MAX_LONG_EDGE, quality, height },
     );
+
+    /*
+     * The hero's copy (D-186): 540 tall, at the same quality as the sample,
+     * made from the source rather than from the sample's WebP, so it is
+     * encoded once. Downscaled, it shows less of the encoding than the sample.
+     */
+    if ((HERO_PHOTOS as readonly string[]).includes(name)) {
+      const hero = await encode(QUALITY, HERO_PHOTO_HEIGHT);
+      const heroBytes = Buffer.from(hero.dataUrl.split(',')[1] ?? '', 'base64');
+      if (heroBytes.length === 0) throw new Error(`Hero copy of "${name}" produced no image data.`);
+      await writeFile(resolve(HERO_DIR, `${name}.webp`), heroBytes);
+      heroKB += heroBytes.length / 1024;
+      console.log(`  ${`hero/${name}`.padEnd(29)} ${String(hero.w).padStart(4)}×${String(hero.h).padEnd(4)}  ${(heroBytes.length / 1024).toFixed(0).padStart(4)} KB`);
+    }
+    if (HERO_ONLY) continue;
 
     let quality = qualityFor(name);
     let result = await encode(quality);
@@ -221,7 +258,8 @@ async function main(): Promise<void> {
   }
 
   await browser.close();
-  console.log(`\nWrote ${written} samples to public/samples — ${totalKB.toFixed(0)} KB total.`);
+  if (!HERO_ONLY) console.log(`\nWrote ${written} samples to public/samples — ${totalKB.toFixed(0)} KB total.`);
+  console.log(`Wrote ${HERO_PHOTOS.length} hero copies to public/samples/hero: ${heroKB.toFixed(0)} KB total.`);
 }
 
 main().catch((error: unknown) => {
