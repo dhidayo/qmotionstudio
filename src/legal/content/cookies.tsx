@@ -67,7 +67,7 @@ export function cookiesDoc(company: Company): LegalDoc {
     info,
     summary: [
       'The site sets cookies only to keep you signed in to an account. Without an account, it sets none.',
-      'It keeps your projects, photos and settings in your browser’s storage on your device, so the studio works. None of it is sent to us.',
+      'It keeps your projects, photos and settings in your browser’s storage on your device, so the studio works. Signed out, none of it is sent to us. Signed in, your projects and their media are also saved to your account, as our privacy policy explains.',
       'There is no analytics, advertising or tracking. The only code from another company is Cloudflare’s security check while you sign in.',
       'Because everything we store is strictly necessary for the service you asked for, or is a setting you chose, we do not need to ask for consent, so there is no cookie banner.',
     ],
@@ -122,6 +122,7 @@ export function cookiesDoc(company: Company): LegalDoc {
                 ['motion-studio-media', 'The photos, videos and sounds you added.', 'Until you remove them or clear site data'],
                 ['motion-studio-fonts', 'Fonts you uploaded.', 'Until you remove them or clear site data'],
                 ['motion-studio-meta', 'Which project you had open last, so it reopens.', 'Until you clear site data'],
+                ['motion-studio-cloud', 'Only when you are signed in: which version of each project this device last saved to your account, and a fingerprint (SHA-256) of each file so it is uploaded once. Never your files themselves.', 'Until you delete your account or clear site data'],
               ]}
             />
             <Table
@@ -179,8 +180,9 @@ export function cookiesDoc(company: Company): LegalDoc {
             <p>
               Everything in the tables above either makes the service you asked for work (your projects, your photos,
               offline use, staying signed in) or remembers a choice you made on this device (your theme, your
-              favourites, a tip you closed). The sign-in cookies go to our server, only to sign you in; everything else
-              stays on your device and is never sent to us or anyone else. Under PECR all of it is exempt from consent,
+              favourites, a tip you closed). The sign-in cookies go to our server, only to sign you in. When you are signed
+              in, your projects and their media are saved to your account because that is what an account is for;
+              everything else stays on your device and is never sent to us or anyone else. Under PECR all of it is exempt from consent,
               so a banner would only get in your way.
             </p>
             <p>
@@ -198,8 +200,9 @@ export function cookiesDoc(company: Company): LegalDoc {
           <>
             <p>
               Signing out removes the sign-in cookie. You can delete everything the site keeps by clearing the
-              site&apos;s data in your browser&apos;s settings. This also deletes your projects, photos and settings,
-              and we cannot get them back, so export anything you want to keep first.
+              site&apos;s data in your browser&apos;s settings. This also deletes your projects, photos and settings on
+              that device. Projects saved to your account stay there until you delete them or your account; anything
+              not saved to an account cannot be got back, so export anything you want to keep first.
             </p>
             <ContactLine company={company} subject="Cookies and storage" lead="If you have a question, email us at" />
           </>

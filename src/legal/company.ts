@@ -58,7 +58,7 @@ export const COMPANY: Company = {
   },
   contactEmail: { value: 'PLACEHOLDER-legal@example.invalid', isPlaceholder: true },
   privacyOfficer: { value: 'PLACEHOLDER Person in charge of privacy', isPlaceholder: true },
-  lastUpdated: { value: '2026-12-09', isPlaceholder: false },
+  lastUpdated: { value: '2026-12-10', isPlaceholder: false },
 };
 
 /** The detail itself when it is real, otherwise the plain sentence given. Never a placeholder. */

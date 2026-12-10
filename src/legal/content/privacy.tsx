@@ -16,7 +16,8 @@ export function privacyDoc(company: Company): LegalDoc {
   return {
     info,
     summary: [
-      'Your photos, videos and designs stay on your device. We do not upload them, and we cannot see them.',
+      'Signed out, your photos, videos and designs stay on your device. We do not upload them, and we cannot see them.',
+      'Signed in, your projects and the photos, videos and sounds in them are also saved to your account, so they open on your other devices. They are kept until you delete them, and deleting your account deletes them.',
       'We do not use analytics, advertising or tracking. Our host sees the basic details every website sees, such as your IP address.',
       'If you make an account, we keep your email address, your name if you give it, your sign-in records, your plan and any orders. We explain why and for how long below.',
       'You have rights over your data in the UK, the EU, Canada and Nigeria. You can ask to see it, correct it or delete it.',
@@ -48,11 +49,11 @@ export function privacyDoc(company: Company): LegalDoc {
             <p>
               The studio works inside your web browser. Your photos, videos, sounds, fonts, logos and designs are kept in
               your browser&apos;s own storage on your device. Making a design and exporting it both happen on your
-              device. Nothing you add is sent to us, and we have no copy of it.
+              device. Without an account, nothing you add is sent to us, and we have no copy of it.
             </p>
             <p>
-              This also means we cannot recover your work if your browser&apos;s storage is cleared. Please export
-              anything you want to keep.
+              This also means we cannot recover your work if your browser&apos;s storage is cleared, unless you are
+              signed in and it has been saved to your account. Please export anything you want to keep.
             </p>
             <p>
               You do not need an account to use the studio. If you sign in, we keep the details listed in the next
@@ -83,7 +84,8 @@ export function privacyDoc(company: Company): LegalDoc {
           <>
             <p>
               An account is optional. The studio works without one, and your projects are kept on your device whether
-              or not you sign in. An account holds the following.
+              or not you sign in. When you are signed in, they are also saved to your account. An account holds the
+              following.
             </p>
             <ul>
               <li><strong>Your email address</strong>, to sign you in with a one-time code and to send messages about your account.</li>
@@ -92,7 +94,14 @@ export function privacyDoc(company: Company): LegalDoc {
               <li><strong>Sign-in records</strong>: when you signed in, from which IP address and which browser, so we can keep your account safe.</li>
               <li><strong>Plan and trial details</strong>: your plan, when it ends, and whether you have used your free trial.</li>
               <li><strong>Orders</strong>: what you ordered, the price, the currency, how you paid and your billing details.</li>
-              <li><strong>Files you choose to store online</strong>, if a plan includes online storage.</li>
+              <li>
+                <strong>Your projects and their media</strong>: while you are signed in, each project you work on is saved
+                to your account as you edit, with the photos, videos and sounds it uses, so it opens on your other
+                devices. We keep the latest versions of each project (5 on Free, 30 on Pro and Team) so you can go back
+                to an earlier one. Each file is stored once, however many projects use it. Fonts you upload stay on your
+                device. We do not look at your projects or files, except where the law requires it or you ask us to help
+                with a problem.
+              </li>
               <li><strong>Messages you send us</strong>, such as a refund request or a report of an accessibility barrier.</li>
             </ul>
           </>
@@ -115,6 +124,7 @@ export function privacyDoc(company: Company): LegalDoc {
                 ['Email address and name', 'To create your account and sign you in', 'To perform our contract with you'],
                 ['Passkeys and sign-in records', 'To sign you in and spot misuse of your account', 'Contract, and our legitimate interest in security'],
                 ['Plan, trial and order details', 'To give you the plan you chose and to bill you', 'Contract'],
+                ['Projects, photos, videos and sounds saved to your account', 'To keep your work in your account and open it on your other devices', 'To perform our contract with you'],
                 ['Order and payment records', 'To keep accounts for tax', 'Legal obligation'],
                 ['Account and service emails', 'To tell you about your account, your trial and changes to these terms', 'Contract, and our legitimate interest'],
                 ['Marketing emails', 'Only if you tick a box to ask for them. Today we send none.', 'Your consent, which you can withdraw at any time'],
@@ -136,7 +146,8 @@ export function privacyDoc(company: Company): LegalDoc {
             caption="How long we keep each kind of data"
             head={['Data', 'How long']}
             rows={[
-              ['Your projects and photos', 'On your device for as long as you keep them. We never hold a copy.'],
+              ['Your projects and photos on your device', 'For as long as you keep them on that device.'],
+              ['Projects and media saved to your account', 'Until you delete the project or your account. We keep the latest 5 versions of each project on Free and 30 on Pro and Team, and delete older ones as new ones are saved. A file no saved version uses is deleted within an hour. Deleting your account deletes them all straight away.'],
               ['Technical details in our host’s logs', 'A short time, normally no more than 30 days, unless needed to look into an attack.'],
               ['Account details', 'While your account is open. We delete them within 30 days after you close it.'],
               ['Sign-in records', 'Up to 12 months.'],
@@ -160,7 +171,7 @@ export function privacyDoc(company: Company): LegalDoc {
               caption="The companies that help us run the service"
               head={['Company', 'What it does', 'What it receives']}
               rows={[
-                ['Cloudflare', 'Hosts the site, runs our server and database, and runs the Turnstile security check when you ask for a sign-in code', 'Technical details; account, plan and order details'],
+                ['Cloudflare', 'Hosts the site, runs our server and database (D1), stores the projects and media saved to accounts (R2), and runs the Turnstile security check when you ask for a sign-in code', 'Technical details; account, plan and order details; projects and media saved to accounts'],
                 ['Resend', 'Sends sign-in codes and account emails', 'Your email address and the message'],
                 ['Google', 'Lets you sign in with your Google account, if you choose to', 'What Google needs to sign you in. Google’s own privacy policy also applies.'],
                 ['ExchangeRate-API (open.er-api.com)', 'Gives daily currency rates for showing prices, when paid plans are offered', 'Nothing about you. Our server asks for the rates, not your browser.'],
@@ -205,7 +216,9 @@ export function privacyDoc(company: Company): LegalDoc {
             <p>
               If you have no account, we hold no personal data about you beyond our host&apos;s short-lived logs. Your work
               is on your own device, where you can delete it at any time by clearing the site&apos;s data in your browser.
-              If you have an account, you can delete it yourself from the account menu.
+              If you have an account, you can delete a project from your account in Your projects, and delete the
+              account itself from the account menu. Deleting the account deletes every project, version and file saved
+              to it at the same time; copies on your devices stay there.
             </p>
             <p>
               To use a right, contact us using the details below. We may need to check who you are first. We will reply
