@@ -816,19 +816,88 @@
  * edge until the page was scrolled back — "Cancel slightly need me to scroll
  * to the right". Sixteen pixels is the size it leaves alone.
  *
- * The page itself does not pinch-zoom either: in an editor a stray pinch
- * outside the picture enlarges the toolbars, not the work. The picture has
- * its own pinch zoom (D-110), which this does not touch.
+ * The page pinch-zooms (D-193, WCAG 1.4.4). D-113 turned it off everywhere,
+ * which also stopped anyone enlarging the landing page and the legal pages.
+ * Only a double tap no longer zooms, so quick taps on a button stay taps. The
+ * picture keeps its own pinch zoom (D-110): its stage is `touch-none`, and
+ * PhoneLayout stops Safari's page pinch where it starts on the stage.
  */
 @media (pointer: coarse) {
   html {
-    touch-action: pan-x pan-y;
+    touch-action: manipulation;
   }
 
   input:not([type='range'], [type='checkbox'], [type='radio'], [type='color'], [type='file']),
   textarea,
   select {
     font-size: 16px !important;
+  }
+}
+
+/*
+ * The on-screen keyboard (D-193). Safari does not shrink the page for it, so a
+ * sheet or window pinned to the bottom of the screen sat behind it while a
+ * caption or a line of text was typed. `--keyboard-inset` is the keyboard's
+ * height, read from `visualViewport` (useKeyboardInset); every window and
+ * sheet stands on it, so its fields and buttons stay above the keys. Outside
+ * any layer, so it outranks the `inset-0` each scrim is given.
+ */
+.scrim.fixed {
+  bottom: var(--keyboard-inset, 0px);
+}
+
+/*
+ * A Close that is 44 pixels by 44 and never a hair less (D-193). One measured
+ * 43.99997 pixels once: a size in rem, met exactly, can round under. A floor
+ * in pixels, a little over, and never shrunk by the row it sits in. A
+ * utility, so a window's Close can take it on touch screens only.
+ */
+@utility ui-close {
+  flex: none;
+  min-width: 44.5px;
+  min-height: 44.5px;
+}
+
+/*
+ * A phone held sideways (D-193): the picture on the left, the controls in a
+ * column on the right. One column left the picture a strip 50 pixels wide
+ * under the bars. The same query as the phone layout's own (useLayout), and
+ * only inside it. The notch's side is the picture's margin or the column's.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  [data-layout='phone'] .phone-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(300px, 46vw, 400px);
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-areas:
+      'stage purpose'
+      'stage side';
+  }
+  [data-layout='phone'] .phone-body > [data-purpose-bar] {
+    grid-area: purpose;
+    border-left: 1px solid var(--c-edge);
+    padding-right: max(12px, env(safe-area-inset-right, 0px));
+  }
+  [data-layout='phone'] .phone-stage {
+    grid-area: stage;
+    padding-left: env(safe-area-inset-left, 0px);
+  }
+  [data-layout='phone'] .phone-side {
+    grid-area: side;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-left: 1px solid var(--c-edge);
+    padding-right: env(safe-area-inset-right, 0px);
+    /* The toolbar's own side insets are the screen's edges, which the column is not on. */
+    --phone-inset-left: 0px;
+    --phone-inset-right: 0px;
+  }
+  /* The controls sit at the foot of the column, by the thumbs; an auto margin, so a tall column still scrolls to its top. */
+  [data-layout='phone'] .phone-side > :first-child {
+    margin-top: auto;
   }
 }
 

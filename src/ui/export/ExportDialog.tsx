@@ -265,13 +265,14 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
   return (
     <div
       ref={dialogBox}
-      className="scrim fixed inset-0 z-40 grid place-items-center"
+      className="scrim fixed inset-0 z-40 grid grid-rows-[minmax(0,1fr)] place-items-center"
       role="dialog"
       aria-modal="true"
       aria-label="Export"
     >
-      {/* The shared window (D-178): frosted, the same header and footer as every dialog. Look only; every control is as it was. */}
-      <div className="glass ui-dialog max-h-[calc(100dvh-24px)] w-[400px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-5">
+      {/* The shared window (D-178): frosted, the same header and footer as every dialog. Look only; every control is as it was.
+          Its height is the dimmed screen's, not `dvh`, which does not shrink for the on-screen keyboard (D-193). */}
+      <div className="glass ui-dialog max-h-[calc(100%-24px)] w-[400px] max-w-[calc(100vw-24px)] overflow-y-auto overscroll-contain p-5">
         <div className="mb-4 flex items-baseline justify-between gap-3">
           <h2 className="ui-dialog-title">Export</h2>
           <span className="tabular text-[11.5px] text-ink-muted" data-export-summary>

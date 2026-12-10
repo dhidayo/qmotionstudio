@@ -142,7 +142,8 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
         * right; the list; then the two ways to start, the secondary first and
         * the ink primary last.
         */}
-      <div className="glass ui-dialog flex max-h-[calc(100dvh-48px)] w-[580px] max-w-full flex-col">
+      {/* As tall as the dimmed screen inside its margin, which stands above the on-screen keyboard (D-193). */}
+      <div className="glass ui-dialog flex max-h-full w-[580px] max-w-full flex-col">
         <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
             <h2 className="ui-dialog-title">Your projects</h2>
@@ -152,7 +153,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
             type="button"
             onClick={onClose}
             aria-label="Close projects"
-            className="ui-btn ui-btn--secondary pointer-coarse:min-h-11"
+            className="ui-btn ui-btn--secondary pointer-coarse:ui-close"
           >
             Done
           </button>

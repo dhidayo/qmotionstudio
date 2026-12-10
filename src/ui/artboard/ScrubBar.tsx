@@ -142,9 +142,9 @@ export function ScrubBar({
               setPlayhead(next);
             }}
             aria-label="Scrub"
-            // A phone's thumb needs something taller than a hairline to land on.
+            // A phone's thumb needs something taller than a hairline to land on, and so does a tablet's (D-193).
             // The shared slider (D-176), its thumb in ink: the accent is for Export and Play (D-182).
-            className={`ui-range ui-range--scrub ${phone ? 'h-7' : 'h-1'} w-full`}
+            className={`ui-range ui-range--scrub ${phone ? 'h-7' : 'h-1 pointer-coarse:h-7'} w-full`}
           />
           {pictureMs !== null && durationMs > 0 && (
             <PictureMark
@@ -365,7 +365,7 @@ function PictureMark({
       title={chosen
         ? 'Your chosen picture: where the design rests, and what Export → Image saves. Drag to choose another.'
         : 'The picture: where the design rests, and what Export → Image saves. Drag to choose another.'}
-      className={`absolute grid -translate-x-1/2 cursor-ew-resize touch-none place-items-center ${phone ? '-top-3 size-6' : '-top-3 size-4'}`}
+      className={`absolute grid -translate-x-1/2 cursor-ew-resize touch-none place-items-center ${phone ? '-top-3 size-6' : '-top-3 size-4 pointer-coarse:size-6'}`}
       // The thumb's centre travels the track less one thumb's width.
       style={{ left: `calc(8px + (100% - 16px) * ${share})` }}
     >

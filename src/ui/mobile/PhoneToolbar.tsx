@@ -256,8 +256,8 @@ export function PhoneToolbar(): React.JSX.Element {
       // Above the home indicator, and clear of the corners held sideways (D-179).
       style={{
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
-        paddingLeft: 'env(safe-area-inset-left, 0px)',
-        paddingRight: 'env(safe-area-inset-right, 0px)',
+        paddingLeft: 'var(--phone-inset-left, env(safe-area-inset-left, 0px))',
+        paddingRight: 'var(--phone-inset-right, env(safe-area-inset-right, 0px))',
       }}
     >
       <div className="flex items-stretch justify-around px-1 py-1">
@@ -337,7 +337,7 @@ function ActionRow({ name, tools, onClose, closeLabel, attrs, actionAttr }: {
         type="button"
         onClick={onClose}
         aria-label={closeLabel}
-        className="ui-iconbtn size-11 shrink-0 rounded-full"
+        className="ui-iconbtn ui-close size-11 shrink-0 rounded-full"
       >
         <svg aria-hidden width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
           <path d="M2.5 2.5l7 7M9.5 2.5l-7 7" />

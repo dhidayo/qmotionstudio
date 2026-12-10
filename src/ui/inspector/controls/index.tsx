@@ -307,7 +307,8 @@ export function Segmented<T extends string | number>({
               type="button"
               onClick={() => { onChange(option.value); }}
               aria-pressed={active}
-              className="ui-seg-opt truncate px-1.5 py-1 text-[11px]"
+              // At least 24 pixels tall (WCAG 2.5.8): the padding round 11-pixel text came to 23.94 (D-193).
+              className="ui-seg-opt min-h-6 truncate px-1.5 py-1 text-[11px] pointer-coarse:min-h-9"
             >
               {option.label}
             </button>

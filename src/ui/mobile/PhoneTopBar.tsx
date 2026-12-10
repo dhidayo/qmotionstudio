@@ -19,9 +19,10 @@ export function PhoneTopBar(): React.JSX.Element {
   const open = useOverlays((o) => o.openPhonePanel);
 
   return (
+    <>
     <header
-      // Frosted, like the computer's bar (D-174).
-      className="glass-bar flex shrink-0 items-center gap-1.5 border-b"
+      // Frosted, like the computer's bar (D-174). Tighter under 380 pixels, so the project's name keeps its room (D-193).
+      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[379px]:gap-1"
       /*
        * Safe areas (D-179): the 52px row sits below the notch, not inside a
        * 52px box the notch then took most of; held sideways, it clears the
@@ -55,10 +56,14 @@ export function PhoneTopBar(): React.JSX.Element {
         data-phone-project
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg pr-1 text-left"
       >
-        <img src="/brand-q.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md" />
-        <span className="min-w-0 truncate text-[14px] font-semibold">{name}</span>
+        {/*
+          * At 320 pixels the name was squeezed to its first letter, "U" (D-193).
+          * Under 380 the logo, which only decorates, gives its room to the
+          * name, and the name ends in an ellipsis after several letters.
+          */}
+        <img src="/brand-q.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md max-[379px]:hidden" />
+        <span className="min-w-0 truncate text-[14px] font-semibold" data-phone-title>{name}</span>
       </button>
-      <SaveWarning />
 
       <button
         type="button"
@@ -68,7 +73,7 @@ export function PhoneTopBar(): React.JSX.Element {
         // 44px to the finger, around a slimmer pill (D-169).
         className="flex h-11 shrink-0 items-center"
       >
-        <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular">
+        <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[379px]:gap-0.5 max-[379px]:px-2">
           {aspect} <span aria-hidden className="text-ink-faint"><Icon name="down" size={14} /></span>
         </span>
       </button>
@@ -80,11 +85,14 @@ export function PhoneTopBar(): React.JSX.Element {
         className="flex h-11 shrink-0 items-center"
       >
         {/* The one main action, in the accent (D-176). */}
-        <span className="ui-btn ui-btn--cta min-h-8 px-4 text-[13px]">Export</span>
+        <span className="ui-btn ui-btn--cta min-h-8 px-4 text-[13px] max-[379px]:px-3">Export</span>
       </button>
       {/* The account (D-175): the same window as the computer's, from the same corner. */}
       <AccountButton phone />
     </header>
+    {/* Under the bar rather than in it (D-193): beside the name it took the name's last letters on a small phone. */}
+    <SaveWarning />
+    </>
   );
 }
 
@@ -97,13 +105,13 @@ function SaveWarning(): React.JSX.Element | null {
   const state = useEditor((s) => s.saveState);
   if (state !== 'failed') return null;
   return (
-    <span
+    <p
       role="alert"
       data-save-state="failed"
-      className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] font-semibold"
+      className="shrink-0 px-3 py-1 text-center text-[12px] font-semibold"
       style={{ background: 'var(--c-pro-soft)', color: 'var(--c-danger)' }}
     >
-      Not saved
-    </span>
+      Not saved. Your latest changes are not being kept on this device.
+    </p>
   );
 }

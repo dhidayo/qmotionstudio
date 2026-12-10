@@ -80,9 +80,10 @@ export function accessibilityDoc(company: Company): LegalDoc {
                 can be done with the keyboard but still needs a drag with a mouse or finger. We plan to add buttons.
               </li>
               <li>
-                <strong>Pinch zoom in the studio on a phone.</strong> On iPhone, pinching the studio zooms the picture,
-                not the page. Your phone&apos;s own text size and zoom settings still work. The home page and these
-                pages zoom as normal.
+                <strong>Pinch zoom on the picture.</strong> In the studio on a phone or tablet, a pinch that starts on
+                the picture you are making zooms the picture, so you can work on small details. A pinch anywhere else,
+                such as on the tools, zooms the page as normal, and so does a pinch on the home page and these pages.
+                Your device&apos;s own text size and zoom settings also work.
               </li>
               <li>
                 <strong>The studio on a narrow screen.</strong> The studio is an editor with a picture, a timeline and
