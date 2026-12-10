@@ -169,6 +169,23 @@ test.describe('the studio on a small phone', () => {
     }
   });
 
+  test.describe('signed out', () => {
+    test.use({ storageState: SIGNED_OUT });
+
+    test('the sign-in sheet\'s Close is at least 44 by 44 pixels too (D-192)', async ({ page }) => {
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto('/');
+      await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign in' }).click();
+      const close = page.locator('[data-sign-in-sheet] button[aria-label="Close"]');
+      await expect(close).toBeVisible();
+      const box = await close.boundingBox();
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      await close.click();
+      await expect(page.locator('[data-sign-in-sheet]')).toHaveCount(0);
+    });
+  });
+
   test('Export\'s Image and Video choices are at least 24 pixels tall', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await openStudio(page);

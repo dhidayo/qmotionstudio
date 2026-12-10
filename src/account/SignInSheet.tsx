@@ -179,7 +179,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                 : options.note}
             </div>
           </div>
-          <button type="button" aria-label="Close" onClick={cancel} className={`ui-iconbtn ${phone ? 'size-11' : ''}`}>
+          <button type="button" aria-label="Close" onClick={cancel} className={`ui-iconbtn ${phone ? 'ui-close size-11' : 'pointer-coarse:ui-close'}`}>
             <Icon name="close" size={18} />
           </button>
         </div>

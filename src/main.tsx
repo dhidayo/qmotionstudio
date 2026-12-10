@@ -1,6 +1,7 @@
 import { currentRoute } from '@/entry/session';
 import { startAccount } from '@/account/account';
 import { pageDidNotLoad } from '@/entry/failed';
+import { watchKeyboardInset } from '@/ui/shell/keyboardInset';
 import './styles/index.css';
 
 /**
@@ -17,6 +18,10 @@ if (!host) throw new Error('Missing #root — index.html and main.tsx have diver
 
 // Who is signed in, asked of the server once as either page opens (D-187); neither waits for it.
 startAccount();
+
+// Windows and sheets stand above the on-screen keyboard while something is typed (D-193): the
+// studio's, and the sign-in sheet on the landing, pricing and order pages (D-192). Once, for every page.
+watchKeyboardInset();
 
 if (currentRoute() === 'studio') {
   import('@/studio/boot')
