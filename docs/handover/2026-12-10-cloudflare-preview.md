@@ -19,7 +19,23 @@ owner's Cloudflare token to be saved from it.
   `skipWaiting: false`) still running the older `route-boot.js`, which sent
   unknown paths to `/`. Check in a private window on the preview.
 
-## Next job: private Cloudflare Pages preview
+## Update, later on 10 December
+
+- The live site is already on Cloudflare Pages: project `qmotionstudio`,
+  connected to GitHub, building `main` with `npm run build` into `dist`,
+  at qmotionstudio.pages.dev and qmotion.mariemaxsolutions.com. Every push
+  to `main` deploys; every other branch gets a preview at
+  `<branch>.qmotionstudio.pages.dev`. The API token is saved on the
+  environment and works (use a dummy Bearer value; the proxy adds the real
+  one). `wrangler pages deploy` does not work here, because the proxy
+  replaces the upload JWT; deploy by pushing instead. Do not run wrangler
+  commands that auto-configure: they rewrite package.json and vite.config.ts.
+- Fixed and live (a19d21b): `/studio` and the legal pages were 308-redirected
+  to `/` because `_redirects` rewrote to `/index.html`. Rewrites now point at
+  `/`. When main is merged into `accounts-prep`, its `/pricing` and `/order`
+  rules in deploy/headers.ts must point at `/` too.
+
+## Next job (superseded): private Cloudflare Pages preview
 
 1. The owner adds the API token in the environment's settings (Network
    secrets, host `api.cloudflare.com`, header Authorization, prefix Bearer).
