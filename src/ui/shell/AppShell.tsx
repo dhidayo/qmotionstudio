@@ -40,6 +40,8 @@ import {
   EFFECT_PICKER, ELEMENT_PICKER, EXPORT_DIALOG, LazyWindow, PHOTO_PICKER, PROJECTS_DIALOG, SHORTCUTS,
 } from './parts';
 import { prefetchLikelyParts } from './prefetch';
+import { startCloudSync } from '@/cloud/sync';
+import { VersionHistoryHost } from '@/ui/cloud/VersionHistory';
 
 /*
  * Opened rarely and heavy — the export pipeline, the project list — so they
@@ -416,6 +418,14 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
   const setProjectsOpen = useEditor((s) => s.setProjectsOpen);
   const restore = useRestore(media);
   useAutosave(project, media, restore.phase === 'ready');
+  // Cloud save (D-195): only does anything while someone is signed in.
+  useEffect(() => {
+    if (restore.phase !== 'ready') return;
+    startCloudSync({
+      currentProject: () => useEditor.getState().project.id,
+      tell: (message) => { useEditor.getState().showToast(message, { sticky: true }); },
+    });
+  }, [restore.phase]);
   // Choosing a purpose never swaps the design until the last project has reopened (D-150).
   useEffect(() => { if (restore.phase === 'ready') markRestoreReady(); }, [restore.phase]);
 
@@ -444,6 +454,8 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <LazyWindow open={exporting} part={EXPORT_DIALOG} props={{ onClose: () => { setExporting(false); } }} onFailed={() => { setExporting(false); }} />
       <LazyWindow open={projectsOpen} part={PROJECTS_DIALOG} props={{ onClose: () => { setProjectsOpen(false); } }} onFailed={() => { setProjectsOpen(false); }} />
       <QuickStart />
+      {/* Version history (D-195): from the project's menu, signed in. */}
+      <VersionHistoryHost />
       {/* On opening afresh onto saved work: carry on, or start anew (D-168). */}
       <WelcomeBackDialog />
       {/* A video of several scenes, or with sound, asks before it becomes an image (D-168). */}

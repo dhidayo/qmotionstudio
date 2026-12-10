@@ -8,6 +8,7 @@ import { writeLastOpened, writeProject } from '@/persist/db';
 import { useEditor } from '@/state/store';
 import type { SaveState } from './saveState';
 import { mediaSaveFailureMessage, saveFailureMessage } from '@/ui/shell/failures';
+import { cloudAfterSave } from '@/cloud/sync';
 
 /**
  * §13's autosave: "Reloading the tab must not lose work."
@@ -52,6 +53,8 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
           void askToKeep();
           if (!cancelled) setState('saved');
           saved();
+          // Signed in, the account gets it next (D-195); signed out, nothing happens.
+          cloudAfterSave(latest.current.project, latest.current.media);
         })
         .catch((error: unknown) => {
           if (cancelled) return;
@@ -92,7 +95,7 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
         timer = null;
         setState('saving');
         void queued(() => save(useEditor.getState().project, media, known.current))
-          .then(() => { setState('saved'); saved(); })
+          .then(() => { setState('saved'); saved(); cloudAfterSave(useEditor.getState().project, media); })
           .catch((error: unknown) => {
             console.error('Could not save a new photograph.', error);
             setState('failed');

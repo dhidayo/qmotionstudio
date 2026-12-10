@@ -17,6 +17,7 @@ import { Button, Section, Segmented, Slider, Stepper } from '../controls';
 import { SlotPlacement } from '../SlotPlacement';
 import { stepTarget } from '../spotDrag';
 import { LiftedSpot, useSpotDrag } from '../useSpotDrag';
+import { useCloudAccount } from '@/cloud/sync';
 
 /**
  * §8.1, rebuilt for D-152. Every control here goes through dispatch; none
@@ -109,12 +110,14 @@ function DesignPhotos({ slots }: { slots: PhotoSlots }): React.JSX.Element {
   const earlier = chosen === null ? null : stepTarget(chosen, -1, photos.length);
   const later = chosen === null ? null : stepTarget(chosen, 1, photos.length);
 
+  // Signed in, photos are also saved to the account (D-195).
+  const kept = useCloudAccount() === null ? 'Nothing is uploaded.' : 'Saved to your account too.';
   const own = [...new Set(photos.map((p) => p.mediaId).filter((id) => !isSampleSpot(id)))];
   const samples = photos.filter((p) => isSampleSpot(p.mediaId)).length;
   const hint = photos.length === 0
-    ? `Each photo you add gets a spot of its own, up to ${slots.max}. Nothing is uploaded.`
+    ? `Each photo you add gets a spot of its own, up to ${slots.max}. ${kept}`
     : samples > 0
-      ? 'Your photos replace the samples in order. Nothing is uploaded.'
+      ? `Your photos replace the samples in order. ${kept}`
       : photos.length < slots.max
         ? `Every spot shows one of your photos. Another photo gets a new spot, up to ${slots.max}.`
         : 'Every spot shows one of your photos. To use another, take one out with ×.';

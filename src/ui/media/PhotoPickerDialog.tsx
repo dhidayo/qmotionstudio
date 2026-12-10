@@ -12,6 +12,7 @@ import { PHOTO_ACCEPT_ATTRIBUTE, useUpload } from './useUpload';
 import { useLayout } from '@/ui/shell/useLayout';
 import { BottomSheet } from '@/ui/mobile/BottomSheet';
 import { Icon } from '@/ui/mobile/Icon';
+import { useCloudAccount } from '@/cloud/sync';
 
 /**
  * "Replace photo" — choosing a different picture for what is on the canvas
@@ -34,6 +35,7 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
   const dispatch = useEditor((s) => s.dispatch);
   const showToast = useEditor((s) => s.showToast);
   const fileInput = useRef<HTMLInputElement>(null);
+  const cloud = useCloudAccount();
 
   const apply = useCallback((mediaId: string): void => {
     if (target.kind === 'slot') dispatch(actions.replacePhoto(target.index, mediaId));
@@ -101,7 +103,10 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
         }}
       />
       <p className="mt-2 text-center text-[11.5px] text-ink-muted" data-privacy-notice>
-        It stays on this device. Nothing is uploaded to a server. <LegalLinks only={['privacy']} />
+        {cloud === null
+          ? 'It stays on this device. Nothing is uploaded to a server. '
+          : 'It is kept on this device and saved to your account, so it opens on your other devices. '}
+        <LegalLinks only={['privacy']} />
       </p>
       {uploadState.error !== null && (
         <p className="mt-2 text-[12px] text-danger">{uploadState.error}</p>

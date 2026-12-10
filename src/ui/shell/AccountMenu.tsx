@@ -14,6 +14,10 @@ import { saveAndLeave } from './reload';
 import { useDialogFocus } from './useDialogFocus';
 import { LegalRows, SignInNotice } from './LegalLinks';
 import { setPreviewsPaused, usePreviewsPaused } from '@/ui/library/previewMotion';
+import { cloudApi } from '@/cloud/api';
+import { forgetAccountMarks } from '@/cloud/meta';
+import type { CloudUsage } from '@/cloud/rules';
+import { useCloudAccount } from '@/cloud/sync';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
@@ -102,6 +106,24 @@ function useStorageUsed(): string | null {
   return used;
 }
 
+/** "1 GB", for a plan's allowance (decimal, as plans are sold). */
+function allowance(n: number): string {
+  const gb = n / 1_000_000_000;
+  return gb >= 1 ? `${String(Math.round(gb * 10) / 10)} GB` : `${String(Math.round(n / 1_000_000))} MB`;
+}
+
+/** What the account stores online and its plan's allowance (D-195), asked each time the window opens. */
+function useCloudUsage(account: string | null): CloudUsage | null | 'unavailable' {
+  const [usage, setUsage] = useState<CloudUsage | null | 'unavailable'>(null);
+  useEffect(() => {
+    if (account === null) return undefined;
+    let alive = true;
+    void cloudApi.usage().then((result) => { if (alive) setUsage(result.ok ? result.data : 'unavailable'); });
+    return () => { alive = false; };
+  }, [account]);
+  return account === null ? null : usage;
+}
+
 const THEMES: readonly { readonly id: ThemeChoice; readonly label: string }[] = [
   { id: 'light', label: 'Light' },
   { id: 'dark', label: 'Dark' },
@@ -140,6 +162,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   const used = useStorageUsed();
   const state = useAccount();
   const account = state.account;
+  const cloud = useCloudUsage(useCloudAccount());
   // The plan line follows the trial too.
   useSyncExternalStore(subscribeTrialStatus, getTrialStatus, getTrialStatus);
   const keyboard = readInputCaps().keyboard;
@@ -228,6 +251,8 @@ function AccountWindow({ anchor, top, phone, onClose }: {
     const result = await remove();
     setBusy(false);
     if (!result.ok) { setProblem(result.message); void refreshAccount(); return; }
+    // What this device remembered about the account's online copies, which are gone with it (D-195).
+    await forgetAccountMarks(account.id).catch(() => undefined);
     forgetAccount();
     leave('/');
   };
@@ -276,12 +301,47 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             <p className="m-0 text-[12px] text-ink-muted">Development builds only: try the app with Free or Pro limits, whatever the plan.</p>
           </>
         )}
+        {cloud !== null && (
+          <div data-cloud-usage className="flex flex-col gap-1.5 py-1">
+            <div className="flex min-h-9 items-center justify-between gap-3">
+              <span id="cloud-usage-label">Stored in your account</span>
+              <span className="tabular text-ink-muted" data-cloud-used>
+                {cloud === 'unavailable' ? 'Not available' : `${bytes(cloud.usedBytes)} of ${allowance(cloud.limitBytes)}`}
+              </span>
+            </div>
+            {cloud !== 'unavailable' && (
+              <div
+                role="meter"
+                aria-labelledby="cloud-usage-label"
+                aria-valuemin={0}
+                aria-valuemax={cloud.limitBytes}
+                aria-valuenow={Math.min(cloud.usedBytes, cloud.limitBytes)}
+                aria-valuetext={`${bytes(cloud.usedBytes)} of ${allowance(cloud.limitBytes)}`}
+                className="h-1.5 overflow-hidden rounded-full bg-sunk"
+                style={{ outline: '1px solid var(--c-edge)' }}
+              >
+                <div
+                  className="h-full rounded-full"
+                  style={{
+                    width: `${String(Math.min(100, Math.max(cloud.usedBytes > 0 ? 1 : 0, (cloud.usedBytes / cloud.limitBytes) * 100)))}%`,
+                    background: cloud.canUpload ? 'var(--c-ink)' : 'var(--c-danger)',
+                  }}
+                />
+              </div>
+            )}
+            {cloud !== 'unavailable' && !cloud.canUpload && (
+              <p className="m-0 text-[12px]" style={{ color: 'var(--c-danger)' }}>Full. New photos stay on this device until there is room.</p>
+            )}
+          </div>
+        )}
         <div className="flex min-h-9 items-center justify-between gap-3">
           <span>Stored on this device</span>
           <span className="tabular text-ink-muted" data-storage-used>{used ?? '…'}</span>
         </div>
         <p className="m-0 rounded-md bg-sunk px-2.5 py-2 text-[12px] text-ink-muted">
-          Your projects are kept in this browser, on this device, signed in or not.
+          {cloud === null
+            ? 'Your projects are kept in this browser, on this device, signed in or not.'
+            : `Your projects are kept on this device and saved to your account, so they open on your other devices. The newest ${cloud === 'unavailable' ? 'few' : String(cloud.versionsKept)} versions of each are kept.`}
         </p>
       </Section>
 
@@ -399,7 +459,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         >
           <p>
             This deletes the account <strong className="text-ink">{account.email}</strong> for good: how you sign in, your
-            passkeys, your plan and anything kept with the account online. It cannot be undone.
+            passkeys, your plan, and the projects, photos, videos and versions saved to your account. It cannot be undone.
           </p>
           <p>Projects on this device stay on this device. You can keep working on them signed out.</p>
           <p>We delete your account details within 30 days. Order records are kept for 6 years because tax law requires it.</p>

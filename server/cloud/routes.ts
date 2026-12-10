@@ -421,7 +421,7 @@ export async function handleCloudApi(request: Request, path: string, deps: Cloud
     return refuse(403, 'FORBIDDEN', 'Changes come from the studio only.');
   }
   // Ids from the address are checked before any query, though every query is the account's own anyway.
-  if (params.some((p) => p.length > 64) || (route.pattern.source.startsWith('^\/projects\/') && !PROJECT_ID_PATTERN.test(params[0] ?? ''))) {
+  if (params.some((p) => p.length > 64) || (rest.startsWith('/projects/') && !PROJECT_ID_PATTERN.test(params[0] ?? ''))) {
     return refuse(400, 'BAD_REQUEST', 'That id is not one the studio makes.');
   }
   const verdict = await takeApiAllowance(deps.db, route.limit, account.id, deps.now);

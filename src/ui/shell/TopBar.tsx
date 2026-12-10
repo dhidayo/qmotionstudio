@@ -1,6 +1,9 @@
 import { ASPECTS, type Aspect } from '@/core/types';
 import { useEditor } from '@/state/store';
 import { AccountButton } from './AccountMenu';
+import { CloudBadge } from '@/ui/cloud/CloudStatus';
+import { openVersionHistory } from '@/ui/cloud/VersionHistory';
+import { cloudAccount } from '@/cloud/sync';
 import type { SaveState } from '@/ui/persist/saveState';
 import { ProjectTitle } from '@/ui/projects/ProjectTitle';
 import { MODE_COPY } from './modeLabels';
@@ -79,6 +82,8 @@ export function TopBar(): React.JSX.Element {
           * that has to be believed when it says *not* saved (§16).
           */}
         <SaveBadge state={save} />
+        {/* Cloud save (D-195): only while signed in. */}
+        <CloudBadge />
         {/* Only where there is a keyboard (D-161); a touch screen finds its gestures in the menu. */}
         {caps.keyboard && (
           <button
@@ -293,6 +298,8 @@ function AppMenu(): React.JSX.Element {
         { label: 'Rename…', onSelect: () => { useOverlays.getState().askRename(); } },
         { label: 'Save as…', hint: 'A new copy you keep working on', onSelect: () => { useOverlays.getState().setSaveAsOpen(true); } },
         { label: 'Make a copy', hint: 'A copy in your list; you stay here', onSelect: () => { void makeCopy(); } },
+        // Signed in, the account keeps versions of the project (D-195).
+        ...(cloudAccount() === null ? [] : [{ label: 'Version history…', hint: 'Earlier saves in your account', onSelect: openVersionHistory }]),
         { kind: 'separator' },
         { label: 'Show the quick start', onSelect: () => { showQuickStart(); } },
         // The help that fits the device (D-161): its keys, or its gestures on a touch screen alone.

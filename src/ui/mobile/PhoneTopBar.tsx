@@ -2,6 +2,7 @@ import { useEditor } from '@/state/store';
 import { useOverlays } from '@/ui/shell/overlays';
 import { Icon } from './Icon';
 import { AccountButton } from '@/ui/shell/AccountMenu';
+import { CloudBadge } from '@/ui/cloud/CloudStatus';
 
 /**
  * The phone's top bar (D-109): one row, nothing hidden off the edge.
@@ -62,7 +63,11 @@ export function PhoneTopBar(): React.JSX.Element {
           * name, and the name ends in an ellipsis after several letters.
           */}
         <img src="/brand-q.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md max-[379px]:hidden" />
-        <span className="min-w-0 truncate text-[14px] font-semibold" data-phone-title>{name}</span>
+        <span className="flex min-w-0 flex-col">
+          <span className="min-w-0 truncate text-[14px] font-semibold" data-phone-title>{name}</span>
+          {/* Cloud save's state under the name (D-195): only while signed in, so the bar is unchanged signed out. */}
+          <CloudBadge phone />
+        </span>
       </button>
 
       <button

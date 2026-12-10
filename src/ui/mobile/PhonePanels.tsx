@@ -29,6 +29,8 @@ import { TRANSITION_KINDS, usesDirection } from '@/core/render/transitions';
 import * as actions from '@/document/actions';
 import { TRANSITION_LABELS } from '@/ui/timeline/transitionLabels';
 import { Icon } from './Icon';
+import { useCloudAccount } from '@/cloud/sync';
+import { openVersionHistory } from '@/ui/cloud/VersionHistory';
 
 /**
  * Every phone panel, one at a time, each a bottom sheet (D-109). The panels
@@ -194,6 +196,7 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const setProjectsOpen = useEditor((s) => s.setProjectsOpen);
   const { rename, saveAs, makeCopy, startNew } = useProjectActions();
   const file = useProjectFile();
+  const cloud = useCloudAccount();
   const [draft, setDraft] = useState(name);
 
   // A menu's row (D-179): the shared item, a thumb's 44px, a sunk band when pressed.
@@ -243,6 +246,8 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         {row('Open project file…', () => { file.open(); })}
         {row('Save as a copy and keep working on it', () => { void saveAs(`${name} copy`); onClose(); })}
         {row('Make a copy', () => { void makeCopy(); onClose(); })}
+        {/* Signed in, the account keeps versions of the project (D-195). */}
+        {cloud !== null && row('Version history…', () => { onClose(); openVersionHistory(); }, 'In your account')}
         {row('Show the quick start', () => { showQuickStart(); onClose(); })}
         {/* Help in the device's own terms (D-161): its gestures, or its keys once a keyboard is attached. */}
         {row(readInputCaps().keyboard ? 'Keyboard shortcuts' : 'Touch gestures', () => { onClose(); useOverlays.getState().setShortcutsOpen(true); })}
@@ -256,7 +261,11 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         <TierSwitch size="large" />
       </div>
       {file.input}
-      <p className="mt-3 text-[13px] text-ink-faint">Your photos stay on your device. Nothing is uploaded. Save a project file to keep a copy anywhere.</p>
+      <p className="mt-3 text-[13px] text-ink-faint">
+        {cloud === null
+          ? 'Your photos stay on your device. Nothing is uploaded. Save a project file to keep a copy anywhere.'
+          : 'Your projects and photos are saved on this device and to your account, so they open on your other devices.'}
+      </p>
     </BottomSheet>
   );
 }

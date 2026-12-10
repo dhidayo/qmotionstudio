@@ -8,6 +8,7 @@ import { useAddLayers } from '@/ui/timeline/useAddLayers';
 import { addItemIds, gridItemIds, type AddItemId } from './addItems';
 import { addMotionToSelection } from './motion';
 import { useAddYourPhotos } from './useAddYourPhotos';
+import { useCloudAccount } from '@/cloud/sync';
 
 /** One thing the add bar can add (D-153). */
 export type AddItem = {
@@ -64,6 +65,8 @@ export function useAddItems({ order = 'bar', onPhotosAdded }: {
   const layers = useAddLayers();
   const photos = useAddYourPhotos(onPhotosAdded);
   const sceneNumber = useEditor((s) => s.selectedScene + 1);
+  // Signed in, photos are also saved to the account (D-195).
+  const kept = useCloudAccount() === null ? 'Nothing is uploaded.' : 'Saved to your account too.';
   const { tier } = useEntitlements(mode);
   const [proNote, setProNote] = useState(false);
 
@@ -79,8 +82,8 @@ export function useAddItems({ order = 'bar', onPhotosAdded }: {
       label: 'Photos',
       icon: 'photo',
       title: video
-        ? `Your photos replace the sample photos in scene ${sceneNumber}, one for one, and stay in this project. Nothing is uploaded.`
-        : 'Your photos replace the sample photos, one for one, and stay in this project. Nothing is uploaded.',
+        ? `Your photos replace the sample photos in scene ${sceneNumber}, one for one, and stay in this project. ${kept}`
+        : `Your photos replace the sample photos, one for one, and stay in this project. ${kept}`,
       hint: 'Yours in place of the samples',
       busy: photos.busy ? photos.reading : null,
       primary: true,

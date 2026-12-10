@@ -13,6 +13,9 @@ import { useEditor } from '@/state/store';
 import { useMediaStore } from '@/ui/media/MediaProvider';
 import { MODE_COPY } from '@/ui/shell/modeLabels';
 import { useProjectActions } from './useProjectActions';
+import { cloudApi } from '@/cloud/api';
+import type { CloudProjectSummary } from '@/cloud/rules';
+import { accountIsNewer, cloudAccount, flushCloud, pullProject, useCloudAccount } from '@/cloud/sync';
 
 /**
  * §13's project list: "on load, with rename, duplicate and delete".
@@ -37,6 +40,10 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
   const { flush, makeCopy, startNew } = useProjectActions();
 
   const [entries, setEntries] = useState<readonly StoredProject[] | null>(null);
+  /** The account's projects (D-195), signed in; null while asked or signed out. */
+  const [cloud, setCloud] = useState<readonly CloudProjectSummary[] | null>(null);
+  const [cloudProblem, setCloudProblem] = useState<string | null>(null);
+  const account = useCloudAccount();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The row asking "delete this?" — deleting is permanent, so it asks first. */
@@ -49,13 +56,46 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       console.error('Could not read the project list.', caught);
       setError('Could not read your saved projects.');
     }
+    if (cloudAccount() === null) { setCloud(null); return; }
+    const listed = await cloudApi.projects();
+    if (listed.ok) { setCloud(listed.data.projects); setCloudProblem(null); }
+    else setCloudProblem(listed.code === 'OFFLINE' || listed.code === 'UNREACHABLE'
+      ? 'You’re offline. Projects in your account show here once you’re back online.'
+      : listed.code === 'CLOUD_UNAVAILABLE' ? null : 'Could not list the projects in your account.');
   }, []);
 
   // Read on open, in a task of its own: the list is external state and the
   // effect's job is to go and fetch it, not to set anything on the way past.
   useEffect(() => {
     void (async () => { await refresh(); })();
-  }, [refresh]);
+  }, [refresh, account]);
+
+  const inCloud = new Map((cloud ?? []).map((c) => [c.id, c]));
+  const localIds = new Set((entries ?? []).map((e) => e.project.id));
+  const cloudOnly = (cloud ?? []).filter((c) => !localIds.has(c.id));
+
+  /** Opens a project that is only in the account: it comes down to this device first (D-195). */
+  const openFromAccount = async (summary: CloudProjectSummary): Promise<void> => {
+    setBusy(summary.id);
+    try {
+      await flush();
+      await flushCloud();
+      const pulled = await pullProject(summary.id);
+      if (typeof pulled === 'string') { setError(pulled); return; }
+      await restoreMedia(media, referencedMedia(pulled.project));
+      await writeLastOpened(pulled.project.id);
+      openProject(pulled.project);
+      showToast(pulled.missing > 0
+        ? `Opened “${pulled.project.name}”. ${String(pulled.missing)} file${pulled.missing === 1 ? '' : 's'} could not be downloaded.`
+        : `Opened “${pulled.project.name}” from your account.`);
+      onClose();
+    } catch (caught) {
+      console.error('Could not open that project from the account.', caught);
+      setError('Could not open that project from your account.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   /** Opens a stored project, media first so it does not appear half-drawn. */
   const open = async (stored: StoredProject): Promise<void> => {
@@ -67,6 +107,13 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
     try {
       // Leaving a document is the moment to write it (useProjectActions).
       await flush();
+      const remote = inCloud.get(stored.project.id);
+      if (remote !== undefined && await accountIsNewer(remote.id, remote.currentVersion)) {
+        // Changed on another device since this one last had it, and not here since: the account's is newer.
+        setBusy(null);
+        await openFromAccount(remote);
+        return;
+      }
       const result = migrate({ ...stored.project, schemaVersion: stored.schemaVersion });
       if (!result.ok) {
         setError(result.reason);
@@ -104,6 +151,11 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
     setBusy(stored.project.id);
     try {
       await deleteProject(stored.project.id);
+      // Kept in the account too (D-195): deleted there as well, as the question said.
+      if (inCloud.has(stored.project.id)) {
+        const gone = await cloudApi.remove(stored.project.id);
+        if (!gone.ok && gone.status !== 404) showToast('Deleted from this device. It is still in your account; try again when you’re online.');
+      }
       /*
        * Media is deliberately left alone.
        *
@@ -119,6 +171,19 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
     } catch (caught) {
       console.error('Could not delete that project.', caught);
       setError('Could not delete that project.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removeFromAccount = async (summary: CloudProjectSummary): Promise<void> => {
+    setBusy(summary.id);
+    try {
+      const gone = await cloudApi.remove(summary.id);
+      if (!gone.ok && gone.status !== 404) { setError('Could not delete that project from your account.'); return; }
+      showToast(`Deleted “${summary.name}” from your account.`);
+      setConfirming(null);
+      await refresh();
     } finally {
       setBusy(null);
     }
@@ -147,7 +212,11 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
         <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
             <h2 className="ui-dialog-title">Your projects</h2>
-            <p className="ui-dialog-note">Saved on this device as you work. Open one, copy it or delete it.</p>
+            <p className="ui-dialog-note">
+              {account === null
+                ? 'Saved on this device as you work. Open one, copy it or delete it.'
+                : 'Saved on this device and to your account as you work, so they open on your other devices.'}
+            </p>
           </div>
           <button
             type="button"
@@ -166,9 +235,11 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
           </p>
         )}
 
+        {cloudProblem !== null && <p role="status" className="mb-3 text-[12px] text-ink-muted">{cloudProblem}</p>}
+
         {entries === null && <p className="ui-empty">Reading…</p>}
 
-        {entries?.length === 0 && (
+        {entries?.length === 0 && cloudOnly.length === 0 && (
           <p className="ui-empty">
             Nothing saved yet. Your work is saved automatically as you edit.
           </p>
@@ -208,6 +279,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                     </button>
                   )}
                   <p className="tabular mt-0.5 text-[11px] text-ink-muted">
+                    {account !== null && <Where cloud={inCloud.has(stored.project.id)} device />}
                     {isCurrent && 'Open now · '}
                     {stored.project.scenes.length} {stored.project.scenes.length === 1 ? 'scene' : 'scenes'}
                     {' · '}
@@ -239,7 +311,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                   <span className="flex items-center gap-1" role="group" aria-label={`Confirm deleting ${name}`}>
                     <button
                       type="button"
-                      aria-label={`Yes, delete ${name}`}
+                      aria-label={inCloud.has(stored.project.id) ? `Yes, delete ${name} from this device and your account` : `Yes, delete ${name}`}
                       onClick={() => { void remove(stored); }}
                       disabled={busy !== null}
                       // Danger words on a hairline pill, never filled red (D-174).
@@ -274,6 +346,59 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
               </li>
             );
           })}
+          {cloudOnly.map((summary) => (
+            <li key={summary.id} data-project={summary.id} data-cloud-only className="ui-row flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5">
+              <div className="min-w-[160px] flex-1">
+                <button
+                  type="button"
+                  onClick={() => { void openFromAccount(summary); }}
+                  disabled={busy !== null}
+                  className="block w-full truncate text-left text-[13px] font-medium hover:underline"
+                >
+                  {summary.name}
+                </button>
+                <p className="tabular mt-0.5 text-[11px] text-ink-muted">
+                  <Where cloud device={false} />
+                  {when(summary.updatedAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { void openFromAccount(summary); }}
+                disabled={busy !== null}
+                aria-label={`Open ${summary.name} from your account`}
+                className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+              >
+                {busy === summary.id ? 'Downloading…' : 'Open'}
+              </button>
+              {confirming === summary.id ? (
+                <span className="flex items-center gap-1" role="group" aria-label={`Confirm deleting ${summary.name}`}>
+                  <button
+                    type="button"
+                    aria-label={`Yes, delete ${summary.name} from your account`}
+                    onClick={() => { void removeFromAccount(summary); }}
+                    disabled={busy !== null}
+                    className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
+                  >
+                    Delete
+                  </button>
+                  <button type="button" onClick={() => { setConfirming(null); }} className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11">
+                    Keep
+                  </button>
+                </span>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Delete ${summary.name} from your account`}
+                  onClick={() => { setConfirming(summary.id); }}
+                  disabled={busy !== null}
+                  className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
+                >
+                  Delete
+                </button>
+              )}
+            </li>
+          ))}
         </ul>
         </div>
 
@@ -295,6 +420,25 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * Where a project is (D-195): on this device, in the account, or both. Words
+ * first, with a small mark beside them; colour never carries it alone.
+ */
+function Where({ cloud, device }: { cloud: boolean; device: boolean }): React.JSX.Element {
+  const words = cloud && device ? 'This device and your account' : cloud ? 'In your account' : 'On this device';
+  return (
+    <span data-where={cloud && device ? 'both' : cloud ? 'cloud' : 'device'} className="inline-flex items-center gap-1 align-middle">
+      <svg aria-hidden width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+        {cloud
+          ? <path d="M7 18.5h10.2a4.3 4.3 0 0 0 .6-8.56A6 6 0 0 0 6.3 11.2 3.7 3.7 0 0 0 7 18.5Z" />
+          : <><rect x="6" y="3" width="12" height="18" rx="2" /><path d="M11 18h2" /></>}
+      </svg>
+      {words}
+      {' · '}
+    </span>
   );
 }
 
