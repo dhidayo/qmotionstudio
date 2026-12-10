@@ -119,7 +119,7 @@ describe('every host serves the page at /studio (D-175)', () => {
   it('serves each legal page as the page itself, never cached', () => {
     for (const path of LEGAL_PATHS) {
       expect(headersFor(path)['Cache-Control'], path).toBe('no-cache');
-      expect(cloudflareRedirects(), path).toContain(`${path} /index.html 200`);
+      expect(cloudflareRedirects(), path).toContain(`${path} / 200`);
       expect(cloudflareHeaders(), path).toContain(`${path}\n  Cache-Control: no-cache`);
     }
   });
@@ -131,7 +131,10 @@ describe('every host serves the page at /studio (D-175)', () => {
   });
 
   it('rewrites /studio to the page on Cloudflare, Netlify and Apache', () => {
-    expect(cloudflareRedirects()).toContain('/studio /index.html 200');
+    expect(cloudflareRedirects()).toContain('/studio / 200');
+    // Cloudflare Pages redirects any request for /index.html to /, so a rewrite
+    // to it sent /studio and the legal pages to the landing page's address.
+    expect(cloudflareRedirects()).not.toContain('/index.html');
     expect(apacheHtaccess()).toContain('RewriteRule ^ /index.html [L]');
   });
 });
