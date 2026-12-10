@@ -69,8 +69,16 @@ test.beforeAll(async ({ browser }) => {
   const page = await context.newPage();
   const { cdp, authenticatorId } = await authenticator(context, page);
   await signInByApi(page, ADMIN_EMAIL);
+  // The way the owner goes (D-192): the studio's account menu has the Admin console item.
+  await openStudio(page);
+  const menu = await openAccountMenu(page);
+  await expect(menu).toContainText('Signed in, admin');
+  const item = menu.locator('[data-admin-console-link]');
+  await expect(item).toHaveAttribute('href', '/admin');
+  await expect(item).toContainText('Admin console');
+  await item.click();
+  await expect(page).toHaveURL(/\/admin$/);
   // Signed in by a code: the console asks for a passkey, and the API refuses.
-  await page.goto('/admin');
   await expect(page.locator('[data-admin-gate="passkey-required"]')).toContainText('The admin console needs a passkey. Sign in with your passkey.');
   const refused = await page.request.get('/api/admin/whoami');
   expect(refused.status()).toBe(403);
@@ -120,6 +128,30 @@ async function openUser(page: Page, email: string): Promise<void> {
   await row.getByRole('link', { name: email }).click();
   await expect(page.locator(`[data-user-detail="${email}"]`)).toBeVisible();
 }
+
+test('the admin, signed in with a passkey, goes from the account menu straight into the console', async ({ browser }) => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+    const context = await browser.newContext({ baseURL: ORIGIN, viewport });
+    await asNewVisitor(context);
+    await context.addCookies(adminCookies);
+    const page = await context.newPage();
+    await openStudio(page);
+    const menu = await openAccountMenu(page);
+    // The admin's passkey is in the menu's list too.
+    await expect(menu.locator('[data-passkey-count]')).toHaveText('1');
+    await menu.locator('[data-admin-console-link]').click();
+    await expect(page.locator('[data-admin-console]')).toBeVisible({ timeout: 20_000 });
+    await expect(page.locator('[data-admin-email]')).toHaveText(ADMIN_EMAIL);
+    for (const section of ['orders', 'users', 'security'] as const) {
+      await page.locator(`[data-admin-nav="${section}"]`).click();
+      await expect(page.locator(`[data-admin-section="${section}"]`)).toBeVisible();
+    }
+    // The way back to the studio.
+    await page.getByRole('link', { name: 'Open the studio' }).click();
+    await expect(page).toHaveURL(/\/studio/);
+    await context.close();
+  }
+});
 
 test('a non-admin gets Not found at /admin and a refusal from every admin API', async ({ page }) => {
   // Signed out.

@@ -645,6 +645,34 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 
+  // An admin's menu (D-192): the Admin console item, the passkeys listed, a rename and a removal question.
+  test.describe(`the admin's account menu and passkeys, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(where, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await fakeAdmin(page);
+        await open(page, IMAGE, theme);
+        await page.getByRole('button', { name: 'Account' }).click();
+        const menu = page.getByRole('dialog', { name: 'Account' });
+        await expect(menu.locator('[data-admin-console-link]')).toBeVisible();
+        await menu.locator('[data-passkeys-toggle]').click();
+        await expect(menu.locator('[data-passkey-row]')).toHaveCount(2);
+        const phone = where === 'phone';
+        const all: Finding[] = [...await audit(page, `admin menu ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Account')];
+        await menu.locator('[data-passkey-rename]').first().click();
+        await expect(menu.locator('[data-passkey-name-field]')).toBeFocused();
+        all.push(...await audit(page, `passkey rename ${where} ${theme}`, { phone }));
+        await page.keyboard.press('Escape');
+        await expect(menu).toBeVisible();
+        await menu.locator('[data-passkey-remove]').first().click();
+        await expect(menu.locator('[data-passkey-keep]')).toBeFocused();
+        all.push(...await audit(page, `passkey remove ${where} ${theme}`, { phone }));
+        expectClean(all);
+      });
+    }
+  });
+
   // Pace beside Play (D-183): its window on a computer, its sheet on a phone, in Image and Video.
   test.describe(`the pace, ${theme}`, () => {
     test('on a computer', async ({ page }) => {

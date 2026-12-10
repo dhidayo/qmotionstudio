@@ -151,6 +151,15 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
         user: { id: 'admin', email: FAKE_ADMIN_EMAIL, name: 'The admin', plan: 'free', planEndsAt: null, planSeats: null, role: admin ? 'admin' : 'user' },
       });
     }
+    // The account menu's passkeys (D-192), in Better Auth's shape.
+    if (path === '/passkey/list-user-passkeys') {
+      const names = ['MacBook Pro', 'iPhone'];
+      return json(route, 200, Array.from({ length: passkeyCount }, (_, i) => ({
+        id: `pk${String(i)}`, name: names[i] ?? `Passkey ${String(i + 1)}`, userId: 'admin', publicKey: 'x', credentialID: `c${String(i)}`,
+        counter: 0, deviceType: i === 1 ? 'multiDevice' : 'singleDevice', backedUp: i === 1,
+        createdAt: new Date(now - (40 - i * 10) * DAY).toISOString(), updatedAt: new Date(now).toISOString(),
+      })));
+    }
     return json(route, 404, { code: 'NOT_FOUND' });
   });
   await page.route('**/api/plans/**', (route) => json(route, 200, { status: null }));
