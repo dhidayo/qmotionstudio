@@ -14,6 +14,8 @@ import { preloadLayout } from '@/ui/shell/layouts';
  * Studio, which has usually fetched it already while the page sat idle.
  */
 export function bootStudio(host: HTMLElement): void {
+  // Each page has a title of its own (WCAG 2.4.2, D-194); the landing page keeps the page's.
+  document.title = 'Studio | Q Motion Studio';
   const root = createRoot(host);
 
   /*

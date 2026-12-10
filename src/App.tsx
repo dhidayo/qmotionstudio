@@ -6,6 +6,7 @@ import { PartBoundary } from '@/ui/shell/Boundaries';
 import { Suspense, useMemo } from 'react';
 import { MediaStore } from '@/media/store';
 import { MediaProvider } from '@/ui/media/MediaProvider';
+import { LegalLinks } from '@/ui/shell/LegalLinks';
 
 export default function App(): React.JSX.Element {
   // A phone has its own top bar and its own one-line notice (D-109), and its own chunk (D-173).
@@ -28,13 +29,18 @@ export default function App(): React.JSX.Element {
       {!phone && <WIDE_TOP_BAR.Component />}
       <DurationUpsell />
       <AppShell media={media} layout={layout} />
-      {/* A test release is open to anyone with the link, so it says what it is. */}
+      {/*
+        * A test release is open to anyone with the link, so it says what it is,
+        * and links the terms that explain it and the other legal pages (D-194).
+        * Muted rather than faint, so it clears 4.5:1 like every other word.
+        */}
       {!phone && <footer
         data-disclaimer
-        className="shrink-0 border-t border-edge bg-panel px-3 py-1 text-center text-[10px] text-ink-faint"
+        className="shrink-0 border-t border-edge bg-panel px-3 py-1 text-center text-[11px] text-ink-muted"
       >
-        Q Motion Studio is in development. Features may change and work may be lost — use at your own risk, and
-        export anything you want to keep. Your photos stay on your device; nothing is uploaded.
+        In development: features may change and work can be lost, so export what you want to keep. Use it at your own
+        risk, as our <LegalLinks only={['terms']} /> explain. Your photos stay on your device.{' '}
+        <LegalLinks only={['privacy', 'cookies', 'accessibility']} />
       </footer>}
     </div>
     </Suspense>

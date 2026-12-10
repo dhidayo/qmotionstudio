@@ -105,6 +105,7 @@ function preloadOpeners(): Plugin {
         for (const fileName of wide) if (!phone.has(fileName)) media.set(fileName, LAYOUT_MEDIA.wide);
 
         const landing = closure(chunkOf(PAGE_MODULES.landing, 'deploy/routes.ts'), new Set());
+        const legal = closure(chunkOf(PAGE_MODULES.legal, 'deploy/routes.ts'), new Set());
 
         const link = (fileName: string, query?: string): string =>
           `<link rel="modulepreload" crossorigin href="/${fileName}"${query === undefined ? '' : ` media="${query}"`}>`;
@@ -124,7 +125,12 @@ function preloadOpeners(): Plugin {
          */
         const tag = '<script src="/route-boot.js"></script>';
         if (!html.includes(tag)) throw new Error(`index.html must load the boot script as ${tag}.`);
-        return html.replace(tag, `${studio}${template('landing-preload', [...landing].map((fileName) => link(fileName)))}<script>${ROUTE_BOOT}</script>`);
+        const pages = [
+          template('landing-preload', [...landing].map((fileName) => link(fileName))),
+          // The legal pages (D-194): their own small chunk, nothing of the editor's.
+          template('legal-preload', [...legal].map((fileName) => link(fileName))),
+        ].join('');
+        return html.replace(tag, `${studio}${pages}<script>${ROUTE_BOOT}</script>`);
       },
     },
   };

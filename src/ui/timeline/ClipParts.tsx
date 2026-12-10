@@ -84,7 +84,8 @@ function MoreButton({ label, onOpen }: { label: string; onOpen: (x: number, y: n
         const box = e.currentTarget.getBoundingClientRect();
         onOpen(box.left, box.bottom + 2);
       }}
-      className="pointer-events-auto absolute inset-y-0 right-3 z-10 my-auto grid h-4 w-5 place-items-center rounded-sm text-[11px] font-bold leading-none hover:bg-panel"
+      // 24 by 24 at least (WCAG 2.5.8, D-194), centred in the clip.
+      className="pointer-events-auto absolute inset-y-0 right-2 z-10 my-auto grid size-6 place-items-center rounded-sm text-[12px] font-bold leading-none hover:bg-panel"
       style={{ color: 'currentColor' }}
     >
       ⋯

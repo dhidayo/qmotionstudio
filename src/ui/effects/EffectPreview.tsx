@@ -6,7 +6,7 @@ import { hashString } from '@/core/effects/random';
 import { drawLayer } from '@/core/render/drawLayer';
 import { TextMeasurer } from '@/core/text/measure';
 import type { MediaResolver } from '@/core/render/rig';
-import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
+import { previewsStill } from '@/ui/library/previewMotion';
 import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
 import { useArtLoaded } from '@/ui/hooks/useArt';
 import { elementArtGroup, frameArtGroup, type ArtGroup } from '@/core/art/load';
@@ -94,7 +94,7 @@ export function EffectPreview({
     return () => { observer.disconnect(); forget(); };
   }, [autoplay]);
   // Nothing in the library moves for someone who asked for less motion (D-169), as the elements' tiles do not.
-  const playing = !prefersReducedMotion() && (active || (autoplay && visible));
+  const playing = !previewsStill() && (active || (autoplay && visible));
   const group = effect.kind === 'frame' ? frameArtGroup(effect.def.id) : elementArtGroup(effect.def.id);
   const ready = useArtLoaded(group === undefined ? NO_ART : [group]);
 

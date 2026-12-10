@@ -215,7 +215,7 @@ test.describe('signed out, in the studio', () => {
     await exportImage(page).click();
     await expect(prompt(page)).toBeVisible();
     await expect(prompt(page)).toContainText('This export uses Pro features (a Pro design). Sign in to export it.');
-    await expect(prompt(page)).toContainText('For now it is on this device');
+    await expect(prompt(page)).toContainText('For now, signing in is on this device only');
     // Focus starts on the main answer.
     await expect(prompt(page).getByRole('button', { name: 'Sign in and export' })).toBeFocused();
     await prompt(page).getByRole('button', { name: 'Sign in and export' }).click();
@@ -351,7 +351,7 @@ test.describe('signed in', () => {
     await button.click();
     const menu = page.getByRole('dialog', { name: 'Account' });
     await expect(menu).toBeVisible();
-    await expect(menu).toContainText('Accounts are coming');
+    await expect(menu).toContainText('We are working on accounts');
     await expect(menu.getByRole('group', { name: 'Theme' })).toBeVisible();
     await menu.getByRole('button', { name: 'Dark', exact: true }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

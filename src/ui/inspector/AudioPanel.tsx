@@ -94,6 +94,22 @@ export function AudioPanel(): React.JSX.Element {
           </EmptyNote>
         )}
 
+        {/*
+          * Where the clip starts, without dragging it along the timeline
+          * (WCAG 2.5.7, D-194): a slider takes a single tap or click.
+          */}
+        <div className="mt-2">
+          <Slider
+            value={Math.round(clip.startMs / 100) / 10}
+            min={0}
+            max={Math.max(1, Math.ceil(videoMs / 1000))}
+            step={0.1}
+            onChange={(seconds) => { dispatch(actions.setAudioStart(id, seconds * 1000)); }}
+            label="Starts at"
+            suffix="s"
+          />
+        </div>
+
         {/* An effect is a moment: it is not fitted to the video or opened out to its whole file. */}
         {!effect && (
           <div className="mt-2 flex gap-1.5">

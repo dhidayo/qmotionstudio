@@ -1,0 +1,50 @@
+import { Mark, ThemeButton } from '@/landing/chrome';
+import { LEGAL_PAGES } from './pages';
+
+/**
+ * The footer of the landing page and of every legal page (D-194).
+ *
+ * The legal links sit in the same place and the same order on every page,
+ * so help and contact are always found where they were last time (WCAG
+ * 3.2.6). The notice that the product is in development stays, and links to
+ * the terms, which say what it means.
+ */
+export function SiteFooter({ links, home = false }: {
+  /** The page's own links, such as the landing page's sections. */
+  readonly links?: readonly { readonly href: string; readonly label: string }[];
+  /** On the home page itself the name is not a link back to it. */
+  readonly home?: boolean;
+}): React.JSX.Element {
+  const brand = (
+    <>
+      <Mark size={24} />
+      <span>Q Motion Studio</span>
+    </>
+  );
+  return (
+    <footer className="lp-footer" data-site-footer>
+      <div className="lp-wrap lp-footer-row">
+        {home
+          ? <div className="lp-brand lp-brand--static">{brand}</div>
+          : <a href="/" className="lp-brand lp-brand--static" aria-label="Q Motion Studio, home">{brand}</a>}
+        {links !== undefined && links.length > 0 && (
+          <nav aria-label="Footer">
+            <ul className="lp-footer-links">
+              {links.map((link) => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}
+            </ul>
+          </nav>
+        )}
+        <ThemeButton />
+      </div>
+      <nav aria-label="Legal" className="lp-wrap" data-legal-links>
+        <ul className="lp-footer-links lp-legal-links">
+          {LEGAL_PAGES.map((page) => <li key={page.id}><a href={page.path}>{page.label}</a></li>)}
+        </ul>
+      </nav>
+      <p className="lp-wrap lp-small" data-footer-notice>
+        Q Motion Studio is in development. Features may change and work can be lost, so export anything you want to
+        keep. You use it at your own risk, within the limits our <a href="/terms">Terms</a> set out.
+      </p>
+    </footer>
+  );
+}

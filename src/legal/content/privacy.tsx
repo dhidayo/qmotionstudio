@@ -1,0 +1,286 @@
+import type { Company } from '../company';
+import type { LegalDoc } from '../LegalLayout';
+import { LEGAL_PAGES } from '../pages';
+import { ContactLine, Entities, PrivacyOfficer, Table } from '../parts';
+
+/**
+ * The privacy policy (D-194). It says what the live site collects today,
+ * which is almost nothing, and what accounts and paid plans will collect
+ * when they are offered, with the reasons, the time each is kept, who helps
+ * us, and how people use their rights in each country we serve.
+ */
+export function privacyDoc(company: Company): LegalDoc {
+  const info = LEGAL_PAGES.find((page) => page.id === 'privacy');
+  if (!info) throw new Error('The privacy page is missing from LEGAL_PAGES.');
+  return {
+    info,
+    summary: [
+      'Today, your photos, videos and designs stay on your device. We do not upload them, and we cannot see them.',
+      'We do not use analytics, advertising or tracking. Our host sees the basic details every website sees, such as your IP address.',
+      'When accounts open, we will keep your email address, your name if you give it, your sign-in records and any orders. We explain why and for how long below.',
+      'You have rights over your data in the UK, the EU, Canada and Nigeria. You can ask to see it, correct it or delete it.',
+    ],
+    sections: [
+      {
+        id: 'who',
+        title: 'Who we are',
+        body: (
+          <>
+            <p>
+              Q Motion Studio is a tool for turning photos into posts and videos. In this policy, &ldquo;we&rdquo; and
+              &ldquo;us&rdquo; means the company that runs it in your country. We are the &ldquo;controller&rdquo;: the
+              one who decides how your personal data is used.
+            </p>
+            <Entities company={company} />
+            <p>
+              In Quebec, the person in charge of protecting personal information is: <PrivacyOfficer company={company} />
+            </p>
+            <ContactLine company={company} subject="Privacy" lead="For anything about privacy, email us at" />
+          </>
+        ),
+      },
+      {
+        id: 'today',
+        title: 'What we collect today',
+        body: (
+          <>
+            <p>
+              The studio works inside your web browser. Your photos, videos, sounds, fonts, logos and designs are kept in
+              your browser&apos;s own storage on your device. Making a design and exporting it both happen on your
+              device. Nothing you add is sent to us, and we have no copy of it.
+            </p>
+            <p>
+              This also means we cannot recover your work if your browser&apos;s storage is cleared. Please export
+              anything you want to keep.
+            </p>
+            <p>
+              &ldquo;Sign in&rdquo; today is a note in your browser that you chose to sign in on this device. It holds no
+              name, email or password, and it never leaves your device.
+            </p>
+            <p>
+              Like every website, our hosting provider receives the technical details your browser sends when it asks
+              for a page: your IP address (a number that identifies your connection), your browser type, the page you
+              asked for and the time. It uses them to deliver the page and to protect the site from attacks. We do not
+              use them to build a profile of you.
+            </p>
+            <p>
+              We do not use analytics, advertising, social media plugins or any other tracking. The site loads no fonts,
+              scripts or images from other companies, and its security settings stop the page from contacting any other
+              website. Our <a href="/cookies">cookie and storage policy</a> lists everything the site keeps in your
+              browser.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: 'accounts',
+        title: 'What we will collect when accounts open',
+        body: (
+          <>
+            <p>
+              Accounts, paid plans and a 7-day Pro trial are being built. They are not live yet. When they open, the
+              studio will still work without an account, and your projects will still be kept on your device. An
+              account will hold the following.
+            </p>
+            <ul>
+              <li><strong>Your email address</strong>, to sign you in with a one-time code and to send messages about your account.</li>
+              <li><strong>Your name and picture</strong>, if you give them or if you sign in with Google.</li>
+              <li><strong>Passkeys</strong>: a passkey lets you sign in with your fingerprint, face or device PIN. We keep only a public key, never your fingerprint or face.</li>
+              <li><strong>Sign-in records</strong>: when you signed in, from which IP address and which browser, so we can keep your account safe.</li>
+              <li><strong>Plan and trial details</strong>: your plan, when it ends, and whether you have used your free trial.</li>
+              <li><strong>Orders</strong>: what you ordered, the price, the currency, how you paid and your billing details.</li>
+              <li><strong>Files you choose to store online</strong>, if a plan includes online storage.</li>
+              <li><strong>Messages you send us</strong>, such as a refund request or a report of an accessibility barrier.</li>
+            </ul>
+          </>
+        ),
+      },
+      {
+        id: 'bases',
+        title: 'Why we use it, and our legal reasons',
+        body: (
+          <>
+            <p>
+              Data protection law asks us to give a lawful basis (a legal reason) for each use of personal data. These
+              are ours.
+            </p>
+            <Table
+              caption="What we use, why, and the lawful basis"
+              head={['Data', 'Why we use it', 'Lawful basis']}
+              rows={[
+                ['Technical details (IP address, browser)', 'To deliver the site and keep it secure', 'Our legitimate interest in running a safe website'],
+                ['Email address and name', 'To create your account and sign you in', 'To perform our contract with you'],
+                ['Passkeys and sign-in records', 'To sign you in and spot misuse of your account', 'Contract, and our legitimate interest in security'],
+                ['Plan, trial and order details', 'To give you the plan you chose and to bill you', 'Contract'],
+                ['Order and payment records', 'To keep accounts for tax', 'Legal obligation'],
+                ['Account and service emails', 'To tell you about your account, your trial and changes to these terms', 'Contract, and our legitimate interest'],
+                ['Marketing emails', 'Only if you tick a box to ask for them. Today we send none.', 'Your consent, which you can withdraw at any time'],
+                ['Messages you send us', 'To answer you', 'Legitimate interest, or a legal obligation for rights requests'],
+              ]}
+            />
+            <p>
+              In Canada and Quebec, we rely on your consent, which you give when you create an account and which you can
+              withdraw. In Nigeria, the Nigeria Data Protection Act 2023 (NDPA) uses the same kinds of lawful basis as above.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: 'keep',
+        title: 'How long we keep it',
+        body: (
+          <Table
+            caption="How long we keep each kind of data"
+            head={['Data', 'How long']}
+            rows={[
+              ['Your projects and photos', 'On your device for as long as you keep them. We never hold a copy.'],
+              ['Technical details in our host’s logs', 'A short time, normally no more than 30 days, unless needed to look into an attack.'],
+              ['Account details', 'While your account is open. We delete them within 30 days after you close it.'],
+              ['Sign-in records', 'Up to 12 months.'],
+              ['Files stored online after a trial ends', 'Kept for 30 days after the trial lapses, then deleted. We warn you by email 7 days and 1 day before.'],
+              ['Orders and payment records', '6 years after the order, because tax law requires it.'],
+              ['Messages to us', 'Up to 2 years after we last reply, unless the law needs us to keep them longer.'],
+            ]}
+          />
+        ),
+      },
+      {
+        id: 'processors',
+        title: 'Who helps us',
+        body: (
+          <>
+            <p>
+              We use a few companies to run the service. They act on our instructions (they are our
+              &ldquo;processors&rdquo;) and may not use your data for their own purposes. We do not sell your data.
+            </p>
+            <Table
+              caption="The companies that help us run the service"
+              head={['Company', 'What it does', 'What it receives']}
+              rows={[
+                ['Cloudflare', 'Hosts the site and, when accounts open, runs our server, database and bot checks', 'Technical details; account, plan and order details when accounts open'],
+                ['Resend', 'Sends sign-in codes and account emails, when accounts open', 'Your email address and the message'],
+                ['Google', 'Lets you sign in with your Google account, if you choose to', 'What Google needs to sign you in. Google’s own privacy policy also applies.'],
+                ['ExchangeRate-API (open.er-api.com)', 'Gives daily currency rates for showing prices, when paid plans are offered', 'Nothing about you. Our server asks for the rates, not your browser.'],
+              ]}
+            />
+          </>
+        ),
+      },
+      {
+        id: 'transfers',
+        title: 'Sending data to other countries',
+        body: (
+          <>
+            <p>
+              We work across Canada, the UK and Nigeria, and the companies that help us run servers in many countries,
+              including the United States. So your data may be handled outside the country you live in.
+            </p>
+            <p>
+              When that happens we use the protections the law asks for. These include the UK&apos;s International Data
+              Transfer Agreement, the EU&apos;s Standard Contractual Clauses, adequacy decisions (where a government has
+              found another country&apos;s protection good enough), and contract terms that give the same protection as
+              the NDPA and Canadian law. You can ask us for a copy of the safeguards that apply.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: 'rights',
+        title: 'Your rights',
+        body: (
+          <>
+            <p>Depending on where you live, you have the right to:</p>
+            <ul>
+              <li>ask for a copy of the personal data we hold about you;</li>
+              <li>ask us to correct it if it is wrong;</li>
+              <li>ask us to delete it;</li>
+              <li>ask us to limit how we use it, or object to how we use it;</li>
+              <li>ask for your data in a format you can take elsewhere;</li>
+              <li>withdraw your consent at any time, where we rely on it;</li>
+              <li>not be subject to decisions made only by a computer that have a serious effect on you. We make no such decisions.</li>
+            </ul>
+            <p>
+              Today we hold no personal data about you beyond our host&apos;s short-lived logs. Your work is on your own
+              device, where you can delete it at any time by clearing the site&apos;s data in your browser.
+            </p>
+            <p>
+              To use a right, contact us using the details below. We may need to check who you are first. We will reply
+              within one month (within 30 days in Canada and Quebec). It is free, unless a request is clearly
+              unreasonable.
+            </p>
+            <ContactLine company={company} subject="Privacy request" />
+          </>
+        ),
+      },
+      {
+        id: 'complain',
+        title: 'How to complain',
+        body: (
+          <>
+            <p>Please contact us first, so we can try to put things right. You can also complain to a regulator:</p>
+            <ul>
+              <li><strong>United Kingdom:</strong> the Information Commissioner&apos;s Office (ICO), at ico.org.uk.</li>
+              <li><strong>Canada:</strong> the Office of the Privacy Commissioner of Canada (OPC), at priv.gc.ca.</li>
+              <li><strong>Quebec:</strong> the Commission d&apos;accès à l&apos;information (CAI), at cai.gouv.qc.ca.</li>
+              <li><strong>Nigeria:</strong> the Nigeria Data Protection Commission (NDPC), at ndpc.gov.ng.</li>
+              <li><strong>European Union:</strong> the data protection authority in the country where you live or work.</li>
+            </ul>
+          </>
+        ),
+      },
+      {
+        id: 'children',
+        title: 'Children',
+        body: (
+          <>
+            <p>
+              Q Motion Studio is not made for children under 13. Where local law sets a higher age, such as 16 in some
+              EU countries, it is not made for children under that age either.
+            </p>
+            <p>
+              When accounts open, we will not knowingly create an account for a child under these ages. In Quebec a child
+              under 14, and in Nigeria a child under 18, will need a parent or guardian&apos;s consent. If you think a
+              child has given us personal data, please contact us and we will delete it.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: 'security',
+        title: 'Keeping your data safe',
+        body: (
+          <p>
+            The site is only served over a secure connection (HTTPS). Its security settings block scripts from other
+            websites. When accounts open, sign-in codes will be stored only in a scrambled (hashed) form, there will be no
+            passwords to steal, and sign-in cookies cannot be read by scripts on the page. No system is perfectly
+            secure, but we will tell you and the regulators about a serious breach as the law requires.
+          </p>
+        ),
+      },
+      {
+        id: 'laws',
+        title: 'The laws this policy follows',
+        body: (
+          <ul>
+            <li><strong>United Kingdom:</strong> the UK General Data Protection Regulation (UK GDPR), the Data Protection Act 2018, and the Privacy and Electronic Communications Regulations (PECR), which cover cookies, device storage and marketing emails.</li>
+            <li><strong>European Union:</strong> the General Data Protection Regulation (EU GDPR), for visitors in the EU.</li>
+            <li><strong>Canada:</strong> the Personal Information Protection and Electronic Documents Act (PIPEDA).</li>
+            <li><strong>Quebec:</strong> the Act respecting the protection of personal information in the private sector, as changed by Law 25.</li>
+            <li><strong>Nigeria:</strong> the Nigeria Data Protection Act 2023 (NDPA).</li>
+          </ul>
+        ),
+      },
+      {
+        id: 'changes',
+        title: 'Changes to this policy',
+        body: (
+          <p>
+            We will update this page when the service changes, for example when accounts open. The date at the top shows
+            the last change. If a change matters to you and you have an account, we will tell you by email before it
+            takes effect.
+          </p>
+        ),
+      },
+    ],
+  };
+}

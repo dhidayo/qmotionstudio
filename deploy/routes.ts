@@ -1,5 +1,5 @@
 /**
- * The two pages and their code (D-175).
+ * The pages and their code (D-175, D-194).
  *
  * `/` is the landing page and `/studio` the editor; `public/route-boot.js`
  * chooses between them before the page draws. Each page's entry is a chunk
@@ -16,4 +16,13 @@
 export const PAGE_MODULES = {
   landing: 'src/landing/boot.tsx',
   studio: 'src/studio/boot.tsx',
+  legal: 'src/legal/boot.tsx',
 } as const;
+
+/**
+ * The legal pages (D-194): the privacy policy, terms, cookies, refunds and
+ * the accessibility statement. Each is the page itself at its own address,
+ * opened by `public/route-boot.js` for everyone, signed in or not, with the
+ * legal chunk alone.
+ */
+export const LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'] as const;

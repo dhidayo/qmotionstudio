@@ -5,6 +5,7 @@ import { VIDEO_VOLUME_MAX_DB, VIDEO_VOLUME_MIN_DB, videoVolumeDb } from '@/docum
 import * as actions from '@/document/actions';
 import { ANIM_PRESETS } from '@/core/render/overlays';
 import { useEditor, useSelectedOverlay } from '@/state/store';
+import { totalDurationMs } from '@/document/select/timeline';
 import { isAnimated, poseAt } from '@/document/select/overlay';
 import { Keyframes } from './Keyframes';
 import { ElementEffectsEditor } from '@/ui/effects/EffectEditors';
@@ -25,9 +26,10 @@ import { chromeScroll } from '@/ui/shell/reducedMotion';
  * tab that is empty most of the time, the inspector shows this panel *instead*
  * of the tabs while a clip is selected, and the way back is one button.
  *
- * Timing is deliberately absent: dragging the clip is how you set when an
- * overlay runs, and a pair of number fields saying the same thing is a second
- * source of truth to keep in step.
+ * Timing was left to dragging the clip on the timeline. Since D-194 it is
+ * also two sliders, Starts at and Ends at, because every drag needs a way
+ * that takes a single tap or click (WCAG 2.5.7). They write the same
+ * `setOverlayTime` as the drag, so there is still one source of truth.
  */
 const PRESET_LABELS: Record<AnimPreset, string> = {
   none: 'None',
@@ -185,6 +187,8 @@ export function OverlayPanel(): React.JSX.Element {
           suffix="%"
         />
       </Section>
+
+      <OverlayTiming id={id} startMs={overlay.startMs} endMs={overlay.endMs} />
 
       <Section title="Entrance and exit">
         <Segmented
@@ -410,5 +414,36 @@ export function TextStyleControls({ id, style, number = false }: { id: string; s
         <Toggle checked={style.pill} onChange={(pill) => { patch({ pill }); }} label="Pill" />
       </div>
     </>
+  );
+}
+
+/** When the layer shows, without dragging it on the timeline (WCAG 2.5.7, D-194). */
+function OverlayTiming({ id, startMs, endMs }: { id: string; startMs: number; endMs: number }): React.JSX.Element {
+  const dispatch = useEditor((s) => s.dispatch);
+  const videoMs = useEditor((state) => totalDurationMs(state.project));
+  const max = Math.max(1, Math.ceil(Math.max(videoMs, endMs) / 1000));
+  const length = endMs - startMs;
+  return (
+    <Section title="Timing">
+      <Slider
+        value={Math.round(startMs / 100) / 10}
+        min={0}
+        max={max}
+        step={0.1}
+        // Moving the start keeps the layer's length, as dragging the clip does.
+        onChange={(seconds) => { dispatch(actions.setOverlayTime(id, seconds * 1000, seconds * 1000 + length)); }}
+        label="Starts at"
+        suffix="s"
+      />
+      <Slider
+        value={Math.round(endMs / 100) / 10}
+        min={0.2}
+        max={max}
+        step={0.1}
+        onChange={(seconds) => { dispatch(actions.setOverlayTime(id, startMs, seconds * 1000)); }}
+        label="Ends at"
+        suffix="s"
+      />
+    </Section>
   );
 }

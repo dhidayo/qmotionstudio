@@ -18,9 +18,13 @@
 // "users do not need to login before they do anything on the app"): `/studio`,
 // where the installed app opens, simply opens the studio, signed in or not.
 // Signed out, `/` stays the landing page.
+//
+// The legal pages (D-194) open for everyone, signed in or not: a person who
+// is signed in still needs to read the terms without being sent to the editor.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SESSION_KEY = 'ms.session';
+  var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
   var root = document.documentElement;
   var route = 'landing';
   try {
@@ -32,6 +36,8 @@
 
     if (path === '/studio') {
       route = 'studio';
+    } else if (LEGAL_PATHS.indexOf(path) !== -1) {
+      route = 'legal';
     } else if (linked || signedIn) {
       route = 'studio';
       history.replaceState(history.state, '', '/studio' + location.search + location.hash);

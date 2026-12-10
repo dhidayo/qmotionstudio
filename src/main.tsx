@@ -18,6 +18,11 @@ if (currentRoute() === 'studio') {
   import('@/studio/boot')
     .then(({ bootStudio }) => { bootStudio(host); })
     .catch((error: unknown) => { pageDidNotLoad(host, 'studio', error); });
+} else if (currentRoute() === 'legal') {
+  // The privacy policy, terms and the other legal pages (D-194).
+  import('@/legal/boot')
+    .then(({ bootLegal }) => { bootLegal(host); })
+    .catch((error: unknown) => { pageDidNotLoad(host, 'legal', error); });
 } else {
   import('@/landing/boot')
     .then(({ bootLanding }) => { bootLanding(host); })

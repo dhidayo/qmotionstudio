@@ -3,6 +3,7 @@ import { isSignedIn, requestSignIn } from '@/entry/session';
 import { describeProFeatures, exportNeedsAccount, proFeaturesIn, type ExportChoice, type ProFeature } from '@/entitlements/proContent';
 import type { Project } from '@/document/types';
 import { ConfirmDialog } from '@/ui/shell/ConfirmDialog';
+import { SignInNotice } from '@/ui/shell/LegalLinks';
 
 /**
  * "Sign in to export" (D-177), asked at the export window's own Export.
@@ -64,9 +65,9 @@ function SignInToExport({ features, onSignIn, onNotNow }: {
         This export uses Pro features ({describeProFeatures(features)}). Sign in to export it.
       </p>
       <p>
-        Signing in keeps your exports and, soon, your designs with your account. For now it is on this device, and
-        your design stays just as it is.
+        For now, signing in is on this device only: it stores no name or email, and your design stays just as it is.
       </p>
+      <SignInNotice />
     </ConfirmDialog>
   );
 }

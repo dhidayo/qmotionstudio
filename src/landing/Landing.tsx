@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TIER_SWITCHABLE, getLimits } from '@/entitlements';
-import { applyThemeChoice, followSystemTheme, readThemeChoice, resolveTheme, type Theme } from '@/entry/theme';
 import { openStudio, prefetchStudio, signInAndOpenStudio, whenSettled } from './enter';
 import type { HeroPlayer } from './lazy';
 import type * as Lazy from './lazy';
 import type { ShowcaseCard, ShowcaseFilter } from './lazy';
 import { HERO_DESIGNS, heroPhotoUrl } from './heroDesigns';
+import { Mark, ThemeButton } from './chrome';
+import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 
 /**
@@ -100,32 +101,6 @@ function Reveal({ children, className = '', as = 'div' }: { children: ReactNode;
   return <Tag ref={ref} className={`lp-reveal ${shown ? 'is-in' : ''} ${className}`}>{children}</Tag>;
 }
 
-function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => resolveTheme(readThemeChoice()));
-  useEffect(() => followSystemTheme(setTheme), []);
-  const toggle = useCallback(() => { setTheme(applyThemeChoice(theme === 'dark' ? 'light' : 'dark')); }, [theme]);
-  return [theme, toggle];
-}
-
-function ThemeButton({ className = '' }: { className?: string }): React.JSX.Element {
-  const [theme, toggle] = useTheme();
-  const next = theme === 'dark' ? 'light' : 'dark';
-  return (
-    <button type="button" onClick={toggle} aria-label={`Switch to ${next} theme`} title={`Switch to ${next} theme`} className={`lp-iconbtn ${className}`}>
-      {theme === 'dark' ? (
-        <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
-          <circle cx="12" cy="12" r="4.2" />
-          <path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" />
-        </svg>
-      ) : (
-        <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
-          <path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z" />
-        </svg>
-      )}
-    </button>
-  );
-}
-
 function Arrow(): React.JSX.Element {
   return (
     <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round" className="lp-arrow">
@@ -147,10 +122,6 @@ function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent' | 'in
       {tone === 'accent' && <Arrow />}
     </button>
   );
-}
-
-function Mark({ size = 28 }: { size?: number }): React.JSX.Element {
-  return <img src="/favicon.svg" alt="" width={size} height={size} className="lp-mark" />;
 }
 
 /* ── Header ──────────────────────────────────────────────────────────────── */
@@ -201,7 +172,7 @@ function Hero(): React.JSX.Element {
           Your photos, <em>moving</em> in minutes.
         </h1>
         <p className="lp-lede">
-          Pick a design, add your photos and export a post or a video that moves. No editing skills needed.
+          Pick a design, add your photos and export a post or a video that moves. You do not need to have edited before.
         </p>
         <div className="lp-actions">
           <OpenStudio />
@@ -437,7 +408,7 @@ function Modes(): React.JSX.Element {
         <Reveal className="lp-mode lp-mode--video">
           <div className="lp-mode-copy">
             <h3>Video</h3>
-            <p>Scenes in order, with sound and transitions between them. Export an MP4 up to 1080p for any feed.</p>
+            <p>Scenes in order, with sound and transitions between them. Export an MP4 up to 1080p for your social feeds.</p>
             <p className="lp-mode-foot">Reels, TikTok, Stories and ads</p>
           </div>
           <img src={THUMB('story-big-news', '9:16')} alt="A video design: a news announcement" width={180} height={320} loading="lazy" decoding="async" />
@@ -477,8 +448,11 @@ function Features(): React.JSX.Element {
           <p>Once it has opened, the studio keeps working without a connection, and saves as you go. Install it like an app.</p>
         </Reveal>
         <Reveal className="lp-tile lp-tile--ink">
-          <h3>Made for everyone</h3>
-          <p>Keyboard shortcuts, screen reader labels, clear contrast in light and dark, and less motion when you ask for it.</p>
+          <h3>Built with access in mind</h3>
+          <p>
+            Keyboard shortcuts, screen reader labels, clear contrast in light and dark, and less motion when you ask for
+            it. Our <a href="/accessibility" className="lp-tile-link">accessibility statement</a> says what works and what does not yet.
+          </p>
         </Reveal>
       </div>
     </section>
@@ -497,8 +471,8 @@ function Today(): React.JSX.Element {
           to make or export them.
         </p>
         <p>
-          Accounts are on the way, with storage to keep designs online and work on them with others. When they arrive,
-          you will choose what goes online.
+          We are working on accounts, which may add online storage and sharing. If they do, you will choose what goes
+          online, and our <a href="/privacy" className="lp-inline-link">privacy policy</a> will say what is kept.
         </p>
       </Reveal>
     </section>
@@ -563,26 +537,16 @@ function LastCall(): React.JSX.Element {
   );
 }
 
+/** The shared footer (D-194): the page's sections, then the legal pages in the same place as on every page. */
 function Footer(): React.JSX.Element {
   return (
-    <footer className="lp-footer">
-      <div className="lp-wrap lp-footer-row">
-        <div className="lp-brand lp-brand--static">
-          <Mark size={24} />
-          <span>Q Motion Studio</span>
-        </div>
-        <nav aria-label="Footer">
-          <ul className="lp-footer-links">
-            <li><a href="#designs">Templates</a></li>
-            <li><a href="#how">How it works</a></li>
-            <li><a href="#pricing">Pricing</a></li>
-          </ul>
-        </nav>
-        <ThemeButton />
-      </div>
-      <p className="lp-wrap lp-small">
-        Q Motion Studio is in development. Features may change, so export anything you want to keep.
-      </p>
-    </footer>
+    <SiteFooter
+      home
+      links={[
+        { href: '#designs', label: 'Templates' },
+        { href: '#how', label: 'How it works' },
+        { href: '#pricing', label: 'Pricing' },
+      ]}
+    />
   );
 }

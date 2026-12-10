@@ -11,6 +11,7 @@ import { useEntitlements } from '@/entitlements';
 import { usePreviewClock } from '@/ui/shell/ClockProvider';
 import { useLayout } from '@/ui/shell/useLayout';
 import { noHover } from './PlayingPreview';
+import { setPreviewsPaused, usePreviewsPaused } from './previewMotion';
 import { CardPicture, useHoverIntent } from './CardPicture';
 import { LivePreview } from './LivePreview';
 import { libraryTrial, useTrialProject } from './useTrialProject';
@@ -180,6 +181,8 @@ export function LibraryRail({
               />
             ))}
           </div>
+          {/* Cards that play by themselves can be paused (WCAG 2.2.2, D-194). */}
+          {(sheet || noHover()) && <PausePreviews large={sheet} />}
         </div>
         {/*
           * A video template is a whole film, not a scene (D-160). In Video,
@@ -465,6 +468,8 @@ function DesignPreview({
               muted
               loop
               playsInline
+              // Muted and decorative: the design's name and description are the words beside it (D-194).
+              aria-hidden
               className="size-full object-contain"
             />
           ) : (
@@ -523,4 +528,21 @@ function useEditorHeld(): void {
     clock.pause();
     return () => { if (was) clock.play(); };
   }, [clock]);
+}
+
+/** Pause or play the moving previews of every card, remembered on this device (D-194). */
+function PausePreviews({ large }: { large: boolean }): React.JSX.Element {
+  const paused = usePreviewsPaused();
+  return (
+    <button
+      type="button"
+      data-pause-previews
+      aria-pressed={paused}
+      onClick={() => { setPreviewsPaused(!paused); }}
+      // One name, pressed or not, so a screen reader hears the state rather than a new button.
+      className={`ui-chip ml-auto px-3 ${paused ? 'chip-on' : 'text-ink-muted'} ${large ? 'min-h-11 text-[14px]' : 'h-7 text-[11.5px]'}`}
+    >
+      Pause previews
+    </button>
+  );
 }

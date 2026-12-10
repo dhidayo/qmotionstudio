@@ -102,7 +102,8 @@ test.describe('the logo lives in Look (D-105)', () => {
 
   test('the product and its modes go by their new names', async ({ page }) => {
     await page.goto('/');
-    await expect(page).toHaveTitle('Q Motion Studio');
+    // The studio's own title (D-194), with the product's name in it.
+    await expect(page).toHaveTitle('Studio | Q Motion Studio');
     // Image and Video, named for what each makes (D-155).
     const modes = page.getByRole('group', { name: 'Mode' });
     await expect(modes.getByRole('button', { name: 'Image', exact: true })).toBeVisible();

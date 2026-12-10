@@ -9,7 +9,7 @@ import { TextMeasurer } from '@/core/text/measure';
 import { fontString } from '@/fonts/registry';
 import { hashString } from '@/core/effects/random';
 import { EMPTY_MEDIA } from '@/core/render/rig';
-import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
+import { previewsStill } from '@/ui/library/previewMotion';
 import { lookAgainWhenSettled } from '@/ui/hooks/lookAgainWhenSettled';
 import { useArtLoaded } from '@/ui/hooks/useArt';
 import { stickerArtGroup, type ArtGroup } from '@/core/art/load';
@@ -194,7 +194,7 @@ export function ElementPreview({
   seed?: string;
 }): React.JSX.Element {
   const ref = useRef<HTMLCanvasElement | null>(null);
-  const still = prefersReducedMotion();
+  const still = previewsStill();
   // A shape never moves, so it never takes the turn from a sticker or a number.
   const leading = useLeader(autoplay && !still && content.kind !== 'shape', ref);
   const playing = !still && (active || (autoplay && leading)) && content.kind !== 'shape';

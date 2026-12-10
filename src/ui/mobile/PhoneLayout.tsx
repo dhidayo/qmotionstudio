@@ -73,14 +73,17 @@ export function PhoneLayout({
         <Artboard project={project} clock={clock} rig={rig} media={media} padding={12} />
         {/* §14's readout on a phone too, when asked for with ?perf=1 (D-171); never by default, even in development. */}
         {renderParams().perf && <PerfOverlay rig={rig} />}
-        {/* A test release is open to anyone with the link, so it says what it is — on one line. */}
-        <p
-          data-disclaimer
-          className="pointer-events-none absolute inset-x-0 bottom-0.5 truncate px-3 text-center text-[9px] text-ink-faint"
-        >
-          In development — use at your own risk. Nothing is uploaded.
-        </p>
       </main>
+      {/* A test release is open to anyone with the link, so it says what it is, on one line in its own strip under
+          the stage, so it never lies over the picture on any phone (D-194). Muted, so it clears 4.5:1; the link is
+          24 pixels tall (WCAG 2.5.8). */}
+      <p
+        data-disclaimer
+        className="flex h-6 shrink-0 items-center justify-center truncate bg-stage px-3 text-center text-[11px] text-ink-muted"
+      >
+        <span className="truncate">In development: use at your own risk.</span>&nbsp;
+        <a href="/terms" target="_blank" rel="noopener" className="inline-flex h-6 shrink-0 items-center underline">Terms<span className="sr-only"> (opens in a new tab)</span></a>
+      </p>
       <PhoneTransport clock={clock} />
       {project.mode === 'motionAd' ? <PhoneTimeline clock={clock} /> : <ScrubBar clock={clock} variant="phone" />}
       <PhoneToolbar />
@@ -161,8 +164,10 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
 
   return (
     // On the shared classes and the studio's calm palette (D-176): ink and hairlines, no accent.
-    <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center border-t border-edge bg-panel px-3 py-0.5" data-phone-transport>
-      <span className="flex min-w-0 items-center gap-1.5">
+    // Play sits in the middle; under 380 pixels the line becomes a plain row with gaps instead, so no control ever
+    // lies over another on a small phone (D-194).
+    <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-t border-edge bg-panel px-3 py-0.5 max-[379px]:flex max-[379px]:justify-between max-[379px]:px-2" data-phone-transport>
+      <span className="flex min-w-0 items-center gap-1.5 max-[379px]:gap-1">
         {/* The line also holds Elements, so the time stands over its length rather than beside it (D-167). */}
         <span className="tabular flex flex-col text-[12px] leading-tight text-ink-muted" data-phone-time>
           <span ref={now} className="text-ink">{clockTime(0)}</span>
@@ -181,9 +186,10 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
           onClick={() => { useOverlays.getState().openPhonePanel('elements'); }}
           className="group flex h-11 shrink-0 items-center"
         >
-          <span className="ui-chip h-9 gap-1 px-2.5 text-[12px] font-medium group-active:bg-panel-alt">
+          {/* Under 380 pixels only the icon shows; the word stays for screen readers, so the name is unchanged. */}
+          <span className="ui-chip h-9 gap-1 px-2.5 text-[12px] font-medium group-active:bg-panel-alt max-[379px]:px-2">
             <Icon name="layers" size={16} />
-            Elements
+            <span className="max-[379px]:sr-only">Elements</span>
           </span>
         </button>
       </span>
@@ -197,7 +203,7 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
       >
         <Icon name={playing ? 'pause' : ended ? 'replay' : 'play'} size={20} />
       </button>
-      <span className="flex items-center justify-end gap-1">
+      <span className="flex min-w-0 items-center justify-end gap-1 max-[379px]:gap-0">
         {/*
           * The film's pace (D-183), beside Play. An image's line is full
           * (+ Video mode), so its pace sits right under Play, at the end of
@@ -223,10 +229,10 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
           </button>
         )}
         {/* 44px tall, the height of a finger (D-169); narrower, so the line still fits a small phone. */}
-        <button type="button" onClick={undo} disabled={!canUndo()} aria-label="Undo" className="ui-iconbtn h-11 w-9 rounded-full text-ink">
+        <button type="button" onClick={undo} disabled={!canUndo()} aria-label="Undo" className="ui-iconbtn h-11 w-9 rounded-full text-ink max-[379px]:w-8">
           <Icon name="undo" size={20} />
         </button>
-        <button type="button" onClick={redo} disabled={!canRedo()} aria-label="Redo" className="ui-iconbtn h-11 w-9 rounded-full text-ink">
+        <button type="button" onClick={redo} disabled={!canRedo()} aria-label="Redo" className="ui-iconbtn h-11 w-9 rounded-full text-ink max-[379px]:w-8">
           <Icon name="redo" size={20} />
         </button>
       </span>

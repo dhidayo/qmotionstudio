@@ -8,6 +8,8 @@ import { useOverlays } from './overlays';
 import { readInputCaps } from './platform';
 import { saveAndLeave } from './reload';
 import { useDialogFocus } from './useDialogFocus';
+import { LegalRows, SignInNotice } from './LegalLinks';
+import { setPreviewsPaused, usePreviewsPaused } from '@/ui/library/previewMotion';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175).
@@ -110,6 +112,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   const used = useStorageUsed();
   const [session, setSession] = useState(readSession);
   const keyboard = readInputCaps().keyboard;
+  const previewsPaused = usePreviewsPaused();
 
   useDialogFocus(box, { onEscape: onClose });
 
@@ -192,8 +195,8 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           <span className="tabular text-ink-muted" data-storage-used>{used ?? '…'}</span>
         </div>
         <p className="m-0 rounded-md bg-sunk px-2.5 py-2 text-[12px] text-ink-muted">
-          Accounts are coming: sign in anywhere, keep your designs online and work on them with others.
-          Today your projects are kept in this browser.
+          We are working on accounts, with online storage and sharing planned. Today your projects are kept in this
+          browser.
         </p>
       </Section>
 
@@ -214,8 +217,16 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             ))}
           </div>
         </div>
+        {/* Design previews that play by themselves can be paused (WCAG 2.2.2, D-194). */}
+        <Toggle
+          checked={previewsPaused}
+          onChange={setPreviewsPaused}
+          label="Pause moving previews"
+          phone={phone}
+        />
         <p className="m-0 text-[12px] text-ink-muted">
-          Motion follows your device: with Reduce motion on, the studio&apos;s own panels stop moving. Your designs still play.
+          Motion follows your device: with Reduce motion on, the studio&apos;s own panels and previews stop moving. Your
+          designs still play.
         </p>
       </Section>
 
@@ -228,10 +239,13 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           <span>Help and shortcuts</span>
           <span className="text-[12px] text-ink-faint">{keyboard ? '?' : 'Gestures'}</span>
         </button>
+        {/* The legal pages and the accessibility statement, each in a new tab (D-194). */}
+        <LegalRows phone={phone} />
       </Section>
 
       <div className="mt-1 border-t border-edge px-1 pt-2">
         {session === null ? (
+          <>
           <button
             type="button"
             data-account-sign-in
@@ -241,6 +255,9 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             Sign in
             <span className="ml-auto text-[12px] text-ink-faint">On this device, for now</span>
           </button>
+          {/* The same notice as every sign-in (D-194, docs/legal/form-consents.md). */}
+          <SignInNotice className="m-0 px-2 pb-1 text-[12px] text-ink-muted" />
+          </>
         ) : confirming ? (
           <div role="group" aria-label="Sign out" className="flex flex-col gap-2 p-1">
             <p className="m-0 text-[13px]">Sign out? Your designs stay on this device.</p>
@@ -270,5 +287,29 @@ function Section({ title, children }: { title: string; children: React.ReactNode
       <h2 className="ui-overline m-0 text-ink-muted">{title}</h2>
       {children}
     </section>
+  );
+}
+
+/** A switch row in the menu: the words are its name, and its state is read as on or off. */
+function Toggle({ checked, onChange, label, phone }: {
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  phone: boolean;
+}): React.JSX.Element {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      data-pause-previews-setting
+      onClick={() => { onChange(!checked); }}
+      className={`ui-menu-item flex w-full items-center justify-between gap-3 px-0 text-left ${phone ? 'min-h-11' : 'min-h-9'}`}
+    >
+      <span>{label}</span>
+      <span aria-hidden className={`relative h-5 w-9 shrink-0 rounded-full border ${checked ? 'border-ink bg-ink' : 'border-edge-strong bg-sunk'}`}>
+        <span className={`absolute top-0.5 size-3.5 rounded-full ${checked ? 'left-[18px] bg-panel' : 'left-0.5 bg-ink-muted'}`} />
+      </span>
+    </button>
   );
 }

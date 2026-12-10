@@ -4,6 +4,7 @@ import type { Project } from '@/document/types';
 import { aspectPosterUrl, loopAspect, posterUrl, previewUrl, type TemplateSummary } from '@/templates/manifest';
 import { LivePreview } from './LivePreview';
 import { PlayingPreview } from './PlayingPreview';
+import { usePreviewsStill } from './previewMotion';
 import { useTrialProject } from './useTrialProject';
 
 /** How long a mouse rests on a card before it plays live: long enough that sweeping past does not. */
@@ -77,9 +78,11 @@ export function CardPicture({
   const still = aspectPosterUrl(template.id, shape);
   const loops = shape === loopAspect(template);
   const live = useTrialProject(resting ? template.id : null, trial);
+  // Paused from the library or the account menu, or reduced motion: the still (WCAG 2.2.2, D-194).
+  const paused = usePreviewsStill();
   return (
     <>
-      {playsItself && loops ? <PlayingPreview id={template.id} still={still} /> : (
+      {playsItself && loops && !paused ? <PlayingPreview id={template.id} still={still} /> : (
         <img
           src={still}
           alt=""

@@ -7,19 +7,24 @@
  * (D-174 "Studio calm") never takes the warmth out of this page.
  */
 
-/* The page scrolls as a document; the editor is a fixed frame. */
-:root[data-route='landing'],
-:root[data-route='landing'] body,
-:root[data-route='landing'] #root {
+/* The page scrolls as a document; the editor is a fixed frame. The legal pages (D-194) are documents too. */
+:root:is([data-route='landing'], [data-route='legal']),
+:root:is([data-route='landing'], [data-route='legal']) body,
+:root:is([data-route='landing'], [data-route='legal']) #root {
   height: auto;
   min-height: 100%;
 }
-:root[data-route='landing'] {
+/*
+ * The sticky header never covers what has focus or what a link jumps to
+ * (WCAG 2.4.11, D-194): the page keeps a header's height clear at the top
+ * when it scrolls something into view.
+ */
+:root:is([data-route='landing'], [data-route='legal']) {
   scroll-behavior: smooth;
-  scroll-padding-top: 88px;
+  scroll-padding-top: 96px;
 }
 @media (prefers-reduced-motion: reduce) {
-  :root[data-route='landing'] {
+  :root:is([data-route='landing'], [data-route='legal']) {
     scroll-behavior: auto;
   }
 }
@@ -90,8 +95,12 @@
   color: var(--c-panel) !important;
   font-weight: 600;
   text-decoration: none;
+  /* Shows at once on focus, never sliding in from above the page. */
+  transition: none !important;
 }
 .lp-skip:focus {
+  /* Fixed while it has focus, so it shows over the sticky header wherever the page is scrolled (WCAG 2.4.11, D-194). */
+  position: fixed;
   top: 12px;
 }
 .lp main:focus {
@@ -1061,11 +1070,28 @@
   padding: 0;
   list-style: none;
 }
+/* Links inside the page's words: underlined, in the words' own colour (D-194). */
+.lp-tile-link,
+.lp-inline-link {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 600;
+}
+
+/* The legal pages, under the page's own links, in the same place on every page (D-194). */
+.lp-legal-links {
+  margin-top: 8px;
+  margin-left: -12px;
+}
 .lp-small {
   margin-top: 12px;
   margin-bottom: 0;
   color: var(--c-ink-faint);
   font-size: 13px;
+}
+.lp-small a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /*

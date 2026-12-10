@@ -3,6 +3,7 @@ import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { SESSION_KEY } from './session';
 import { PAGE_PATHS, cloudflareHeaders, cloudflareRedirects, apacheHtaccess, headersFor } from '../../deploy/headers';
+import { LEGAL_PATHS } from '../../deploy/routes';
 
 /**
  * `public/route-boot.js` decides, before anything draws, whether an address
@@ -78,6 +79,20 @@ describe('the address decides the page (D-175)', () => {
     for (const name of read) expect(run(`/?${name}=1`).route, name).toBe('studio');
   });
 
+  it('opens the legal pages for everyone, signed in or not (D-194)', () => {
+    for (const path of LEGAL_PATHS) {
+      expect(run(path), path).toMatchObject({ route: 'legal', url: path });
+      expect(run(`${path}/`).route, path).toBe('legal');
+      expect(run(path, SIGNED_IN), path).toMatchObject({ route: 'legal', url: path });
+      expect(run(path).stored.has(SESSION_KEY), path).toBe(false);
+    }
+  });
+
+  it('knows the same legal pages as the hosts (deploy/routes.ts)', () => {
+    const listed = /LEGAL_PATHS = \[([^\]]+)\]/.exec(SOURCE)?.[1] ?? '';
+    expect(listed.split(',').map((p) => p.trim().replace(/'/g, ''))).toEqual([...LEGAL_PATHS]);
+  });
+
   it('shows the landing page at an address the app does not have', () => {
     expect(run('/nowhere')).toMatchObject({ route: 'landing', url: '/' });
   });
@@ -97,8 +112,16 @@ describe('the address decides the page (D-175)', () => {
 });
 
 describe('every host serves the page at /studio (D-175)', () => {
-  it('names both pages', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio']);
+  it('names every page, the legal pages among them (D-194)', () => {
+    expect(PAGE_PATHS).toEqual(['/', '/studio', ...LEGAL_PATHS]);
+  });
+
+  it('serves each legal page as the page itself, never cached', () => {
+    for (const path of LEGAL_PATHS) {
+      expect(headersFor(path)['Cache-Control'], path).toBe('no-cache');
+      expect(cloudflareRedirects(), path).toContain(`${path} /index.html 200`);
+      expect(cloudflareHeaders(), path).toContain(`${path}\n  Cache-Control: no-cache`);
+    }
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {
