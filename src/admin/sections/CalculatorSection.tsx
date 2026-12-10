@@ -298,7 +298,7 @@ function SavedQuotes({ quotes }: { readonly quotes: SavedQuote[] | null }): Reac
           <table className="adm-table adm-table--cards" data-saved-quotes>
             <caption className="sr-only">Saved quotes, newest first</caption>
             <thead>
-              <tr><th scope="col">For</th><th scope="col">People</th><th scope="col">Billing</th><th scope="col" className="num">A year</th><th scope="col">Saved</th></tr>
+              <tr><th scope="col">For</th><th scope="col">People</th><th scope="col">Billing</th><th scope="col" className="num">A year</th><th scope="col">Saved</th><th scope="col">Order link</th></tr>
             </thead>
             <tbody>
               {quotes.map((q) => (
@@ -311,6 +311,10 @@ function SavedQuotes({ quotes }: { readonly quotes: SavedQuote[] | null }): Reac
                     {q.result.local !== null && <div className="text-ink-muted">{formatMoney(q.result.local.perYear, q.result.local.currency)}</div>}
                   </td>
                   <td data-label="Saved">{formatDayTime(q.createdAt)}{q.createdByEmail !== null && <div className="text-ink-muted">{q.createdByEmail}</div>}</td>
+                  <td data-label="Order link">
+                    {/* D-190: send this to the buyer; it opens the order form at this price for 30 days. */}
+                    <a href={`/order?quote=${encodeURIComponent(q.id)}`} data-quote-order-link>Order form for {q.label}</a>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -91,7 +91,7 @@ describe('the address decides the page (D-175)', () => {
   });
 
   it('opens the pricing and order pages for everyone, signed in or not (D-188)', () => {
-    for (const path of ['/pricing', '/order']) {
+    for (const path of ['/pricing', '/order', '/team']) {
       expect(run(path), path).toMatchObject({ route: 'landing', url: path });
       expect(run(path, SIGNED_IN), path).toMatchObject({ route: 'landing', url: path });
       expect(run(`${path}/`, SIGNED_IN).route, path).toBe('landing');
@@ -130,7 +130,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names both pages', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/admin']);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/team', '/admin']);
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {

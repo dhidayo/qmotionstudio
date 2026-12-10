@@ -16,6 +16,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     adminEmails: new Set(['admin@example.test']),
     google: { clientId: 'local-development.apps.googleusercontent.com', clientSecret: 'local-development-google-secret' },
     resendApiKey: null,
+    paymentDetails: {},
     ...overrides,
   };
 }

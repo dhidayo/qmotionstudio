@@ -23,7 +23,7 @@ Then one of:
 | `npm run dev:full` | `wrangler dev` on :8787 with a local D1, and Vite on :5173 with `/api` passed through to it. Use this to work on the app with real sign-in. |
 | `npm run worker:dev` | `wrangler dev` alone on :8787, serving the last `vite build`. |
 | `npm run db:migrate:local` | Applies `server/migrations` to the local D1 (the two commands above do this themselves). |
-| `npm run e2e:accounts` | Builds the app, starts `wrangler dev` on an empty database, and runs `tests/accounts`. |
+| `npm run e2e:accounts` | Builds the app, starts `wrangler dev` on an empty database, and runs `tests/accounts`. With `ACCOUNTS_PORT=8791` it uses that port instead of :8787. |
 
 Plain `npm run dev` still works with no Worker: the studio runs signed out,
 and the sign-in sheet says it cannot reach the account service.
@@ -34,7 +34,7 @@ Locally the sign-in emails are not sent. Read them at:
 - `http://localhost:8787/api/dev/mailbox/latest.html?to=you@example.test` (the email as it would look)
 
 These routes exist only in the `dev` environment's build and answer only on
-localhost. `admin@example.test` gets the admin role (`ADMIN_EMAILS` in `.dev.vars`).
+localhost. `admin@example.test` and `orders-admin@example.test` get the admin role (`ADMIN_EMAILS` in `.dev.vars`).
 
 ## The admin console (D-189)
 
@@ -52,6 +52,26 @@ signed in with a passkey. To try it locally with `npm run dev:full`:
 Changes ask for the passkey again after 10 minutes. `POST /api/dev/age-session?minutes=11`
 ages your session to try that without waiting.
 
+## Orders by hand (D-190)
+
+Until a payment gateway exists, `/order` saves an order as "awaiting payment"
+with a reference such as `QMS-7K4P2`, and emails the buyer and every address
+in `ADMIN_EMAILS`. The buyer pays by bank transfer; an admin finds the order in
+the console's Orders section and marks it paid, which starts the plan. To try
+it with `npm run dev:full`: order from `/pricing`, read both emails in the dev
+mailbox, then mark the order paid at `/admin#orders`.
+
+The bank details are the secret `PAYMENT_DETAILS`: JSON with an entry for each
+of `GBP`, `CAD`, `NGN` and `USD`, each with `bankName`, `accountName`, either
+`accountNumber` or `iban`, and either `sortCode` or `swift`. A currency with no
+entry, or one still holding a `PLACEHOLDER_` value, is never shown: the buyer is
+told the details follow by email within one working day, and the order page in
+the console says so. Other currencies are paid in US dollars.
+
+`POST /api/dev/daily-jobs?now=<ms>` runs the daily job as if it were that
+time, to see the day-5 reminder, the day-8 expiry, the renewal reminders and
+a plan ending.
+
 ## Files
 
 | File | What it does |
@@ -65,6 +85,7 @@ ages your session to try that without waiting.
 | `adminSecurity.ts`, `adminRecovery.ts` | The sign-in method on each session, admins' passkeys, recovery codes and their emails. |
 | `rateLimit.ts` | Limits per caller for the plans and admin routes, kept in D1. |
 | `plans/` | Plans, prices, trials and the daily job (D-188), mounted in `app.ts` and run from the cron in `index.ts`. |
+| `orders/`, `adminOrders.ts` | Orders, payment details, their emails, team seats and invitations, and their daily job (D-190); the console's order routes. |
 | `turnstile.ts`, `limits.ts` | Cloudflare Turnstile, and the per-address limit on codes. |
 | `email/` | The sign-in email, and sending it (Resend in production, the dev mailbox locally). |
 | `migrations/` | D1's tables, as SQL. `0001_auth.sql` comes from `npx tsx server/scripts/schema.ts`. |
@@ -77,4 +98,5 @@ The owner's accounts are needed: a Cloudflare D1 database (its id goes in
 Turnstile site key (`VITE_TURNSTILE_SITE_KEY` at build time) and its secret.
 Secrets are set with `wrangler secret put NAME`, never written in the repository:
 `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `ADMIN_EMAILS`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`.
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, and
+`PAYMENT_DETAILS` for orders (above).

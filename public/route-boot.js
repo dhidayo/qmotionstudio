@@ -25,12 +25,13 @@
 // The landing site's other pages (D-188), `/pricing` and `/order`, are drawn
 // by the landing page's code and open for everyone, signed in or not: a
 // person in the studio follows "See Pro plans" to the prices, not back into
-// the studio. `/admin`, the platform admin's console (D-189), opens the same
+// the studio. `/team` (D-190), a team owner's seats and invitations, opens the
+// same way. `/admin`, the platform admin's console (D-189), opens the same
 // way; its own code says "Not found" to anyone but an admin.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
-  var SITE_PAGES = ['/pricing', '/order', '/admin'];
+  var SITE_PAGES = ['/pricing', '/order', '/team', '/admin'];
   var root = document.documentElement;
   var route = 'landing';
   try {

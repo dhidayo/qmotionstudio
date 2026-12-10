@@ -16,7 +16,17 @@ export type SignInRequest = {
   readonly features?: string;
   /** Leaves the page for Google. The studio saves the project first; elsewhere a plain visit. */
   readonly leave?: (url: string) => void;
+  /** Where Google brings the person back to: this site's own path, such as the order form with its choices (D-190). */
+  readonly returnTo?: string;
+  /** The sheet's title and line, where the default "Sign in" does not say why. */
+  readonly title?: string;
+  readonly note?: string;
 };
+
+/** Only a path on this site: never another site's address. */
+function ownPath(path: string | undefined): string {
+  return path !== undefined && path.startsWith('/') && !path.startsWith('//') ? path : '/studio';
+}
 
 let open: Promise<boolean> | null = null;
 
@@ -58,7 +68,7 @@ export function requestSignIn(request: SignInRequest = {}): Promise<boolean> {
       leave,
     });
   }
-  return mount({ mode: 'sign-in', title: 'Sign in', note: NOTE, returnTo: '/studio', leave });
+  return mount({ mode: 'sign-in', title: request.title ?? 'Sign in', note: request.note ?? NOTE, returnTo: ownPath(request.returnTo), leave });
 }
 
 /**

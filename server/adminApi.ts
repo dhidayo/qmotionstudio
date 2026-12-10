@@ -19,6 +19,8 @@ import {
   trialListingFor,
 } from './plans';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
+import { cancelRoute, listOrdersRoute, markPaidRoute, orderDetailRoute, refundRoute, type OrderAdminCall } from './adminOrders';
+import { leaveTeam, membershipOf, syncTeam, teamOf } from './orders/team';
 
 /**
  * The admin console's API (D-189), under `/api/admin/`.
@@ -72,7 +74,7 @@ type Handler = (call: Call) => Promise<Response>;
 
 type Route = {
   readonly method: 'GET' | 'POST';
-  /** `:id` stands for an account's id. */
+  /** `:id` stands for an account's id, or an order's under /orders. */
   readonly path: string;
   /** Changes or deletes something: needs a sign-in from the last 10 minutes. */
   readonly fresh: boolean;
@@ -167,15 +169,18 @@ const getUsers: Handler = async (call) => {
 const getUserDetail: Handler = async (call) => {
   const user = await targetUser(call);
   if (user instanceof Response) return user;
-  const [counts, trial, history] = await Promise.all([
+  const [counts, trial, history, team, membership] = await Promise.all([
     userCounts(call.deps.db, user.id, call.deps.now),
     trialListingFor(call.deps.db, user.id, call.deps.now),
     listAudit(call.deps.db, { target: user.id, limit: 20 }),
+    // Team seats (D-190): the team this account owns, or the one it is in.
+    teamOf(call.deps.db, user.id, call.deps.now),
+    membershipOf(call.deps.db, user.id),
   ]);
   // Looking at someone's account is recorded too.
   await audit(call, { action: 'admin.user.viewed', targetType: 'user', targetId: user.id });
   // Cloud storage does not exist yet: null is shown as "not yet".
-  return json({ user, sessions: counts.sessions, passkeys: counts.passkeys, trial, storageUsedBytes: null, history: history.entries });
+  return json({ user, sessions: counts.sessions, passkeys: counts.passkeys, trial, storageUsedBytes: null, history: history.entries, team, membership });
 };
 
 const getTrials: Handler = async (call) => {
@@ -257,9 +262,15 @@ const changePlan: Handler = async (call) => {
     endsAt = parsed;
   }
   const before = planFacts(user);
+  // A plan of their own takes a team member off the team (D-190); an owner's members follow the owner's plan.
+  const leftTeam = await leaveTeam(call.deps.db, user.id, call.deps.now, { keepPlan: true });
   await setPlan(call.deps.db, user.id, { plan, seats, endsAt }, call.deps.now);
+  const members = await syncTeam(call.deps.db, user.id, call.deps.now);
   const after = await getUser(call.deps.db, user.id, call.deps.now);
-  await audit(call, { action: 'admin.user.plan-changed', targetType: 'user', targetId: user.id, before, after: after ? planFacts(after) : null });
+  await audit(call, {
+    action: 'admin.user.plan-changed', targetType: 'user', targetId: user.id, before, after: after ? planFacts(after) : null,
+    ...(leftTeam || members > 0 ? { detail: { leftTeam, membersUpdated: members } } : {}),
+  });
   return json({ user: after });
 };
 
@@ -432,6 +443,29 @@ const saveCustomQuote: Handler = async (call) => {
   return json({ id, quote: result }, 201);
 };
 
+/* ── Orders (D-190) ─────────────────────────────────────────────────────── */
+
+function orderCall(call: Call): OrderAdminCall {
+  return {
+    db: call.deps.db,
+    config: call.deps.config,
+    now: call.deps.now,
+    adminId: call.admin.id,
+    id: call.id,
+    url: call.url,
+    body: call.body,
+    sender: call.deps.sender,
+    waitUntil: call.deps.waitUntil,
+    audit: (entry) => audit(call, entry),
+  };
+}
+
+const getOrders: Handler = (call) => listOrdersRoute(orderCall(call));
+const getOrderDetail: Handler = (call) => orderDetailRoute(orderCall(call));
+const markOrderPaid: Handler = (call) => markPaidRoute(orderCall(call));
+const cancelOrder: Handler = (call) => cancelRoute(orderCall(call));
+const refundOrder: Handler = (call) => refundRoute(orderCall(call));
+
 /** Every admin route: anything else under /api/admin/ is 404. */
 export const ADMIN_API: readonly Route[] = [
   { method: 'GET', path: '/whoami', fresh: false, recovery: true, handle: whoami },
@@ -456,6 +490,11 @@ export const ADMIN_API: readonly Route[] = [
   { method: 'GET', path: '/quotes', fresh: false, handle: getQuotes },
   { method: 'POST', path: '/quotes', fresh: false, handle: saveCustomQuote },
   { method: 'GET', path: '/audit', fresh: false, handle: getAuditLog },
+  { method: 'GET', path: '/orders', fresh: false, handle: getOrders },
+  { method: 'GET', path: '/orders/:id', fresh: false, handle: getOrderDetail },
+  { method: 'POST', path: '/orders/:id/mark-paid', fresh: true, handle: markOrderPaid },
+  { method: 'POST', path: '/orders/:id/cancel', fresh: true, handle: cancelOrder },
+  { method: 'POST', path: '/orders/:id/refund', fresh: true, handle: refundOrder },
 ];
 
 export const ADMIN_API_BASE = '/api/admin';

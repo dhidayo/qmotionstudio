@@ -53,6 +53,12 @@ export interface Env {
   readonly GOOGLE_CLIENT_ID?: string;
   readonly GOOGLE_CLIENT_SECRET?: string;
   readonly RESEND_API_KEY?: string;
+  /**
+   * Bank details for orders by hand (D-190), as JSON, one entry a currency
+   * (server/orders/payment.ts). Never in code or commits; until it holds real
+   * values, buyers are told the details follow by email.
+   */
+  readonly PAYMENT_DETAILS?: string;
 }
 
 /** What only the Worker's entry can give: the build flag, and the runtime's waitUntil. */

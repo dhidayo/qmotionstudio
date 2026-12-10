@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { UserRow } from '../../../server/adminData';
 import type { AuditRecord } from '../../../server/audit';
+import type { Team } from '../../../server/orders/team';
 import type { TrialListing } from '../../../server/plans';
 import { lapsedSchedule } from '@/plans/trial';
 import { adminChange, adminGet } from '../api';
 import { PLAN_NAMES, actionName, changes, count, dateInput, formatDay, formatDayTime } from '../format';
 import { AdminDialog, Loading, PageTitle, Problem, Status, type Tone } from '../ui';
+import { TeamFacts } from './OrdersSection';
 import { PlanTag, trialWords } from './UsersSection';
 
 type Detail = {
@@ -15,6 +17,8 @@ type Detail = {
   readonly trial: TrialListing | null;
   readonly storageUsedBytes: number | null;
   readonly history: AuditRecord[];
+  readonly team: Team | null;
+  readonly membership: { readonly ownerId: string; readonly ownerEmail: string; readonly joinedAt: number } | null;
 };
 
 type Said = { readonly text: string; readonly tone: Tone } | null;
@@ -89,6 +93,18 @@ export function UserDetail({ userId }: { readonly userId: string }): React.JSX.E
             <dt>Storage used</dt><dd data-fact="storage">Not yet. Online storage arrives in phase 2.</dd>
           </dl>
         </section>
+
+        {(detail.team !== null || detail.membership !== null) && (
+          <section className="adm-panel" aria-labelledby="adm-team">
+            <h2 id="adm-team" className="adm-h2">Team</h2>
+            {detail.team !== null && <TeamFacts team={detail.team} />}
+            {detail.membership !== null && (
+              <p className="adm-note" data-admin-membership>
+                A member of the team owned by <a href={`#users/${encodeURIComponent(detail.membership.ownerId)}`}>{detail.membership.ownerEmail}</a>, since {formatDay(detail.membership.joinedAt)}. Their plan follows the owner's.
+              </p>
+            )}
+          </section>
+        )}
 
         <PlanForm user={u} run={run} />
         <TrialPanel trial={detail.trial} run={run} />
@@ -191,7 +207,7 @@ function PlanForm({ user, run }: { readonly user: UserRow; readonly run: Run }):
   return (
     <section className="adm-panel" aria-labelledby={`${id}-h`}>
       <h2 id={`${id}-h`} className="adm-h2">Plan</h2>
-      <p className="adm-note">Change it by hand, for a refund or a deal. Paid plans through checkout arrive with D-190.</p>
+      <p className="adm-note">Change it by hand, for a deal or a correction. For a payment, mark its order as paid in Orders instead, so the order and the plan agree.</p>
       <form
         className="adm-form"
         data-plan-form

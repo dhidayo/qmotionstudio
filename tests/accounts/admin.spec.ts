@@ -56,6 +56,11 @@ const ROUTES: readonly { readonly method: 'GET' | 'POST'; readonly path: string 
   { method: 'GET', path: '/quotes' },
   { method: 'POST', path: '/quotes' },
   { method: 'GET', path: '/audit' },
+  { method: 'GET', path: '/orders' },
+  { method: 'GET', path: '/orders/abc' },
+  { method: 'POST', path: '/orders/abc/mark-paid' },
+  { method: 'POST', path: '/orders/abc/cancel' },
+  { method: 'POST', path: '/orders/abc/refund' },
 ];
 
 test.beforeAll(async ({ browser }) => {

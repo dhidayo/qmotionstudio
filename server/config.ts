@@ -1,5 +1,6 @@
 import { parseAdminEmails } from './admin';
 import type { Env } from './env';
+import { parsePaymentDetails, type PaymentDetails } from './orders/payment';
 
 /**
  * The Worker's settings, read once and checked (D-187).
@@ -22,6 +23,8 @@ export type AppConfig = {
   readonly adminEmails: ReadonlySet<string>;
   readonly google: { readonly clientId: string; readonly clientSecret: string } | null;
   readonly resendApiKey: string | null;
+  /** Where buyers send money (D-190): only the complete, real entries. */
+  readonly paymentDetails: PaymentDetails;
 };
 
 export class ConfigError extends Error {}
@@ -62,6 +65,13 @@ export function readConfig(env: Env, dev: boolean): AppConfig {
     if (/^[123]x0{20,}AA$/.test(env.TURNSTILE_SECRET_KEY)) throw new ConfigError('TURNSTILE_SECRET_KEY is a test key.');
   }
 
+  let paymentDetails: PaymentDetails;
+  try {
+    paymentDetails = parsePaymentDetails(env.PAYMENT_DETAILS);
+  } catch {
+    throw new ConfigError('PAYMENT_DETAILS is not valid JSON. See .dev.vars.example for its shape.');
+  }
+
   return {
     dev,
     appUrl,
@@ -74,5 +84,6 @@ export function readConfig(env: Env, dev: boolean): AppConfig {
     // Google is offered only when both halves are there.
     google: googleId !== '' && googleSecret !== '' ? { clientId: googleId, clientSecret: googleSecret } : null,
     resendApiKey: resend === '' ? null : resend,
+    paymentDetails,
   };
 }

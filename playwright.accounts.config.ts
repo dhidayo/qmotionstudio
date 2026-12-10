@@ -12,9 +12,11 @@ import { SIGNED_OUT_STORAGE, seededState } from './tests/support/storage';
  * as its own address and its own visitor (`x-dev-client-ip`, which only the
  * dev build reads), so the order does not matter.
  *
- * `npm run e2e:accounts`. Port 8787, which the dev config's APP_URL names.
+ * `npm run e2e:accounts`. Port 8787, which the dev config's APP_URL names, or
+ * ACCOUNTS_PORT when another Worker holds it (worker-dev.ts then sets APP_URL).
  */
-const BASE_URL = 'http://localhost:8787';
+const PORT = process.env['ACCOUNTS_PORT'] ?? '8787';
+const BASE_URL = `http://localhost:${PORT}`;
 
 export default defineConfig({
   testDir: './tests/accounts',
@@ -35,6 +37,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'npx tsx scripts/worker-dev.ts --build --fresh',
+    env: { WORKER_PORT: PORT },
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: !process.env['CI'] && process.env['ACCOUNTS_FRESH'] !== '1',
     timeout: 300_000,

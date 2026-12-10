@@ -41,9 +41,12 @@ const stop = (): void => { for (const child of children) child.kill('SIGTERM'); 
 process.on('SIGINT', () => { stop(); process.exit(130); });
 process.on('SIGTERM', () => { stop(); process.exit(143); });
 
+// The dev config's APP_URL names :8787; on another port, the Worker is told its own address.
+const appUrl = port === '8787' ? [] : ['--var', `APP_URL:http://localhost:${port}`];
+
 children.push(spawn('npx', [
   'wrangler', 'dev', '--env', 'dev', '--port', port, '--ip', '127.0.0.1',
-  '--persist-to', persist, '--env-file', envFile, '--show-interactive-dev-session=false',
+  '--persist-to', persist, '--env-file', envFile, '--show-interactive-dev-session=false', ...appUrl,
 ], { stdio: 'inherit' }));
 
 if (withVite) {

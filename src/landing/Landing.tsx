@@ -161,7 +161,7 @@ function Mark({ size = 28 }: { size?: number }): React.JSX.Element {
  * other pages (D-188: /pricing, /order), where the landing page's sections
  * are links back to it rather than to places on this page.
  */
-export type SitePage = 'home' | 'pricing' | 'order';
+export type SitePage = 'home' | 'pricing' | 'order' | 'team';
 
 function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
   const home = page === 'home' ? '' : '/';

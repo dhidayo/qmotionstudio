@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { fakeAdmin } from '../support/fakeAdmin';
+import { fakeTeamOwner } from '../support/fakeTeam';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 /**
@@ -735,7 +736,36 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/order?plan=pro&billing=monthly&currency=USD');
         await expect(page.locator('[data-order-summary]')).toBeVisible();
         all.push(...await audit(page, `order ${where} ${theme}`, { phone, focus: true }));
+        // Sent empty (D-190): the summary of what to fix, and each field marked and described by its error.
+        await page.locator('[data-place-order]').click();
+        await expect(page.locator('[data-error-summary] [role="alert"]')).toBeVisible();
+        await expect(page.locator('[data-error-summary]')).toBeFocused();
+        all.push(...await audit(page, `order errors ${where} ${theme}`, { phone }));
         expectClean(all);
+      });
+    }
+  });
+}
+
+/*
+ * The team page (D-190), as a team's owner, with members and an invitation
+ * out, in both themes on a computer and a phone. The API is the stand-in in
+ * tests/support/fakeTeam.ts; the real one is tested in tests/accounts/orders.spec.ts.
+ */
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the team page, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(`seats, members and the invite form, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        await fakeTeamOwner(page);
+        await page.goto('/team');
+        await expect(page.locator('[data-seats-used]')).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        expectClean(await audit(page, `team ${where} ${theme}`, { phone: where === 'phone', focus: true }));
       });
     }
   });
@@ -768,7 +798,7 @@ for (const theme of ['light', 'dark'] as const) {
         await fakeAdmin(page);
         const phone = where === 'phone';
         const all: Finding[] = [];
-        for (const hash of ['#overview', '#users', '#users/u2', '#trials', '#pricing', '#calculator', '#audit', '#orders', '#security']) {
+        for (const hash of ['#overview', '#users', '#users/u2', '#users/u4', '#trials', '#pricing', '#calculator', '#audit', '#orders', '#orders/o1', '#orders/o2', '#security']) {
           await openAdmin(page, theme, hash);
           all.push(...await audit(page, `admin ${hash} ${where} ${theme}`, { phone, focus: hash === '#overview' }));
         }
@@ -776,6 +806,23 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('[data-action="suspend"]').click();
         await expect(page.getByRole('dialog', { name: 'Suspend this account?' })).toBeVisible();
         all.push(...await audit(page, `admin suspend ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Suspend this account?'));
+        // An order's three windows (D-190): mark as paid and cancel, then refund on a paid one.
+        await openAdmin(page, theme, '#orders/o1');
+        await page.locator('[data-action="mark-paid"]').click();
+        await expect(page.getByRole('dialog', { name: 'Mark as paid' })).toBeVisible();
+        await page.locator('[data-confirm-paid]').click();
+        await expect(page.locator('[data-paid-reference]')).toHaveAttribute('aria-invalid', 'true');
+        all.push(...await audit(page, `admin mark paid ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Mark as paid'));
+        await page.keyboard.press('Escape');
+        await page.locator('[data-action="cancel"]').click();
+        all.push(...await audit(page, `admin cancel order ${where} ${theme}`, { phone }));
+        await page.keyboard.press('Escape');
+        await openAdmin(page, theme, '#orders/o2');
+        await page.locator('[data-action="refund"]').click();
+        await page.locator('[data-confirm-refund]').click();
+        await expect(page.locator('[data-refund-reason]')).toHaveAttribute('aria-invalid', 'true');
+        all.push(...await audit(page, `admin refund ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Refund this order?'));
+        await page.keyboard.press('Escape');
         // New recovery codes, shown once (D-189).
         await openAdmin(page, theme, '#security');
         await page.locator('[data-make-codes]').click();

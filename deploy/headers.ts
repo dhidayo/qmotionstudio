@@ -27,7 +27,7 @@ export const ROUTE_BOOT_HASH = `sha256-${createHash('sha256').update(ROUTE_BOOT,
 export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
 
 /** The addresses that are the page itself rather than a file (D-175), the pricing and order pages too (D-188), and the admin console (D-189). */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/admin'];
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', '/admin'];
 
 /**
  * Pages search engines must not list (D-189): the admin console. Said by a

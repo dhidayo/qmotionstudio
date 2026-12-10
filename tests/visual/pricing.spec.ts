@@ -4,7 +4,7 @@ import { DEFAULT_CATALOGUE } from '../../src/plans/catalogue';
 import { parseOpenErApi } from '../../server/plans/rates';
 
 /**
- * The pricing page, `/pricing` (D-188), and the order placeholder `/order`.
+ * The pricing page, `/pricing` (D-188), and the order form `/order` (D-190).
  *
  * The plans API is not part of the dev server: without it the page shows
  * the default prices in US dollars only, as it will before the accounts
@@ -166,18 +166,26 @@ test.describe('signed out', () => {
     expect(asked).toBe(false);
   });
 
-  test('Order Pro goes to the order placeholder, with the choice', async ({ page }) => {
+  test('Order Pro goes to the order form, with the choice', async ({ page }) => {
     await withRates(page);
     await openPricing(page);
     await page.getByLabel('Currency').selectOption('NGN');
     await page.locator('[data-billing="yearly"]').check({ force: true });
     await card(page, 'pro').locator('[data-order="pro"]').click();
     await expect(page).toHaveURL('/order?plan=pro&billing=yearly&currency=NGN');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('The order form is on its way.');
-    await expect(page.getByText('Orders are confirmed by hand until online payment arrives.')).toBeVisible();
-    await expect(page.locator('[data-order-summary]')).toContainText('$30.00 a year, about ₦45,973');
-    await page.getByRole('link', { name: 'Back to plans' }).click();
-    await expect(page).toHaveURL(/\/pricing$/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your order');
+    await expect(page.locator('[data-order-plan="pro"] input')).toBeChecked();
+    await expect(page.locator('[data-order-billing="yearly"]')).toBeChecked();
+    await expect(page.locator('[data-total-local]')).toHaveText('₦45,973');
+    await expect(page.locator('[data-total-binding]')).toContainText('$30.00 a year in US dollars is the price you pay.');
+  });
+
+  test('a larger team than the list asks for a quote on the order form (D-190)', async ({ page }) => {
+    await withRates(page);
+    await page.goto('/order?plan=team&billing=monthly&currency=USD&seats=80&custom=1');
+    await expect(page.locator('[data-custom-request]')).toContainText('You asked about a team of 80.');
+    await expect(page.locator('[data-order-plan="team-50"] input')).toBeChecked();
+    await expect(page.locator('[data-order-note]')).toHaveValue('We need a team of 80 people. Please send us a quote.');
   });
 
   test('the landing page links to the pricing page from its header, its pricing and its footer', async ({ page }) => {
@@ -292,11 +300,12 @@ test.describe('review screenshots', () => {
       await shot(page, `pricing-${name}-faq`, false);
     });
 
-    test(`the order placeholder on a ${name}`, async ({ page }) => {
+    test(`the order form on a ${name}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       await withRates(page);
       await page.goto('/order?plan=team&billing=monthly&currency=NGN&seats=10');
-      await expect(page.locator('[data-order-summary]')).toContainText('Team of 10');
+      await expect(page.locator('[data-order-plan="team-10"] input')).toBeChecked();
+      await expect(page.locator('[data-order-summary]')).toBeVisible();
       await shot(page, `order-${name}`);
     });
   }

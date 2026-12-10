@@ -17,6 +17,13 @@ export const API_LIMITS = {
   trialStart: { name: 'trial-start', windowMs: 10 * 60_000, max: 10 },
   /** Fixing a price for an order: thirty a visitor a minute. */
   quote: { name: 'quote', windowMs: 60_000, max: 30 },
+  /** Placing an order (D-190): five an account an hour, and ten a visitor. */
+  orderAccount: { name: 'order-account', windowMs: 60 * 60_000, max: 5 },
+  orderIp: { name: 'order-ip', windowMs: 60 * 60_000, max: 10 },
+  /** Team changes (D-190): thirty an account in ten minutes; invitations send email. */
+  team: { name: 'team', windowMs: 10 * 60_000, max: 30 },
+  /** Looking up an invitation or a quote link: thirty a visitor a minute. */
+  lookup: { name: 'lookup', windowMs: 60_000, max: 30 },
   /** The admin console's reads: three hundred an admin a minute, plenty for paging and searching. */
   adminRead: { name: 'admin-read', windowMs: 60_000, max: 300 },
   /** Its changes: sixty an admin a minute. */

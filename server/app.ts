@@ -12,6 +12,8 @@ import { devMailboxSender, resendSender, type EmailSender } from './email/send';
 import type { Env, Runtime } from './env';
 import { takeCodeAllowance } from './limits';
 import { NO_CLOUD_STORAGE, handlePlansApi, runDailyPlanJobs, type Account, type JobReport } from './plans';
+import { runDailyOrderJobs, type OrderJobReport } from './orders/jobs';
+import { handleOrdersApi } from './orders/routes';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { verifyTurnstile } from './turnstile';
 
@@ -261,6 +263,19 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
     const path = url.pathname.replace(/\/+$/, '');
     const plans = await handlePlans(request, env, made, path);
     if (plans) return finish(plans);
+    // Orders by hand and team seats (D-190).
+    const orders = await handleOrdersApi(request, {
+      db: env.DB,
+      auth: made.auth,
+      config: made.config,
+      now: Date.now(),
+      fetch: (input, init) => fetch(input, init),
+      ip: clientIp(request, made.config.dev),
+      sender: made.sender,
+      waitUntil: made.waitUntil,
+      log,
+    });
+    if (orders) return finish(orders);
     const admin = await handleAdminApi(request, {
       db: env.DB,
       auth: made.auth,
@@ -283,9 +298,11 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
 /**
  * The daily job (D-188, D-189), from the Worker's scheduled handler: today's
  * rates, the trial's day-5 email, ended trials recorded, and the lapsed
- * trials' emails and deletions. Emails go by the same sender as sign-in codes.
+ * trials' emails and deletions. Then the orders' (D-190): the unpaid
+ * orders' reminder and expiry, renewal reminders, and paid plans that ended.
+ * Emails go by the same sender as sign-in codes.
  */
-export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport> {
+export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport & OrderJobReport> {
   const made = setup(env, runtime);
   const sender = senderFor(env, runtime, made.config);
   const report = await runDailyPlanJobs(env.DB, {
@@ -300,6 +317,13 @@ export async function runScheduled(env: Env, runtime: Runtime, now: number = Dat
     },
     storage: NO_CLOUD_STORAGE,
   });
-  console.log(`Daily plan jobs: ${JSON.stringify(report)}`);
-  return report;
+  const orders = await runDailyOrderJobs(env.DB, {
+    now,
+    appUrl: made.config.appUrl,
+    paymentDetails: made.config.paymentDetails,
+    send: (to, email) => sender.send({ to, ...email }),
+    storage: NO_CLOUD_STORAGE,
+  });
+  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders })}`);
+  return { ...report, ...orders };
 }

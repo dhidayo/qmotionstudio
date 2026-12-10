@@ -58,14 +58,15 @@ export const SECTIONS = [
 
 export type SectionId = (typeof SECTIONS)[number]['id'];
 
-export type Place = { readonly section: SectionId; readonly userId: string | null };
+export type Place = { readonly section: SectionId; readonly userId: string | null; readonly orderId: string | null };
 
 export function readPlace(hash: string): Place {
   // "#audit?target=abc": the part after "?" is the section's own (a filter).
   const [path = ''] = hash.replace(/^#\/?/, '').split('?');
   const [first = '', second = ''] = path.split('/');
   const section = SECTIONS.find((s) => s.id === first)?.id ?? 'overview';
-  return { section, userId: section === 'users' && second !== '' ? decodeURIComponent(second) : null };
+  const id = second === '' ? null : decodeURIComponent(second);
+  return { section, userId: section === 'users' ? id : null, orderId: section === 'orders' ? id : null };
 }
 
 function subscribeHash(listener: () => void): () => void {
@@ -152,7 +153,7 @@ function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged:
     const title = main.current?.querySelector<HTMLElement>('[data-admin-title]');
     (title ?? main.current)?.focus({ preventScroll: false });
     window.scrollTo({ top: 0 });
-  }, [place.section, place.userId]);
+  }, [place.section, place.userId, place.orderId]);
 
   return (
     <div className="adm" data-admin-console>
@@ -189,7 +190,7 @@ function Section({ place, onChanged }: { readonly place: Place; readonly onChang
     case 'pricing': return <PricingSection />;
     case 'calculator': return <CalculatorSection />;
     case 'audit': return <AuditSection />;
-    case 'orders': return <OrdersSection />;
+    case 'orders': return <OrdersSection orderId={place.orderId} />;
     case 'security': return <SecuritySection onChanged={onChanged} />;
   }
 }

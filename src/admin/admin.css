@@ -224,6 +224,7 @@
   min-width: 0;
 }
 .adm-field > span,
+.adm-field > label,
 .adm-legend {
   font-size: 13px;
   font-weight: 500;
@@ -351,6 +352,18 @@
 .adm-tag[data-tone='bad'] {
   color: var(--c-danger);
   border-color: currentColor;
+}
+.adm-tag[data-tone='warn'] {
+  border-style: dashed;
+  border-width: 2px;
+}
+.adm-pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.adm-field .adm-error {
+  margin: 0;
+  font-size: 13px;
 }
 
 .adm-dl {

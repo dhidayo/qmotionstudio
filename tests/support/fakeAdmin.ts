@@ -2,6 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import type { Overview, SavedQuote, UserRow } from '../../server/adminData';
 import type { AuditRecord } from '../../server/audit';
+import type { OrderRecord } from '../../server/orders/db';
+import type { Team } from '../../server/orders/team';
 import type { TrialListing } from '../../server/plans';
 import { DEFAULT_CATALOGUE, OVERRIDE_KEYS } from '../../src/plans/catalogue';
 import { RATES_ATTRIBUTION } from '../../src/plans/currency';
@@ -110,6 +112,35 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
     id: 'q1', createdAt: now - DAY, createdBy: 'admin', createdByEmail: FAKE_ADMIN_EMAIL, label: 'Example agency, 80 people',
     input: quoteInput, result: quote, currency: 'GBP', totalUsdCents: quote.totalPerYearCents,
   }];
+  // Orders (D-190): one waiting for a transfer, one paid for a team, one closed unpaid.
+  const order = (n: number, over: Partial<OrderRecord & { accountEmail: string }>): OrderRecord & { accountEmail: string } => ({
+    id: `o${String(n)}`, reference: `QMS-${['7K4P2', 'M3Q9T', 'X2B8R'][n - 1] ?? 'A2B3C'}`, userId: `u${String(n + 1)}`, status: 'awaiting-payment',
+    createdAt: now - n * DAY, updatedAt: now - n * DAY, plan: 'pro', seats: null, billing: 'monthly', extraStorageBlocks: 0, storageGb: 100,
+    quoteId: null, usdCents: 400, currency: 'GBP', currencyAmount: 3.16, rate: 0.79, rateFetchedAt: now - n * DAY,
+    buyerName: `Person ${String(n + 1)}`, buyerEmail: `person${String(n + 1)}@example.test`, organisation: null, country: 'GB', note: null,
+    consentVersion: '2026-12-09', consentTermsAt: now - n * DAY, consentStartNowAt: now - n * DAY, consentNews: false, consentNewsAt: null,
+    reminderSentAt: null, expiredAt: null, paidAt: null, paymentReference: null, markedPaidAt: null, markedPaidBy: null,
+    periodStartsAt: null, periodEndsAt: null, renewal7SentAt: null, renewal1SentAt: null, cancelledAt: null, cancelledBy: null, cancelReason: null,
+    refundedAt: null, refundedBy: null, refundUsdCents: null, refundReason: null, lapseSettledAt: null, lapseReadOnlyUntil: null,
+    lapseWarned7At: null, lapseWarned1At: null, lapseClosedAt: null, lapseOutcome: null,
+    accountEmail: `person${String(n + 1)}@example.test`,
+    ...over,
+  });
+  const orders = [
+    order(1, { buyerName: 'Ada Example', organisation: 'Example Studio Ltd', extraStorageBlocks: 2, storageGb: 300, usdCents: 1000, currencyAmount: 7.9, note: 'Please invoice to our office address.' }),
+    order(2, {
+      status: 'paid', plan: 'team', seats: 3, billing: 'yearly', usdCents: 25_000, currency: 'USD', currencyAmount: 250, rate: 1, storageGb: 1000, userId: 'u4',
+      buyerEmail: 'person4@example.test', accountEmail: 'person4@example.test', buyerName: 'Grace Example', organisation: 'Example Agency',
+      paidAt: now - DAY, paymentReference: 'TRF 88231', markedPaidAt: now - DAY, markedPaidBy: 'admin', periodStartsAt: now - DAY, periodEndsAt: now + 364 * DAY,
+    }),
+    order(3, { status: 'expired', expiredAt: now - 2 * DAY, createdAt: now - 10 * DAY, reminderSentAt: now - 5 * DAY }),
+  ];
+  const team: Team = {
+    ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', active: true, seats: 3, endsAt: now + 364 * DAY,
+    members: [{ userId: 'u3', email: 'person3@example.test', name: '', joinedAt: now - 3_600_000 }],
+    invites: [{ id: 'i1', email: 'colleague@example.test', createdAt: now - 1_800_000, expiresAt: now + 7 * DAY }],
+    used: 3,
+  };
   const overview: Overview = { users: users.length, byPlan: { free: 4, pro: 1, team: 1 }, onTrial: 1, newLast7Days: 3, newLast30Days: 6, trialsEndingThisWeek: 1, suspended: 1 };
 
   await page.route('**/api/auth/**', async (route) => {
@@ -155,6 +186,8 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
       return json(route, 200, {
         user: found, sessions: 2, passkeys: 1, trial: trials.find((t) => t.userId === found.id) ?? null, storageUsedBytes: null,
         history: audit.filter((a) => a.targetId === found.id),
+        team: found.id === 'u4' ? team : null,
+        membership: found.id === 'u3' ? { ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', joinedAt: now - 3_600_000 } : null,
       });
     }
     if (path === '/trials') {
@@ -175,6 +208,30 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
       });
     }
     if (path === '/quotes') return json(route, 200, { quotes });
+    if (path === '/orders') {
+      const status = url.searchParams.get('status');
+      const shown = orders.filter((o) => status === null || o.status === status);
+      const counts = { 'awaiting-payment': 1, paid: 1, expired: 1, cancelled: 0, refunded: 0 };
+      return json(route, 200, { orders: shown, total: shown.length, page: 1, pageSize: 25, counts, status });
+    }
+    const anOrder = /^\/orders\/([^/]+)$/.exec(path);
+    if (anOrder) {
+      const found = orders.find((o) => o.id === anOrder[1]);
+      if (!found) return json(route, 404, { code: 'NOT_FOUND', message: 'There is no such order.' });
+      const { accountEmail, ...record } = found;
+      return json(route, 200, {
+        order: record,
+        account: users.find((u) => u.id === found.userId) ?? null,
+        team: found.plan === 'team' ? team : null,
+        membership: null,
+        history: [{
+          id: `h${found.id}`, at: found.createdAt, action: 'order.placed', actorId: found.userId, actorEmail: accountEmail, targetType: 'order', targetId: found.id,
+          targetEmail: accountEmail, detail: null, before: null, after: { reference: found.reference, usdCents: found.usdCents },
+        }],
+        paymentDetailsReady: false,
+        paymentCurrency: found.currency,
+      });
+    }
     if (path === '/audit') {
       const action = url.searchParams.get('action') ?? '';
       return json(route, 200, { entries: audit.filter((a) => a.action.startsWith(action)), more: false, page: 1 });

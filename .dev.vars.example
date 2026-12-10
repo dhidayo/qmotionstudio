@@ -9,7 +9,8 @@ BETTER_AUTH_SECRET=local-development-only-secret-not-for-production
 TURNSTILE_SECRET_KEY=1x0000000000000000000000000000000AA
 
 # Comma-separated addresses that get the admin role when they sign in.
-ADMIN_EMAILS=admin@example.test
+# The second is for the orders browser test (D-190), so it does not use the first one's codes.
+ADMIN_EMAILS=admin@example.test,orders-admin@example.test
 
 # Not real: enough to start the Google redirect locally. Production uses the owner's Google Cloud client.
 GOOGLE_CLIENT_ID=local-development.apps.googleusercontent.com
@@ -17,3 +18,9 @@ GOOGLE_CLIENT_SECRET=local-development-google-secret
 
 # Empty locally: codes go to the dev mailbox (/api/dev/mailbox). Production uses Resend.
 RESEND_API_KEY=
+
+# Bank details for orders paid by transfer (D-190): JSON, one entry per currency (GBP, CAD,
+# NGN, USD), each with bankName, accountName, and accountNumber or iban, and sortCode or swift.
+# Unset, or a value still starting PLACEHOLDER_, and the buyer is told the details follow by
+# email within one working day. In production: wrangler secret put PAYMENT_DETAILS
+# PAYMENT_DETAILS={"GBP":{"bankName":"PLACEHOLDER_GBP_BANK_NAME","accountName":"PLACEHOLDER_GBP_ACCOUNT_NAME","accountNumber":"PLACEHOLDER_GBP_ACCOUNT_NUMBER","sortCode":"PLACEHOLDER_GBP_SORT_CODE"}}

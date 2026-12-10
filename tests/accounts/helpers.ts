@@ -8,7 +8,7 @@ import { expect, type APIRequestContext, type BrowserContext, type Page } from '
  * another. And its own address, from `uniqueEmail`, for the per-address one.
  */
 
-export const ORIGIN = 'http://localhost:8787';
+export const ORIGIN = `http://localhost:${process.env['ACCOUNTS_PORT'] ?? '8787'}`;
 /** Cloudflare's dummy token, which the dev build's test secret passes. */
 export const TEST_TOKEN = 'XXXX.DUMMY.TOKEN.XXXX';
 export const ADMIN_EMAIL = 'admin@example.test';
