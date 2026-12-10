@@ -39,7 +39,7 @@ export default function App(): React.JSX.Element {
         className="shrink-0 border-t border-edge bg-panel px-3 py-1 text-center text-[11px] text-ink-muted"
       >
         In development: features may change and work can be lost, so export what you want to keep. Use it at your own
-        risk, as our <LegalLinks only={['terms']} /> explain. Your photos stay on your device.{' '}
+        risk, as our <LegalLinks only={['terms']} /> explain. Signed out, your photos stay on your device.{' '}
         <LegalLinks only={['privacy', 'cookies', 'accessibility']} />
       </footer>}
     </div>

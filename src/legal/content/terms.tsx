@@ -87,9 +87,10 @@ export function termsDoc(company: Company): LegalDoc {
               them. You are responsible for having the right to use what you add.
             </p>
             <p>
-              Today your content stays on your device, so we never receive it. When accounts and online storage are
-              offered, you give us a limited licence (permission) to store, copy and process your content only so we can
-              run the service for you, for example to save your files and show them back to you. This permission ends
+              Signed out, your content stays on your device, so we never receive it. When you are signed in, your
+              projects and the files in them are saved to your account, and you give us a limited licence (permission)
+              to store, copy and process your content only so we can run the service for you, for example to save your
+              files and show them back to you on your other devices. This permission ends
               when you delete the content or close your account, except for copies in backups, which we delete within a
               reasonable time. We do not use your content to advertise or to train software.
             </p>
@@ -167,7 +168,8 @@ export function termsDoc(company: Company): LegalDoc {
         body: (
           <>
             <p>
-              You can stop using the service at any time. Your work stays on your device until you delete it.
+              You can stop using the service at any time. Your work stays on your device until you delete it. Deleting
+              your account deletes the projects and files saved to it.
             </p>
             <p>
               We may suspend or end your use of the service if you seriously or repeatedly break these terms, or if the

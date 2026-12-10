@@ -489,8 +489,9 @@ function Today(): React.JSX.Element {
           to make or export them.
         </p>
         <p>
-          We are working on accounts, which may add online storage and sharing. If they do, you will choose what goes
-          online, and our <a href="/privacy" className="lp-inline-link">privacy policy</a> will say what is kept.
+          Sign in, and your projects and their photos are also saved to your account, so they open on your other
+          devices. Signed out, nothing leaves this device. Our <a href="/privacy" className="lp-inline-link">privacy
+          policy</a> says what is kept, and for how long.
         </p>
       </Reveal>
     </section>
