@@ -111,7 +111,7 @@ export function BottomSheet({
               onPointerDown={(event) => { event.stopPropagation(); }}
               aria-label={closeLabel ?? `Close ${title.toLowerCase()}`}
               // A thumb's 44px on a phone (D-169).
-              className={`ui-iconbtn ${phone ? 'size-11' : 'size-9'} shrink-0 rounded-full bg-sunk`}
+              className={`ui-iconbtn ${phone ? 'ui-close size-11' : 'size-9'} shrink-0 rounded-full bg-sunk`}
             >
               <Icon name="close" size={18} />
             </button>

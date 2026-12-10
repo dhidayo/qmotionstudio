@@ -168,6 +168,9 @@ describe('every host serves the page at /studio (D-175)', () => {
     expect(cloudflareRedirects()).toContain('/pricing / 200');
     expect(cloudflareRedirects()).toContain('/order / 200');
     expect(headersFor('/pricing')['Cache-Control']).toBe('no-cache');
+    // Cloudflare (Pages and Workers static assets) redirects any request for /index.html
+    // to /, so a rewrite to it sent /studio and the legal pages to the landing page's address.
+    expect(cloudflareRedirects()).not.toContain('/index.html');
     expect(apacheHtaccess()).toContain('RewriteRule ^ /index.html [L]');
   });
 

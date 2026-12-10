@@ -53,7 +53,7 @@ export function Sheet({
             type="button"
             onClick={onClose}
             aria-label={`Close ${title.toLowerCase()}`}
-            className="ui-btn ui-btn--quiet absolute right-3 min-h-11 px-4 text-[12px] text-ink"
+            className="ui-btn ui-btn--quiet ui-close absolute right-3 min-h-11 px-4 text-[12px] text-ink"
           >
             {/* Close, not Done: it closes the sheet and leaves the selection as it is (D-169). */}
             Close

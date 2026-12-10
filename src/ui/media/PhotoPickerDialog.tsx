@@ -162,7 +162,7 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
             type="button"
             onClick={() => { close(null); }}
             aria-label="Close"
-            className="ui-iconbtn size-9 shrink-0 rounded-full bg-sunk"
+            className="ui-iconbtn size-9 shrink-0 rounded-full bg-sunk pointer-coarse:ui-close"
           >
             <Icon name="close" size={18} />
           </button>

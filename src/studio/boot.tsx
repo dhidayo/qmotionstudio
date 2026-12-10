@@ -6,6 +6,7 @@ import { loadSavedFonts } from '@/fonts/userFonts';
 import { registerOfflineSupport } from '@/pwa';
 import { CrashBoundary } from '@/ui/shell/Boundaries';
 import { preloadLayout } from '@/ui/shell/layouts';
+import { watchKeyboardInset } from '@/ui/shell/keyboardInset';
 
 /**
  * The studio: what `src/main.tsx` was before the landing page (D-175), now a
@@ -25,6 +26,9 @@ export function bootStudio(host: HTMLElement): void {
    * layout's boundary when the editor draws (src/App.tsx), so not here.
    */
   preloadLayout().catch(() => undefined);
+
+  // Windows and sheets stand above the on-screen keyboard while something is typed (D-193).
+  watchKeyboardInset();
 
   /**
    * §3E: fonts resolve before the first frame is drawn.

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { RenderRig } from '@/core/render/rig';
 import type { PreviewClock } from '@/core/time/clock';
 import type { Project } from '@/document/types';
@@ -16,7 +16,6 @@ import { useClockEnded } from '@/ui/hooks/useClockEnded';
 import { PurposeBar } from '@/ui/shell/PurposeBar';
 import { Icon } from './Icon';
 import { PaceButton } from '@/ui/artboard/PaceControl';
-import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { PhonePanelsPart } from './phonePanelsPart';
 import { PhoneToolbar } from './PhoneToolbar';
 import { PhoneTopBar } from './PhoneTopBar';
@@ -43,13 +42,20 @@ import * as actions from '@/document/actions';
  * toolbar once — the designs as its first tool, photos as Photos, a scene at
  * the top of its Add sheet — and their height went back to the picture.
  */
-/** Safari's own pinch-to-zoom of the page, which `touch-action` does not stop on older iPhones (D-113). */
-function useNoPageZoom(): void {
+/**
+ * Safari's own pinch-to-zoom of the page, stopped only where the pinch starts
+ * on the picture (D-113, D-193). There the pinch zooms the picture's view; and
+ * `touch-action` alone does not stop the page zooming on older iPhones. Pinched
+ * anywhere else, the page zooms as any page does (WCAG 1.4.4).
+ */
+function useNoPageZoomOnStage(stage: React.RefObject<HTMLElement | null>): void {
   useEffect(() => {
-    const stop = (event: Event): void => { event.preventDefault(); };
+    const stop = (event: Event): void => {
+      if (event.target instanceof Node && stage.current?.contains(event.target)) event.preventDefault();
+    };
     document.addEventListener('gesturestart', stop);
     return () => { document.removeEventListener('gesturestart', stop); };
-  }, []);
+  }, [stage]);
 }
 
 export function PhoneLayout({
@@ -63,80 +69,48 @@ export function PhoneLayout({
   rig: RenderRig;
   media: MediaStore;
 }): React.JSX.Element {
-  useNoPageZoom();
+  const stage = useRef<HTMLElement>(null);
+  useNoPageZoomOnStage(stage);
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col" data-layout="phone">
       <PhoneTopBar />
-      <PurposeBar variant="phone" />
-      {/* Notices sit at the foot of the stage, over the picture's margin, never over a control (D-176). */}
-      <main className="relative min-h-0 flex-1 bg-stage" data-toast-anchor>
-        <Artboard project={project} clock={clock} rig={rig} media={media} padding={12} />
-        {/* §14's readout on a phone too, when asked for with ?perf=1 (D-171); never by default, even in development. */}
-        {renderParams().perf && <PerfOverlay rig={rig} />}
-      </main>
-      {/* A test release is open to anyone with the link, so it says what it is, on one line in its own strip under
-          the stage, so it never lies over the picture on any phone (D-194). Muted, so it clears 4.5:1; the link is
-          24 pixels tall (WCAG 2.5.8). */}
-      <p
-        data-disclaimer
-        className="flex h-6 shrink-0 items-center justify-center truncate bg-stage px-3 text-center text-[11px] text-ink-muted"
-      >
-        <span className="truncate">In development: use at your own risk.</span>&nbsp;
-        <a href="/terms" target="_blank" rel="noopener" className="inline-flex h-6 shrink-0 items-center underline">Terms<span className="sr-only"> (opens in a new tab)</span></a>
-      </p>
-      <PhoneTransport clock={clock} />
-      {project.mode === 'motionAd' ? <PhoneTimeline clock={clock} /> : <ScrubBar clock={clock} variant="phone" />}
-      <PhoneToolbar />
-      <PhonePanelsPart clock={clock} />
-      <SidewaysNote />
-    </div>
-  );
-}
-
-/**
- * Turned sideways, the picture gets the height of a strip: said once, kindly,
- * and dismissible — the editor still works that way (D-113).
- */
-function SidewaysNote(): React.JSX.Element | null {
-  const sideways = useSyncExternalStore(subscribeOrientation, readSideways, () => false);
-  const [dismissed, setDismissed] = useState(false);
-  if (!sideways || dismissed) return null;
-  return <SidewaysWindow onDismiss={() => { setDismissed(true); }} />;
-}
-
-/**
- * The shared window over the shared scrim (D-179), not a panel and a dark
- * tint of its own; a modal with its own focus (D-169), so a keyboard lands
- * on its one button and Escape keeps going sideways too.
- */
-function SidewaysWindow({ onDismiss }: { onDismiss: () => void }): React.JSX.Element {
-  const box = useRef<HTMLDivElement>(null);
-  useDialogFocus(box, { onEscape: onDismiss });
-  return (
-    <div ref={box} className="scrim fixed inset-0 z-[70] grid place-items-center p-6" role="dialog" aria-modal="true" aria-labelledby="sideways-title">
-      <div className="glass ui-dialog max-w-sm p-5 text-center">
-        <div aria-hidden className="mx-auto mb-3 h-12 w-7 rounded-md border-2 border-ink" />
-        <h2 id="sideways-title" className="ui-dialog-title text-[17px]">Turn your phone upright</h2>
-        <p className="mt-1 text-[14px] text-ink-muted">The editor is laid out for a phone held upright, so the picture has room.</p>
-        <button type="button" onClick={onDismiss} className="ui-btn ui-btn--secondary mt-4 min-h-11 px-4 text-[14px] font-medium">
-          Keep going sideways
-        </button>
+      {/*
+        * Upright, one column: Purpose, the picture, then the controls under it.
+        * Turned sideways (D-193), the picture takes the left and the controls
+        * stand in a column on the right (`.phone-body` in index.css): one
+        * column there left the picture 50 pixels wide. The order in the page
+        * is the same either way, so Tab goes the same way round.
+        */}
+      <div className="phone-body flex min-h-0 flex-1 flex-col">
+        <PurposeBar variant="phone" />
+        {/* Notices sit at the foot of the stage, over the picture's margin, never over a control (D-176). */}
+        <main ref={stage} className="phone-stage relative min-h-0 flex-1 touch-none bg-stage" data-toast-anchor data-phone-stage>
+          <Artboard project={project} clock={clock} rig={rig} media={media} padding={12} />
+          {/* §14's readout on a phone too, when asked for with ?perf=1 (D-171); never by default, even in development. */}
+          {renderParams().perf && <PerfOverlay rig={rig} />}
+        </main>
+        <div className="phone-side contents" data-phone-side>
+          {/* A test release is open to anyone with the link, so it says what it is, on one line in its own strip under
+              the stage, so it never lies over the picture on any phone (D-194). Muted, so it clears 4.5:1; the link is
+              24 pixels tall (WCAG 2.5.8). */}
+          <p
+            data-disclaimer
+            className="flex h-6 shrink-0 items-center justify-center truncate bg-stage px-3 text-center text-[11px] text-ink-muted"
+          >
+            <span className="truncate">In development: use at your own risk.</span>&nbsp;
+            <a href="/terms" target="_blank" rel="noopener" className="inline-flex h-6 shrink-0 items-center underline">Terms<span className="sr-only"> (opens in a new tab)</span></a>
+          </p>
+          {/* A container, so the line fits the width it is given: the screen upright, the column sideways. */}
+          <div className="@container shrink-0">
+            <PhoneTransport clock={clock} />
+          </div>
+          {project.mode === 'motionAd' ? <PhoneTimeline clock={clock} /> : <ScrubBar clock={clock} variant="phone" />}
+          <PhoneToolbar />
+        </div>
       </div>
+      <PhonePanelsPart clock={clock} />
     </div>
   );
-}
-
-const SIDEWAYS = '(orientation: landscape) and (max-height: 500px)';
-
-function subscribeOrientation(onChange: () => void): () => void {
-  if (typeof matchMedia !== 'function') return () => undefined;
-  const query = matchMedia(SIDEWAYS);
-  query.addEventListener('change', onChange);
-  return () => { query.removeEventListener('change', onChange); };
-}
-
-function readSideways(): boolean {
-  return typeof matchMedia === 'function' && matchMedia(SIDEWAYS).matches;
 }
 
 /** Time, play and undo — the line under the picture. */
@@ -165,11 +139,12 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
   return (
     // On the shared classes and the studio's calm palette (D-176): ink and hairlines, no accent.
     // Play sits in the middle; under 380 pixels the line becomes a plain row with gaps instead, so no control ever
-    // lies over another on a small phone (D-194).
-    <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-t border-edge bg-panel px-3 py-0.5 max-[379px]:flex max-[379px]:justify-between max-[379px]:px-2" data-phone-transport>
-      <span className="flex min-w-0 items-center gap-1.5 max-[379px]:gap-1">
+    // lies over another on a small phone (D-194). Measured on the line's own width, not the screen's (D-193), so the
+    // column of a phone held sideways gets the same care.
+    <div className="grid shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1 border-t border-edge bg-panel px-3 py-0.5 @max-[379px]:flex @max-[379px]:justify-between @max-[379px]:px-2" data-phone-transport>
+      <span className="flex min-w-0 items-center gap-1.5 @max-[379px]:gap-1">
         {/* The line also holds Elements, so the time stands over its length rather than beside it (D-167). */}
-        <span className="tabular flex flex-col text-[12px] leading-tight text-ink-muted" data-phone-time>
+        <span className="tabular flex flex-col whitespace-nowrap text-[12px] leading-tight text-ink-muted" data-phone-time>
           <span ref={now} className="text-ink">{clockTime(0)}</span>
           <span className="text-[11px]">of {clockTime(durationMs)}</span>
         </span>
@@ -187,9 +162,9 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
           className="group flex h-11 shrink-0 items-center"
         >
           {/* Under 380 pixels only the icon shows; the word stays for screen readers, so the name is unchanged. */}
-          <span className="ui-chip h-9 gap-1 px-2.5 text-[12px] font-medium group-active:bg-panel-alt max-[379px]:px-2">
+          <span className="ui-chip h-9 gap-1 px-2.5 text-[12px] font-medium group-active:bg-panel-alt @max-[379px]:px-2">
             <Icon name="layers" size={16} />
-            <span className="max-[379px]:sr-only">Elements</span>
+            <span className="@max-[379px]:sr-only">Elements</span>
           </span>
         </button>
       </span>
@@ -203,7 +178,7 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
       >
         <Icon name={playing ? 'pause' : ended ? 'replay' : 'play'} size={20} />
       </button>
-      <span className="flex min-w-0 items-center justify-end gap-1 max-[379px]:gap-0">
+      <span className="flex min-w-0 items-center justify-end gap-1 @max-[379px]:gap-0">
         {/*
           * The film's pace (D-183), beside Play. An image's line is full
           * (+ Video mode), so its pace sits right under Play, at the end of
@@ -229,10 +204,10 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
           </button>
         )}
         {/* 44px tall, the height of a finger (D-169); narrower, so the line still fits a small phone. */}
-        <button type="button" onClick={undo} disabled={!canUndo()} aria-label="Undo" className="ui-iconbtn h-11 w-9 rounded-full text-ink max-[379px]:w-8">
+        <button type="button" onClick={undo} disabled={!canUndo()} aria-label="Undo" className="ui-iconbtn h-11 w-9 rounded-full text-ink @max-[379px]:w-8">
           <Icon name="undo" size={20} />
         </button>
-        <button type="button" onClick={redo} disabled={!canRedo()} aria-label="Redo" className="ui-iconbtn h-11 w-9 rounded-full text-ink max-[379px]:w-8">
+        <button type="button" onClick={redo} disabled={!canRedo()} aria-label="Redo" className="ui-iconbtn h-11 w-9 rounded-full text-ink @max-[379px]:w-8">
           <Icon name="redo" size={20} />
         </button>
       </span>

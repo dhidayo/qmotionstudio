@@ -91,6 +91,11 @@ export function cloudflareHeaders(): string {
  * is a rewrite, not a redirect: the address stays `/studio`, and
  * `route-boot.js` opens the editor there. Pages also falls back to the page
  * for any unknown address by itself; Netlify does not, so this says it.
+ *
+ * The rewrite points at `/`, not `/index.html`: Cloudflare Pages turns any
+ * request for `/index.html` into a 308 redirect to `/` (its "pretty URLs"),
+ * so a rewrite to `/index.html` sent `/studio` and the legal pages to the
+ * landing page's address. `/` serves the same file on both hosts.
  */
 export function cloudflareRedirects(): string {
   return [
