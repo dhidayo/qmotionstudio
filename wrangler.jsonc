@@ -83,7 +83,7 @@
         "APP_URL": "https://qms-staging.cloudpointsystems.com.ng",
         "EXTRA_ORIGINS": "",
         "PASSKEY_RP_ID": "qms-staging.cloudpointsystems.com.ng",
-        "EMAIL_FROM": "Q Motion Studio <sign-in@cloudpointsystems.com.ng>"
+        "EMAIL_FROM": "Q Motion Studio <sign-in@send.cloudpointsystems.com.ng>"
       }
     }
   }
