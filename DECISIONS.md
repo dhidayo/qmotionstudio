@@ -4546,3 +4546,18 @@ Rejected:
 - Keeping the "Turn your phone upright" window over the new sideways layout: nothing now needs it.
 - `interactive-widget=resizes-content` in the viewport tag: it helps only Chrome, and would shrink the whole studio, picture included, whenever any field took the focus. The visual viewport covers Safari and Chrome alike.
 - Leaving page zoom off in the studio and listing it as a limit: the picture's gestures do not need the whole page held still.
+
+## D-192 — a private test version of accounts on Cloudflare
+
+The accounts version runs as its own Worker, `qms-accounts-staging`, built by
+Workers Builds from the `accounts-prep` branch with `wrangler deploy --env
+staging`, at `qms-staging.cloudpointsystems.com.ng`. It has its own D1
+database (`qms-accounts-staging`), sends sign-in mail from the verified
+Resend domain `send.cloudpointsystems.com.ng`, and sits behind Cloudflare
+Access, as do the Pages previews (`*.qmotionstudio.pages.dev`); the public
+site stays open. It has no workers.dev or preview addresses, because the
+account's workers.dev name carries a personal name. Test accounts stay in
+the test database and do not move to the real site. The public launch waits
+for the final name and domain, because passkeys and Google sign-in are tied
+to the address, and for the company details the privacy policy must name.
+Secrets live only in the Worker's settings, never in the repository.
