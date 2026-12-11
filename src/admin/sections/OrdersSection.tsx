@@ -3,6 +3,7 @@ import type { UserRow } from '../../../server/adminData';
 import type { AuditRecord } from '../../../server/audit';
 import type { OrderListRow, OrderRecord } from '../../../server/orders/db';
 import type { Team } from '../../../server/orders/team';
+import { ROLE_LABELS } from '@/orders/teamRoles';
 import { ORDER_STATUSES, STATUS_NAMES, countryName, planLabel, type OrderStatus } from '@/orders/order';
 import { formatStorage } from '@/plans/catalogue';
 import { BASE_CURRENCY, formatMoney } from '@/plans/currency';
@@ -302,12 +303,22 @@ export function TeamFacts({ team }: { readonly team: Team }): React.JSX.Element 
       <ul className="adm-history">
         <li><strong>{team.ownerEmail}</strong> <span className="text-ink-muted">owner</span></li>
         {team.members.map((m) => (
-          <li key={m.userId} data-admin-team-member={m.email}><a href={`#users/${encodeURIComponent(m.userId)}`}>{m.email}</a> <span className="text-ink-muted">member since {formatDay(m.joinedAt)}</span></li>
+          <li key={m.userId} data-admin-team-member={m.email} data-admin-team-role={m.role}>
+            <a href={`#users/${encodeURIComponent(m.userId)}`}>{m.email}</a>{' '}
+            <span className="text-ink-muted">{ROLE_LABELS[m.role].toLowerCase()}, since {formatDay(m.joinedAt)}{m.locked ? ', kept on by the domain lock' : ''}</span>
+          </li>
         ))}
         {team.invites.map((i) => (
-          <li key={i.id}>{i.email} <span className="text-ink-muted">invited, until {formatDay(i.expiresAt)}</span></li>
+          <li key={i.id}>{i.email} <span className="text-ink-muted">invited as {ROLE_LABELS[i.role].toLowerCase()}, until {formatDay(i.expiresAt)}</span></li>
         ))}
       </ul>
+      {/* The company domain (D-201), read-only here: the owner sets it up on /team. */}
+      <p className="adm-note" data-admin-team-domain>
+        {team.domain === null
+          ? 'No company domain claimed.'
+          : `Company domain: ${team.domain.domain}, ${team.domain.verifiedAt === null ? 'not verified yet' : `verified on ${formatDay(team.domain.verifiedAt)}`}. `
+            + `Members on it ${team.domain.verifiedAt !== null && team.domain.lockMembers ? 'are kept on the team (locked)' : 'can leave (not locked)'}.`}
+      </p>
     </div>
   );
 }

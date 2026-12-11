@@ -263,7 +263,7 @@ const changePlan: Handler = async (call) => {
   }
   const before = planFacts(user);
   // A plan of their own takes a team member off the team (D-190); an owner's members follow the owner's plan.
-  const leftTeam = await leaveTeam(call.deps.db, user.id, call.deps.now, { keepPlan: true });
+  const leftTeam = await leaveTeam(call.deps.db, user.id, call.deps.now, { keepPlan: true }) !== null;
   await setPlan(call.deps.db, user.id, { plan, seats, endsAt }, call.deps.now);
   const members = await syncTeam(call.deps.db, user.id, call.deps.now);
   const after = await getUser(call.deps.db, user.id, call.deps.now);

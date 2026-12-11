@@ -114,4 +114,10 @@ export type Runtime = {
   readonly dev: boolean;
   /** Work that may finish after the answer has gone, such as sending an email. */
   readonly waitUntil: (promise: Promise<unknown>) => void;
+  /**
+   * DNS TXT lookups for a team's company domain (D-201). The Worker leaves it
+   * out and uses Cloudflare's DNS over HTTPS; tests give a stand-in, so they
+   * never touch the network.
+   */
+  readonly lookupTxt?: (name: string) => Promise<readonly string[]>;
 };

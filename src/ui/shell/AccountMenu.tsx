@@ -300,6 +300,34 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         </Section>
       )}
 
+      {/*
+        * Your team (D-201), for a team's owner and its members: their plan
+        * is Team, whether in force or ended. The team page shows the
+        * people, the roles and, for a member, Leave with what they go back to.
+        */}
+      {account !== null && account.plan === 'team' && (
+        <Section title="Team">
+          <a
+            href="/team"
+            data-team-link
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              leave('/team');
+            }}
+            className="ui-menu-item flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="font-semibold">Your team</span>
+              <span className="text-[12px] text-ink-muted">People, roles and seats. Members can leave the team here.</span>
+            </span>
+            <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="ml-auto shrink-0">
+              <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </a>
+        </Section>
+      )}
+
       <Section title="Your account and plan">
         <div className="flex min-h-11 items-center justify-between gap-3">
           <span>Plan</span>

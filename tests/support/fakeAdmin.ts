@@ -3,7 +3,7 @@ import type { Page, Route } from '@playwright/test';
 import type { Overview, SavedQuote, UserRow } from '../../server/adminData';
 import type { AuditRecord } from '../../server/audit';
 import type { OrderRecord } from '../../server/orders/db';
-import type { Team } from '../../server/orders/team';
+import type { Membership, Team } from '../../server/orders/team';
 import type { TrialListing } from '../../server/plans';
 import { DEFAULT_CATALOGUE, OVERRIDE_KEYS } from '../../src/plans/catalogue';
 import { RATES_ATTRIBUTION } from '../../src/plans/currency';
@@ -137,9 +137,10 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
   ];
   const team: Team = {
     ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', active: true, seats: 3, endsAt: now + 364 * DAY,
-    members: [{ userId: 'u3', email: 'person3@example.test', name: '', joinedAt: now - 3_600_000 }],
-    invites: [{ id: 'i1', email: 'colleague@example.test', createdAt: now - 1_800_000, expiresAt: now + 7 * DAY }],
+    members: [{ userId: 'u3', email: 'person3@example.test', name: '', joinedAt: now - 3_600_000, role: 'editor', locked: true }],
+    invites: [{ id: 'i1', email: 'colleague@example.test', createdAt: now - 1_800_000, expiresAt: now + 7 * DAY, role: 'viewer' }],
     used: 3,
+    domain: { domain: 'example.test', verifiedAt: now - DAY, lockMembers: true, createdAt: now - 2 * DAY, checkedAt: now - DAY },
   };
   const overview: Overview = { users: users.length, byPlan: { free: 4, pro: 1, team: 1 }, onTrial: 1, newLast7Days: 3, newLast30Days: 6, trialsEndingThisWeek: 1, suspended: 1 };
 
@@ -196,7 +197,10 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
         user: found, sessions: 2, passkeys: 1, trial: trials.find((t) => t.userId === found.id) ?? null, storageUsedBytes: null,
         history: audit.filter((a) => a.targetId === found.id),
         team: found.id === 'u4' ? team : null,
-        membership: found.id === 'u3' ? { ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', joinedAt: now - 3_600_000 } : null,
+        membership: found.id === 'u3' ? {
+          ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', joinedAt: now - 3_600_000, role: 'editor',
+          active: true, endsAt: now + 364 * DAY, lockedBy: 'example.test', returnsTo: { plan: 'free', seats: null, endsAt: null },
+        } satisfies Membership : null,
       });
     }
     if (path === '/trials') {

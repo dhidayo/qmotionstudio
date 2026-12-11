@@ -1,4 +1,5 @@
 import type { Env } from './env';
+import { syncTeam } from './orders/team';
 import { parseOpenErApi, storeRates } from './plans/rates';
 
 /**
@@ -63,6 +64,26 @@ export async function devRoutes(request: Request, env: Env, url: URL): Promise<R
     const minutes = Math.min(Math.max(Number(url.searchParams.get('minutes') ?? '11') || 11, 1), 60 * 24);
     const created = new Date(Date.now() - minutes * 60_000).toISOString();
     const result = await env.DB.prepare('UPDATE session SET createdAt = ? WHERE token = ?').bind(created, token).run();
+    return json({ ok: result.meta.changes === 1 });
+  }
+  if (request.method === 'POST' && (url.pathname === '/api/dev/team-plan' || url.pathname === '/api/dev/team-domain-verified')) {
+    // Team administration (D-201), for the browser tests: the caller's own account only.
+    const cookie = request.headers.get('Cookie') ?? '';
+    const value = /(?:^|;\s*)qms\.session_token=([^;]+)/.exec(cookie)?.[1];
+    const token = value === undefined ? '' : decodeURIComponent(value).split('.')[0] ?? '';
+    const session = token === '' ? null : await env.DB.prepare('SELECT userId FROM session WHERE token = ?').bind(token).first<{ userId: string }>();
+    if (session === null) return json({ code: 'UNAUTHORIZED' }, 401);
+    if (url.pathname === '/api/dev/team-plan') {
+      // A Team plan of the caller's own, without an order and an admin: the order journey has its own test.
+      const seats = Math.min(Math.max(Number(url.searchParams.get('seats') ?? '5') || 5, 1), 100);
+      const days = Number(url.searchParams.get('days') ?? '30');
+      const endsAt = new Date(Date.now() + (Number.isFinite(days) ? days : 30) * 86_400_000).toISOString();
+      await env.DB.prepare('UPDATE "user" SET plan = ?, planSeats = ?, planEndsAt = ? WHERE id = ?').bind('team', seats, endsAt, session.userId).run();
+      await syncTeam(env.DB, session.userId, Date.now());
+      return json({ ok: true, endsAt });
+    }
+    // DNS's stand-in: the caller's claimed domain marked proved, so nothing reaches a DNS resolver.
+    const result = await env.DB.prepare('UPDATE team_domain SET verified_at = ? WHERE owner_id = ? AND verified_at IS NULL').bind(Date.now(), session.userId).run();
     return json({ ok: result.meta.changes === 1 });
   }
   return json({ code: 'NOT_FOUND' }, 404);

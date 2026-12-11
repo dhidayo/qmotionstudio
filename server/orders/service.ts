@@ -103,7 +103,7 @@ export async function placeOrder(db: D1Database, account: { readonly id: string 
   Promise<{ readonly ok: true; readonly order: OrderRecord } | { readonly ok: false; readonly refusal: PlaceRefusal }> {
   const membership = await membershipOf(db, account.id);
   if (membership !== null) {
-    return { ok: false, refusal: { status: 409, code: 'IN_A_TEAM', message: `You are on ${membership.ownerName || membership.ownerEmail}'s team, which pays for your plan. Ask them to remove you before ordering a plan of your own.` } };
+    return { ok: false, refusal: { status: 409, code: 'IN_A_TEAM', message: `You are on ${membership.ownerName || membership.ownerEmail}'s team, which pays for your plan. Leave the team first, from your team page, then order a plan of your own.` } };
   }
   const priced = await priceOrder(db, input, fetcher, now);
   if (!priced.ok) return { ok: false, refusal: { status: 400, code: 'INVALID', message: 'Some answers need another look.', extra: { problems: priced.problems } } };
@@ -193,7 +193,7 @@ export async function markPaid(db: D1Database, id: string, input: { readonly ref
   }, now);
   if (!moved) return { ok: false, refusal: WRONG_STATE };
 
-  const leftTeam = await leaveTeam(db, before.userId, now, { keepPlan: true });
+  const leftTeam = await leaveTeam(db, before.userId, now, { keepPlan: true }) !== null;
   await setPlan(db, before.userId, { plan: before.plan, seats: before.plan === 'team' ? before.seats : null, endsAt: period.endsAt }, now);
   const members = await syncTeam(db, before.userId, now);
   await db.prepare("UPDATE plan_order SET lapse_closed_at = ?, lapse_outcome = 'renewed' WHERE user_id = ? AND status = 'paid' AND id <> ? AND lapse_closed_at IS NULL")

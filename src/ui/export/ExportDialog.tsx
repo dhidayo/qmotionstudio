@@ -35,6 +35,9 @@ import { isAppleTouch } from '@/ui/shell/platform';
 import { Button, Row, Section, Segmented } from '@/ui/inspector/controls';
 import { exportFailureMessage, KEEP_OPEN, MP4_FALLBACK, WAS_HIDDEN } from '@/ui/shell/failures';
 import { useSignInToExport } from './SignInToExport';
+import { proFeaturesIn } from '@/entitlements/proContent';
+import { lapsedExportMessage, lapsedSizeMessage, lapsedWatermarkMessage, type TeamLapse } from '@/orders/teamLapse';
+import { useTeamLapse } from '@/orders/useTeamLapse';
 
 /** One finished file: the size it is, and for a video whether it was filmed as it played (D-127). */
 type Made = { readonly aspect: Aspect; readonly file: File; readonly live: boolean; readonly fits: boolean };
@@ -224,6 +227,9 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
   useEffect(() => () => { handle.current?.cancel(); }, []);
   // Signed out, an export of something Pro asks to sign in first (D-177).
   const signIn = useSignInToExport(project);
+  // A team licence that has ended (D-201): its Pro content does not export, and the window says why.
+  const lapse = useTeamLapse();
+  const lapsedPro = lapse !== null && proFeaturesIn(project, { kind: 'video', durationMs }).length > 0;
 
   const availability = formats?.find((f) => f.format === settings.format);
   /*
@@ -364,11 +370,17 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
           </p>
         )}
 
-        {limits.watermark && (
+        {lapsedPro ? (
+          <TeamLapseNote lapse={lapse} text={lapsedExportMessage(lapse).text} />
+        ) : limits.watermark && (lapse !== null ? (
+          <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note data-team-lapsed>
+            {lapsedWatermarkMessage(lapse)} {lapse.owner && <PlansLink label="Renew it" />}
+          </p>
+        ) : (
           <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note>
             Free exports carry a small watermark{several ? ', in every size' : ''}. <PlansLink />
           </p>
-        )}
+        ))}
 
         {phase.kind === 'running' && phase.step.count > 1 && (
           <p className="mb-1 text-[12px] font-semibold text-ink" data-export-step>
@@ -410,7 +422,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
             <>
               <Button onClick={onClose}>Close</Button>
               {/* The window's one main action keeps the accent, as Export does in the bar (D-176). */}
-              <Button variant="cta" onClick={() => { signIn.ask({ kind: 'video', durationMs }, run); }} disabled={blocked || formats === null || sizes.length === 0}>
+              <Button variant="cta" onClick={() => { signIn.ask({ kind: 'video', durationMs }, run); }} disabled={blocked || lapsedPro || formats === null || sizes.length === 0}>
                 {phase.kind === 'done' ? 'Export again' : several ? `Export ${sizes.length} sizes` : 'Export'}
               </Button>
             </>
@@ -522,6 +534,9 @@ function ImageExport({
   // Signed out, a picture with something Pro in it asks to sign in first (D-177).
   const signIn = useSignInToExport(project);
   const several = sizes.length > 1;
+  // A team licence that has ended (D-201): a Pro design or a video clip in the picture does not export.
+  const lapse = useTeamLapse();
+  const lapsedPro = lapse !== null && proFeaturesIn(project, { kind: 'image', shortEdge: Math.min(preset.shortEdge, limits.maxImageShortEdge) }).length > 0;
 
   const run = (): void => {
     const queue = [...sizes];
@@ -644,12 +659,18 @@ function ImageExport({
 
       <CaptionField sizes={sizes} />
 
-      {locked && (
+      {lapsedPro ? (
+        <TeamLapseNote lapse={lapse} text={lapsedExportMessage(lapse).text} />
+      ) : locked && lapse !== null ? (
+        <TeamLapseNote lapse={lapse} text={lapsedSizeMessage(lapse, limits.maxImageShortEdge)} />
+      ) : locked && (
         <p className="mb-3 rounded-md bg-pro-soft px-3 py-2.5 text-[11.5px] leading-relaxed text-ink" data-image-pro>
           <strong className="text-pro">Pro</strong> saves pictures up to 4K. Free pictures go up to {limits.maxImageShortEdge} pixels on the short side.
         </p>
       )}
-      {limits.watermark && !locked && <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note>Free pictures carry the small watermark{several ? ', in every size' : ''}. <PlansLink /></p>}
+      {limits.watermark && !locked && !lapsedPro && (lapse !== null
+        ? <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note data-team-lapsed>{lapsedWatermarkMessage(lapse)} {lapse.owner && <PlansLink label="Renew it" />}</p>
+        : <p className="mb-3 text-[11.5px] text-ink-muted" data-watermark-note>Free pictures carry the small watermark{several ? ', in every size' : ''}. <PlansLink /></p>)}
 
       {state.kind === 'running' && (
         <p className="mb-3 text-[12px] text-ink-muted" role="status">
@@ -663,7 +684,7 @@ function ImageExport({
 
       <div className="ui-dialog-foot mt-4">
         <Button onClick={onClose}>Close</Button>
-        <Button variant="cta" onClick={() => { signIn.ask({ kind: 'image', shortEdge: preset.shortEdge }, run); }} disabled={running || locked || sizes.length === 0}>
+        <Button variant="cta" onClick={() => { signIn.ask({ kind: 'image', shortEdge: preset.shortEdge }, run); }} disabled={running || locked || lapsedPro || sizes.length === 0}>
           {state.kind === 'done' ? 'Export again' : several ? `Export ${sizes.length} images` : 'Export image'}
         </Button>
       </div>
@@ -1154,10 +1175,22 @@ function Progress({ progress }: { progress: ExportProgress }): React.JSX.Element
  * Pro's prices, from the watermark's note (D-188): the pricing page, in a new
  * tab, so the export and the design stay where they are.
  */
-function PlansLink(): React.JSX.Element {
+function PlansLink({ label = 'See Pro plans' }: { label?: string }): React.JSX.Element {
   return (
     <a href="/pricing" target="_blank" rel="noopener" data-plans-link className="font-semibold text-ink underline underline-offset-2">
-      See Pro plans<span className="sr-only"> (opens in a new tab)</span>
+      {label}<span className="sr-only"> (opens in a new tab)</span>
     </a>
+  );
+}
+
+/**
+ * Why a Pro export stopped (D-201): the team's licence ended. The owner is
+ * offered the pricing page to renew; a member is told to ask the owner.
+ */
+function TeamLapseNote({ lapse, text }: { lapse: TeamLapse; text: string }): React.JSX.Element {
+  return (
+    <p className="mb-3 rounded-md bg-pro-soft px-3 py-2.5 text-[11.5px] leading-relaxed text-ink" data-team-lapsed={lapse.owner ? 'owner' : 'member'} role="status">
+      {text}{lapse.owner && <> <PlansLink label="Renew your team" /></>}
+    </p>
   );
 }

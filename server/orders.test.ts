@@ -416,7 +416,7 @@ describe('team seats (D-190)', () => {
     const owner = await signIn(env, 'owner1@example.test');
     const admin = await adminSession(env);
     // No team plan yet: no inviting.
-    expect((await call(env, '/api/team/invites', { cookie: owner, body: { email: 'm1@example.test' } })).status).toBe(409);
+    expect((await call(env, '/api/team/invites', { cookie: owner, body: { email: 'm1@example.test' } })).status).toBe(403);
     const id = await orderIdOf(env, (await placeOrder(env, owner, { plan: 'team', seats: 3, shownUsdCents: 1_500 })).order.reference);
     await call(env, `/api/admin/orders/${id}/mark-paid`, { cookie: admin, body: { paymentReference: 'T', paidOn: today() } });
 
@@ -456,7 +456,7 @@ describe('team seats (D-190)', () => {
 
     // Only the owner removes, and only their own members.
     const memberId = await idOf(env, 'm1@example.test');
-    expect((await call(env, `/api/team/members/${memberId}/remove`, { cookie: wrong, body: {} })).status).toBe(404);
+    expect((await call(env, `/api/team/members/${memberId}/remove`, { cookie: wrong, body: {} })).status).toBe(403);
     expect((await call(env, `/api/team/members/${memberId}/remove`, { cookie: owner, body: {} })).status).toBe(200);
     expect(await planOf(env, 'm1@example.test')).toEqual({ plan: 'free', planEndsAt: null, planSeats: null });
   });

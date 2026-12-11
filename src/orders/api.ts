@@ -1,5 +1,7 @@
 import type { Billing } from '../plans/catalogue';
+import type { Plan } from '../entitlements/plan';
 import type { OrderField, OrderStatus } from './order';
+import type { MemberRole, TeamRole } from './teamRoles';
 
 /**
  * The page's side of orders and teams (D-190): the calls to `/api/orders`
@@ -40,22 +42,65 @@ export type QuoteSummary = {
   readonly orderableUntil: number;
 };
 
-export type TeamMember = { readonly userId: string; readonly email: string; readonly name: string; readonly joinedAt: number };
-export type TeamInvite = { readonly id: string; readonly email: string; readonly createdAt: number; readonly expiresAt: number };
+export type TeamMember = {
+  readonly userId: string;
+  readonly email: string;
+  readonly name: string;
+  readonly joinedAt: number;
+  readonly role: MemberRole;
+  /** Kept on the team by the company domain lock (D-201). */
+  readonly locked: boolean;
+};
+export type TeamInvite = { readonly id: string; readonly email: string; readonly createdAt: number; readonly expiresAt: number; readonly role: MemberRole };
+export type TeamDomainState = {
+  readonly domain: string;
+  readonly verifiedAt: number | null;
+  readonly lockMembers: boolean;
+  readonly createdAt: number;
+  readonly checkedAt: number | null;
+};
 export type Team = {
   readonly ownerId: string;
   readonly ownerEmail: string;
   readonly ownerName: string;
   readonly active: boolean;
   readonly seats: number;
+  /** The renewal date: the owner's to see; null for an admin (D-201). */
   readonly endsAt: number | null;
   readonly members: readonly TeamMember[];
   readonly invites: readonly TeamInvite[];
   readonly used: number;
+  readonly domain: TeamDomainState | null;
 };
-export type Membership = { readonly ownerId: string; readonly ownerEmail: string; readonly ownerName: string; readonly joinedAt: number };
+/** Who the signed-in account is on a team (server/orders/team.ts `TeamContext`). */
+export type TeamContext = { readonly ownerId: string; readonly role: TeamRole; readonly active: boolean; readonly endsAt: number | null };
+export type ReturnPlan = { readonly plan: Plan; readonly seats: number | null; readonly endsAt: number | null };
+export type Membership = {
+  readonly ownerId: string;
+  readonly ownerEmail: string;
+  readonly ownerName: string;
+  readonly joinedAt: number;
+  readonly role: MemberRole;
+  readonly active: boolean;
+  readonly endsAt: number | null;
+  /** The company domain keeping this member on the team, or null when they may leave. */
+  readonly lockedBy: string | null;
+  readonly returnsTo: ReturnPlan;
+};
+export type DomainSetup = {
+  readonly ownDomain: string | null;
+  readonly publicProvider: boolean;
+  readonly record: { readonly name: string; readonly value: string } | null;
+};
+/** What `/api/team` answers, and every team change after it (D-201). */
+export type TeamAnswer = {
+  readonly context: TeamContext | null;
+  readonly team: Team | null;
+  readonly membership: Membership | null;
+  readonly domainSetup: DomainSetup | null;
+};
 export type InvitePreview =
-  | { readonly state: 'open'; readonly ownerName: string; readonly ownerEmail: string; readonly email: string; readonly expiresAt: number }
+  | { readonly state: 'open'; readonly ownerName: string; readonly ownerEmail: string; readonly email: string; readonly expiresAt: number; readonly role: MemberRole }
   | { readonly state: 'expired' | 'used' | 'unknown' };
 
 export type Result<T> =
@@ -112,26 +157,50 @@ export function fetchQuote(id: string): Promise<Result<{ quote: QuoteSummary }>>
   return send(`/api/orders/quote/${encodeURIComponent(id)}`);
 }
 
-export function fetchTeam(): Promise<Result<{ team: Team | null; membership: Membership | null }>> {
+export function fetchTeam(): Promise<Result<TeamAnswer>> {
   return send('/api/team');
 }
 
-export function inviteToTeam(email: string): Promise<Result<{ team: Team }>> {
-  return post('/api/team/invites', { email });
+export function inviteToTeam(email: string, role: MemberRole): Promise<Result<TeamAnswer & { invite: TeamInvite }>> {
+  return post('/api/team/invites', { email, role });
 }
 
-export function withdrawInvite(id: string): Promise<Result<{ team: Team }>> {
+export function withdrawInvite(id: string): Promise<Result<TeamAnswer>> {
   return post(`/api/team/invites/${encodeURIComponent(id)}/revoke`, {});
 }
 
-export function removeFromTeam(userId: string): Promise<Result<{ team: Team }>> {
+export function removeFromTeam(userId: string): Promise<Result<TeamAnswer>> {
   return post(`/api/team/members/${encodeURIComponent(userId)}/remove`, {});
+}
+
+export function changeMemberRole(userId: string, role: MemberRole): Promise<Result<TeamAnswer>> {
+  return post(`/api/team/members/${encodeURIComponent(userId)}/role`, { role });
+}
+
+export function leaveTeam(): Promise<Result<TeamAnswer & { returnsTo: ReturnPlan }>> {
+  return post('/api/team/leave', {});
+}
+
+export function claimTeamDomain(): Promise<Result<TeamAnswer>> {
+  return post('/api/team/domain/claim', {});
+}
+
+export function verifyTeamDomain(): Promise<Result<TeamAnswer>> {
+  return post('/api/team/domain/verify', {});
+}
+
+export function setTeamDomainLock(lock: boolean): Promise<Result<TeamAnswer>> {
+  return post('/api/team/domain/lock', { lock });
+}
+
+export function removeTeamDomain(): Promise<Result<TeamAnswer>> {
+  return post('/api/team/domain/remove', {});
 }
 
 export function previewInvite(token: string): Promise<Result<{ invite: InvitePreview }>> {
   return send(`/api/team/invite?token=${encodeURIComponent(token)}`);
 }
 
-export function acceptInvite(token: string): Promise<Result<{ membership: Membership }>> {
+export function acceptInvite(token: string): Promise<Result<TeamAnswer>> {
   return post('/api/team/accept', { token });
 }

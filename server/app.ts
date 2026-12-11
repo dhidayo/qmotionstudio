@@ -289,6 +289,7 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       sender: made.sender,
       waitUntil: made.waitUntil,
       log,
+      ...(runtime.lookupTxt === undefined ? {} : { lookupTxt: runtime.lookupTxt }),
     });
     if (orders) return finish(orders);
     const admin = await handleAdminApi(request, {

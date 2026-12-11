@@ -246,21 +246,50 @@ export function adminNewOrderEmail(order: OrderRecord, accountEmail: string, app
 
 /* ── Teams ──────────────────────────────────────────────────────────────── */
 
-export function teamInviteEmail(input: { readonly ownerName: string; readonly ownerEmail: string; readonly link: string; readonly expiresAt: number }): Email {
-  const who = input.ownerName === '' ? input.ownerEmail : `${input.ownerName} (${input.ownerEmail})`;
+/** What a returning plan is called in an email: "the Free plan", "your own Pro plan, until 3 January 2027". */
+function returnWords(back: { readonly plan: 'free' | 'pro' | 'team'; readonly endsAt: number | null }): string {
+  if (back.plan === 'free') return 'the Free plan';
+  return `your own ${back.plan === 'pro' ? 'Pro' : 'Team'} plan again${back.endsAt === null ? '' : `, until ${day(back.endsAt)}`}`;
+}
+
+export function teamInviteEmail(input: {
+  readonly ownerName: string;
+  readonly ownerEmail: string;
+  readonly link: string;
+  readonly expiresAt: number;
+  /** "Editor", say (D-201). */
+  readonly roleLabel?: string;
+  /** Who sent it, when an admin did rather than the owner. */
+  readonly inviterName?: string;
+  readonly inviterEmail?: string;
+}): Email {
+  const owner = input.ownerName === '' ? input.ownerEmail : `${input.ownerName} (${input.ownerEmail})`;
+  const byAdmin = input.inviterEmail !== undefined && input.inviterEmail.toLowerCase() !== input.ownerEmail.toLowerCase();
+  const inviter = byAdmin ? (input.inviterName === undefined || input.inviterName === '' ? input.inviterEmail ?? '' : `${input.inviterName} (${input.inviterEmail ?? ''})`) : owner;
+  const team = byAdmin ? `${owner}'s team` : 'their team';
   return render(`You are invited to a team on ${PRODUCT}`, [
     'Hello,',
-    `${who} has invited you to their team on ${PRODUCT}. Joining gives you the team's plan: no watermark, longer videos and pictures up to 4K. The team owner pays; it costs you nothing.`,
+    `${inviter} has invited you to ${team} on ${PRODUCT}${input.roleLabel === undefined ? '' : `, as ${/^[AEIOU]/.test(input.roleLabel) ? 'an' : 'a'} ${input.roleLabel.toLowerCase()}`}. Joining gives you the team's plan: no watermark, Pro designs, longer videos and pictures up to 4K. The team owner pays; it costs you nothing.`,
     { label: 'Accept the invitation', link: input.link },
-    `The invitation works until ${day(input.expiresAt)}. Sign in with this email address to accept it.`,
+    `The invitation works until ${day(input.expiresAt)}. Sign in with this email address to accept it, or create an account with it if you do not have one yet.`,
     'If you were not expecting this, you can ignore this email.',
   ]);
 }
 
-export function teamRemovedEmail(input: { readonly ownerName: string; readonly ownerEmail: string }): Email {
+export function teamRemovedEmail(input: { readonly ownerName: string; readonly ownerEmail: string; readonly returnsTo?: { readonly plan: 'free' | 'pro' | 'team'; readonly endsAt: number | null } }): Email {
   const who = input.ownerName === '' ? input.ownerEmail : input.ownerName;
   return render(`You have left a team on ${PRODUCT}`, [
     'Hello,',
-    `${who} has removed you from their team on ${PRODUCT}. Your account is on the Free plan now. Your projects on your devices are not touched.`,
+    `You have been removed from ${who}'s team on ${PRODUCT}. Your account is on ${returnWords(input.returnsTo ?? { plan: 'free', endsAt: null })} now. Your projects on your devices are not touched.`,
+  ]);
+}
+
+/** To the owner (D-201): a member left the team on their own. */
+export function teamLeftEmail(input: { readonly memberName: string; readonly memberEmail: string; readonly appUrl: string }): Email {
+  const who = input.memberName === '' ? input.memberEmail : `${input.memberName} (${input.memberEmail})`;
+  return render(`Someone has left your team on ${PRODUCT}`, [
+    'Hello,',
+    `${who} has left your team on ${PRODUCT}. Their seat is free again, for someone else to use.`,
+    { label: 'See your team', link: `${base(input.appUrl)}/team` },
   ]);
 }

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { UserRow } from '../../../server/adminData';
 import type { AuditRecord } from '../../../server/audit';
-import type { Team } from '../../../server/orders/team';
+import type { Membership, Team } from '../../../server/orders/team';
+import { ROLE_LABELS } from '@/orders/teamRoles';
 import type { TrialListing } from '../../../server/plans';
 import { lapsedSchedule } from '@/plans/trial';
 import { adminChange, adminGet } from '../api';
@@ -18,7 +19,7 @@ type Detail = {
   readonly storageUsedBytes: number | null;
   readonly history: AuditRecord[];
   readonly team: Team | null;
-  readonly membership: { readonly ownerId: string; readonly ownerEmail: string; readonly joinedAt: number } | null;
+  readonly membership: Membership | null;
 };
 
 type Said = { readonly text: string; readonly tone: Tone } | null;
@@ -100,7 +101,9 @@ export function UserDetail({ userId }: { readonly userId: string }): React.JSX.E
             {detail.team !== null && <TeamFacts team={detail.team} />}
             {detail.membership !== null && (
               <p className="adm-note" data-admin-membership>
-                A member of the team owned by <a href={`#users/${encodeURIComponent(detail.membership.ownerId)}`}>{detail.membership.ownerEmail}</a>, since {formatDay(detail.membership.joinedAt)}. Their plan follows the owner's.
+                A member of the team owned by <a href={`#users/${encodeURIComponent(detail.membership.ownerId)}`}>{detail.membership.ownerEmail}</a>, since {formatDay(detail.membership.joinedAt)}, as {ROLE_LABELS[detail.membership.role].toLowerCase()}. Their plan follows the owner's.
+                {detail.membership.lockedBy !== null && <> Kept on the team by the {detail.membership.lockedBy} domain lock.</>}
+                {detail.membership.returnsTo.plan !== 'free' && <> Their own {detail.membership.returnsTo.plan === 'pro' ? 'Pro' : 'Team'} plan is kept{detail.membership.returnsTo.endsAt === null ? '' : `, until ${formatDay(detail.membership.returnsTo.endsAt)}`}, for when they leave.</>}
               </p>
             )}
           </section>

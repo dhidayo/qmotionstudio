@@ -22,6 +22,8 @@ export const API_LIMITS = {
   orderIp: { name: 'order-ip', windowMs: 60 * 60_000, max: 10 },
   /** Team changes (D-190): thirty an account in ten minutes; invitations send email. */
   team: { name: 'team', windowMs: 10 * 60_000, max: 30 },
+  /** Checking a team's company domain in DNS (D-201): ten an account an hour. */
+  domainVerify: { name: 'domain-verify', windowMs: 60 * 60_000, max: 10 },
   /** Looking up an invitation or a quote link: thirty a visitor a minute. */
   lookup: { name: 'lookup', windowMs: 60_000, max: 30 },
   /** The admin console's reads: three hundred an admin a minute, plenty for paging and searching. */

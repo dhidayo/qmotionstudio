@@ -8,12 +8,18 @@ import { loadCatalogue, type Email } from '../plans';
 import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { verifyTurnstile } from '../turnstile';
 import { getOwnOrder, ownOrders, type OrderRecord } from './db';
-import { adminNewOrderEmail, orderPlacedEmail, teamInviteEmail, teamRemovedEmail } from './emails';
+import { emailDomain, isPublicEmailDomain } from '../../src/orders/teamDomain';
+import { ROLE_LABELS, can, parseMemberRole } from '../../src/orders/teamRoles';
+import { adminNewOrderEmail, orderPlacedEmail, teamInviteEmail, teamLeftEmail, teamRemovedEmail } from './emails';
 import { instructionsFor, type PaymentInstructions } from './payment';
 import { placeOrder, quoteForOrder } from './service';
 import {
-  ACCEPT_REFUSALS, INVITE_REFUSALS, acceptInvite, createInvite, membershipOf, previewInvite, removeMember, revokeInvite, teamOf,
+  ACCEPT_REFUSALS, INVITE_REFUSALS, acceptInvite, changeRole, createInvite, memberLeave, membershipOf, previewInvite, removeMember, revokeInvite,
+  teamContextOf, teamOf, type ManageRefusal, type Membership, type Team, type TeamContext,
 } from './team';
+import {
+  DOMAIN_REFUSALS, claimDomain, dnsOverHttps, domainRecordOf, removeDomain, setDomainLock, verifyDomain, type DomainRefusal, type TxtLookup,
+} from './teamDomain';
 
 /**
  * The buyer's side of orders, and team seats (D-190):
@@ -23,11 +29,21 @@ import {
  *   GET  /api/orders/:reference             one of them, with how to pay
  *   GET  /api/orders/quote/:id              a saved custom quote's price, for its order link
  *   GET  /api/team                          the team this account owns, or the one it is in
- *   POST /api/team/invites                  invite someone by email (owner)
- *   POST /api/team/invites/:id/revoke       withdraw an invitation (owner)
- *   POST /api/team/members/:id/remove       take someone off the team (owner)
+ *   POST /api/team/invites                  invite someone by email, with a role (owner, admin)
+ *   POST /api/team/invites/:id/revoke       withdraw an invitation (owner, admin)
+ *   POST /api/team/members/:id/remove       take someone off the team (owner, admin)
+ *   POST /api/team/members/:id/role         change someone's role (owner, admin)
+ *   POST /api/team/leave                    leave the team (a member, unless the domain lock holds them)
+ *   POST /api/team/domain/claim             claim the owner's own email domain (owner)
+ *   POST /api/team/domain/verify            check its DNS TXT record (owner; limited)
+ *   POST /api/team/domain/lock              keep members on the domain, or not (owner)
+ *   POST /api/team/domain/remove            give the domain up (owner)
  *   GET  /api/team/invite?token=…           what an invitation link is for
  *   POST /api/team/accept                   take up an invitation
+ *
+ * Every team change asks the caller's role on the server, with the shared
+ * `can()` (src/orders/teamRoles.ts, D-201); what the page offers is never
+ * trusted.
  *
  * Every change must come from the site itself as JSON, like the admin's.
  * Prices are always the server's: the browser's figure is only compared.
@@ -43,6 +59,8 @@ export type OrdersDeps = {
   readonly sender: EmailSender;
   readonly waitUntil: (promise: Promise<unknown>) => void;
   readonly log: (line: string) => void;
+  /** DNS TXT lookups for the domain check (D-201); Cloudflare's DNS over HTTPS through `fetch` unless given. */
+  readonly lookupTxt?: TxtLookup;
 };
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
@@ -196,11 +214,41 @@ function inviteLink(appUrl: string, token: string): string {
   return `${appUrl.replace(/\/+$/, '')}/team?invite=${encodeURIComponent(token)}`;
 }
 
+/** The team as a member of it may see it: billing (the renewal date) is the owner's alone. */
+function teamFor(team: Team, context: TeamContext): Team {
+  return can(context.role, 'see-billing') ? team : { ...team, endsAt: null };
+}
+
+export type TeamAnswer = {
+  readonly context: TeamContext | null;
+  /** The team, for its owner and admins; null for editors, viewers and anyone on no team. */
+  readonly team: Team | null;
+  /** The team this account is on as a member, or null. */
+  readonly membership: Membership | null;
+  /** The owner's company domain, set up (D-201): theirs alone, since it holds the record's token. */
+  readonly domainSetup: { readonly ownDomain: string | null; readonly publicProvider: boolean; readonly record: { readonly name: string; readonly value: string } | null } | null;
+};
+
+/** What `/api/team` answers, and every team change after it. */
+async function teamAnswer(deps: OrdersDeps, user: SessionUser): Promise<TeamAnswer> {
+  const context = await teamContextOf(deps.db, user.id, deps.now);
+  if (context === null) return { context: null, team: null, membership: null, domainSetup: null };
+  const [team, membership] = await Promise.all([
+    can(context.role, 'invite') ? teamOf(deps.db, context.ownerId, deps.now) : Promise.resolve(null),
+    context.role === 'owner' ? Promise.resolve(null) : membershipOf(deps.db, user.id, deps.now),
+  ]);
+  let domainSetup: TeamAnswer['domainSetup'] = null;
+  if (can(context.role, 'manage-domain')) {
+    const own = emailDomain(user.email);
+    domainSetup = { ownDomain: own, publicProvider: own !== null && isPublicEmailDomain(own), record: await domainRecordOf(deps.db, context.ownerId) };
+  }
+  return { context, team: team === null ? null : teamFor(team, context), membership, domainSetup };
+}
+
 async function getTeam(request: Request, deps: OrdersDeps): Promise<Response> {
   const user = await signedIn(deps, request);
   if (user === null) return refuse(401, 'UNAUTHORIZED', 'Sign in to see your team.');
-  const [team, membership] = await Promise.all([teamOf(deps.db, user.id, deps.now), membershipOf(deps.db, user.id)]);
-  return json({ team, membership });
+  return json(await teamAnswer(deps, user));
 }
 
 async function teamChange(request: Request, deps: OrdersDeps, run: (user: SessionUser, given: Record<string, unknown>) => Promise<Response>): Promise<Response> {
@@ -212,6 +260,63 @@ async function teamChange(request: Request, deps: OrdersDeps, run: (user: Sessio
   const given = await body(request);
   if (given === null) return refuse(400, 'BAD_REQUEST', 'Send JSON.');
   return run(user, given);
+}
+
+const code = (reason: string): string => reason.toUpperCase().replace(/-/g, '_');
+
+const MANAGE_REFUSALS: Readonly<Record<ManageRefusal, { readonly status: number; readonly message: string }>> = {
+  'not-allowed': { status: 403, message: 'Your role on the team does not allow that. Only the owner can change or remove an admin.' },
+  'not-found': { status: 404, message: 'That person is not on your team.' },
+  'bad-role': { status: 400, message: 'Choose admin, editor or viewer.' },
+};
+
+function domainRefused(reason: DomainRefusal): Response {
+  const status = reason === 'lookup-failed' ? 502 : reason === 'no-record' || reason === 'taken' || reason === 'not-verified' || reason === 'no-claim' ? 409 : 400;
+  return refuse(status, code(reason), DOMAIN_REFUSALS[reason]);
+}
+
+/** The owner's own user row's name and email, for emails sent on the team's behalf. */
+async function personOf(deps: OrdersDeps, id: string): Promise<{ email: string; name: string } | null> {
+  return deps.db.prepare('SELECT email, name FROM "user" WHERE id = ?').bind(id).first<{ email: string; name: string }>();
+}
+
+/** The domain routes: the owner only, whatever the page shows. */
+async function domainChange(request: Request, deps: OrdersDeps, action: string): Promise<Response> {
+  return teamChange(request, deps, async (user, given) => {
+    const context = await teamContextOf(deps.db, user.id, deps.now);
+    if (context === null || !can(context.role, 'manage-domain')) return refuse(403, 'NOT_ALLOWED', 'Only the team’s owner can set up the company domain.');
+    const audit = (name: string, after: Record<string, string | number | boolean | null>): Promise<void> =>
+      recordAudit(deps.db, { action: name, actorId: user.id, targetType: 'team', targetId: context.ownerId, ip: deps.ip, after }, deps.now);
+    if (action === 'claim') {
+      const requested = typeof given['domain'] === 'string' ? given['domain'] : null;
+      const result = await claimDomain(deps.db, user, requested, deps.now);
+      if (!result.ok) return domainRefused(result.reason);
+      if (result.changed) await audit('team.domain-claimed', { domain: result.domain.domain });
+      return json(await teamAnswer(deps, user));
+    }
+    if (action === 'verify') {
+      const busy = await limited(deps, API_LIMITS.domainVerify, user.id);
+      if (busy) return busy;
+      const before = (await teamAnswer(deps, user)).team?.domain ?? null;
+      const result = await verifyDomain(deps.db, context.ownerId, deps.lookupTxt ?? dnsOverHttps(deps.fetch), deps.now);
+      if (!result.ok) return domainRefused(result.reason);
+      if (before?.verifiedAt === null) await audit('team.domain-verified', { domain: result.domain.domain });
+      return json(await teamAnswer(deps, user));
+    }
+    if (action === 'lock') {
+      if (typeof given['lock'] !== 'boolean') return refuse(400, 'BAD_REQUEST', 'Say whether to keep members on the team: true or false.');
+      const result = await setDomainLock(deps.db, context.ownerId, given['lock']);
+      if (!result.ok) return domainRefused(result.reason);
+      if (result.changed) await audit(given['lock'] ? 'team.domain-locked' : 'team.domain-unlocked', { domain: result.domain.domain, lockMembers: given['lock'] });
+      return json(await teamAnswer(deps, user));
+    }
+    if (action === 'remove') {
+      const had = (await teamAnswer(deps, user)).team?.domain ?? null;
+      if (await removeDomain(deps.db, context.ownerId)) await audit('team.domain-removed', { domain: had?.domain ?? null });
+      return json(await teamAnswer(deps, user));
+    }
+    return refuse(404, 'NOT_FOUND', 'There is nothing here.');
+  });
 }
 
 export async function handleOrdersApi(request: Request, deps: OrdersDeps): Promise<Response | null> {
@@ -241,37 +346,94 @@ export async function handleOrdersApi(request: Request, deps: OrdersDeps): Promi
 
   if (parts.length === 2 && parts[1] === 'invites') {
     return teamChange(request, deps, async (user, given) => {
-      const result = await createInvite(deps.db, user.id, typeof given['email'] === 'string' ? given['email'] : '', deps.now);
-      if (!result.ok) return refuse(result.reason === 'bad-email' ? 400 : 409, result.reason.toUpperCase().replace(/-/g, '_'), INVITE_REFUSALS[result.reason]);
-      await recordAudit(deps.db, { action: 'team.invited', actorId: user.id, targetType: 'invite', targetId: result.invite.id, ip: deps.ip, after: { seatsUsed: result.team.used + 1, seats: result.team.seats } }, deps.now);
-      sendLater(deps, result.invite.email, teamInviteEmail({ ownerName: user.name, ownerEmail: user.email, link: inviteLink(deps.config.appUrl, result.token), expiresAt: result.invite.expiresAt }), 'an invitation');
-      return json({ invite: result.invite, team: await teamOf(deps.db, user.id, deps.now) }, 201);
+      const role = given['role'] === undefined ? null : parseMemberRole(given['role']);
+      if (given['role'] !== undefined && role === null) return refuse(400, 'BAD_ROLE', 'Choose admin, editor or viewer.');
+      const result = await createInvite(deps.db, user.id, typeof given['email'] === 'string' ? given['email'] : '', role, deps.now);
+      if (!result.ok) {
+        const status = result.reason === 'bad-email' || result.reason === 'bad-role' ? 400 : result.reason === 'not-allowed' ? 403 : 409;
+        // Before D-201 only an owner could invite, and anyone else heard NOT_OWNER: kept for them.
+        return refuse(status, result.reason === 'not-allowed' ? 'NOT_OWNER' : code(result.reason), INVITE_REFUSALS[result.reason]);
+      }
+      await recordAudit(deps.db, {
+        action: 'team.invited', actorId: user.id, targetType: 'invite', targetId: result.invite.id, ip: deps.ip,
+        after: { seatsUsed: result.team.used + 1, seats: result.team.seats, role: result.invite.role, team: result.team.ownerId },
+      }, deps.now);
+      sendLater(deps, result.invite.email, teamInviteEmail({
+        ownerName: result.team.ownerName, ownerEmail: result.team.ownerEmail, inviterName: user.name, inviterEmail: user.email,
+        roleLabel: ROLE_LABELS[result.invite.role], link: inviteLink(deps.config.appUrl, result.token), expiresAt: result.invite.expiresAt,
+      }), 'an invitation');
+      return json({ invite: result.invite, ...await teamAnswer(deps, user) }, 201);
     });
   }
   if (parts.length === 4 && parts[1] === 'invites' && parts[3] === 'revoke') {
     return teamChange(request, deps, async (user) => {
       const id = parts[2] ?? '';
-      if (!await revokeInvite(deps.db, user.id, id, deps.now)) return refuse(404, 'INVITE_NOT_FOUND', 'That invitation is not waiting any more.');
-      await recordAudit(deps.db, { action: 'team.invite-withdrawn', actorId: user.id, targetType: 'invite', targetId: id, ip: deps.ip }, deps.now);
-      return json({ team: await teamOf(deps.db, user.id, deps.now) });
+      const result = await revokeInvite(deps.db, user.id, id, deps.now);
+      if (!result.ok) {
+        return result.reason === 'not-found'
+          ? refuse(404, 'INVITE_NOT_FOUND', 'That invitation is not waiting any more.')
+          : refuse(403, 'NOT_ALLOWED', 'Your role on the team does not allow withdrawing that invitation.');
+      }
+      await recordAudit(deps.db, { action: 'team.invite-withdrawn', actorId: user.id, targetType: 'invite', targetId: id, ip: deps.ip, after: { team: result.ownerId } }, deps.now);
+      return json(await teamAnswer(deps, user));
     });
   }
   if (parts.length === 4 && parts[1] === 'members' && parts[3] === 'remove') {
     return teamChange(request, deps, async (user) => {
       const memberId = parts[2] ?? '';
-      const member = await deps.db.prepare('SELECT email FROM "user" WHERE id = ?').bind(memberId).first<{ email: string }>();
-      if (!await removeMember(deps.db, user.id, memberId, deps.now)) return refuse(404, 'MEMBER_NOT_FOUND', 'That person is not on your team.');
-      await recordAudit(deps.db, { action: 'team.member-removed', actorId: user.id, targetType: 'user', targetId: memberId, ip: deps.ip, before: { team: user.id }, after: { team: null, plan: 'free' } }, deps.now);
-      if (member !== null) sendLater(deps, member.email, teamRemovedEmail({ ownerName: user.name, ownerEmail: user.email }), 'a team email');
-      return json({ team: await teamOf(deps.db, user.id, deps.now) });
+      const member = await personOf(deps, memberId);
+      const result = await removeMember(deps.db, user.id, memberId, deps.now);
+      if (!result.ok) return refuse(MANAGE_REFUSALS[result.reason].status, result.reason === 'not-found' ? 'MEMBER_NOT_FOUND' : code(result.reason), MANAGE_REFUSALS[result.reason].message);
+      await recordAudit(deps.db, {
+        action: 'team.member-removed', actorId: user.id, targetType: 'user', targetId: memberId, ip: deps.ip,
+        before: { team: result.ownerId, role: result.role }, after: { team: null, plan: result.returnsTo.plan },
+      }, deps.now);
+      const owner = await personOf(deps, result.ownerId);
+      if (member !== null && owner !== null) {
+        sendLater(deps, member.email, teamRemovedEmail({ ownerName: owner.name, ownerEmail: owner.email, returnsTo: result.returnsTo }), 'a team email');
+      }
+      return json(await teamAnswer(deps, user));
     });
+  }
+  if (parts.length === 4 && parts[1] === 'members' && parts[3] === 'role') {
+    return teamChange(request, deps, async (user, given) => {
+      const memberId = parts[2] ?? '';
+      const result = await changeRole(deps.db, user.id, memberId, parseMemberRole(given['role']), deps.now);
+      if (!result.ok) return refuse(MANAGE_REFUSALS[result.reason].status, result.reason === 'not-found' ? 'MEMBER_NOT_FOUND' : code(result.reason), MANAGE_REFUSALS[result.reason].message);
+      if (result.from !== result.to) {
+        await recordAudit(deps.db, {
+          action: 'team.role-changed', actorId: user.id, targetType: 'user', targetId: memberId, ip: deps.ip,
+          before: { team: result.ownerId, role: result.from }, after: { team: result.ownerId, role: result.to },
+        }, deps.now);
+      }
+      return json(await teamAnswer(deps, user));
+    });
+  }
+  if (parts.length === 2 && parts[1] === 'leave') {
+    return teamChange(request, deps, async (user) => {
+      const result = await memberLeave(deps.db, user.id, deps.now);
+      if (!result.ok) return refuse(result.reason === 'not-member' ? 404 : 409, code(result.reason), result.message);
+      await recordAudit(deps.db, {
+        action: 'team.left', actorId: user.id, targetType: 'user', targetId: user.id, ip: deps.ip,
+        before: { team: result.ownerId, role: result.role }, after: { team: null, plan: result.returnsTo.plan },
+      }, deps.now);
+      const owner = await personOf(deps, result.ownerId);
+      if (owner !== null) sendLater(deps, owner.email, teamLeftEmail({ memberName: user.name, memberEmail: user.email, appUrl: deps.config.appUrl }), 'a team email');
+      return json({ returnsTo: result.returnsTo, ...await teamAnswer(deps, user) });
+    });
+  }
+  if (parts.length === 3 && parts[1] === 'domain' && ['claim', 'verify', 'lock', 'remove'].includes(parts[2] ?? '')) {
+    return domainChange(request, deps, parts[2] ?? '');
   }
   if (parts.length === 2 && parts[1] === 'accept') {
     return teamChange(request, deps, async (user, given) => {
       const result = await acceptInvite(deps.db, typeof given['token'] === 'string' ? given['token'] : '', user, deps.now);
-      if (!result.ok) return refuse(result.reason === 'unknown' ? 404 : 409, result.reason.toUpperCase().replace(/-/g, '_'), ACCEPT_REFUSALS[result.reason]);
-      await recordAudit(deps.db, { action: 'team.joined', actorId: user.id, targetType: 'user', targetId: user.id, ip: deps.ip, after: { team: result.ownerId, plan: 'team' } }, deps.now);
-      return json({ membership: await membershipOf(deps.db, user.id) });
+      if (!result.ok) return refuse(result.reason === 'unknown' ? 404 : 409, code(result.reason), ACCEPT_REFUSALS[result.reason]);
+      await recordAudit(deps.db, {
+        action: 'team.joined', actorId: user.id, targetType: 'user', targetId: user.id, ip: deps.ip,
+        after: { team: result.ownerId, plan: 'team', role: result.role, keptPlan: result.keptPlan, endedTrial: result.endedTrial },
+      }, deps.now);
+      return json(await teamAnswer(deps, user));
     });
   }
   return refuse(404, 'NOT_FOUND', 'There is nothing here.');
