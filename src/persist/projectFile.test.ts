@@ -3,7 +3,7 @@ import { createProject } from '@/document/defaults';
 import type { MediaStore } from '@/media/store';
 import { projectFileName, readProjectFile, writeProjectFile } from './projectFile';
 import { makeZip } from '@/export/zip';
-import { BRAND } from '@/brand';
+import { BRAND, FORMERLY } from '@/brand';
 
 const photo = (mediaId: string) => ({ mediaId, frame: '3:4' as const, sizeMode: 'template' as const, sizePct: 100, cropMode: 'template' as const });
 
@@ -81,6 +81,9 @@ describe('the project file (D-141)', () => {
     const project = createProject({ name: 'X' });
     expect(BRAND.projectFile.acceptedFormats).toContain(BRAND.projectFile.format);
     expect(BRAND.projectFile.acceptedExtensions[0]).toBe(BRAND.projectFile.extension);
+    // Files saved under the former name (D-198) keep opening.
+    expect(BRAND.projectFile.acceptedExtensions).toContain(FORMERLY.projectExtension);
+    expect(BRAND.projectFile.acceptedFormats).toContain(FORMERLY.projectFormat);
     for (const format of BRAND.projectFile.acceptedFormats) {
       const file = makeZip([{
         name: 'project.json',

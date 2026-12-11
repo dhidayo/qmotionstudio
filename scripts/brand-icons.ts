@@ -4,26 +4,31 @@ import { readFileSync, writeFileSync } from 'node:fs';
 /**
  * `npm run brand` — every icon the app ships, from one drawing (D-175).
  *
- * The source is brand/q-mark.svg: the Q redrawn for Soft editorial · Clay, a
- * paper ring on an ink tile with its tail in clay, simple enough to read at
- * 16px. It replaces the mark cut from the owner's navy artwork
- * (brand/q-source-*.webp, kept as the record). The same file is the
- * browser's own icon (public/favicon.svg); these are the PNGs everything
- * else still asks for, under the names they always had.
+ * The source is brand/s-mark.svg: the interim S for the new name (D-198), drawn
+ * as the Q before it was for Soft editorial · Clay (D-175), a paper stroke on
+ * an ink tile with its last turn in clay, simple enough to read at 16px. The
+ * same file is the browser's own icon (public/favicon.svg); these are the
+ * PNGs everything else asks for.
+ *
+ * The Q is kept, unused, to go back to: brand/q-mark.svg and the owner's
+ * navy artwork it was redrawn from (brand/q-source-*.webp). To go back, copy
+ * brand/q-mark.svg to public/favicon.svg and run
+ * `npm run brand -- brand/q-mark.svg`.
  *
  *   icon-192.png, icon-512.png   rounded tile on transparency — what browsers
  *                                show in install prompts and tab strips
- *   icon-maskable-512.png        full-bleed tile, the Q inside the 80% safe
+ *   icon-maskable-512.png        full-bleed tile, the mark inside the 80% safe
  *                                circle Android masks icons to
  *   apple-touch-icon.png         full-bleed 180px; iOS rounds the corners itself
  *   favicon-48.png, favicon-32.png
- *   brand-q.png                  the top bar's mark, 96px for sharpness at 2–3×
+ *   brand-mark.png               the top bar's mark, 96px for sharpness at 2–3×
  *
  * Rasterised in Chromium, already here for the visual suite: no new tool.
  * `PW_CHROMIUM` names a browser to use where Playwright's own is not installed.
  */
 
-const SOURCE = 'brand/q-mark.svg';
+/** The drawing to cut every icon from: the first argument, or the S. */
+const SOURCE = process.argv[2] ?? 'brand/s-mark.svg';
 /** The tile's ink, as in the drawing. */
 const FIELD = '#211d18';
 
@@ -43,10 +48,10 @@ const OUTPUTS: readonly Output[] = [
   { file: 'public/apple-touch-icon.png', size: 180, fill: 0.92, radius: 0 },
   { file: 'public/favicon-48.png', size: 48, fill: 1, radius: 0.234 },
   { file: 'public/favicon-32.png', size: 32, fill: 1, radius: 0.234 },
-  { file: 'public/brand-q.png', size: 96, fill: 1, radius: 0.234 },
+  { file: 'public/brand-mark.png', size: 96, fill: 1, radius: 0.234 },
 ];
 
-/** The drawing without its tile, title or notes: the ring and the tail, on a 64-unit box. */
+/** The drawing without its tile, title or notes: the mark alone, on a 64-unit box. */
 function markOnly(svg: string): string {
   return svg
     .replace(/<rect[^>]*\/>/, '')

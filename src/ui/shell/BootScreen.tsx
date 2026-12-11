@@ -10,7 +10,7 @@ export function BootScreen(): React.JSX.Element {
   return (
     <div className="boot" role="status">
       <div>
-        <img src="/brand-q.png" alt="" />
+        <img src="/brand-mark.png" alt="" />
         <strong>{BRAND.name}</strong>
         Getting the editor ready…
         <div className="boot-bar" />

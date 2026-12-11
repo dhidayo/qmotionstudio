@@ -4432,3 +4432,30 @@ Rejected:
 - Reading the name from `package.json`: its name is an id with the old working title, and Vite's config, the worker and the tests would each read it differently.
 - Generating `index.html`'s title through Vite's own `%VITE_…%` environment replacement: it needs an environment variable, a second place to set the name.
 - Renaming the IndexedDB stores to match: it would empty everyone's studio.
+
+## D-198 — the product is Stovida
+
+The owner confirmed the name: **Stovida**, said "sto-VEE-da", from stories ("sto") and life ("vida"). It replaces Q Motion Studio. The address stays `https://qmotionstudio.pages.dev` until stovida.com is connected.
+
+**The brand module.** `src/brand.ts` now says Stovida for the name and the short name (the same word: it fits under an icon), so the page titles, header, footer, boot screen, landing page, legal pages, PWA manifest, error messages and the legal trading name follow it. The watermark follows the name ("Made with Stovida"). An untitled export's file name starts `stovida-`. `siteUrl` and `domain` are unchanged.
+
+**Files saved before the rename keep opening.** A new `FORMERLY` record in the brand module keeps the old name, extensions and format ids. The project file is now `.stovida` with the format id `stovida-project`; `.qmotion` and `q-motion-studio-project` stay in the accepted lists. The brand kit file (D-196) also carried the old name, in its format id `q-motion-studio-brand-kit` and its `.qbrand` extension (the "q" of Q Motion), so it moves onto the brand module too, as `BRAND.kitFile`: `.stovidakit` and `stovida-brand-kit`, still opening `.qbrand` files and the old id. Unit tests open a file under every accepted format id for both kinds of file.
+
+**The guard watches the old name.** The scan now also treats the former name and short name, and both kit extensions, as guarded: if "Q Motion Studio" creeps back into the app outside the history files, `src/brand.test.ts` fails. A short name equal to the name is listed once; before, two identical terms would each have counted as covered by the other and hidden every hit. The untracked `review/` folder of screenshots is not scanned.
+
+**Leftovers cleared.** The test card drawn while a design loads said "MOTION STUDIO", the earlier working title; it now draws `BRAND.name` in capitals. Its five Linux reference pictures were remade (the macOS ones were left: they are made on the owner's machine, and still pass within the 2% tolerance).
+
+**Not renamed, on purpose.** The `motion-studio-*` IndexedDB stores (renaming them would empty everyone's projects), the package name, the Vite plugin names, and the history in this file and `docs/`.
+
+**How to say it.** One quiet line under the hero's buttons: "**Stovida** (sto-VEE-da): stories, brought to life." The words are `BRAND.pronunciation` and `BRAND.tagline`. The bracketed spelling-out is `aria-hidden`: a screen reader says the name itself, and would read "sto-VEE-da" as a strange word or spell "VEE" letter by letter, so it hears "Stovida: stories, brought to life." A Playwright test checks both the visible line and what is left for a screen reader.
+
+**An interim S.** A Q beside the word Stovida no longer fits, so `brand/s-mark.svg` is a draft S for the owner to approve, in the Q's language: a paper stroke 7.5 units wide on the same ink tile (rx 15), drawn from two ellipse arcs, its last turn in clay and cut clear of the paper by an ink stroke, as the Q's tail is. `public/favicon.svg` is a copy. `npm run brand` now draws from it (or from a drawing named as its argument) and writes the top bar's mark as `public/brand-mark.png` instead of `brand-q.png`. The Q is kept, unused: `brand/q-mark.svg` and `brand/q-source-*.webp`. To go back, copy `brand/q-mark.svg` to `public/favicon.svg` and run `npm run brand -- brand/q-mark.svg`.
+
+**Legal.** The pages read naturally with the one-word name ("Stovida is a tool for turning photos…", "the company that runs Stovida in your country"). No company details were added; the entities, addresses and contact stay placeholders that are never shown.
+
+Still to do (docs/rename-checklist.md): connect stovida.com and then change `siteUrl` and `domain`; on `accounts-prep`, `EMAIL_FROM`, `APP_URL`, `PASSKEY_RP_ID` and the email templates and Better Auth names in `server/`; the social handles; approval of the S, or a final mark.
+
+Rejected:
+- `.qbrand` kept for the kit file: its "q" is the old name, and a rename is the time to change it while the old one is still accepted.
+- Reading the pronunciation aloud to screen readers as "said sto-vee-da": they already say the name, and a second spelling-out is noise.
+- Keeping `public/brand-q.png` as the top bar's file name with an S in it: a file named for the wrong letter misleads whoever opens it next.

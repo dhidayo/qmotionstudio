@@ -34,8 +34,8 @@ export function TopBar(): React.JSX.Element {
     >
       <AppMenu />
       <div className="flex shrink-0 items-center gap-2 pr-1">
-        {/* The owner's Q, cut from their own artwork by `npm run brand`. */}
-        <img src="/brand-q.png" alt="" aria-hidden width={24} height={24} className="size-6 rounded-md" />
+        {/* The mark (brand/s-mark.svg), cut by `npm run brand`. */}
+        <img src="/brand-mark.png" alt="" aria-hidden width={24} height={24} className="size-6 rounded-md" />
         <span className="font-headline hidden text-[14px] font-bold lg:inline">
           {BRAND.name}
         </span>
