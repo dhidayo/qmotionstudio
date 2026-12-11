@@ -13,6 +13,7 @@ import { readInputCaps } from './platform';
 import { saveAndLeave } from './reload';
 import { useDialogFocus } from './useDialogFocus';
 import { LegalRows, SignInNotice } from './LegalLinks';
+import { PasskeysPanel } from './PasskeysPanel';
 import { setPreviewsPaused, usePreviewsPaused } from '@/ui/library/previewMotion';
 import { cloudApi } from '@/cloud/api';
 import { forgetAccountMarks } from '@/cloud/meta';
@@ -25,8 +26,9 @@ import { useCloudAccount } from '@/cloud/sync';
  * The owner: "the profile picture circle and when you click, I have your
  * accounts and subscription, preference, and sign out." With real accounts
  * (D-187) it shows the account's email and plan, the storage this device
- * holds, and what can be done with the account: add a passkey, sign out,
- * sign out of every device, delete it. Deleting needs a fresh code or a
+ * holds, and what can be done with the account: its passkeys (listed,
+ * renamed, removed, added: D-192), sign out, sign out of every device,
+ * delete it. An admin also has the admin console here (D-192). Deleting needs a fresh code or a
  * passkey, and says plainly that projects on this device stay. The theme and
  * help are here either way; the Free/Pro switch only in development builds.
  *
@@ -168,7 +170,9 @@ function AccountWindow({ anchor, top, phone, onClose }: {
   const keyboard = readInputCaps().keyboard;
   const previewsPaused = usePreviewsPaused();
 
-  useDialogFocus(box, { onEscape: onClose, active: confirming !== 'delete' });
+  /** A rename or a removal question in the passkeys closes on Escape before the menu does. */
+  const cancelInner = useRef<(() => boolean) | null>(null);
+  useDialogFocus(box, { onEscape: () => { if (cancelInner.current?.() !== true) onClose(); }, active: confirming !== 'delete' });
 
   // A press anywhere else closes it, and goes on to do what it was for; the sign-in sheet over it counts as part of it.
   useEffect(() => {
@@ -214,26 +218,6 @@ function AccountWindow({ anchor, top, phone, onClose }: {
     if (!result.ok && result.status !== 401) { setProblem(result.message); return; }
     forgetAccount();
     leave('/');
-  };
-
-  const addPasskey = async (): Promise<void> => {
-    if (account === null) return;
-    setProblem(null);
-    setBusy(true);
-    const { addPasskey: add } = await import('@/account/passkeys');
-    const name = `Added ${new Date().toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}`;
-    let result = await add(name);
-    // The server wants a recent sign-in for this: confirm it is you, then once more.
-    if (!result.ok && (result.code === 'SESSION_NOT_FRESH' || result.status === 403)) {
-      setBusy(false);
-      if (!await confirmItIsYou(account.email, 'add a passkey')) return;
-      if (getAccountState().account?.id !== account.id) { setProblem('That passkey belongs to another account. Nothing was added.'); return; }
-      setBusy(true);
-      result = await add(name);
-    }
-    setBusy(false);
-    if (!result.ok) { setProblem(result.message); return; }
-    useEditor.getState().showToast('Passkey added. Next time, sign in with it on this device.');
   };
 
   const deleteAccount = async (): Promise<void> => {
@@ -286,6 +270,35 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           </p>
         </div>
       </div>
+
+      {/*
+        * The admin console (D-189), for an admin (D-192): the role is the
+        * server's, from the session, and the console and every admin call
+        * check again (server/admin.ts). It asks for a passkey there when
+        * this sign-in did not use one, and can add the first one itself.
+        */}
+      {account !== null && account.role === 'admin' && (
+        <Section title="Admin">
+          <a
+            href="/admin"
+            data-admin-console-link
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              leave('/admin');
+            }}
+            className="ui-menu-item flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk"
+          >
+            <span className="flex min-w-0 flex-col">
+              <span className="font-semibold">Admin console</span>
+              <span className="text-[12px] text-ink-muted">Orders, users, team seats and security. Asks for your passkey.</span>
+            </span>
+            <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="ml-auto shrink-0">
+              <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </a>
+        </Section>
+      )}
 
       <Section title="Your account and plan">
         <div className="flex min-h-11 items-center justify-between gap-3">
@@ -344,6 +357,12 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             : `Your projects are kept on this device and saved to your account, so they open on your other devices. The newest ${cloud === 'unavailable' ? 'few' : String(cloud.versionsKept)} versions of each are kept.`}
         </p>
       </Section>
+
+      {account !== null && (
+        <Section title="Passkeys">
+          <PasskeysPanel account={account} phone={phone} row={row} cancelRef={cancelInner} />
+        </Section>
+      )}
 
       <Section title="Preferences">
         <div className="flex min-h-11 items-center justify-between gap-3">
@@ -423,10 +442,6 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           </div>
         ) : (
           <>
-            <button type="button" data-add-passkey disabled={busy} onClick={() => { void addPasskey(); }} className={row}>
-              Add a passkey
-              <span className="ml-auto text-[12px] text-ink-faint">Sign in with this device</span>
-            </button>
             <button type="button" data-sign-out disabled={busy} onClick={() => { setConfirming('sign-out'); }} className={row}>
               Sign out
             </button>

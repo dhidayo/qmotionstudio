@@ -10,6 +10,8 @@
  * account menu never show a server's error code to a person.
  */
 
+import { toPasskeys, type PasskeySummary } from './passkeyList';
+
 export const AUTH = '/api/auth';
 
 export type Outcome<T> =
@@ -104,4 +106,19 @@ export function signOutEverywhere(): Promise<Outcome<unknown>> {
 /** Needs a sign-in in the last few minutes (server/auth.ts `FRESH_MINUTES`). */
 export function deleteAccount(): Promise<Outcome<{ success: boolean }>> {
   return call('/delete-user', { body: {} });
+}
+
+/** The account's own passkeys (D-192), oldest first. */
+export async function listPasskeys(): Promise<Outcome<PasskeySummary[]>> {
+  const result = await call<unknown>('/passkey/list-user-passkeys', { method: 'GET' });
+  return result.ok ? { ok: true, data: toPasskeys(result.data) } : result;
+}
+
+export function renamePasskey(id: string, name: string): Promise<Outcome<unknown>> {
+  return call('/passkey/update-passkey', { body: { id, name } });
+}
+
+/** An admin's last passkey is refused by the server (`LAST_PASSKEY`, server/app.ts). */
+export function removePasskey(id: string): Promise<Outcome<unknown>> {
+  return call('/passkey/delete-passkey', { body: { id } });
 }

@@ -4316,7 +4316,7 @@ Left for later:
 - D-189: a Google Cloud OAuth client and consent screen, with the production callback address.
 - D-190: a Resend sender domain (SPF, DKIM, DMARC) and a production Turnstile site key (`VITE_TURNSTILE_SITE_KEY`).
 - D-191: payments that set `plan` and `planEndsAt`, and an admin screen on top of `requireAdmin` and `audit_log`.
-- D-192: Sign in with Apple, where `server/auth.ts` leaves its place beside Google, and listing and removing passkeys in the account menu.
+- D-192: Sign in with Apple, where `server/auth.ts` leaves its place beside Google. (Listing, renaming and removing passkeys in the account menu is done: D-192.)
 
 Rejected:
 - Passwords, even as a fallback: they need hashing too heavy for 10 ms of CPU, and they are the main way accounts are taken over.
@@ -4561,6 +4561,27 @@ the test database and do not move to the real site. The public launch waits
 for the final name and domain, because passkeys and Google sign-in are tied
 to the address, and for the company details the privacy policy must name.
 Secrets live only in the Worker's settings, never in the repository.
+
+**Passkeys and the admin console in the account menu.** On the test
+version the owner added a passkey, had the email to say so, and found
+nothing in the menu to show it; and the menu said "admin" with no way to
+the console. Both worked on the server: the menu only added passkeys and
+showed a short toast, and the console was reached only by typing `/admin`.
+The menu now has a Passkeys row with how many, which opens the list: each
+passkey's name (the device and the day, "iPhone, 10 Dec 2026"), when it was
+added and whether it is synced, with Rename and Remove. Better Auth keeps
+no last-used date, so none is shown. Adding one says so in the menu, in a
+live region a screen reader announces, and the list shows it at once; a
+cancelled prompt, a browser that cannot make passkeys and a device that
+already has one each get a plain sentence. Remove asks first, saying what
+it will mean; the server's rule stands (an admin's last passkey stays,
+`LAST_PASSKEY`) and its sentence is shown. For an admin, by the role in
+the server's session, an Admin console item opens `/admin`, saving the
+project first; the console and its passkey step-up are unchanged, and
+every admin call is still checked by the server. Tested in
+`tests/accounts/passkey.spec.ts` and `admin.spec.ts` (the setup now goes
+menu, console, step-up), and audited in both themes in
+`tests/visual/a11y.spec.ts`.
 
 ## D-195 — cloud save: projects on every device
 
