@@ -7,6 +7,7 @@ import { ROUTE_BOOT, apacheHtaccess, cloudflareHeaders, cloudflareRedirects, hea
 import { OPENER_MODULES } from './deploy/openers';
 import { LAYOUT_MEDIA, LAYOUT_MODULES } from './deploy/layouts';
 import { PAGE_MODULES } from './deploy/routes';
+import { BRAND } from './src/brand';
 
 /**
  * The host configuration, from one definition (D-094).
@@ -24,6 +25,21 @@ function hostConfig(): Plugin {
       this.emitFile({ type: 'asset', fileName: '_headers', source: cloudflareHeaders() });
       this.emitFile({ type: 'asset', fileName: '_redirects', source: cloudflareRedirects() });
       this.emitFile({ type: 'asset', fileName: '.htaccess', source: apacheHtaccess() });
+    },
+  };
+}
+
+/**
+ * The product's name in index.html, from src/brand.ts (D-197), so a rename is
+ * one file. The page says `%BRAND_NAME%` where the name goes; this runs before
+ * anything else reads the page, in the dev server and in the build alike.
+ */
+function brandHtml(): Plugin {
+  return {
+    name: 'motion-studio:brand-html',
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => html.replaceAll('%BRAND_NAME%', BRAND.name),
     },
   };
 }
@@ -138,6 +154,7 @@ function preloadOpeners(): Plugin {
 
 export default defineConfig({
   plugins: [
+    brandHtml(),
     react(),
     tailwindcss(),
     hostConfig(),
@@ -159,8 +176,8 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'brand-q.png'],
       manifest: {
-        name: 'Q Motion Studio',
-        short_name: 'Q Motion',
+        name: BRAND.name,
+        short_name: BRAND.shortName,
         description: 'Turn your photos into posts and videos that move.',
         // Paper, the landing page's and the studio's own colour (D-174, D-175).
         theme_color: '#f7f2ea',

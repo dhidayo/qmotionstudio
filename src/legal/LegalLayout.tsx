@@ -3,6 +3,7 @@ import { Mark, ThemeButton } from '@/landing/chrome';
 import { COMPANY, formatDate, type Company } from './company';
 import { LEGAL_PAGES, type LegalPageInfo } from './pages';
 import { SiteFooter } from './SiteFooter';
+import { BRAND } from '@/brand';
 
 /**
  * One legal page (D-194): the same frame for the privacy policy, the terms,
@@ -65,9 +66,9 @@ export function LegalPage({ doc, company = COMPANY }: { doc: LegalDoc; company?:
       <a href="#main" className="lp-skip">Skip to content</a>
       <header className="lp-header">
         <nav className="lp-nav glass" aria-label="Main">
-          <a href="/" className="lp-brand" aria-label="Q Motion Studio, home">
+          <a href="/" className="lp-brand" aria-label={`${BRAND.name}, home`}>
             <Mark />
-            <span>Q Motion Studio</span>
+            <span>{BRAND.name}</span>
           </a>
           <div className="lp-nav-end">
             <ThemeButton className="lp-hide-sm" />

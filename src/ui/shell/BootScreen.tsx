@@ -1,3 +1,5 @@
+import { BRAND } from '@/brand';
+
 /**
  * The start-up screen index.html opens with (D-112), drawn again by React
  * while this device's layout is still downloading (D-173), so the page shows
@@ -9,7 +11,7 @@ export function BootScreen(): React.JSX.Element {
     <div className="boot" role="status">
       <div>
         <img src="/brand-q.png" alt="" />
-        <strong>Q Motion Studio</strong>
+        <strong>{BRAND.name}</strong>
         Getting the editor ready…
         <div className="boot-bar" />
       </div>

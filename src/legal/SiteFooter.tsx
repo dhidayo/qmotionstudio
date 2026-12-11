@@ -1,5 +1,6 @@
 import { Mark, ThemeButton } from '@/landing/chrome';
 import { LEGAL_PAGES } from './pages';
+import { BRAND } from '@/brand';
 
 /**
  * The footer of the landing page and of every legal page (D-194).
@@ -18,7 +19,7 @@ export function SiteFooter({ links, home = false }: {
   const brand = (
     <>
       <Mark size={24} />
-      <span>Q Motion Studio</span>
+      <span>{BRAND.name}</span>
     </>
   );
   return (
@@ -26,7 +27,7 @@ export function SiteFooter({ links, home = false }: {
       <div className="lp-wrap lp-footer-row">
         {home
           ? <div className="lp-brand lp-brand--static">{brand}</div>
-          : <a href="/" className="lp-brand lp-brand--static" aria-label="Q Motion Studio, home">{brand}</a>}
+          : <a href="/" className="lp-brand lp-brand--static" aria-label={`${BRAND.name}, home`}>{brand}</a>}
         {links !== undefined && links.length > 0 && (
           <nav aria-label="Footer">
             <ul className="lp-footer-links">
@@ -42,7 +43,7 @@ export function SiteFooter({ links, home = false }: {
         </ul>
       </nav>
       <p className="lp-wrap lp-small" data-footer-notice>
-        Q Motion Studio is in development. Features may change and work can be lost, so export anything you want to
+        {BRAND.name} is in development. Features may change and work can be lost, so export anything you want to
         keep. You use it at your own risk, within the limits our <a href="/terms">Terms</a> set out.
       </p>
     </footer>

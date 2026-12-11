@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BRAND } from '@/brand';
 import { ASPECTS } from '@/core/types';
 import { starterProject } from '@/state/starter';
 import * as actions from '@/document/actions';
@@ -36,7 +37,7 @@ describe('every frame size (D-191)', () => {
 
   it('names each size by its shape', () => {
     expect(sizedFileName('My post!', '9:16', 'mp4')).toBe('my-post-9x16.mp4');
-    expect(sizedFileName('', '4:5', 'webm')).toBe('motion-studio-4x5.webm');
+    expect(sizedFileName('', '4:5', 'webm')).toBe(`${BRAND.fileStem}-4x5.webm`);
   });
 
   it('matches a picture size in another shape without passing the plan', () => {

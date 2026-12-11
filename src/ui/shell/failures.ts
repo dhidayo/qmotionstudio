@@ -1,3 +1,5 @@
+import { BRAND } from '@/brand';
+
 /**
  * What the app says when something fails (D-171).
  *
@@ -160,7 +162,7 @@ export const KEEP_OPEN = 'Keep this tab open until it finishes — switching awa
 export const WAS_HIDDEN = 'This tab was in the background while the video was being made. If it stalls, cancel and export again with the tab open.';
 
 /** The update notice (the service worker found a newer version). */
-export const UPDATE_READY = 'A new version of Q Motion Studio is ready.';
+export const UPDATE_READY = `A new version of ${BRAND.name} is ready.`;
 
 /** The crash screen's heading. */
 export const CRASHED = 'Something went wrong — your work is saved';

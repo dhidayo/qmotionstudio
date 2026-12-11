@@ -1,3 +1,5 @@
+import { BRAND } from '@/brand';
+
 /**
  * The business details the legal pages quote, in one place (D-194).
  *
@@ -45,7 +47,7 @@ export const COUNTRIES: readonly Country[] = ['canada', 'uk', 'nigeria'];
 export const PLACEHOLDER_MARK = 'PLACEHOLDER';
 
 export const COMPANY: Company = {
-  tradingName: { value: 'Q Motion Studio', isPlaceholder: false },
+  tradingName: { value: BRAND.name, isPlaceholder: false },
   entities: {
     canada: { value: 'PLACEHOLDER Canada Entity Inc.', isPlaceholder: true },
     uk: { value: 'PLACEHOLDER UK Entity Ltd', isPlaceholder: true },

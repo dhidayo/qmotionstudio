@@ -2,6 +2,7 @@ import type { Company } from '../company';
 import type { LegalDoc } from '../LegalLayout';
 import { LEGAL_PAGES } from '../pages';
 import { ContactLine, Entities, PrivacyOfficer, Table } from '../parts';
+import { BRAND } from '@/brand';
 
 /**
  * The privacy policy (D-194). It says what the live site collects today,
@@ -27,7 +28,7 @@ export function privacyDoc(company: Company): LegalDoc {
         body: (
           <>
             <p>
-              Q Motion Studio is a tool for turning photos into posts and videos. In this policy, &ldquo;we&rdquo; and
+              {BRAND.name} is a tool for turning photos into posts and videos. In this policy, &ldquo;we&rdquo; and
               &ldquo;us&rdquo; means the company that runs it in your country. We are the &ldquo;controller&rdquo;: the
               one who decides how your personal data is used.
             </p>
@@ -234,7 +235,7 @@ export function privacyDoc(company: Company): LegalDoc {
         body: (
           <>
             <p>
-              Q Motion Studio is not made for children under 13. Where local law sets a higher age, such as 16 in some
+              {BRAND.name} is not made for children under 13. Where local law sets a higher age, such as 16 in some
               EU countries, it is not made for children under that age either.
             </p>
             <p>

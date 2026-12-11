@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BRAND } from '@/brand';
 import { ASPECTS } from '@/core/types';
 import { defaultImagePreset, IMAGE_PRESETS, imageFileName, imageSize, YOUTUBE_THUMBNAIL_BYTES } from './imagePresets';
 
@@ -52,6 +53,6 @@ describe('image sizes for each frame shape (D-155)', () => {
 
   it('names the file after the project and the size', () => {
     expect(imageFileName('Summer Sale!', { w: 1080, h: 1350 }, 'png')).toBe('summer-sale-1080x1350.png');
-    expect(imageFileName('  ', { w: 1280, h: 720 }, 'jpeg')).toBe('motion-studio-1280x720.jpg');
+    expect(imageFileName('  ', { w: 1280, h: 720 }, 'jpeg')).toBe(`${BRAND.fileStem}-1280x720.jpg`);
   });
 });

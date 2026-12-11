@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
+import { BRAND } from '@/brand';
 import { COMPANY, COUNTRIES, PLACEHOLDER_MARK, type Company, type Detail } from './company';
 import { LegalPage } from './LegalLayout';
 import { LEGAL_DOCS } from './docs';
@@ -32,7 +33,7 @@ function render(id: keyof typeof LEGAL_DOCS, company: Company): string {
 }
 
 const REAL: Company = {
-  tradingName: { value: 'Q Motion Studio', isPlaceholder: false },
+  tradingName: { value: BRAND.name, isPlaceholder: false },
   entities: {
     canada: { value: 'Maple Test Inc.', isPlaceholder: false },
     uk: { value: 'Thames Test Ltd', isPlaceholder: false },

@@ -2,7 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { SCHEMA_VERSION } from '@/document/types';
 import { newId } from '@/document/defaults';
 import { downloadBlob } from '@/export';
-import { readProjectFile, writeProjectFile, projectFileName, PROJECT_FILE_EXTENSION } from '@/persist/projectFile';
+import { readProjectFile, writeProjectFile, projectFileName, PROJECT_FILE_EXTENSIONS } from '@/persist/projectFile';
 import { writeLastOpened, writeMedia, writeProject } from '@/persist/db';
 import { restoreMedia } from '@/persist/media';
 import { useEditor } from '@/state/store';
@@ -80,7 +80,7 @@ export function useProjectFile(): { save: () => void; open: () => void; busy: bo
         type="file"
         // iPhones and iPads grey out a file whose extension they do not know,
         // so there every file can be picked; the reader refuses anything else.
-        accept={isAppleTouch() ? undefined : `${PROJECT_FILE_EXTENSION},application/zip`}
+        accept={isAppleTouch() ? undefined : `${PROJECT_FILE_EXTENSIONS.join(',')},application/zip`}
         hidden
         aria-label="Open project file"
         onChange={(e) => {

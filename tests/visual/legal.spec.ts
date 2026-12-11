@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { BRAND } from '../../src/brand';
 
 /**
  * The legal pages, the consent notices and the accessibility fixes (D-194).
@@ -55,7 +56,7 @@ test.describe('the legal pages (D-194)', () => {
     test(`${path} is its own page, with a title, one heading and no placeholder`, async ({ page }) => {
       await page.goto(path);
       await expect(page).toHaveURL(new RegExp(`${path}$`));
-      await expect(page).toHaveTitle(`${title} | Q Motion Studio`);
+      await expect(page).toHaveTitle(`${title} | ${BRAND.name}`);
       await expect(page.locator('html')).toHaveAttribute('lang', 'en-GB');
       await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
@@ -156,7 +157,7 @@ test.describe('the studio (D-194)', () => {
     await page.setViewportSize({ width: 1366, height: 768 });
     await page.goto('/studio');
     await page.waitForSelector('canvas');
-    await expect(page).toHaveTitle('Studio | Q Motion Studio');
+    await expect(page).toHaveTitle(`Studio | ${BRAND.name}`);
     const notice = page.locator('[data-disclaimer]');
     await expect(notice).toContainText('Use it at your own risk');
     await expect(notice.getByRole('link', { name: /Terms/ })).toHaveAttribute('href', '/terms');

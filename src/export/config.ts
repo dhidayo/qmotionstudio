@@ -1,5 +1,6 @@
 import type { Aspect, Size } from '@/core/types';
 import { renderSizeFor } from '@/core/math/aspect';
+import { BRAND } from '@/brand';
 
 /**
  * Export presets and codec selection (§11).
@@ -96,7 +97,7 @@ export function fileStem(projectName: string): string {
     .replace(/[^\w\s-]/g, '')
     .replace(/\s+/g, '-')
     .toLowerCase();
-  return stem.length > 0 ? stem : 'motion-studio';
+  return stem.length > 0 ? stem : BRAND.fileStem;
 }
 
 export function fileNameFor(projectName: string, settings: ExportSettings): string {

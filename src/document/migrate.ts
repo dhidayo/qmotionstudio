@@ -1,4 +1,5 @@
 import { SCHEMA_VERSION, type Project, type Scene, type SceneInputs } from './types';
+import { BRAND } from '@/brand';
 
 /**
  * Bringing an older saved document up to the current shape (§5, §13).
@@ -55,7 +56,7 @@ export function migrate(raw: unknown): MigrationResult {
     // open a document written by a newer build and quietly drop what it added.
     return {
       ok: false,
-      reason: 'That project was saved by a newer version of Q Motion Studio.',
+      reason: `That project was saved by a newer version of ${BRAND.name}.`,
     };
   }
 

@@ -4384,3 +4384,28 @@ Rejected:
 - Keeping the "Turn your phone upright" window over the new sideways layout: nothing now needs it.
 - `interactive-widget=resizes-content` in the viewport tag: it helps only Chrome, and would shrink the whole studio, picture included, whenever any field took the focus. The visual viewport covers Safari and Chrome alike.
 - Leaving page zoom off in the studio and listing it as a limit: the picture's gestures do not need the whole page held still.
+
+## D-197 — ready to rename, and checks on every push
+
+The owner is choosing the final product name and .com domain, so the current name may change. A rename is now one file, and nothing anyone sees today has changed.
+
+**One brand module.** `src/brand.ts` holds the product's name, the short name under the installed app's icon, the export watermark line ("Made with …", built from the name), the file name used for an untitled export, the site's address and domain (today the Cloudflare Pages project's own, rendered nowhere yet), a support email placeholder that is never shown, social handles (none yet) and the project file's extension and format id. It is plain values with no imports, so `vite.config.ts`, `deploy/` and the render core inside the export worker can all read it. The legal entity, addresses and legal contact stay in `src/legal/company.ts`, whose trading name now reads the brand module.
+
+Moved onto it: 63 places in 33 files (a few of them comments, now worded without the value), namely the page titles of the studio and the legal pages, `index.html`'s title and boot screen (written in by a small Vite plugin from a `%BRAND_NAME%` marker, in the dev server and the build alike), the PWA manifest's name and short name, the landing page, the header and footer, the legal pages' copy, the boot screen, the menus' project file hints, error and console messages, the sound library's licence line, the watermark, the export file name fallback, the project file's extension, format id and messages, and the tests that assert any of these. The build's `index.html`, `manifest.webmanifest`, `_headers`, `_redirects` and `.htaccess` are identical to before apart from chunk hashes, and the visual suite's reference pictures are unchanged.
+
+**Old files keep opening.** The reader accepts every extension in `BRAND.projectFile.acceptedExtensions` and every format id in `acceptedFormats`; a rename adds the new extension in front and keeps `.qmotion`. The format id need not change at all.
+
+**Not renamed, on purpose.** The IndexedDB stores (`motion-studio-projects` and the rest), the package name and the Vite plugin names carry the old working title but are ids: renaming the stores would lose every project on every device. The placeholder test card's "MOTION STUDIO" is the earlier working title and is drawn only while a design loads; it is listed by `rename:check` and left alone. The pictures with the name in them (`brand/q-mark.svg` and `public/favicon.svg`, in their `<title>`; the icon PNGs are the "Q" alone) are listed in the checklist, not redrawn.
+
+**A guard and a report.** `src/brand.test.ts` fails if the name, short name, watermark line, domain or project file extension is written anywhere in the repository outside `src/brand.ts`, apart from a short list of history files (DECISIONS.md, README.md, DESIGN.md, BUILD-SPEC.md, the two hosting notes, `docs/`) and the two SVGs. `npm run rename:check` prints every place each value comes from, the files that read the module, and the stable ids. Both use `scripts/brand-scan.ts`. `docs/rename-checklist.md` lists the steps outside the code: Cloudflare Pages, Access and Turnstile, the Worker's `APP_URL`, `PASSKEY_RP_ID` and `EMAIL_FROM` on `accounts-prep`, Google OAuth, Resend, the legal pages and app stores, and what users lose (passkeys, browser storage at the old address, the installed app; test accounts stay on the test database).
+
+The `server/` code on `accounts-prep` still writes the name in Better Auth's settings and the email templates. It moves onto the brand module when that branch is merged; the guard test will name each line.
+
+**Checks on every push.** `.github/workflows/checks.yml` runs on pushes to `main`, `main-8xpawc` and `accounts-prep` and on pull requests: `npm ci`, `tsc -b`, ESLint, Vitest, `lint:templates` and `vite build`, on Node 22 with npm's cache. A workflow runs on a branch only once the file is on that branch, so `accounts-prep` gains it when it takes this change.
+
+Playwright is not run in CI yet. The full app project takes many minutes on two workers and the export project about 13 more; its reference pictures were made with this environment's Chromium and fonts, and a hosted runner's differ enough to fail them for reasons that are not bugs; and four tests are known to be flaky under load (they pass alone). Running it would make the check slow and red for no fault, which teaches people to ignore it. It is added when the reference pictures are made in a container CI can use too.
+
+Rejected:
+- Reading the name from `package.json`: its name is an id with the old working title, and Vite's config, the worker and the tests would each read it differently.
+- Generating `index.html`'s title through Vite's own `%VITE_…%` environment replacement: it needs an environment variable, a second place to set the name.
+- Renaming the IndexedDB stores to match: it would empty everyone's studio.

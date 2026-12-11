@@ -24,7 +24,8 @@
     "e2e:prod": "PW_PROD=1 playwright test",
     "measure:load": "tsx scripts/measure-cold-load.ts",
     "measure:phone": "tsx scripts/measure-phone.ts",
-    "brand": "tsx scripts/brand-icons.ts"
+    "brand": "tsx scripts/brand-icons.ts",
+    "rename:check": "tsx scripts/rename-check.ts"
   },
   "dependencies": {
     "@mediabunny/aac-encoder": "^1.58.1",
