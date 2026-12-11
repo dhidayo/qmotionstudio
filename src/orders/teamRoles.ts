@@ -41,8 +41,8 @@ export const ROLE_LABELS: Readonly<Record<TeamRole, string>> = {
 export const ROLE_DESCRIPTIONS: Readonly<Record<TeamRole, string>> = {
   owner: 'Pays for the team. Can do everything, including making admins, the company domain and billing.',
   admin: 'Invites people, withdraws invitations, and removes or changes editors and viewers.',
-  editor: 'Full licence. Will create and edit the team’s shared designs, and comment on them.',
-  viewer: 'Full licence for their own work. Will view the team’s shared designs and comment on them.',
+  editor: 'Full licence. When the team’s shared designs arrive, can create and edit them, and comment on them.',
+  viewer: 'Full licence for their own work. When the team’s shared designs arrive, can view them and comment on them.',
 };
 
 export const TEAM_ACTIONS = [
