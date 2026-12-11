@@ -174,7 +174,7 @@ export default defineConfig({
       // Registered by the app once the editor is up and idle (src/pwa.ts), not
       // on page load, where its download competed with the first visit (D-112).
       injectRegister: false,
-      includeAssets: ['favicon.svg', 'stovida-icon.svg', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'brand-mark.png'],
+      includeAssets: ['favicon.svg', 'favicon-32.png', 'favicon-48.png', 'apple-touch-icon.png', 'brand-mark.png'],
       manifest: {
         name: BRAND.name,
         short_name: BRAND.shortName,

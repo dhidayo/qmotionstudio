@@ -4466,14 +4466,14 @@ Rejected:
 - Reading the pronunciation aloud to screen readers as "said sto-vee-da": they already say the name, and a second spelling-out is noise.
 - Keeping `public/brand-q.png` as the top bar's file name with an S in it: a file named for the wrong letter misleads whoever opens it next.
 
-## D-199 — the ribbon S where people see the brand, and dropdown menus in ink
+## D-199 — dropdown menus in ink; the play-frame mark stays the logo
 
-The owner liked the ribbon S but saw only the play-frame mark in the app, and asked for the dropdown menu to stand out the way a picked Purpose does.
-
-**The S is the logo people see.** The landing page's bar, the studio's top bars, the loading screen and the installed app now show the ribbon S on its ink tile (`public/stovida-icon.svg`, `brand-mark.png` cut from `brand/stovida-icon.svg`). The play-frame mark stays where only 16–32px is available: the browser tab and the small favicons, where the S's turn and its play button would blur.
+The owner asked for the dropdown menu to stand out the way a picked Purpose does, and, having seen the ribbon S in the app, found it unbalanced and asked for the play-frame mark everywhere while other logo options are explored.
 
 **Menus in the chosen chip's ink.** The app menu and the right-click menus (`ContextMenu`, `.ui-menu--ink`) are filled with `--chip-on-bg` and lettered in `--chip-on-ink`: dark with light words in the light theme, light with dark words in the dark theme, so they stand clear of the studio behind them. Hints, rules, hover and the danger red are mixed from the menu's own ink, so their contrast holds in both themes (axe: no violations in either). The account panel and the pace picker stay frosted: they hold controls and lists, not a short run of commands.
 
+**One mark, everywhere.** The play-frame mark (`brand/stovida-mark.svg`) is the favicon, the top bars, the landing page's bar, the loading screen and the install and home-screen icons. The ribbon S drawings stay in `brand/`, unused, with the earlier experiments; `npm run brand -- <mark> [<app icon>]` tries another.
+
 Rejected:
+- The ribbon S as the visible logo or app icon: the owner found it unbalanced.
 - Dark menus in the dark theme too: a dark menu over a dark studio loses the very separation the owner asked for.
-- The S in the browser tab: at 16px it reads as a blot.

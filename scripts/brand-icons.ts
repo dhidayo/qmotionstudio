@@ -4,17 +4,15 @@ import { readFileSync, writeFileSync } from 'node:fs';
 /**
  * `npm run brand` — every icon the app ships, from one drawing (D-175).
  *
- * Two drawings (D-198). The small mark, brand/stovida-mark.svg (a photo frame
- * that plays), is cut for everything shown at 16–96px: the favicons and the
- * top bar; the same file is the browser's own icon (public/favicon.svg). The
- * app icon, brand/stovida-icon.svg (the ribbon S with a play button at its
- * heart), is cut for the install and home-screen icons. The main logo,
- * brand/stovida-logo.svg, is the ribbon S on its own for light grounds.
+ * The source is brand/stovida-mark.svg (D-198, D-199): a photo frame that
+ * plays, paper on an ink tile with the play in clay. Every icon is cut from it,
+ * and the same file is the browser's own icon (public/favicon.svg).
  *
- * Earlier marks are kept, unused, to go back to: the interim S
- * (brand/s-mark.svg) and the Q (brand/q-mark.svg, brand/q-source-*.webp).
- * `npm run brand -- <small mark> <app icon>` cuts from other drawings; copy
- * the small one to public/favicon.svg too.
+ * Logo experiments are kept, unused: the ribbon S (brand/stovida-logo.svg,
+ * brand/stovida-icon.svg), the interim S (brand/s-mark.svg) and the Q
+ * (brand/q-mark.svg, brand/q-source-*.webp). `npm run brand -- <mark> [<app
+ * icon>]` cuts from other drawings, the second for the install and home-screen
+ * icons only; copy the first to public/favicon.svg too.
  *
  *   icon-192.png, icon-512.png   rounded tile on transparency — what browsers
  *                                show in install prompts and tab strips
@@ -28,10 +26,10 @@ import { readFileSync, writeFileSync } from 'node:fs';
  * `PW_CHROMIUM` names a browser to use where Playwright's own is not installed.
  */
 
-/** The drawings to cut from: the small mark, then the app icon. */
+/** The drawings to cut from: the mark, and (optionally) another for the app icons. */
 const SOURCES = {
   mark: process.argv[2] ?? 'brand/stovida-mark.svg',
-  icon: process.argv[3] ?? process.argv[2] ?? 'brand/stovida-icon.svg',
+  icon: process.argv[3] ?? process.argv[2] ?? 'brand/stovida-mark.svg',
 } as const;
 /** The tile's ink, as in the drawing. */
 const FIELD = '#211d18';
@@ -54,7 +52,7 @@ const OUTPUTS: readonly Output[] = [
   { file: 'public/apple-touch-icon.png', size: 180, fill: 0.92, radius: 0, source: 'icon' },
   { file: 'public/favicon-48.png', size: 48, fill: 1, radius: 0.234, source: 'mark' },
   { file: 'public/favicon-32.png', size: 32, fill: 1, radius: 0.234, source: 'mark' },
-  { file: 'public/brand-mark.png', size: 96, fill: 1, radius: 0.234, source: 'icon' },
+  { file: 'public/brand-mark.png', size: 96, fill: 1, radius: 0.234, source: 'mark' },
 ];
 
 /** The drawing without its tile, title or notes: the mark alone, on a 64-unit box. */

@@ -9,7 +9,7 @@ Done, on the `rename-stovida` branch:
 - The code: `src/brand.ts` says Stovida (name, short name, watermark "Made with Stovida", file stem `stovida-`, pronunciation and tagline). The project file is `.stovida` and the brand kit file `.stovidakit`, each with a new format id; `.qmotion`, `.qbrand` and the old ids still open (`FORMERLY` in `src/brand.ts`). The guard test now also fails if the former name comes back.
 - The loading test card's "MOTION STUDIO" now draws the name.
 - The landing page says how to say the name: "Stovida (sto-VEE-da): stories, brought to life."
-- The logo: the ribbon S with a play button (`brand/stovida-logo.svg`, app icon `brand/stovida-icon.svg`) and the small play-frame mark (`brand/stovida-mark.svg`, copied to `public/favicon.svg`), with the icons made from them. The interim S and the Q are kept to go back to (step 2).
+- The logo: the play-frame mark (`brand/stovida-mark.svg`, copied to `public/favicon.svg`) and every icon made from it (D-199). The ribbon S, the interim S and the Q are kept, unused, while other options are explored (step 2).
 - Legal: the pages read well with the new name. No company details were invented.
 
 Still to do:

@@ -34,6 +34,6 @@ export function ThemeButton({ className = '' }: { className?: string }): React.J
 }
 
 export function Mark({ size = 28 }: { size?: number }): React.JSX.Element {
-  return <img src="/stovida-icon.svg" alt="" width={size} height={size} className="lp-mark" />;
+  return <img src="/favicon.svg" alt="" width={size} height={size} className="lp-mark" />;
 }
 

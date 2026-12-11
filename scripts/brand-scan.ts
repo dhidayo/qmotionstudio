@@ -95,7 +95,7 @@ export const HISTORY_FILES: readonly string[] = [
  * with the logo, in the rename checklist. The Q is kept, unused, so the owner
  * can go back to it (D-198).
  */
-export const PICTURES: readonly string[] = ['public/favicon.svg', 'public/stovida-icon.svg', 'brand/stovida-mark.svg', 'brand/stovida-icon.svg', 'brand/stovida-logo.svg', 'brand/s-mark.svg', 'brand/q-mark.svg'];
+export const PICTURES: readonly string[] = ['public/favicon.svg', 'brand/stovida-mark.svg', 'brand/stovida-icon.svg', 'brand/stovida-logo.svg', 'brand/s-mark.svg', 'brand/q-mark.svg'];
 
 export const HISTORY_DIRS: readonly string[] = ['docs/'];
 
