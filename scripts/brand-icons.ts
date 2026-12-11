@@ -54,7 +54,7 @@ const OUTPUTS: readonly Output[] = [
   { file: 'public/apple-touch-icon.png', size: 180, fill: 0.92, radius: 0, source: 'icon' },
   { file: 'public/favicon-48.png', size: 48, fill: 1, radius: 0.234, source: 'mark' },
   { file: 'public/favicon-32.png', size: 32, fill: 1, radius: 0.234, source: 'mark' },
-  { file: 'public/brand-mark.png', size: 96, fill: 1, radius: 0.234, source: 'mark' },
+  { file: 'public/brand-mark.png', size: 96, fill: 1, radius: 0.234, source: 'icon' },
 ];
 
 /** The drawing without its tile, title or notes: the mark alone, on a 64-unit box. */

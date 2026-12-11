@@ -4465,3 +4465,15 @@ Rejected:
 - `.qbrand` kept for the kit file: its "q" is the old name, and a rename is the time to change it while the old one is still accepted.
 - Reading the pronunciation aloud to screen readers as "said sto-vee-da": they already say the name, and a second spelling-out is noise.
 - Keeping `public/brand-q.png` as the top bar's file name with an S in it: a file named for the wrong letter misleads whoever opens it next.
+
+## D-199 — the ribbon S where people see the brand, and dropdown menus in ink
+
+The owner liked the ribbon S but saw only the play-frame mark in the app, and asked for the dropdown menu to stand out the way a picked Purpose does.
+
+**The S is the logo people see.** The landing page's bar, the studio's top bars, the loading screen and the installed app now show the ribbon S on its ink tile (`public/stovida-icon.svg`, `brand-mark.png` cut from `brand/stovida-icon.svg`). The play-frame mark stays where only 16–32px is available: the browser tab and the small favicons, where the S's turn and its play button would blur.
+
+**Menus in the chosen chip's ink.** The app menu and the right-click menus (`ContextMenu`, `.ui-menu--ink`) are filled with `--chip-on-bg` and lettered in `--chip-on-ink`: dark with light words in the light theme, light with dark words in the dark theme, so they stand clear of the studio behind them. Hints, rules, hover and the danger red are mixed from the menu's own ink, so their contrast holds in both themes (axe: no violations in either). The account panel and the pace picker stay frosted: they hold controls and lists, not a short run of commands.
+
+Rejected:
+- Dark menus in the dark theme too: a dark menu over a dark studio loses the very separation the owner asked for.
+- The S in the browser tab: at 16px it reads as a blot.
