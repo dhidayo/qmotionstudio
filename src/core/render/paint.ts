@@ -43,7 +43,7 @@ export function onAccent(accent: string): string {
 }
 
 /** WCAG relative luminance of #rgb / #rrggbb; mid-grey for anything else. */
-function luminance(color: string): number {
+export function luminance(color: string): number {
   const hex = color.trim().replace(/^#/, '');
   const full = hex.length === 3 ? hex.replace(/./g, (c) => c + c) : hex.slice(0, 6);
   if (!/^[0-9a-f]{6}$/i.test(full)) return 0.2;

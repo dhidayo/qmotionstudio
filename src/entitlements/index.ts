@@ -22,6 +22,12 @@ export type Limits = {
    */
   readonly maxImageShortEdge: number;
   readonly watermark: boolean;
+  /**
+   * How many brand kits can be kept (D-196): one on Free — the saved brand
+   * D-134 gave everyone — and several on Pro, for agencies and people with
+   * more than one business. Applying and editing a kit are never gated.
+   */
+  readonly maxBrandKits: number;
 };
 
 export type Mode = 'showcase' | 'motionAd';
@@ -37,6 +43,9 @@ export function watermarked(): boolean {
   return getTier() === 'free';
 }
 
+/** Brand kits on Pro (D-196): enough for an agency's clients, few enough to choose between at a glance. */
+export const PRO_BRAND_KITS = 10;
+
 export function getLimits(tier: Tier, mode: Mode): Limits {
   if (tier === 'pro') {
     return {
@@ -45,6 +54,7 @@ export function getLimits(tier: Tier, mode: Mode): Limits {
       customMedia: true,
       maxImageShortEdge: 2160,
       watermark: false,
+      maxBrandKits: PRO_BRAND_KITS,
     };
   }
   return {
@@ -53,6 +63,7 @@ export function getLimits(tier: Tier, mode: Mode): Limits {
     customMedia: false,
     maxImageShortEdge: 1080,
     watermark: true,
+    maxBrandKits: 1,
   };
 }
 

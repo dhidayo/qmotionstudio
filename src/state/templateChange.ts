@@ -3,8 +3,10 @@ import * as actions from '@/document/actions';
 import { userPhotoIds } from '@/document/select/media';
 import { expandAdTemplate } from '@/templates/ad';
 import { designLookPreset } from '@/templates/looks';
-import { loadTemplate } from '@/templates/registry';
+import { loadSceneTemplate, loadTemplate } from '@/templates/registry';
 import type { Template } from '@/templates/schema';
+import { newDesignKit } from '@/brand/kitStore';
+import { loadKitTemplates, withKit } from '@/brand/applyKit';
 
 /**
  * What picking a design does to a project, worked out but not yet applied.
@@ -24,7 +26,29 @@ export type TemplateChange = { readonly template: Template; readonly action: act
  * load, as it always has: an edit made while the design's code was arriving
  * is kept, not overwritten by a stale copy.
  */
-export async function prepareTemplateChange(project: Project | (() => Project), templateId: string): Promise<TemplateChange> {
+export async function prepareTemplateChange(
+  project: Project | (() => Project),
+  templateId: string,
+  options: { readonly brand?: boolean } = {},
+): Promise<TemplateChange> {
+  const change = await designChange(project, templateId);
+  /*
+   * Start new designs with the kit (D-196): the design arrives in the kit's
+   * colours, fonts and logo instead of its own look, in the same undo step.
+   * Not when a purpose swaps its opener (`brand: false`), which has to stay
+   * recognisably that purpose's starter.
+   */
+  const kit = options.brand === false ? null : newDesignKit();
+  if (kit === null) return change;
+  if (change.template.kind === 'ad') {
+    const templates = await loadKitTemplates({ scenes: change.template.scenes }, loadSceneTemplate);
+    return { template: change.template, action: withKit(change.action, kit, templates, true) };
+  }
+  const templates = new Map([[change.template.id, change.template]]);
+  return { template: change.template, action: withKit(change.action, kit, templates, false) };
+}
+
+async function designChange(project: Project | (() => Project), templateId: string): Promise<TemplateChange> {
   const template = await loadTemplate(templateId);
   const current = typeof project === 'function' ? project() : project;
   if (template.kind === 'ad') {

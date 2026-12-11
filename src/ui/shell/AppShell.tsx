@@ -30,12 +30,13 @@ import { QuickStart } from '@/ui/onboarding/QuickStart';
 import { markRestoreReady } from '@/ui/onboarding/purposeState';
 import { ContextMenu } from './ContextMenu';
 import { SoundPicker } from '@/ui/audio/SoundPicker';
+import { BrandKitMedia } from '@/ui/brand/useBrandKits';
 import { PhotoInputs } from '@/ui/editing/useAddYourPhotos';
 import { SceneTip } from '@/ui/onboarding/SceneTip';
 import { usePlayOnce } from './usePlayOnce';
 import { PHONE_LAYOUT, WIDE_LAYOUT } from './layouts';
 import {
-  EFFECT_PICKER, ELEMENT_PICKER, EXPORT_DIALOG, LazyWindow, PHOTO_PICKER, PROJECTS_DIALOG, SHORTCUTS,
+  EFFECT_PICKER, ELEMENT_PICKER, EXPORT_DIALOG, LazyWindow, PHOTO_PICKER, PROJECTS_DIALOG, SHORTCUTS, BRAND_KITS,
 } from './parts';
 import { prefetchLikelyParts } from './prefetch';
 
@@ -420,6 +421,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
   const elementPicker = useOverlays((o) => o.elementPicker !== null);
   const photoPicker = useOverlays((o) => o.photoPicker !== null);
   const shortcutsOpen = useOverlays((o) => o.shortcutsOpen);
+  const brandKitsOpen = useOverlays((o) => o.brandKitsOpen);
 
   const exporting = useEditor((s) => s.exporting);
   const setExporting = useEditor((s) => s.setExporting);
@@ -456,6 +458,9 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <LazyWindow open={elementPicker} part={ELEMENT_PICKER} props={{}} onFailed={() => { useOverlays.getState().openElementPicker(null); }} />
       <LazyWindow open={photoPicker} part={PHOTO_PICKER} props={{}} onFailed={() => { useOverlays.getState().openPhotoPicker(null); }} />
       <LazyWindow open={shortcutsOpen} part={SHORTCUTS} props={{}} onFailed={() => { useOverlays.getState().setShortcutsOpen(false); }} />
+      {/* Brand kits (D-196), and the logo of the kit new designs arrive in, ready before it is wanted. */}
+      <LazyWindow open={brandKitsOpen} part={BRAND_KITS} props={{}} onFailed={() => { useOverlays.getState().setBrandKitsOpen(false); }} />
+      <BrandKitMedia />
       </ClockProvider>
     </MediaProvider>
   );

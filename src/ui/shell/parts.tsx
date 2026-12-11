@@ -31,6 +31,7 @@ export const ELEMENT_PICKER = lazyPart<Record<string, never>>(async () => {
   return picker.ElementPicker;
 });
 export const PHOTO_PICKER = lazyPart<Record<string, never>>(async () => (await import('@/ui/media/PhotoPickerDialog')).PhotoPickerDialog);
+export const BRAND_KITS = lazyPart<Record<string, never>>(async () => (await import('@/ui/brand/BrandKitDialog')).BrandKitDialog);
 export const SHORTCUTS = lazyPart<Record<string, never>>(async () => (await import('./ShortcutsDialog')).ShortcutsDialog);
 export const SOUND_DIALOG = lazyPart<{ onUseFile: () => void; busy: boolean }>(
   async () => (await import('@/ui/audio/SoundDialog')).SoundDialog,
