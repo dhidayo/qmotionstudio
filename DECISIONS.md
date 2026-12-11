@@ -4455,6 +4455,12 @@ The owner confirmed the name: **Stovida**, said "sto-VEE-da", from stories ("sto
 
 Still to do (docs/rename-checklist.md): connect stovida.com and then change `siteUrl` and `domain`; on `accounts-prep`, `EMAIL_FROM`, `APP_URL`, `PASSKEY_RP_ID` and the email templates and Better Auth names in `server/`; the social handles; approval of the S, or a final mark.
 
+**The marks (owner's choice of style, D-198).** After an interim S and three alternatives, the owner liked a ribbon S with a play button at its heart and asked for the play button to stand out on its own as the small mark, in both the warm and a navy-and-teal palette, and left the choice to us. Chosen: the warm palette, so the logo and the app speak with one voice and the app keeps its look; navy and teal would have meant moving every accent colour, and blue-teal gradients are the common look among video apps. Three drawings, flat vectors drawn here rather than an image tool's picture, so they scale and can be registered:
+- `brand/stovida-logo.svg`, the main logo: the ribbon S, ink turning to clay, a play button where the story turns. Landing page, print and social profiles, on light grounds.
+- `brand/stovida-icon.svg`, the app icon: the same S in paper and clay on the ink tile. Install prompts and home screens (icon-192/512, maskable, Apple touch).
+- `brand/stovida-mark.svg`, the small mark: a tilted photo frame with a clay play button, which still reads at 16px where the S would not. Favicon, the top bar and the small icons; `public/favicon.svg` is a copy.
+`npm run brand` now cuts each icon from the drawing that suits its size. The interim S and the Q stay, unused. A designer should refine the chosen drawings before launch.
+
 Rejected:
 - `.qbrand` kept for the kit file: its "q" is the old name, and a rename is the time to change it while the old one is still accepted.
 - Reading the pronunciation aloud to screen readers as "said sto-vee-da": they already say the name, and a second spelling-out is noise.

@@ -9,7 +9,7 @@ Done, on the `rename-stovida` branch:
 - The code: `src/brand.ts` says Stovida (name, short name, watermark "Made with Stovida", file stem `stovida-`, pronunciation and tagline). The project file is `.stovida` and the brand kit file `.stovidakit`, each with a new format id; `.qmotion`, `.qbrand` and the old ids still open (`FORMERLY` in `src/brand.ts`). The guard test now also fails if the former name comes back.
 - The loading test card's "MOTION STUDIO" now draws the name.
 - The landing page says how to say the name: "Stovida (sto-VEE-da): stories, brought to life."
-- The logo: an interim S (`brand/s-mark.svg`, `public/favicon.svg`) and the icons made from it. A draft for the owner's approval; the Q is kept to go back to (step 2).
+- The logo: the ribbon S with a play button (`brand/stovida-logo.svg`, app icon `brand/stovida-icon.svg`) and the small play-frame mark (`brand/stovida-mark.svg`, copied to `public/favicon.svg`), with the icons made from them. The interim S and the Q are kept to go back to (step 2).
 - Legal: the pages read well with the new name. No company details were invented.
 
 Still to do:
@@ -44,11 +44,11 @@ Then run every check (`npx tsc -b`, `npx eslint .`, `npx vitest run`, `npm run l
 
 The pictures do not spell the name out, but they are its first letter, the interim "S" (D-198):
 
-- `brand/s-mark.svg` (the source drawing) and `public/favicon.svg` (the browser icon, a copy). Both also carry the name in their `<title>`.
+- `brand/stovida-mark.svg`, `brand/stovida-icon.svg` and `brand/stovida-logo.svg` (the source drawings) and `public/favicon.svg` (the browser icon, a copy of the small mark). All carry the name in their `<title>`.
 - The PNGs made from it by `npm run brand`: `public/icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png`, `favicon-32.png`, `favicon-48.png` and `brand-mark.png` (the top bar's mark).
 - The Q, kept unused so the owner can go back: `brand/q-mark.svg`, and `brand/q-source-dark.webp` and `brand/q-source-light.webp`, the owner's original artwork. To go back, copy `brand/q-mark.svg` to `public/favicon.svg` and run `npm run brand -- brand/q-mark.svg`.
 
-If the mark changes, redraw `brand/s-mark.svg` (or add a new drawing and list it in `PICTURES` in `scripts/brand-scan.ts`), copy it to `public/favicon.svg`, set both `<title>`s and run `npm run brand`.
+If the mark changes, redraw the drawings (or add new ones and list them in `PICTURES` in `scripts/brand-scan.ts`), copy the small mark to `public/favicon.svg`, set the `<title>`s and run `npm run brand -- <small mark> <app icon>`.
 
 ## 3. Legal
 
