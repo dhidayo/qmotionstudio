@@ -116,21 +116,21 @@ test('the effects already on something are listed first in the library, and can 
   await expect(page.locator('[data-effect-row="sepia"]')).toHaveCount(0);
 });
 
-test('my brand: saved from one design, put on another in one tap', async ({ page }) => {
+test('my brand: saved from one design, put on another in one tap (D-134, D-196)', async ({ page }) => {
   await page.goto('/?template=type-typewriter&aspect=1:1');
   await page.waitForSelector('canvas');
   await page.waitForTimeout(1_200);
   await page.getByRole('tab', { name: 'Style' }).click();
   await page.locator('[data-look="emerald"]').click();
-  await page.getByRole('button', { name: 'Save this as my brand' }).click();
+  const background = page.getByLabel('Background', { exact: true });
+  const emerald = await background.inputValue();
+  await page.getByRole('button', { name: 'Save this design as a kit' }).click();
 
   // Another design, in its own look, then the brand on it.
   await page.locator('[data-design-card="type-mask-wipe"]').click();
-  await page.waitForTimeout(800);
-  const ground = (): Promise<string> => page.locator('[data-look="emerald"]').getAttribute('aria-pressed').then((v) => v ?? '');
-  await expect.poll(ground).toBe('false');
-  await page.getByRole('button', { name: 'Use my brand' }).click();
-  await expect.poll(ground).toBe('true');
+  await expect.poll(() => background.inputValue()).not.toBe(emerald);
+  await page.getByRole('button', { name: 'Apply brand kit to this design' }).click();
+  await expect.poll(() => background.inputValue()).toBe(emerald);
 });
 
 test.describe('on a phone', () => {

@@ -1,3 +1,5 @@
+import { BRAND } from '@/brand';
+
 /**
  * The sound library (D-156): background loops and sound effects that come
  * with the app, offered by + Sound.
@@ -56,7 +58,7 @@ export type LibrarySound = {
   readonly licence: string;
 };
 
-const ORIGINAL = 'Original — synthesised for Q Motion Studio by scripts/gen-sounds.ts (D-156). Free to use in anything made with the app.';
+const ORIGINAL = `Original — synthesised for ${BRAND.name} by scripts/gen-sounds.ts (D-156). Free to use in anything made with the app.`;
 
 const BACKGROUND_GAIN_DB = -3;
 

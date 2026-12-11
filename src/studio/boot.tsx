@@ -6,6 +6,7 @@ import { loadSavedFonts } from '@/fonts/userFonts';
 import { registerOfflineSupport } from '@/pwa';
 import { CrashBoundary } from '@/ui/shell/Boundaries';
 import { preloadLayout } from '@/ui/shell/layouts';
+import { BRAND } from '@/brand';
 
 /**
  * The studio: what `src/main.tsx` was before the landing page (D-175), now a
@@ -15,7 +16,7 @@ import { preloadLayout } from '@/ui/shell/layouts';
  */
 export function bootStudio(host: HTMLElement): void {
   // Each page has a title of its own (WCAG 2.4.2, D-194); the landing page keeps the page's.
-  document.title = 'Studio | Q Motion Studio';
+  document.title = `Studio | ${BRAND.name}`;
   const root = createRoot(host);
 
   /*
@@ -54,7 +55,7 @@ export function bootStudio(host: HTMLElement): void {
     .catch((error: unknown) => {
       // §16: never swallow an error. A failed font load means every frame after
       // it would be silently wrong, so it is worth stopping for.
-      console.error('Q Motion Studio: fonts failed to load.', error);
+      console.error(`${BRAND.name}: fonts failed to load.`, error);
       host.innerHTML =
         '<div style="display:grid;place-items:center;height:100%;font:14px ui-sans-serif,system-ui,sans-serif;color:#6b6b76;text-align:center;padding:24px">' +
         '<div><strong style="display:block;margin-bottom:6px;color:#17171b">Fonts failed to load</strong>' +

@@ -1,4 +1,5 @@
-// The Cloudflare Worker that serves Q Motion Studio and its account API (D-187).
+// The Cloudflare Worker that serves Stovida (D-198) and its account API (D-187). The names below with
+// q-motion-studio in them are the resources' ids, which stay (D-198).
 // Free plan only: Workers, static assets and D1. No Queues, no paid features.
 // Nothing here is deployed yet; see server/README.md for what the owner sets.
 {
@@ -42,7 +43,7 @@
     "APP_URL": "https://studio.example.com",
     "EXTRA_ORIGINS": "",
     "PASSKEY_RP_ID": "studio.example.com",
-    "EMAIL_FROM": "Q Motion Studio <sign-in@studio.example.com>"
+    "EMAIL_FROM": "Stovida <sign-in@studio.example.com>"
   },
 
   "env": {
@@ -64,7 +65,7 @@
         // Vite's dev servers, which forward /api here.
         "EXTRA_ORIGINS": "http://localhost:5173,http://localhost:5474",
         "PASSKEY_RP_ID": "localhost",
-        "EMAIL_FROM": "Q Motion Studio <sign-in@example.test>"
+        "EMAIL_FROM": "Stovida <sign-in@example.test>"
       }
     },
     // The private test version (D-192), behind Cloudflare Access. Deployed by
@@ -89,7 +90,7 @@
         "APP_URL": "https://qms-staging.cloudpointsystems.com.ng",
         "EXTRA_ORIGINS": "",
         "PASSKEY_RP_ID": "qms-staging.cloudpointsystems.com.ng",
-        "EMAIL_FROM": "Q Motion Studio <sign-in@send.cloudpointsystems.com.ng>"
+        "EMAIL_FROM": "Stovida <sign-in@send.cloudpointsystems.com.ng>"
       }
     }
   }

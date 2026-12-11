@@ -4,26 +4,33 @@ import { readFileSync, writeFileSync } from 'node:fs';
 /**
  * `npm run brand` — every icon the app ships, from one drawing (D-175).
  *
- * The source is brand/q-mark.svg: the Q redrawn for Soft editorial · Clay, a
- * paper ring on an ink tile with its tail in clay, simple enough to read at
- * 16px. It replaces the mark cut from the owner's navy artwork
- * (brand/q-source-*.webp, kept as the record). The same file is the
- * browser's own icon (public/favicon.svg); these are the PNGs everything
- * else still asks for, under the names they always had.
+ * The source is brand/stovida-mark.svg (D-198, D-199): a photo frame that
+ * plays, paper on an ink tile with the play in clay. Every icon is cut from it,
+ * and the same file is the browser's own icon (public/favicon.svg).
+ *
+ * Logo experiments are kept, unused: the ribbon S (brand/stovida-logo.svg,
+ * brand/stovida-icon.svg), the interim S (brand/s-mark.svg) and the Q
+ * (brand/q-mark.svg, brand/q-source-*.webp). `npm run brand -- <mark> [<app
+ * icon>]` cuts from other drawings, the second for the install and home-screen
+ * icons only; copy the first to public/favicon.svg too.
  *
  *   icon-192.png, icon-512.png   rounded tile on transparency — what browsers
  *                                show in install prompts and tab strips
- *   icon-maskable-512.png        full-bleed tile, the Q inside the 80% safe
+ *   icon-maskable-512.png        full-bleed tile, the mark inside the 80% safe
  *                                circle Android masks icons to
  *   apple-touch-icon.png         full-bleed 180px; iOS rounds the corners itself
  *   favicon-48.png, favicon-32.png
- *   brand-q.png                  the top bar's mark, 96px for sharpness at 2–3×
+ *   brand-mark.png               the top bar's mark, 96px for sharpness at 2–3×
  *
  * Rasterised in Chromium, already here for the visual suite: no new tool.
  * `PW_CHROMIUM` names a browser to use where Playwright's own is not installed.
  */
 
-const SOURCE = 'brand/q-mark.svg';
+/** The drawings to cut from: the mark, and (optionally) another for the app icons. */
+const SOURCES = {
+  mark: process.argv[2] ?? 'brand/stovida-mark.svg',
+  icon: process.argv[3] ?? process.argv[2] ?? 'brand/stovida-mark.svg',
+} as const;
 /** The tile's ink, as in the drawing. */
 const FIELD = '#211d18';
 
@@ -34,19 +41,21 @@ type Output = {
   readonly fill: number;
   /** Corner radius as a fraction of the tile; 0 is full-bleed. */
   readonly radius: number;
+  /** Which drawing: the small mark, or the app icon. */
+  readonly source: keyof typeof SOURCES;
 };
 
 const OUTPUTS: readonly Output[] = [
-  { file: 'public/icon-512.png', size: 512, fill: 1, radius: 0.234 },
-  { file: 'public/icon-192.png', size: 192, fill: 1, radius: 0.234 },
-  { file: 'public/icon-maskable-512.png', size: 512, fill: 0.78, radius: 0 },
-  { file: 'public/apple-touch-icon.png', size: 180, fill: 0.92, radius: 0 },
-  { file: 'public/favicon-48.png', size: 48, fill: 1, radius: 0.234 },
-  { file: 'public/favicon-32.png', size: 32, fill: 1, radius: 0.234 },
-  { file: 'public/brand-q.png', size: 96, fill: 1, radius: 0.234 },
+  { file: 'public/icon-512.png', size: 512, fill: 1, radius: 0.234, source: 'icon' },
+  { file: 'public/icon-192.png', size: 192, fill: 1, radius: 0.234, source: 'icon' },
+  { file: 'public/icon-maskable-512.png', size: 512, fill: 0.78, radius: 0, source: 'icon' },
+  { file: 'public/apple-touch-icon.png', size: 180, fill: 0.92, radius: 0, source: 'icon' },
+  { file: 'public/favicon-48.png', size: 48, fill: 1, radius: 0.234, source: 'mark' },
+  { file: 'public/favicon-32.png', size: 32, fill: 1, radius: 0.234, source: 'mark' },
+  { file: 'public/brand-mark.png', size: 96, fill: 1, radius: 0.234, source: 'mark' },
 ];
 
-/** The drawing without its tile, title or notes: the ring and the tail, on a 64-unit box. */
+/** The drawing without its tile, title or notes: the mark alone, on a 64-unit box. */
 function markOnly(svg: string): string {
   return svg
     .replace(/<rect[^>]*\/>/, '')
@@ -70,7 +79,10 @@ function iconSvg(mark: string, output: Output): string {
 }
 
 async function main(): Promise<void> {
-  const mark = markOnly(readFileSync(SOURCE, 'utf8'));
+  const drawings = {
+    mark: markOnly(readFileSync(SOURCES.mark, 'utf8')),
+    icon: markOnly(readFileSync(SOURCES.icon, 'utf8')),
+  };
   const executablePath = process.env['PW_CHROMIUM'];
   const browser = await chromium.launch(executablePath === undefined ? {} : { executablePath });
   try {
@@ -87,7 +99,7 @@ async function main(): Promise<void> {
         if (!ctx) throw new Error('no 2d context');
         ctx.drawImage(image, 0, 0, size, size);
         return canvas.toDataURL('image/png').split(',')[1] ?? '';
-      }, { svg: iconSvg(mark, output), size: output.size });
+      }, { svg: iconSvg(drawings[output.source], output), size: output.size });
 
       writeFileSync(output.file, Buffer.from(png, 'base64'));
       console.log(`${output.file}  ${output.size}px`);

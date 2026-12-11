@@ -24,6 +24,12 @@ export type Limits = {
    */
   readonly maxImageShortEdge: number;
   readonly watermark: boolean;
+  /**
+   * How many brand kits can be kept (D-196): one on Free — the saved brand
+   * D-134 gave everyone — and several on Pro, for agencies and people with
+   * more than one business. Applying and editing a kit are never gated.
+   */
+  readonly maxBrandKits: number;
 };
 
 export type Mode = 'showcase' | 'motionAd';
@@ -38,6 +44,9 @@ export type Mode = 'showcase' | 'motionAd';
 export function watermarked(): boolean {
   return getTier() === 'free';
 }
+
+/** Brand kits on Pro (D-196), from the plans' table. */
+export { PRO_BRAND_KITS } from '@/plans/limits';
 
 /**
  * The limits a tier gives (§12). Read from the plans' one table since the

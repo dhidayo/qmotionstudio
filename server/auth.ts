@@ -13,6 +13,7 @@ import { deleteEverything } from './cloud/store';
 import type { D1Database, R2Bucket } from './env';
 import type { EmailSender } from './email/send';
 import { signInCodeEmail } from './email/templates';
+import { BRAND } from '../src/brand';
 
 /**
  * Accounts, with Better Auth (D-187).
@@ -127,7 +128,7 @@ export async function recordSignIn(db: D1Database, userId: string, now: number =
 export function authOptions(config: AppConfig, deps: AuthDeps) {
   const hosts = config.origins.map((origin) => new URL(origin).host);
   return {
-    appName: 'Q Motion Studio',
+    appName: BRAND.name,
     basePath: AUTH_BASE_PATH,
     // One address in production; in development also Vite's, which forwards /api here.
     baseURL: config.origins.length === 1
@@ -199,7 +200,7 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
       }),
       passkey({
         rpID: config.rpId,
-        rpName: 'Q Motion Studio',
+        rpName: BRAND.name,
         origin: [...config.origins],
       }),
       admin({

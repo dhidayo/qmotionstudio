@@ -10,7 +10,7 @@ export function testConfig(overrides: Partial<AppConfig> = {}): AppConfig {
     appUrl: 'http://localhost:8787',
     origins: ['http://localhost:8787'],
     rpId: 'localhost',
-    emailFrom: 'Q Motion Studio <sign-in@example.test>',
+    emailFrom: 'Test sender <sign-in@example.test>',
     secret: 'local-development-only-secret-not-for-production',
     turnstileSecret: '1x0000000000000000000000000000000AA',
     adminEmails: new Set(['admin@example.test']),

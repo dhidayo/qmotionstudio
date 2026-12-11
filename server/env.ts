@@ -86,7 +86,7 @@ export interface Env {
   readonly EXTRA_ORIGINS?: string;
   /** The passkey relying party: the site's domain, without scheme or port. */
   readonly PASSKEY_RP_ID: string;
-  /** "Q Motion Studio <sign-in@…>", a sender the email service has verified. */
+  /** The product name and a sender the email service has verified: "Name <sign-in@…>". */
   readonly EMAIL_FROM: string;
 
   // Secrets (`wrangler secret put`, or `.dev.vars` locally).

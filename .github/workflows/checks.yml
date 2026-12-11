@@ -1,0 +1,37 @@
+# The checks every change must pass before it reaches the live site (D-197).
+# Playwright is not run here yet: see DECISIONS.md D-197.
+name: Checks
+
+on:
+  push:
+    branches: [main, main-8xpawc, accounts-prep]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Type check
+        run: npx tsc -b
+      - name: Lint
+        run: npx eslint .
+      - name: Unit tests
+        run: npx vitest run
+      - name: Template lint
+        run: npm run lint:templates
+      - name: Build
+        run: npx vite build

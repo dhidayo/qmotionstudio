@@ -13,6 +13,7 @@ import { TrialsSection } from './sections/TrialsSection';
 import { UserDetail } from './sections/UserDetail';
 import { UsersSection } from './sections/UsersSection';
 import './admin.css';
+import { BRAND } from '@/brand';
 
 /**
  * The platform admin's console, `/admin` (D-189).
@@ -118,7 +119,7 @@ export function AdminConsole(): React.JSX.Element {
   }, [account, asked]);
 
   useEffect(() => {
-    document.title = access === 'not-found' ? 'Not found · Q Motion Studio' : access === 'checking' ? 'Q Motion Studio' : 'Admin · Q Motion Studio';
+    document.title = access === 'not-found' ? `Not found · ${BRAND.name}` : access === 'checking' ? BRAND.name : `Admin · ${BRAND.name}`;
   }, [access]);
 
   if (access === 'checking') return <div className="adm" aria-busy="true" data-admin-checking />;
@@ -159,7 +160,7 @@ function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged:
     <div className="adm" data-admin-console>
       <a href="#admin-main" className="adm-skip">Skip to content</a>
       <header className="adm-bar">
-        <p className="adm-brand">Q Motion Studio <span>Admin</span></p>
+        <p className="adm-brand">{BRAND.name} <span>Admin</span></p>
         <p className="adm-who" data-admin-email>{who.email}</p>
         <a href="/studio" className="ui-btn ui-btn--secondary ui-btn--sm">Open the studio</a>
       </header>

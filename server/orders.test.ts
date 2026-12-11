@@ -23,7 +23,7 @@ const ADMIN = 'admin@example.test';
 type TestEnv = Env & { DB: ReturnType<typeof memoryD1> };
 
 const REAL_DETAILS = JSON.stringify({
-  GBP: { bankName: 'Test Bank plc', accountName: 'Q Motion Studio Ltd', accountNumber: '12345678', sortCode: '12-34-56' },
+  GBP: { bankName: 'Test Bank plc', accountName: 'Test Company Ltd', accountNumber: '12345678', sortCode: '12-34-56' },
 });
 
 function devEnv(paymentDetails?: string): TestEnv {
@@ -32,7 +32,7 @@ function devEnv(paymentDetails?: string): TestEnv {
   return {
     APP_URL: ORIGIN,
     PASSKEY_RP_ID: 'localhost',
-    EMAIL_FROM: 'Q Motion Studio <sign-in@example.test>',
+    EMAIL_FROM: 'Test sender <sign-in@example.test>',
     BETTER_AUTH_SECRET: 'local-development-only-secret-not-for-production',
     TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
     ADMIN_EMAILS: ADMIN,

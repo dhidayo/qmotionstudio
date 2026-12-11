@@ -5,7 +5,7 @@ import { DEFAULT_WORKSPACE, isWorkspaceId, type WorkspaceId } from '@/templates/
  * Which purpose this device is set up for (D-149, D-150).
  *
  * A viewer's preference, not part of any project: it lives in localStorage,
- * never in a saved project or a .qmotion file. Storage can be missing or
+ * never in a saved project or a project file. Storage can be missing or
  * refuse — a private window — and then the choice lasts for the visit.
  */
 

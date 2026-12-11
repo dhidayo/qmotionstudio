@@ -6,6 +6,7 @@ import { adminChange, adminGet } from '../api';
 import { formatDay, formatDayTime } from '../format';
 import { passkeyName } from '../PasskeyGate';
 import { AdminDialog, Loading, PageTitle, Problem, Status, type Tone } from '../ui';
+import { BRAND } from '@/brand';
 
 type Security = {
   readonly passkeys: PasskeyRow[];
@@ -169,7 +170,7 @@ function CodesShownOnce({ codes, onDone }: { readonly codes: readonly string[]; 
   const id = useId();
   const [copied, setCopied] = useState(false);
   const text = [
-    'Q Motion Studio admin recovery codes',
+    `${BRAND.name} admin recovery codes`,
     `Made ${new Date().toISOString().slice(0, 10)}. Each works once. Keep them safe, away from your devices.`,
     '',
     ...codes,

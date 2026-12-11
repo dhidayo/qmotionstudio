@@ -7,6 +7,7 @@ import { OrderForm } from './OrderForm';
 import '../landing.css';
 import './pricing.css';
 import './order.css';
+import { BRAND } from '@/brand';
 
 /**
  * `/order` (D-190): the order form, and once an order is placed, its
@@ -25,7 +26,7 @@ export function OrderPage(): React.JSX.Element {
   const reference = placed?.order.reference ?? initialRef;
 
   useEffect(() => {
-    document.title = reference === null ? 'Order · Q Motion Studio' : `Order ${reference} · Q Motion Studio`;
+    document.title = reference === null ? `Order · ${BRAND.name}` : `Order ${reference} · ${BRAND.name}`;
   }, [reference]);
 
   return (

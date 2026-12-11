@@ -506,6 +506,27 @@
     border-radius: var(--r-sm);
     transition: background-color var(--t-instant) ease;
   }
+  /*
+   * The dropdown menus (the app menu, right-click menus) in the chosen chip's
+   * ink (owner's request, D-199): filled, so they stand clear of the studio
+   * behind them, as a picked Purpose does. Dark in the light theme, light in
+   * the dark one. Hints, rules, hover and the danger red are mixed from the
+   * menu's own ink so every word keeps its contrast in both.
+   */
+  .ui-menu.ui-menu--ink {
+    --menu-ink: var(--chip-on-ink);
+    border-color: color-mix(in oklab, var(--menu-ink) 14%, transparent);
+    background-color: var(--chip-on-bg);
+    color: var(--menu-ink);
+    box-shadow: var(--shadow-lg);
+    backdrop-filter: none;
+  }
+  .ui-menu--ink .ui-menu-hint { color: color-mix(in oklab, var(--menu-ink) 68%, var(--chip-on-bg)); }
+  .ui-menu--ink .ui-menu-rule { border-color: color-mix(in oklab, var(--menu-ink) 18%, transparent); }
+  .ui-menu--ink .ui-menu-item:hover:not(:disabled),
+  .ui-menu--ink .ui-menu-item:focus { background-color: color-mix(in oklab, var(--menu-ink) 14%, transparent); }
+  .ui-menu--ink .ui-menu-item:focus-visible { outline-color: var(--menu-ink); }
+  .ui-menu--ink [data-danger] { color: color-mix(in oklab, var(--c-danger) 55%, var(--menu-ink)); }
 
   /* ── Dialogs, sheets and notices ── */
   .ui-dialog {

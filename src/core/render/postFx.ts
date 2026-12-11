@@ -1,5 +1,6 @@
 import type { Ctx2D, Size } from '@/core/types';
 import { makeCanvas, context2d, type AnyCanvas } from './surface';
+import { BRAND } from '@/brand';
 
 /**
  * Frame post-effects: grain and vignette (§8.4).
@@ -139,7 +140,7 @@ export function drawWatermark(ctx: Ctx2D, design: Size, ground = '#000000'): voi
   ctx.textAlign = 'right';
   ctx.textBaseline = 'alphabetic';
 
-  const text = 'Made with Q Motion Studio';
+  const text = BRAND.watermark;
   const x = design.w - pad;
   const y = design.h - pad;
 

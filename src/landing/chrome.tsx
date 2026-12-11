@@ -3,7 +3,7 @@ import { applyThemeChoice, followSystemTheme, readThemeChoice, resolveTheme, typ
 
 /**
  * The pieces the landing page and the legal pages share (D-175, D-194): the
- * Q mark and the theme button. Kept apart from Landing.tsx so a legal page
+ * mark and the theme button. Kept apart from Landing.tsx so a legal page
  * draws them without the landing page's code.
  */
 

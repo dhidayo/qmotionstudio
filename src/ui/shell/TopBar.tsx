@@ -14,6 +14,7 @@ import { useLayout } from './useLayout';
 import { useProjectActions } from '@/ui/projects/useProjectActions';
 import { useProjectFile } from '@/ui/projects/useProjectFile';
 import { showQuickStart } from '@/ui/onboarding/quickStartState';
+import { BRAND } from '@/brand';
 
 export function TopBar(): React.JSX.Element {
   const project = useEditor((s) => s.project);
@@ -38,10 +39,10 @@ export function TopBar(): React.JSX.Element {
     >
       <AppMenu />
       <div className="flex shrink-0 items-center gap-2 pr-1">
-        {/* The owner's Q, cut from their own artwork by `npm run brand`. */}
-        <img src="/brand-q.png" alt="" aria-hidden width={24} height={24} className="size-6 rounded-md" />
+        {/* The mark (brand/s-mark.svg), cut by `npm run brand`. */}
+        <img src="/brand-mark.png" alt="" aria-hidden width={24} height={24} className="size-6 rounded-md" />
         <span className="font-headline hidden text-[14px] font-bold lg:inline">
-          Q Motion Studio
+          {BRAND.name}
         </span>
       </div>
 
@@ -293,13 +294,13 @@ function AppMenu(): React.JSX.Element {
     openMenu({
       x: box.left,
       y: box.bottom + 4,
-      title: 'Q Motion Studio',
+      title: BRAND.name,
       items: [
         { label: MODE_COPY.showcase.newProject, hint: MODE_COPY.showcase.newHint, onSelect: () => { void startNew('template'); } },
         { label: MODE_COPY.motionAd.newProject, hint: MODE_COPY.motionAd.newHint, onSelect: () => { void startNew('blank'); } },
         { label: 'Open…', hint: 'Your projects', onSelect: () => { setProjectsOpen(true); } },
         { kind: 'separator' },
-        { label: 'Save project file', hint: '.qmotion — keep or share', onSelect: file.save },
+        { label: 'Save project file', hint: `${BRAND.projectFile.extension} — keep or share`, onSelect: file.save },
         { label: 'Open project file…', onSelect: file.open },
         { kind: 'separator' },
         { label: 'Rename…', onSelect: () => { useOverlays.getState().askRename(); } },

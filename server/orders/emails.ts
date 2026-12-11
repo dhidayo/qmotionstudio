@@ -4,6 +4,7 @@ import { STATUS_NAMES, countryName, daysWord, planLabel, ORDER_VALID_DAYS } from
 import type { Email } from '../plans/emails';
 import { detailLines, type PaymentInstructions } from './payment';
 import type { OrderRecord } from './db';
+import { BRAND } from '../../src/brand';
 
 /**
  * The emails orders and teams send (D-190), in plain British English, each
@@ -11,7 +12,7 @@ import type { OrderRecord } from './db';
  * Anything the buyer typed is escaped before it goes into the HTML.
  */
 
-export const PRODUCT = 'Q Motion Studio';
+export const PRODUCT = BRAND.name;
 
 function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

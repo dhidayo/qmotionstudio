@@ -16,6 +16,7 @@ import { Footer, Header, OpenStudio, durationWords } from '../Landing';
 import { orderHref, usePlans } from './usePlans';
 import '../landing.css';
 import './pricing.css';
+import { BRAND } from '@/brand';
 
 /**
  * The pricing page, `/pricing` (D-188), in the landing page's look (D-174).
@@ -33,7 +34,7 @@ type TeamChoice = number | typeof CUSTOM;
 export function PricingPage(): React.JSX.Element {
   const plans = usePlans();
   const { catalogue, rates, ratesStale } = plans.payload;
-  useEffect(() => { document.title = 'Pricing · Q Motion Studio'; }, []);
+  useEffect(() => { document.title = `Pricing · ${BRAND.name}`; }, []);
 
   return (
     <div className="lp pr" data-pricing data-pricing-loaded={plans.loaded ? 'true' : 'false'}>

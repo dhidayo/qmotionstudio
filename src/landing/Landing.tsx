@@ -10,6 +10,7 @@ import { HERO_DESIGNS, heroPhotoUrl } from './heroDesigns';
 import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
+import { BRAND } from '@/brand';
 
 /**
  * The landing page (D-175), in Soft editorial · Clay at full warmth (D-174).
@@ -150,9 +151,9 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main">
-        <a href={page === 'home' ? '#main' : '/'} className="lp-brand" aria-label={page === 'home' ? 'Q Motion Studio, top of the page' : 'Q Motion Studio, home'}>
+        <a href={page === 'home' ? '#main' : '/'} className="lp-brand" aria-label={page === 'home' ? `${BRAND.name}, top of the page` : `${BRAND.name}, home`}>
           <Mark />
-          <span>Q Motion Studio</span>
+          <span>{BRAND.name}</span>
         </a>
         <ul className="lp-links">
           <SiteLinks page={page} />
@@ -196,9 +197,28 @@ function Hero(): React.JSX.Element {
           <OpenStudio />
           <a href="#designs" className="ui-btn ui-btn--secondary lp-cta">Browse designs</a>
         </div>
+        <NameLine />
       </div>
       <HeroStage />
     </section>
+  );
+}
+
+/**
+ * How to say the name and what it means, once, under the buttons (D-198):
+ * the name, how to say it in brackets, then what it means (BRAND.pronunciation
+ * and BRAND.tagline). The spelling-out is for reading only. A screen reader
+ * says the name itself, and would read the spelling-out as a strange word or
+ * letter by letter, so it is hidden from them: they hear the name and what it
+ * means.
+ */
+function NameLine(): React.JSX.Element {
+  return (
+    <p className="lp-say" data-name-line>
+      <span className="lp-say-name">{BRAND.name}</span>
+      <span className="lp-say-how" aria-hidden="true"> ({BRAND.pronunciation})</span>
+      : {BRAND.tagline}
+    </p>
   );
 }
 
@@ -233,7 +253,7 @@ function HeroStage(): React.JSX.Element {
         })
         .catch((error: unknown) => {
           // The stills stay: the page is whole without the moving picture.
-          console.warn('Q Motion Studio: the landing picture stayed still.', error);
+          console.warn(`${BRAND.name}: the landing picture stayed still.`, error);
         });
     };
     const cancel = whenSettled(start, 1_500);
@@ -250,11 +270,11 @@ function HeroStage(): React.JSX.Element {
   const drawn = player !== null;
   return (
     <div ref={stage} className="lp-stage" data-hero data-hero-playing={playing ? 'true' : 'false'}>
-      <figure className="lp-frame lp-frame--tall" aria-label="A gallery design for a phone, made in Q Motion Studio">
+      <figure className="lp-frame lp-frame--tall" aria-label={`A gallery design for a phone, made in ${BRAND.name}`}>
         <img src={THUMB('flow-polaroid-pass', '9:16')} alt="" width={270} height={480} />
         <canvas ref={tall} aria-hidden data-hero-canvas className={drawn ? 'is-drawn' : ''} />
       </figure>
-      <figure className="lp-frame lp-frame--square" aria-label="A video thumbnail design, made in Q Motion Studio">
+      <figure className="lp-frame lp-frame--square" aria-label={`A video thumbnail design, made in ${BRAND.name}`}>
         <img src={THUMB('tn-youtube-bold', '1:1')} alt="" width={240} height={240} />
         <canvas ref={square} aria-hidden data-hero-canvas className={drawn ? 'is-drawn' : ''} />
       </figure>

@@ -35,6 +35,22 @@ owner's Cloudflare token to be saved from it.
   `/`. When main is merged into `accounts-prep`, its `/pricing` and `/order`
   rules in deploy/headers.ts must point at `/` too.
 
+## Accounts test version (D-192), set up on 10 December
+
+- Worker `qms-accounts-staging`, built by Workers Builds from `accounts-prep`
+  (`npm run build`, then `npx wrangler deploy --env staging`), at
+  qms-staging.cloudpointsystems.com.ng. D1 `qms-accounts-staging`
+  (0786c1bb-...), migrations 0001 to 0400 applied. Sender
+  sign-in@send.cloudpointsystems.com.ng (Resend domain verified).
+- All six Worker secrets are set (auth key, Turnstile, admin email, Resend,
+  Google ID and secret). Turnstile widget `qms-staging`, site key
+  0x4AAAAAAGpgK2LUl822iaIS (a build variable).
+- Cloudflare Access apps `qms-previews` (*.qmotionstudio.pages.dev) and
+  `qms-accounts-staging` allow only the owner's account email. The token has
+  no Service Tokens permission, so automated tests cannot pass the lock yet.
+- Workers Builds' first run (on main) auto-generated a plain config; the
+  production branch is now accounts-prep.
+
 ## Next job (superseded): private Cloudflare Pages preview
 
 1. The owner adds the API token in the environment's settings (Network

@@ -29,7 +29,7 @@ function devEnv(withBucket = true): TestEnv {
   const env = {
     APP_URL: ORIGIN,
     PASSKEY_RP_ID: 'localhost',
-    EMAIL_FROM: 'Q Motion Studio <sign-in@example.test>',
+    EMAIL_FROM: 'Test sender <sign-in@example.test>',
     BETTER_AUTH_SECRET: 'local-development-only-secret-not-for-production',
     TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
     ADMIN_EMAILS: 'admin@example.test',

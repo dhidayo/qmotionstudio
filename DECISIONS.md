@@ -4613,3 +4613,108 @@ Rejected:
 - Storing documents in R2: they are a few kilobytes, and D1 gives the version list and the owner checks in one query.
 - A global media store deduplicated across accounts: it would tell one account what another had uploaded.
 - Overwriting the account's copy on conflict ("last write wins"): the owner asked to keep both.
+
+## D-196 — brand kits: a logo, colours and fonts saved once and put on any design
+
+The owner's plan, phase 2, editor lane: "Saved brand kit: logo, colours and fonts saved once and applied to any design; today each project keeps its own." D-134's My brand (a design's colours and logo) becomes a **brand kit**: a name, a logo, one to six colours, a heading font and a body font from the fonts the app ships (Archivo, Inter and the faces every device has; uploaded fonts stay on their own device, so a kit cannot name one), and an optional handle or watermark that goes beside the logo.
+
+**What a kit is.** A plain record (`src/brand/kit.ts`): an id that never changes, `createdAt` and `updatedAt`, the colours, the roles the person chose, the fonts as `FontId`s, the logo as the project's own `LogoSettings` (a media id; the picture is in the media store with every photo, never in browser storage), and the handle. The colours become the design's five roles: the ones the person chose under "Where they go", the rest worked out so a kit of one colour already reads (the first colour is the background; text is the brand colour that reads best on it at 4.5:1, otherwise white or near-black; the accent is the most colourful of the others). A warning shows when the chosen text colour reads at less than 4.5:1. `kitBrand` gives the project's `Brand` record, which an apply now fills in.
+
+**Where kits live.** One module reads and writes them (`src/brand/kitStore.ts`), in browser storage under D-134's key `ms.brand` (already in the cookie notice). A brand saved before kits existed is read as the first kit, so nobody loses it. For the cloud-save workstream: every save moves `updatedAt` forward, and `mergeKits` takes kits from elsewhere, adding new ones and replacing one only with a newer copy. A kit moves between devices now as a small `.qbrand` file (`src/brand/kitFile.ts`): JSON holding the kit and its logo. Every field is checked before any of it is used; files over about 5.5 MB, logos over 4 MB or not PNG, JPEG, WebP, GIF or AVIF, unknown fonts, bad colours, other formats and newer versions are refused with a reason. An imported kit gets a new id, so importing never overwrites one already here.
+
+**Applying.** "Apply to this design" (Style's Brand kit section and the Brand kits window) puts the kit on every scene of a video at once, as one undo step ("Apply brand kit"). It changes only what a template hands to the person (`src/brand/applyKit.ts`). It changes the five palette colours; background treatment, grain, vignette and corner radius stay the design's. Text slots the template draws in its headline face take the kit's heading font, and those in its body face take the body font, with nothing else in their style touched (size, weight, tracking and wrap stay). The template measures the words in the new face when it builds, as it does for a font chosen in Text. It also sets the logo where the template places one, with the handle as its lockup. A test builds every design in the library at every frame shape it claims, in the kit's widest face (measured a fifth wider than the app's own), and holds it to the same parts and the same fit for every text that fitted before. A marquee repeats its words as often as they fit across, so only the number of copies may differ. **Start new designs with this kit** makes a design picked from the library arrive in the kit, in the same undo step as the pick. A purpose's own opener is left as that purpose's starter, so a purpose still swaps it (D-150).
+
+**Free and Pro (§12).** Free keeps **one** kit, which is what D-134 gave everyone, so nothing free becomes paid; Pro keeps up to **ten** (`maxBrandKits` in `src/entitlements`, read through `useEntitlements`). Applying, editing, exporting and starting new designs with a kit are never gated. Kits kept on Pro stay usable and editable after a move to Free; only adding another is refused, with the reason and, where the test switch exists, Go Pro.
+
+**Look and access.** Style opens with Brand kit: the active kit's colours, logo and fonts at a glance, Apply (the panel's ink primary), Edit kits… and the new-designs switch. Brand kits is the shared picker window (D-178): a sheet from the bottom on a phone, a window in the middle from 640px, fetched when first opened (D-173). Every field is labelled, chips and buttons are 44px on touch, the close is the round drawn icon, focus stays inside and returns to its opener, nothing scrolls sideways at 390px, and it is axe-clean in both themes.
+
+The Style tab's button reads just "Apply" (or "Apply to all N"), so it fits the side panel on one line; its accessible name is "Apply brand kit to this design" (or "…to all N scenes"), which starts with the visible word as WCAG 2.5.3 asks. The Brand kits window keeps the full wording.
+
+Rejected:
+- Storing kits in IndexedDB: a kit is a few hundred bytes of colours and ids, the same as D-134's, and reading it synchronously is what lets a picked design arrive in the kit without waiting.
+- Putting the kit's background treatment and vignette on the design, as D-134 did: they change a design's layers, and a kit is to change only colours, fonts and the logo.
+- Changing user-added text layers' fonts: they are the person's own, not the template's slots.
+- Applying the kit to New image's opener: it would stop that opener counting as the purpose's untouched starter (D-149, D-168).
+- Including uploaded fonts in a kit: another device would draw the kit in a fallback face.
+
+## D-197 — ready to rename, and checks on every push
+
+The owner is choosing the final product name and .com domain, so the current name may change. A rename is now one file, and nothing anyone sees today has changed.
+
+**One brand module.** `src/brand.ts` holds the product's name, the short name under the installed app's icon, the export watermark line ("Made with …", built from the name), the file name used for an untitled export, the site's address and domain (today the Cloudflare Pages project's own, rendered nowhere yet), a support email placeholder that is never shown, social handles (none yet) and the project file's extension and format id. It is plain values with no imports, so `vite.config.ts`, `deploy/` and the render core inside the export worker can all read it. The legal entity, addresses and legal contact stay in `src/legal/company.ts`, whose trading name now reads the brand module.
+
+Moved onto it: 63 places in 33 files (a few of them comments, now worded without the value), namely the page titles of the studio and the legal pages, `index.html`'s title and boot screen (written in by a small Vite plugin from a `%BRAND_NAME%` marker, in the dev server and the build alike), the PWA manifest's name and short name, the landing page, the header and footer, the legal pages' copy, the boot screen, the menus' project file hints, error and console messages, the sound library's licence line, the watermark, the export file name fallback, the project file's extension, format id and messages, and the tests that assert any of these. The build's `index.html`, `manifest.webmanifest`, `_headers`, `_redirects` and `.htaccess` are identical to before apart from chunk hashes, and the visual suite's reference pictures are unchanged.
+
+**Old files keep opening.** The reader accepts every extension in `BRAND.projectFile.acceptedExtensions` and every format id in `acceptedFormats`; a rename adds the new extension in front and keeps `.qmotion`. The format id need not change at all.
+
+**Not renamed, on purpose.** The IndexedDB stores (`motion-studio-projects` and the rest), the package name and the Vite plugin names carry the old working title but are ids: renaming the stores would lose every project on every device. The placeholder test card's "MOTION STUDIO" is the earlier working title and is drawn only while a design loads; it is listed by `rename:check` and left alone. The pictures with the name in them (`brand/q-mark.svg` and `public/favicon.svg`, in their `<title>`; the icon PNGs are the "Q" alone) are listed in the checklist, not redrawn.
+
+**A guard and a report.** `src/brand.test.ts` fails if the name, short name, watermark line, domain or project file extension is written anywhere in the repository outside `src/brand.ts`, apart from a short list of history files (DECISIONS.md, README.md, DESIGN.md, BUILD-SPEC.md, the two hosting notes, `docs/`) and the two SVGs. `npm run rename:check` prints every place each value comes from, the files that read the module, and the stable ids. Both use `scripts/brand-scan.ts`. `docs/rename-checklist.md` lists the steps outside the code: Cloudflare Pages, Access and Turnstile, the Worker's `APP_URL`, `PASSKEY_RP_ID` and `EMAIL_FROM` on `accounts-prep`, Google OAuth, Resend, the legal pages and app stores, and what users lose (passkeys, browser storage at the old address, the installed app; test accounts stay on the test database).
+
+The `server/` code on `accounts-prep` still writes the name in Better Auth's settings and the email templates. It moves onto the brand module when that branch is merged; the guard test will name each line.
+
+**Checks on every push.** `.github/workflows/checks.yml` runs on pushes to `main`, `main-8xpawc` and `accounts-prep` and on pull requests: `npm ci`, `tsc -b`, ESLint, Vitest, `lint:templates` and `vite build`, on Node 22 with npm's cache. A workflow runs on a branch only once the file is on that branch, so `accounts-prep` gains it when it takes this change.
+
+Playwright is not run in CI yet. The full app project takes many minutes on two workers and the export project about 13 more; its reference pictures were made with this environment's Chromium and fonts, and a hosted runner's differ enough to fail them for reasons that are not bugs; and four tests are known to be flaky under load (they pass alone). Running it would make the check slow and red for no fault, which teaches people to ignore it. It is added when the reference pictures are made in a container CI can use too.
+
+Rejected:
+- Reading the name from `package.json`: its name is an id with the old working title, and Vite's config, the worker and the tests would each read it differently.
+- Generating `index.html`'s title through Vite's own `%VITE_…%` environment replacement: it needs an environment variable, a second place to set the name.
+- Renaming the IndexedDB stores to match: it would empty everyone's studio.
+
+## D-198 — the product is Stovida
+
+The owner confirmed the name: **Stovida**, said "sto-VEE-da", from stories ("sto") and life ("vida"). It replaces Q Motion Studio. The address stays `https://qmotionstudio.pages.dev` until stovida.com is connected.
+
+**The brand module.** `src/brand.ts` now says Stovida for the name and the short name (the same word: it fits under an icon), so the page titles, header, footer, boot screen, landing page, legal pages, PWA manifest, error messages and the legal trading name follow it. The watermark follows the name ("Made with Stovida"). An untitled export's file name starts `stovida-`. `siteUrl` and `domain` are unchanged.
+
+**Files saved before the rename keep opening.** A new `FORMERLY` record in the brand module keeps the old name, extensions and format ids. The project file is now `.stovida` with the format id `stovida-project`; `.qmotion` and `q-motion-studio-project` stay in the accepted lists. The brand kit file (D-196) also carried the old name, in its format id `q-motion-studio-brand-kit` and its `.qbrand` extension (the "q" of Q Motion), so it moves onto the brand module too, as `BRAND.kitFile`: `.stovidakit` and `stovida-brand-kit`, still opening `.qbrand` files and the old id. Unit tests open a file under every accepted format id for both kinds of file.
+
+**The guard watches the old name.** The scan now also treats the former name and short name, and both kit extensions, as guarded: if "Q Motion Studio" creeps back into the app outside the history files, `src/brand.test.ts` fails. A short name equal to the name is listed once; before, two identical terms would each have counted as covered by the other and hidden every hit. The untracked `review/` folder of screenshots is not scanned.
+
+**Leftovers cleared.** The test card drawn while a design loads said "MOTION STUDIO", the earlier working title; it now draws `BRAND.name` in capitals. Its five Linux reference pictures were remade (the macOS ones were left: they are made on the owner's machine, and still pass within the 2% tolerance).
+
+**Not renamed, on purpose.** The `motion-studio-*` IndexedDB stores (renaming them would empty everyone's projects), the package name, the Vite plugin names, and the history in this file and `docs/`.
+
+**How to say it.** One quiet line under the hero's buttons: "**Stovida** (sto-VEE-da): stories, brought to life." The words are `BRAND.pronunciation` and `BRAND.tagline`. The bracketed spelling-out is `aria-hidden`: a screen reader says the name itself, and would read "sto-VEE-da" as a strange word or spell "VEE" letter by letter, so it hears "Stovida: stories, brought to life." A Playwright test checks both the visible line and what is left for a screen reader.
+
+**An interim S.** A Q beside the word Stovida no longer fits, so `brand/s-mark.svg` is a draft S for the owner to approve, in the Q's language: a paper stroke 7.5 units wide on the same ink tile (rx 15), drawn from two ellipse arcs, its last turn in clay and cut clear of the paper by an ink stroke, as the Q's tail is. `public/favicon.svg` is a copy. `npm run brand` now draws from it (or from a drawing named as its argument) and writes the top bar's mark as `public/brand-mark.png` instead of `brand-q.png`. The Q is kept, unused: `brand/q-mark.svg` and `brand/q-source-*.webp`. To go back, copy `brand/q-mark.svg` to `public/favicon.svg` and run `npm run brand -- brand/q-mark.svg`.
+
+**Legal.** The pages read naturally with the one-word name ("Stovida is a tool for turning photos…", "the company that runs Stovida in your country"). No company details were added; the entities, addresses and contact stay placeholders that are never shown.
+
+Still to do (docs/rename-checklist.md): connect stovida.com and then change `siteUrl` and `domain`; on `accounts-prep`, `EMAIL_FROM`, `APP_URL`, `PASSKEY_RP_ID` and the email templates and Better Auth names in `server/`; the social handles; approval of the S, or a final mark.
+
+**The marks (owner's choice of style, D-198).** After an interim S and three alternatives, the owner liked a ribbon S with a play button at its heart and asked for the play button to stand out on its own as the small mark, in both the warm and a navy-and-teal palette, and left the choice to us. Chosen: the warm palette, so the logo and the app speak with one voice and the app keeps its look; navy and teal would have meant moving every accent colour, and blue-teal gradients are the common look among video apps. Three drawings, flat vectors drawn here rather than an image tool's picture, so they scale and can be registered:
+- `brand/stovida-logo.svg`, the main logo: the ribbon S, ink turning to clay, a play button where the story turns. Landing page, print and social profiles, on light grounds.
+- `brand/stovida-icon.svg`, the app icon: the same S in paper and clay on the ink tile. Install prompts and home screens (icon-192/512, maskable, Apple touch).
+- `brand/stovida-mark.svg`, the small mark: a tilted photo frame with a clay play button, which still reads at 16px where the S would not. Favicon, the top bar and the small icons; `public/favicon.svg` is a copy.
+`npm run brand` now cuts each icon from the drawing that suits its size. The interim S and the Q stay, unused. A designer should refine the chosen drawings before launch.
+
+Rejected:
+- `.qbrand` kept for the kit file: its "q" is the old name, and a rename is the time to change it while the old one is still accepted.
+- Reading the pronunciation aloud to screen readers as "said sto-vee-da": they already say the name, and a second spelling-out is noise.
+- Keeping `public/brand-q.png` as the top bar's file name with an S in it: a file named for the wrong letter misleads whoever opens it next.
+
+## D-199 — dropdown menus in ink; the play-frame mark stays the logo
+
+The owner asked for the dropdown menu to stand out the way a picked Purpose does, and, having seen the ribbon S in the app, found it unbalanced and asked for the play-frame mark everywhere while other logo options are explored.
+
+**Menus in the chosen chip's ink.** The app menu and the right-click menus (`ContextMenu`, `.ui-menu--ink`) are filled with `--chip-on-bg` and lettered in `--chip-on-ink`: dark with light words in the light theme, light with dark words in the dark theme, so they stand clear of the studio behind them. Hints, rules, hover and the danger red are mixed from the menu's own ink, so their contrast holds in both themes (axe: no violations in either). The account panel and the pace picker stay frosted: they hold controls and lists, not a short run of commands.
+
+**One mark, everywhere.** The play-frame mark (`brand/stovida-mark.svg`) is the favicon, the top bars, the landing page's bar, the loading screen and the install and home-screen icons. The ribbon S drawings stay in `brand/`, unused, with the earlier experiments; `npm run brand -- <mark> [<app icon>]` tries another.
+
+Rejected:
+- The ribbon S as the visible logo or app icon: the owner found it unbalanced.
+- Dark menus in the dark theme too: a dark menu over a dark studio loses the very separation the owner asked for.
+
+## D-200 — designs found by occasion; a design picked in Video plays from its start
+
+The owner searched the library for "birthday", "wedding", "anniversary" and "date" and found nothing: "all templates should have tags that let them come up for searches when those templates are suitable for the search term." And in Video: "when a new design/template is selected, it practically makes sense that the selected template starts to play from the start; instead of continuing to play from play head."
+
+**Search by occasion.** `src/templates/search.ts` gives every purpose the occasions it suits (`PURPOSE_TAGS`, typed so a new purpose without words fails the build) and a few designs their narrower subject (`TAGS_BY_ID`). A design is found by its name, family, purpose, line and those words. Matching is by word: every word typed must start a word the design is known by, a plural `s` is ignored and small words ("the", "my") are skipped, so "weddings" finds weddings, "wed" finds them as it is typed, and "date" no longer finds every "update". In the Image library "birthday" now finds 104 of 230 designs, the photo galleries, stories, stacks, hero photos, timelines and date card and countdown; in Video it finds 7 of 49.
+
+**A new pick plays from the start.** In Video, picking another design moves the playhead to 0 and plays on, looping as before (`usePlayOnce`). Opening another project, or a change that keeps the same design, leaves the playhead where the person put it. Image already played each new design from its start (D-155, D-164).
+
+Rejected:
+- Tags on each of the 270-odd designs by hand: most share their group's occasions, and a design added later would be unfindable until someone remembered to tag it.
+- Greeting words on the headline and animated-text designs: tried, and a birthday search then opened on business lines ("We build tools that save you time"). The single-photo hero designs carry the greetings instead.

@@ -4,6 +4,7 @@ import { call } from '@/account/api';
 import { addPasskey, signInWithPasskey } from '@/account/passkeys';
 import type { Whoami } from './AdminConsole';
 import { Problem } from './ui';
+import { BRAND } from '@/brand';
 
 /**
  * What an admin sees before the console when the sign-in is not a passkey
@@ -22,7 +23,7 @@ function Gate({ title, children, testId }: { readonly title: string; readonly ch
   return (
     <main className="adm adm-gate" data-admin-gate={testId}>
       <div className="adm-gate-box">
-        <p className="adm-brand">Q Motion Studio <span>Admin</span></p>
+        <p className="adm-brand">{BRAND.name} <span>Admin</span></p>
         <h1 ref={heading} tabIndex={-1} className="adm-h1 mt-4">{title}</h1>
         {children}
       </div>

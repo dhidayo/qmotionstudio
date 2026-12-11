@@ -2,12 +2,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { signInCodeEmail } from './email/templates';
 import { RESEND_URL, devMailboxSender, resendSender } from './email/send';
 import { applyMigrations, memoryD1 } from './test/d1';
+import { BRAND } from '../src/brand';
 
 describe('the sign-in code email (D-187)', () => {
   const email = signInCodeEmail('person@example.test', '042917', 10);
 
   it('puts the code in the subject and both parts, with how long it works', () => {
-    expect(email.subject).toBe('042917 is your Q Motion Studio code');
+    expect(email.subject).toBe(`042917 is your ${BRAND.name} code`);
     expect(email.text).toContain('    042917');
     expect(email.text).toContain('It works once, for 10 minutes.');
     expect(email.html).toContain('>042917<');
@@ -35,12 +36,12 @@ describe('the sign-in code email (D-187)', () => {
 describe('sending it', () => {
   it('posts to Resend with the key, the sender and both parts', async () => {
     const fetchImpl = vi.fn(() => Promise.resolve(new Response('{}', { status: 200 })));
-    await resendSender('re_test', 'Q Motion Studio <sign-in@example.test>', fetchImpl).send(signInCodeEmail('a@example.test', '123456', 10));
+    await resendSender('re_test', 'Test sender <sign-in@example.test>', fetchImpl).send(signInCodeEmail('a@example.test', '123456', 10));
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe(RESEND_URL);
     expect((init.headers as Record<string, string>)['Authorization']).toBe('Bearer re_test');
     const body = JSON.parse(init.body as string) as Record<string, unknown>;
-    expect(body).toMatchObject({ from: 'Q Motion Studio <sign-in@example.test>', to: ['a@example.test'], subject: '123456 is your Q Motion Studio code' });
+    expect(body).toMatchObject({ from: 'Test sender <sign-in@example.test>', to: ['a@example.test'], subject: `123456 is your ${BRAND.name} code` });
   });
 
   it('says so when Resend refuses, without the address', async () => {
@@ -54,7 +55,7 @@ describe('sending it', () => {
     const lines: string[] = [];
     await devMailboxSender(db, (line) => lines.push(line)).send(signInCodeEmail('A@Example.test', '123456', 10));
     const row = await db.prepare('SELECT recipient, subject FROM dev_mailbox').first<{ recipient: string; subject: string }>();
-    expect(row).toEqual({ recipient: 'a@example.test', subject: '123456 is your Q Motion Studio code' });
+    expect(row).toEqual({ recipient: 'a@example.test', subject: `123456 is your ${BRAND.name} code` });
     expect(lines[0]).toContain('[dev mailbox]');
   });
 });

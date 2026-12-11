@@ -5,6 +5,7 @@ import { useEditor } from '@/state/store';
 import { hasWork } from '@/state/starter';
 import { CRASHED, isChunkLoadError, partFailureMessage, windowFailureMessage } from './failures';
 import { saveAndReload } from './reload';
+import { BRAND } from '@/brand';
 
 /**
  * Where an error thrown while drawing the interface ends up (D-171).
@@ -35,7 +36,7 @@ export class CrashBoundary extends Component<{ readonly children: ReactNode }, {
 
   override componentDidCatch(error: unknown, info: ErrorInfo): void {
     // §16: said in full where a bug report can find it.
-    console.error('Q Motion Studio: the editor stopped with an error.', error, info.componentStack);
+    console.error(`${BRAND.name}: the editor stopped with an error.`, error, info.componentStack);
     const { project } = useEditor.getState();
     // A design nobody has touched is not saved: it would only add an empty project to the list.
     if (!hasWork(project)) {

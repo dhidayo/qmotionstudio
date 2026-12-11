@@ -8,6 +8,8 @@
  * asks you to click nothing is harder to imitate.
  */
 
+import { BRAND } from '../../src/brand';
+
 export type Email = {
   readonly to: string;
   readonly subject: string;
@@ -15,7 +17,7 @@ export type Email = {
   readonly html: string;
 };
 
-export const PRODUCT = 'Q Motion Studio';
+export const PRODUCT = BRAND.name;
 
 function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

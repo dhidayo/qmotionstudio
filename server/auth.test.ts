@@ -17,7 +17,7 @@ import { TEST_TOKEN } from './turnstile';
 const DEV_ENV = {
   APP_URL: 'http://localhost:8787',
   PASSKEY_RP_ID: 'localhost',
-  EMAIL_FROM: 'Q Motion Studio <sign-in@example.test>',
+  EMAIL_FROM: 'Test sender <sign-in@example.test>',
   BETTER_AUTH_SECRET: 'local-development-only-secret-not-for-production',
   TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
   ADMIN_EMAILS: 'admin@example.test',
@@ -157,7 +157,7 @@ describe('cookies on https (D-187)', () => {
     const db = memoryD1();
     applyMigrations(db);
     const deps = testDeps(db);
-    const origin = 'https://studio.qmotion.test';
+    const origin = 'https://studio.example.test';
     const auth = createAuth(testConfig({ appUrl: origin, origins: [origin], dev: false }), deps);
     await auth.handler(new Request(`${origin}${AUTH_BASE_PATH}/email-otp/send-verification-otp`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin, 'cf-connecting-ip': '203.0.113.30' },

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { Aspect } from '@/core/types';
 import { aspectPosterUrl, posterUrl, previewUrl, templatesForMode, type TemplateSummary } from '@/templates/manifest';
 import { lookPreset } from '@/templates/_shared/look';
-import { purposeOf } from '@/templates/purpose';
+import { matchesSearch } from '@/templates/search';
 import { START_HERE, WORKSPACES, effectiveFolded, libraryGroups } from '@/templates/workspaces';
 import { useEditor } from '@/state/store';
 import { useWorkspace } from '@/state/workspace';
@@ -61,13 +61,11 @@ export function LibraryRail({
   const shape = useEditor((s) => s.project.aspect);
 
   const visible = useMemo(() => {
-    const query = search.trim().toLowerCase();
     return templatesForMode(mode).filter((t) => {
       if (tierFilter !== 'all' && t.tier !== tierFilter) return false;
       if (showFavourites && !favourites.includes(t.id)) return false;
-      if (query.length === 0) return true;
-      // Category is searchable too, so typing "depth" finds the whole group.
-      return `${t.name} ${t.category} ${purposeOf(t)} ${t.blurb}`.toLowerCase().includes(query);
+      // Name, family, purpose, line and the occasions it suits (D-200).
+      return matchesSearch(t, search);
     });
   }, [mode, search, tierFilter, showFavourites, favourites]);
 

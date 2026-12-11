@@ -1,4 +1,7 @@
-# Q Motion Studio
+# Stovida
+
+Formerly Q Motion Studio (D-198). The name, and everything that carries it, is in
+`src/brand.ts`.
 
 A browser-based photo-to-motion video editor. Everything renders on your device;
 nothing is uploaded to a server.
@@ -50,7 +53,7 @@ Then open http://localhost:5173. The studio works signed out. For real sign-in
 | `npm run e2e:prod` | The same suite against the production build (`npm run build` first) |
 | `npm run thumbs` | Regenerate template posters and preview loops (needs `npm run dev`) |
 | `npm run samples` | Regenerate the bundled sample photos |
-| `npm run brand` | Cut the favicon, app icons and top-bar mark from `brand/q-source-dark.webp` |
+| `npm run brand` | Draw the app icons and top-bar mark from `brand/s-mark.svg` |
 | `npm run measure:load` | Cold load on Fast 3G against §14's 2.5s budget (needs `npm run preview`) |
 
 ## Layout

@@ -2,6 +2,7 @@ import type { Company } from '../company';
 import type { LegalDoc } from '../LegalLayout';
 import { LEGAL_PAGES } from '../pages';
 import { ContactLine, Entities, WhenOffered } from '../parts';
+import { BRAND } from '@/brand';
 
 /**
  * The terms and conditions (D-194). Written to stay fair under UK consumer
@@ -15,7 +16,7 @@ export function termsDoc(company: Company): LegalDoc {
   return {
     info,
     summary: [
-      'You can use Q Motion Studio to make designs and videos from your own photos. Please use it lawfully and fairly.',
+      `You can use ${BRAND.name} to make designs and videos from your own photos. Please use it lawfully and fairly.`,
       'What you make is yours. We take no rights in it beyond what we need to run the service.',
       'The service is still in development. It may change or stop, and work can be lost, so keep your own copies.',
       'Nothing here takes away your legal rights as a consumer.',
@@ -27,7 +28,7 @@ export function termsDoc(company: Company): LegalDoc {
         body: (
           <>
             <p>
-              These terms are an agreement between you and the company that runs Q Motion Studio in your country. By
+              These terms are an agreement between you and the company that runs {BRAND.name} in your country. By
               using the site you agree to them. If you do not agree, please do not use the site.
             </p>
             <Entities company={company} />
@@ -44,7 +45,7 @@ export function termsDoc(company: Company): LegalDoc {
         body: (
           <>
             <p>
-              Q Motion Studio lets you pick a design, add your photos and export a picture or a video. It runs in your
+              {BRAND.name} lets you pick a design, add your photos and export a picture or a video. It runs in your
               browser and keeps your work on your device.
             </p>
             <p>
@@ -65,7 +66,7 @@ export function termsDoc(company: Company): LegalDoc {
         title: 'Using the service fairly',
         body: (
           <>
-            <p>You agree not to use Q Motion Studio to:</p>
+            <p>You agree not to use {BRAND.name} to:</p>
             <ul>
               <li>break any law, or help anyone else break one;</li>
               <li>use photos, music, logos or other material you do not have the right to use;</li>

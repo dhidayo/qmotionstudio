@@ -99,15 +99,15 @@ export function ContextMenu(): React.JSX.Element | null {
       aria-label={menu.title}
       data-context-menu
       // Frosted, as everything that floats is (D-174).
-      className="glass ui-menu fixed z-[60] w-60 p-1.5"
+      className="ui-menu ui-menu--ink fixed z-[60] w-60 p-1.5"
       style={{ left: menu.x, top: menu.y, visibility: 'hidden' }}
       onContextMenu={(event) => { event.preventDefault(); }}
     >
-      <div className="truncate px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider text-ink-faint">
+      <div className="truncate px-2.5 pb-1.5 pt-1 text-[10px] font-semibold uppercase tracking-wider ui-menu-hint">
         {menu.title}
       </div>
       {menu.items.map((item, i) => {
-        if (item.kind === 'separator') return <div key={`sep-${i}`} role="separator" className="mx-1.5 my-1.5 border-t border-edge" />;
+        if (item.kind === 'separator') return <div key={`sep-${i}`} role="separator" className="ui-menu-rule mx-1.5 my-1.5 border-t" />;
         const hint = item.hint ?? (item.keys === undefined ? undefined : keyLabel(item.keys, caps));
         return (
           <button
@@ -116,12 +116,12 @@ export function ContextMenu(): React.JSX.Element | null {
             role="menuitem"
             disabled={item.disabled}
             onClick={(event) => { run(event, item); }}
-            className="ui-menu-item flex w-full items-baseline justify-between gap-3 px-2.5 py-1.5 text-left text-[12.5px] hover:bg-sunk focus:bg-sunk focus-visible:-outline-offset-2 disabled:opacity-40"
-            style={item.danger === true ? { color: 'var(--c-danger)' } : undefined}
+            className="ui-menu-item flex w-full items-baseline justify-between gap-3 px-2.5 py-1.5 text-left text-[12.5px] focus-visible:-outline-offset-2 disabled:opacity-40"
+            data-danger={item.danger === true ? '' : undefined}
           >
             {/* The label whole, the hint shortened if one must give (D-172): "Save project file", not "Save projec…". */}
             <span className="shrink-0">{item.label}</span>
-            {hint !== undefined && <span className="min-w-0 truncate text-[10px] text-ink-faint">{hint}</span>}
+            {hint !== undefined && <span className="ui-menu-hint min-w-0 truncate text-[10px]">{hint}</span>}
           </button>
         );
       })}

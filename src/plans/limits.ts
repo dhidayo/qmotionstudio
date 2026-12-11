@@ -19,16 +19,21 @@ export type PlanLimits = {
   readonly customMedia: boolean;
   readonly maxImageShortEdge: number;
   readonly watermark: boolean;
+  /** Brand kits kept (D-196): one on Free, enough on Pro for an agency's clients. */
+  readonly maxBrandKits: number;
 };
+
+/** Brand kits on Pro (D-196): enough for an agency's clients, few enough to choose between at a glance. */
+export const PRO_BRAND_KITS = 10;
 
 export const PLAN_LIMITS: Readonly<Record<LimitsTier, Readonly<Record<LimitsMode, PlanLimits>>>> = {
   free: {
-    showcase: { maxDurationMs: 60_000, proTemplates: false, customMedia: false, maxImageShortEdge: 1080, watermark: true },
-    motionAd: { maxDurationMs: 30_000, proTemplates: false, customMedia: false, maxImageShortEdge: 1080, watermark: true },
+    showcase: { maxDurationMs: 60_000, proTemplates: false, customMedia: false, maxImageShortEdge: 1080, watermark: true, maxBrandKits: 1 },
+    motionAd: { maxDurationMs: 30_000, proTemplates: false, customMedia: false, maxImageShortEdge: 1080, watermark: true, maxBrandKits: 1 },
   },
   pro: {
-    showcase: { maxDurationMs: 60_000, proTemplates: true, customMedia: true, maxImageShortEdge: 2160, watermark: false },
-    motionAd: { maxDurationMs: 120_000, proTemplates: true, customMedia: true, maxImageShortEdge: 2160, watermark: false },
+    showcase: { maxDurationMs: 60_000, proTemplates: true, customMedia: true, maxImageShortEdge: 2160, watermark: false, maxBrandKits: PRO_BRAND_KITS },
+    motionAd: { maxDurationMs: 120_000, proTemplates: true, customMedia: true, maxImageShortEdge: 2160, watermark: false, maxBrandKits: PRO_BRAND_KITS },
   },
 };
 

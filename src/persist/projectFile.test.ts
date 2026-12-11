@@ -3,6 +3,7 @@ import { createProject } from '@/document/defaults';
 import type { MediaStore } from '@/media/store';
 import { projectFileName, readProjectFile, writeProjectFile } from './projectFile';
 import { makeZip } from '@/export/zip';
+import { BRAND, FORMERLY } from '@/brand';
 
 const photo = (mediaId: string) => ({ mediaId, frame: '3:4' as const, sizeMode: 'template' as const, sizePct: 100, cropMode: 'template' as const });
 
@@ -45,16 +46,16 @@ describe('the project file (D-141)', () => {
   });
 
   it('refuses a file that is not a project, and says so', async () => {
-    await expect(readProjectFile(new Blob(['hello']))).rejects.toThrow(/not a Q Motion Studio project/);
+    await expect(readProjectFile(new Blob(['hello']))).rejects.toThrow(`not a ${BRAND.name} project`);
     const other = makeZip([{ name: 'readme.txt', data: new TextEncoder().encode('hi') }]);
-    await expect(readProjectFile(other)).rejects.toThrow(/not a Q Motion Studio project/);
+    await expect(readProjectFile(other)).rejects.toThrow(`not a ${BRAND.name} project`);
   });
 
   it('refuses a damaged list of photos or fonts rather than opening half of it', async () => {
     const project = createProject({ name: 'X' });
     const fileWith = (extra: object): Blob => makeZip([{
       name: 'project.json',
-      data: new TextEncoder().encode(JSON.stringify({ format: 'q-motion-studio-project', version: 1, schemaVersion: project.schemaVersion, savedAt: 0, project, media: [], ...extra })),
+      data: new TextEncoder().encode(JSON.stringify({ format: BRAND.projectFile.format, version: 1, schemaVersion: project.schemaVersion, savedAt: 0, project, media: [], ...extra })),
     }]);
     await expect(readProjectFile(fileWith({ media: [{ id: 'upload:a', kind: 'image' }] }))).rejects.toThrow(/damaged/);
     await expect(readProjectFile(fileWith({ media: [{ id: 'upload:a', kind: 'program', name: 'a', type: 'x', file: 'media/001' }] }))).rejects.toThrow(/damaged/);
@@ -72,7 +73,23 @@ describe('the project file (D-141)', () => {
   });
 
   it('names the file after the project', () => {
-    expect(projectFileName('Spring sale!')).toBe('spring-sale.qmotion');
-    expect(projectFileName('  ')).toBe('project.qmotion');
+    expect(projectFileName('Spring sale!')).toBe(`spring-sale${BRAND.projectFile.extension}`);
+    expect(projectFileName('  ')).toBe(`project${BRAND.projectFile.extension}`);
+  });
+
+  it('opens a file saved under any format id the app has written (D-197)', async () => {
+    const project = createProject({ name: 'X' });
+    expect(BRAND.projectFile.acceptedFormats).toContain(BRAND.projectFile.format);
+    expect(BRAND.projectFile.acceptedExtensions[0]).toBe(BRAND.projectFile.extension);
+    // Files saved under the former name (D-198) keep opening.
+    expect(BRAND.projectFile.acceptedExtensions).toContain(FORMERLY.projectExtension);
+    expect(BRAND.projectFile.acceptedFormats).toContain(FORMERLY.projectFormat);
+    for (const format of BRAND.projectFile.acceptedFormats) {
+      const file = makeZip([{
+        name: 'project.json',
+        data: new TextEncoder().encode(JSON.stringify({ format, version: 1, schemaVersion: project.schemaVersion, savedAt: 0, project, media: [] })),
+      }]);
+      await expect(readProjectFile(file)).resolves.toMatchObject({ media: [], fonts: [] });
+    }
   });
 });

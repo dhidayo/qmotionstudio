@@ -9,6 +9,7 @@ import { Footer, Header } from '../Landing';
 import '../landing.css';
 import './pricing.css';
 import './order.css';
+import { BRAND } from '@/brand';
 
 /**
  * `/team` (D-190): team seats. Kept simple, as the owner asked: one team an
@@ -31,7 +32,7 @@ const day = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', ye
 
 export function TeamPage(): React.JSX.Element {
   const token = useMemo(() => new URLSearchParams(location.search).get('invite'), []);
-  useEffect(() => { document.title = 'Your team · Q Motion Studio'; }, []);
+  useEffect(() => { document.title = `Your team · ${BRAND.name}`; }, []);
   return (
     <div className="lp pr" data-team-page>
       <a href="#main" className="lp-skip">Skip to content</a>
