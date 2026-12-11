@@ -109,6 +109,9 @@ type OverlayState = {
   askRename: () => void;
   saveAsOpen: boolean;
   setSaveAsOpen: (open: boolean) => void;
+  /** The brand kits window (D-196). */
+  brandKitsOpen: boolean;
+  setBrandKitsOpen: (open: boolean) => void;
   /** The list of keyboard shortcuts. */
   shortcutsOpen: boolean;
   setShortcutsOpen: (open: boolean) => void;
@@ -149,6 +152,8 @@ export const useOverlays = create<OverlayState>((set) => ({
   askRename: () => { set((state) => ({ renameAsked: state.renameAsked + 1, menu: null })); },
   saveAsOpen: false,
   setSaveAsOpen: (saveAsOpen) => { set({ saveAsOpen, menu: null }); },
+  brandKitsOpen: false,
+  setBrandKitsOpen: (brandKitsOpen) => { set({ brandKitsOpen, menu: null }); },
   shortcutsOpen: false,
   setShortcutsOpen: (shortcutsOpen) => { set({ shortcutsOpen, menu: null }); },
   scenePicker: null,

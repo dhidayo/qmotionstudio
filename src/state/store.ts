@@ -501,7 +501,8 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ selectedPhoto: 0, template: null, selectedOverlay: null });
 
     // The same change the library's preview showed (D-160).
-    void prepareTemplateChange(() => get().project, templateId)
+    // A purpose's own opener stays its starter; any other pick may arrive in the brand kit (D-196).
+    void prepareTemplateChange(() => get().project, templateId, { brand: options?.asBaseline !== true })
       .then(({ template, action }) => {
         const before = get().project.scenes.length;
         get().dispatch(action);
