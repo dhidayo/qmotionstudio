@@ -166,6 +166,35 @@ test.describe('signed out', () => {
   });
 });
 
+/*
+ * A team licence that has ended (D-201): the account's plan is still Team,
+ * with its end date passed. A Pro design does not export, and the window says
+ * why and who can renew it; a design with nothing Pro in it exports as Free's
+ * do, with the watermark and the same reason.
+ */
+test.describe('a team licence that has ended', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      localStorage.setItem('ms.devAccount', JSON.stringify({ email: 'member@example.test', plan: 'team', planSeats: 5, planEndsAt: '2026-01-03T12:00:00.000Z' }));
+    });
+  });
+
+  test('a Pro design says the licence ended and does not export', async ({ page }) => {
+    await captureDownloads(page);
+    await openExport(page, '/?template=pop-blowout&aspect=1:1');
+    const note = exportDialog(page).locator('[data-team-lapsed="member"]');
+    await expect(note).toHaveText('Your team’s licence ended on 3 January 2026, so Pro designs can’t be exported. Ask your team owner to renew it.');
+    await expect(exportDialog(page).getByRole('button', { name: 'Export image' })).toBeDisabled();
+    expect(await downloads(page)).toEqual([]);
+  });
+
+  test('a Free design still exports, with the watermark, and says why', async ({ page }) => {
+    await openExport(page, '/?template=type-typewriter&aspect=1:1');
+    await expect(exportDialog(page).locator('[data-watermark-note][data-team-lapsed]')).toHaveText('Your team’s licence ended on 3 January 2026, so exports carry the small watermark. Ask your team owner to renew it.');
+    await expect(exportDialog(page).getByRole('button', { name: 'Export image' })).toBeEnabled();
+  });
+});
+
 test('the caption is saved with the project, counted, and warned about past a ticked platform’s limit', async ({ page }) => {
   // The project the studio opens on, so a reload opens it again rather than a new one from a link.
   await openExport(page, '/');

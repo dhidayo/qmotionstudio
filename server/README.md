@@ -72,6 +72,33 @@ the console says so. Other currencies are paid in US dollars.
 time, to see the day-5 reminder, the day-8 expiry, the renewal reminders and
 a plan ending.
 
+## Teams (D-190, D-201)
+
+The owner of a Team plan invites people by email; each seat is a full Pro
+licence. Roles (`owner`, `admin`, `editor`, `viewer`) and what each may do are
+one table, `src/orders/teamRoles.ts`, read by the page and checked again by
+every route with `can()`. `teamContextOf(db, userId, now)` in
+`orders/team.ts` says who someone is on a team: `{ ownerId, role, active,
+endsAt }`, or null.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/team` | signed in | `{ context, team, membership, domainSetup }`: the team for its owner and admins (the renewal date for the owner only), the membership for a member, the DNS record for the owner |
+| `POST /api/team/invites` | owner, admin | `{ email, role }`; an admin gives editor or viewer only |
+| `POST /api/team/invites/:id/revoke` | owner, admin | withdraw an invitation (an admin: not an admin's) |
+| `POST /api/team/members/:id/remove` | owner, admin | back to their own kept plan if in date, or Free; an admin cannot remove the owner or an admin |
+| `POST /api/team/members/:id/role` | owner, admin | `{ role }`; only the owner makes or unmakes admins |
+| `POST /api/team/leave` | a member | refused while the company domain lock holds them; the owner is emailed |
+| `POST /api/team/domain/claim` | owner | the domain of the owner's own address; never a public provider's |
+| `POST /api/team/domain/verify` | owner | looks up `_<name>-verify.<domain>` TXT through DNS over HTTPS (`cloudflare-dns.com`); ten an hour |
+| `POST /api/team/domain/lock` | owner | `{ lock }`: keep members on the domain from leaving; needs it verified |
+| `POST /api/team/domain/remove` | owner | give the domain up |
+| `GET /api/team/invite?token=…`, `POST /api/team/accept` | anyone, signed in | what an invitation is for; take it up |
+
+Locally, `POST /api/dev/team-plan?seats=5&days=30` gives the signed-in account
+a Team plan of its own, and `POST /api/dev/team-domain-verified` marks its
+claimed domain proved, so the browser tests need neither an order nor DNS.
+
 ## Files
 
 | File | What it does |

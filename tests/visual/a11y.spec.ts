@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { fakeAdmin } from '../support/fakeAdmin';
-import { fakeTeamOwner } from '../support/fakeTeam';
+import { fakeTeamMember, fakeTeamOwner } from '../support/fakeTeam';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 /**
@@ -791,6 +791,33 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(page.locator('[data-seats-used]')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
         expectClean(await audit(page, `team ${where} ${theme}`, { phone: where === 'phone', focus: true }));
+      });
+
+      // D-201: the company domain's DNS record and its lock, a member who can leave (and the confirm), and one the domain keeps on.
+      test(`the company domain, and a member's view, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        const phone = where === 'phone';
+        const all: Finding[] = [];
+        for (const domain of ['claimed', 'verified'] as const) {
+          await page.unrouteAll();
+          await fakeTeamOwner(page, { domain });
+          await page.goto('/team');
+          await expect(page.locator('[data-team-domain]')).toBeVisible();
+          await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+          all.push(...await audit(page, `team domain ${domain} ${where} ${theme}`, { phone }));
+        }
+        for (const locked of [false, true]) {
+          await page.unrouteAll();
+          await fakeTeamMember(page, { locked });
+          await page.goto('/team');
+          await expect(page.locator('[data-team-leave-card]')).toBeVisible();
+          if (!locked) await page.locator('[data-leave-team]').click();
+          await expect(page.locator(locked ? '[data-team-locked]' : '[data-leave-confirm]')).toBeVisible();
+          all.push(...await audit(page, `team member ${locked ? 'locked' : 'leaving'} ${where} ${theme}`, { phone }));
+        }
+        expectClean(all);
       });
     }
   });

@@ -155,7 +155,7 @@ test('order a team, mark it paid, invite, accept and remove', async ({ browser }
   await expect(page.locator('[data-seats-used]')).toHaveText('1 of 3');
   await page.locator('[data-invite-email]').fill(memberEmail);
   await page.locator('[data-send-invite]').click();
-  await expect(page.locator('[data-team-status]')).toContainText(`Invitation sent to ${memberEmail}.`);
+  await expect(page.locator('[data-team-status]')).toContainText(`Invitation sent to ${memberEmail}, as an editor.`);
   await expect(page.locator('[data-seats-used]')).toHaveText('2 of 3');
   const invitation = await mailTo(page.request, memberEmail, 'You are invited to a team');
   const link = /\/team\?invite=[A-Za-z0-9_-]+/.exec(invitation.text)?.[0];

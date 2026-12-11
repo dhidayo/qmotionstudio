@@ -197,7 +197,7 @@ function LeaveCard({ membership: m, onLeft }: { readonly membership: Membership;
         <div ref={confirmBox} tabIndex={-1} role="group" aria-labelledby={`${id}-ask`} className="of-ask" data-leave-confirm>
           <p id={`${id}-ask`} className="of-ask-title">Leave {ownerLabel(m)}’s team?</p>
           <p className="of-hint">
-            Your account goes back to {returnWords(m.returnsTo)} straight away, and your seat is freed for someone else. Your projects are not touched.
+            Straight away, your account goes back to {returnWords(m.returnsTo)}, and your seat is freed for someone else. Your projects are not touched.
             {m.returnsTo.plan === 'free' ? ' You can then buy Pro of your own, or stay on Free.' : ' You can then keep it, or buy more of it, as you like.'}
             {' '}To come back, you would need a new invitation.
           </p>

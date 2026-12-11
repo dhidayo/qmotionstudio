@@ -397,11 +397,17 @@ select.of-input {
   letter-spacing: -0.01em;
 }
 .of-roles summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
+  display: list-item;
+  padding: 12px 0;
   font-weight: 650;
   cursor: pointer;
+}
+.of .of-hint a,
+.of .lp-lede a {
+  color: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 .of-roles dl {
   display: grid;

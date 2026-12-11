@@ -1,10 +1,12 @@
 import type { Page, Route } from '@playwright/test';
+import { verificationRecordName, verificationRecordValue } from '../../src/orders/teamDomain';
 
 /**
- * A stand-in for a team owner's session and the team API (D-190), for the
+ * A stand-in for a team's sessions and the team API (D-190, D-201), for the
  * specs that run against Vite alone: the accessibility audit and the review
  * pictures. The real API is tested against `wrangler dev`
- * (tests/accounts/orders.spec.ts). Every address is an example.test one.
+ * (tests/accounts/orders.spec.ts, tests/accounts/team.spec.ts). Every
+ * address is an example.test one.
  */
 
 const DAY = 86_400_000;
@@ -13,20 +15,59 @@ function json(route: Route, status: number, body: unknown): Promise<void> {
   return route.fulfill({ status, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
 }
 
-export async function fakeTeamOwner(page: Page): Promise<void> {
+async function session(page: Page, user: { id: string; email: string; name: string; plan: string; planEndsAt: number | null; planSeats: number | null }): Promise<void> {
   const now = Date.now();
-  const team = {
-    ownerId: 'owner', ownerEmail: 'owner@example.test', ownerName: 'Grace Example', active: true, seats: 5, endsAt: now + 30 * DAY,
-    members: [
-      { userId: 'm1', email: 'ada@example.test', name: 'Ada Example', joinedAt: now - 3 * DAY },
-      { userId: 'm2', email: 'alan@example.test', name: '', joinedAt: now - DAY },
-    ],
-    invites: [{ id: 'i1', email: 'colleague@example.test', createdAt: now - 3_600_000, expiresAt: now + 7 * DAY - 3_600_000 }],
-    used: 4,
-  };
   await page.route('**/api/auth/get-session', (route) => json(route, 200, {
     session: { id: 's1', createdAt: new Date(now).toISOString(), expiresAt: new Date(now + 30 * DAY).toISOString(), signInMethod: 'email-code' },
-    user: { id: 'owner', email: team.ownerEmail, name: team.ownerName, plan: 'team', planEndsAt: new Date(team.endsAt).toISOString(), planSeats: 5, role: 'user' },
+    user: { ...user, planEndsAt: user.planEndsAt === null ? null : new Date(user.planEndsAt).toISOString(), role: 'user' },
   }));
-  await page.route('**/api/team', (route) => json(route, 200, { team, membership: null }));
+}
+
+export type FakeDomain = 'none' | 'claimed' | 'verified';
+
+export async function fakeTeamOwner(page: Page, options: { readonly domain?: FakeDomain } = {}): Promise<void> {
+  const now = Date.now();
+  const domainState = options.domain ?? 'none';
+  const team = {
+    ownerId: 'owner', ownerEmail: 'owner@acme.example.test', ownerName: 'Grace Example', active: true, seats: 6, endsAt: now + 30 * DAY,
+    members: [
+      { userId: 'm1', email: 'ada@acme.example.test', name: 'Ada Example', joinedAt: now - 3 * DAY, role: 'admin', locked: domainState === 'verified' },
+      { userId: 'm2', email: 'alan@acme.example.test', name: '', joinedAt: now - DAY, role: 'editor', locked: domainState === 'verified' },
+      { userId: 'm3', email: 'joan@freelance.example.test', name: 'Joan Example', joinedAt: now - DAY, role: 'viewer', locked: false },
+    ],
+    invites: [{ id: 'i1', email: 'colleague@acme.example.test', createdAt: now - 3_600_000, expiresAt: now + 7 * DAY - 3_600_000, role: 'editor' }],
+    used: 5,
+    domain: domainState === 'none' ? null : {
+      domain: 'acme.example.test', verifiedAt: domainState === 'verified' ? now - DAY : null, lockMembers: domainState === 'verified', createdAt: now - 2 * DAY, checkedAt: null,
+    },
+  };
+  await session(page, { id: 'owner', email: team.ownerEmail, name: team.ownerName, plan: 'team', planEndsAt: team.endsAt, planSeats: 6 });
+  await page.route('**/api/team', (route) => json(route, 200, {
+    context: { ownerId: 'owner', role: 'owner', active: true, endsAt: team.endsAt },
+    team,
+    membership: null,
+    domainSetup: {
+      ownDomain: 'acme.example.test',
+      publicProvider: false,
+      record: domainState === 'none' ? null : { name: verificationRecordName('acme.example.test'), value: verificationRecordValue('3f9a1c0d5e7b2a4c6e8f0a1b3c5d7e9f1a2b') },
+    },
+  }));
+}
+
+/** A member of Grace's team: an editor who can leave, or one the company domain keeps on. */
+export async function fakeTeamMember(page: Page, options: { readonly locked?: boolean; readonly ended?: boolean } = {}): Promise<void> {
+  const now = Date.now();
+  const endsAt = options.ended === true ? now - 2 * DAY : now + 30 * DAY;
+  const email = options.locked === true ? 'alan@acme.example.test' : 'joan@freelance.example.test';
+  await session(page, { id: 'm2', email, name: '', plan: 'team', planEndsAt: endsAt, planSeats: 6 });
+  await page.route('**/api/team', (route) => json(route, 200, {
+    context: { ownerId: 'owner', role: 'editor', active: options.ended !== true, endsAt },
+    team: null,
+    membership: {
+      ownerId: 'owner', ownerEmail: 'owner@acme.example.test', ownerName: 'Grace Example', joinedAt: now - 3 * DAY, role: 'editor',
+      active: options.ended !== true, endsAt, lockedBy: options.locked === true && options.ended !== true ? 'acme.example.test' : null,
+      returnsTo: options.locked === true ? { plan: 'free', seats: null, endsAt: null } : { plan: 'pro', seats: null, endsAt: now + 45 * DAY },
+    },
+    domainSetup: null,
+  }));
 }
