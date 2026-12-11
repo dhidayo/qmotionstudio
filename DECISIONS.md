@@ -4477,3 +4477,15 @@ The owner asked for the dropdown menu to stand out the way a picked Purpose does
 Rejected:
 - The ribbon S as the visible logo or app icon: the owner found it unbalanced.
 - Dark menus in the dark theme too: a dark menu over a dark studio loses the very separation the owner asked for.
+
+## D-200 — designs found by occasion; a design picked in Video plays from its start
+
+The owner searched the library for "birthday", "wedding", "anniversary" and "date" and found nothing: "all templates should have tags that let them come up for searches when those templates are suitable for the search term." And in Video: "when a new design/template is selected, it practically makes sense that the selected template starts to play from the start; instead of continuing to play from play head."
+
+**Search by occasion.** `src/templates/search.ts` gives every purpose the occasions it suits (`PURPOSE_TAGS`, typed so a new purpose without words fails the build) and a few designs their narrower subject (`TAGS_BY_ID`). A design is found by its name, family, purpose, line and those words. Matching is by word: every word typed must start a word the design is known by, a plural `s` is ignored and small words ("the", "my") are skipped, so "weddings" finds weddings, "wed" finds them as it is typed, and "date" no longer finds every "update". In the Image library "birthday" now finds 104 of 230 designs, the photo galleries, stories, stacks, hero photos, timelines and date card and countdown; in Video it finds 7 of 49.
+
+**A new pick plays from the start.** In Video, picking another design moves the playhead to 0 and plays on, looping as before (`usePlayOnce`). Opening another project, or a change that keeps the same design, leaves the playhead where the person put it. Image already played each new design from its start (D-155, D-164).
+
+Rejected:
+- Tags on each of the 270-odd designs by hand: most share their group's occasions, and a design added later would be unfindable until someone remembered to tag it.
+- Greeting words on the headline and animated-text designs: tried, and a birthday search then opened on business lines ("We build tools that save you time"). The single-photo hero designs carry the greetings instead.

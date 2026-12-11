@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import type { PreviewClock } from '@/core/time/clock';
 import type { Project } from '@/document/types';
 import { DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID } from '@/document/defaults';
@@ -23,6 +23,12 @@ import { peekTemplate } from '@/templates/registry';
  * A new design, a reopened project or a switch to Image plays again from the
  * start — but only once its template has arrived. Templates load lazily
  * (D-029), and playing on a blank canvas would spend the one play on nothing.
+ *
+ * In Video, a newly picked design plays from its start (D-200): "when a new
+ * design is selected, it practically makes sense that the selected template
+ * starts to play from the start; instead of continuing to play from play
+ * head." It keeps looping from there. Opening a project leaves the playhead
+ * alone; only a pick in the project already open moves it.
  *
  * `?frozen=` stays where it was put, for the visual suite; `?thumb=` keeps
  * looping, because the library's hover loops are recorded from the preview.
@@ -56,4 +62,27 @@ export function usePlayOnce(clock: PreviewClock, project: Project): void {
     playWhenReady();
     return () => { cancelAnimationFrame(handle); };
   }, [clock, image, frozenMs, templateId, project.id]);
+
+  const film = image ? null : (project.sourceAdTemplateId ?? null);
+  const shown = useRef({ projectId: project.id, film });
+
+  useEffect(() => {
+    const before = shown.current;
+    shown.current = { projectId: project.id, film };
+    if (image || frozenMs !== null || film === null) return;
+    // Another project, or the same design: the playhead is the person's.
+    if (before.projectId !== project.id || before.film === film) return;
+    let handle = 0;
+    const playWhenReady = (): void => {
+      if (templateId !== '' && peekTemplate(templateId) === null) {
+        handle = requestAnimationFrame(playWhenReady);
+        return;
+      }
+      clock.pause();
+      clock.seek(0);
+      clock.play();
+    };
+    playWhenReady();
+    return () => { cancelAnimationFrame(handle); };
+  }, [clock, image, frozenMs, film, templateId, project.id]);
 }
