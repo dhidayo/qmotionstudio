@@ -17,6 +17,15 @@ const WORDS: Readonly<Record<Exclude<CloudSyncState, 'idle'>, string>> = {
   failed: 'Not synced yet, will retry',
 };
 
+/** The phone's bar has room for a word under the project's name; the cloud beside it says where. */
+const SHORT: Readonly<Record<Exclude<CloudSyncState, 'idle'>, string>> = {
+  saving: 'Saving…',
+  saved: 'Saved',
+  offline: 'Offline',
+  full: 'Storage full',
+  failed: 'Will retry',
+};
+
 export function cloudWords(state: CloudSyncState): string | null {
   return state === 'idle' ? null : WORDS[state];
 }
@@ -45,7 +54,11 @@ export function CloudBadge({ phone = false }: { phone?: boolean }): React.JSX.El
     >
       {words !== null && <CloudGlyph crossed={state === 'offline'} />}
       {/* Polite and atomic: "Saved to your account" is read once it is true, not each letter of the change. */}
-      <span role="status" aria-live="polite" aria-atomic="true" className="truncate">{words ?? ''}</span>
+      <span role="status" aria-live="polite" aria-atomic="true" className="truncate">
+        {phone && state !== 'idle'
+          ? <><span aria-hidden>{SHORT[state]}</span><span className="sr-only">{words}</span></>
+          : words ?? ''}
+      </span>
     </span>
   );
 }

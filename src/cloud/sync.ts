@@ -152,7 +152,7 @@ let started = false;
  * Once, from the studio: the online event, signing in and out, and what to
  * say about a conflict. Signing in sends the open project at once.
  */
-export function startCloudSync(options: { readonly currentProject: () => string; readonly tell: (message: string) => void }): void {
+export function startCloudSync(options: { readonly currentProject: () => Project; readonly tell: (message: string) => void }): void {
   onConflict = options.tell;
   if (started) return;
   started = true;
@@ -163,15 +163,30 @@ export function startCloudSync(options: { readonly currentProject: () => string;
     if (now === was) return;
     was = now;
     queue.reset();
-    if (now !== null) queue.request(options.currentProject());
+    // Signing in sends the open project, if it was worked on; an untouched one waits for an edit.
+    const project = options.currentProject();
+    if (now !== null && edited(project)) queue.request(project.id);
   });
-  if (was !== null) queue.request(options.currentProject());
+}
+
+/**
+ * Each project as it was when this session first saved it. A project is
+ * sent only once it differs (the store replaces the project on every edit),
+ * so opening a project, or the starter design every new device shows, never
+ * adds a version nobody made.
+ */
+const firstSeen = new Map<string, Project>();
+
+function edited(project: Project): boolean {
+  const seen = firstSeen.get(project.id);
+  return seen !== undefined && seen !== project;
 }
 
 /** After the device's own save (useAutosave): send it on, if anyone is signed in. */
 export function cloudAfterSave(project: Project, media: MediaStore): void {
   liveMedia = media;
-  if (cloudAccount() === null) return;
+  if (!firstSeen.has(project.id)) firstSeen.set(project.id, project);
+  if (cloudAccount() === null || !edited(project)) return;
   queue.request(project.id);
 }
 

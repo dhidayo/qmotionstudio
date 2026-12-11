@@ -437,7 +437,7 @@ function Where({ cloud, device }: { cloud: boolean; device: boolean }): React.JS
           : <><rect x="6" y="3" width="12" height="18" rx="2" /><path d="M11 18h2" /></>}
       </svg>
       {words}
-      {' · '}
+      <span aria-hidden>&nbsp;·&nbsp;</span>
     </span>
   );
 }

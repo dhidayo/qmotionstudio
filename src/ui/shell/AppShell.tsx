@@ -422,7 +422,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
   useEffect(() => {
     if (restore.phase !== 'ready') return;
     startCloudSync({
-      currentProject: () => useEditor.getState().project.id,
+      currentProject: () => useEditor.getState().project,
       tell: (message) => { useEditor.getState().showToast(message, { sticky: true }); },
     });
   }, [restore.phase]);
