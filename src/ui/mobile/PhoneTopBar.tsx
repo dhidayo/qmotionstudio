@@ -61,7 +61,7 @@ export function PhoneTopBar(): React.JSX.Element {
           * Under 380 the logo, which only decorates, gives its room to the
           * name, and the name ends in an ellipsis after several letters.
           */}
-        <img src="/brand-q.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md max-[379px]:hidden" />
+        <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md max-[379px]:hidden" />
         <span className="min-w-0 truncate text-[14px] font-semibold" data-phone-title>{name}</span>
       </button>
 

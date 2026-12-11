@@ -18,6 +18,8 @@ const hits = scan(ROOT, terms);
 console.log('Brand values (src/brand.ts):');
 console.log(`  name                ${BRAND.name}`);
 console.log(`  shortName           ${BRAND.shortName}`);
+console.log(`  pronunciation       ${BRAND.pronunciation}`);
+console.log(`  tagline             ${BRAND.tagline}`);
 console.log(`  watermark           ${BRAND.watermark}`);
 console.log(`  fileStem            ${BRAND.fileStem}`);
 console.log(`  siteUrl             ${BRAND.siteUrl}`);
@@ -26,6 +28,8 @@ console.log(`  supportEmail        ${BRAND.supportEmail.isPlaceholder ? '(not ye
 console.log(`  social              ${Object.keys(BRAND.social).length > 0 ? JSON.stringify(BRAND.social) : '(none)'}`);
 console.log(`  project extension   ${BRAND.projectFile.extension} (opens ${BRAND.projectFile.acceptedExtensions.join(', ')})`);
 console.log(`  project format id   ${BRAND.projectFile.format} (opens ${BRAND.projectFile.acceptedFormats.join(', ')})`);
+console.log(`  kit extension       ${BRAND.kitFile.extension} (opens ${BRAND.kitFile.acceptedExtensions.join(', ')})`);
+console.log(`  kit format id       ${BRAND.kitFile.format} (opens ${BRAND.kitFile.acceptedFormats.join(', ')})`);
 console.log('  legal entity        src/legal/company.ts (trading name read from the brand module)');
 
 console.log('\nFiles that read the brand module:');
@@ -48,7 +52,8 @@ console.log('  wrangler.jsonc on accounts-prep: APP_URL, PASSKEY_RP_ID, EMAIL_FR
 console.log('  server/ on accounts-prep: the email templates\' and Better Auth\'s product name');
 console.log('  Cloudflare Pages custom domain, Google OAuth origins and redirect URI, Resend sending domain,');
 console.log('  Turnstile hostnames, Cloudflare Access applications');
-console.log('  Pictures with the name in them: public/favicon.svg, brand/q-mark.svg (their <title>)');
+console.log(`  Pictures with the name in them: ${PICTURES.join(', ')} (their <title>)`);
+console.log('  The site address: BRAND.siteUrl and BRAND.domain, once the new .com is connected');
 
 if (strays > 0) {
   console.log(`\n${strays} line${strays === 1 ? '' : 's'} write a brand value outside src/brand.ts.`);

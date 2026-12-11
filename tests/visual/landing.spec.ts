@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
+import { BRAND } from '../../src/brand';
 
 /**
  * The landing page and signing in on this device (D-175).
@@ -46,6 +47,22 @@ test.describe('signed out', () => {
       await expect(page.locator('[data-app-menu], [data-phone-menu]')).toHaveCount(0);
     });
   }
+
+  test('the page is titled with the name, and the hero says how to say it (D-198)', async ({ page }) => {
+    await page.goto('/');
+    await expect(page).toHaveTitle(new RegExp(BRAND.name));
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: `${BRAND.name}, top of the page` })).toBeVisible();
+    const line = page.locator('[data-name-line]');
+    await expect(line).toHaveText(`${BRAND.name} (${BRAND.pronunciation}): ${BRAND.tagline}`);
+    // The spelling-out is for reading: a screen reader says the name itself and hears the name and its meaning.
+    await expect(line.getByText(`(${BRAND.pronunciation})`)).toHaveAttribute('aria-hidden', 'true');
+    expect(await line.evaluate((el) => {
+      const read = (node: Node): string => node instanceof Element && node.getAttribute('aria-hidden') === 'true'
+        ? ''
+        : node.nodeType === Node.TEXT_NODE ? node.textContent ?? '' : [...node.childNodes].map(read).join('');
+      return read(el);
+    })).toBe(`${BRAND.name}: ${BRAND.tagline}`);
+  });
 
   test('Open Studio opens the studio without signing in (D-177)', async ({ page }) => {
     await page.goto('/');

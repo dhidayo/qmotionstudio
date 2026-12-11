@@ -179,9 +179,28 @@ function Hero(): React.JSX.Element {
           <OpenStudio />
           <a href="#designs" className="ui-btn ui-btn--secondary lp-cta">Browse designs</a>
         </div>
+        <NameLine />
       </div>
       <HeroStage />
     </section>
+  );
+}
+
+/**
+ * How to say the name and what it means, once, under the buttons (D-198):
+ * the name, how to say it in brackets, then what it means (BRAND.pronunciation
+ * and BRAND.tagline). The spelling-out is for reading only. A screen reader
+ * says the name itself, and would read the spelling-out as a strange word or
+ * letter by letter, so it is hidden from them: they hear the name and what it
+ * means.
+ */
+function NameLine(): React.JSX.Element {
+  return (
+    <p className="lp-say" data-name-line>
+      <span className="lp-say-name">{BRAND.name}</span>
+      <span className="lp-say-how" aria-hidden="true"> ({BRAND.pronunciation})</span>
+      : {BRAND.tagline}
+    </p>
   );
 }
 

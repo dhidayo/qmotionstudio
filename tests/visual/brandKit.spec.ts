@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Locator, type Page } from '@playwright/test';
+import { BRAND } from '../../src/brand';
 
 /**
  * Brand kits (D-196): a logo, colours and fonts saved once and put on any
@@ -8,7 +9,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  * to the plan's number, and the same on a phone as on a computer.
  */
 
-const LOGO = readFileSync(new URL('../../public/brand-q.png', import.meta.url));
+const LOGO = readFileSync(new URL('../../public/brand-mark.png', import.meta.url));
 const IMAGE = '/?template=type-typewriter&aspect=1:1';
 const VIDEO = '/?template=story-big-news&aspect=9:16';
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'];
@@ -115,7 +116,7 @@ test.describe('on a computer', () => {
     const download = page.waitForEvent('download');
     await window.getByRole('button', { name: 'Save as file' }).click();
     const file = await download;
-    expect(file.suggestedFilename()).toBe('acme.qbrand');
+    expect(file.suggestedFilename()).toBe(`acme${BRAND.kitFile.extension}`);
     const path = await file.path();
 
     await window.getByRole('button', { name: 'Delete kit' }).click();
@@ -130,8 +131,8 @@ test.describe('on a computer', () => {
     // Anything else is refused with a reason.
     await window.getByRole('button', { name: 'Delete kit' }).click();
     await window.getByRole('button', { name: 'Delete', exact: true }).click();
-    await window.getByLabel('Import a brand kit file').setInputFiles({ name: 'x.qbrand', mimeType: 'application/json', buffer: Buffer.from('{"format":"nope"}') });
-    await expect(window.getByRole('alert')).toContainText(/not a .+ brand kit/);
+    await window.getByLabel('Import a brand kit file').setInputFiles({ name: `x${BRAND.kitFile.extension}`, mimeType: 'application/json', buffer: Buffer.from('{"format":"nope"}') });
+    await expect(window.getByRole('alert')).toContainText(`not a ${BRAND.name} brand kit`);
   });
 
   test('new designs can start in the kit', async ({ page }) => {

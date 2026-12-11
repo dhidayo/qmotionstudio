@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { BRAND } from '../src/brand';
+import { BRAND, FORMERLY } from '../src/brand';
 
 /**
  * Finds the product's name, address and file extension in the repository
@@ -22,37 +22,59 @@ export type Hit = { readonly file: string; readonly line: number; readonly text:
 
 /** What a rename changes, and the stable ids that carry the old name but must not change. */
 export function brandTerms(): readonly Term[] {
-  return [
+  const terms: Term[] = [
     { label: 'product name', text: BRAND.name, guarded: true },
     { label: 'short name', text: BRAND.shortName, guarded: true },
     { label: 'watermark line', text: BRAND.watermark, guarded: true },
     { label: 'domain', text: BRAND.domain, guarded: true },
     ...BRAND.projectFile.acceptedExtensions.map((extension): Term => ({ label: 'project file extension', text: extension, guarded: true })),
+    ...BRAND.kitFile.acceptedExtensions.map((extension): Term => ({ label: 'brand kit file extension', text: extension, guarded: true })),
+    {
+      label: 'former name',
+      text: FORMERLY.name,
+      guarded: true,
+      note: 'The name before the rename (D-198): history files only. The app reads the current name from BRAND.name.',
+    },
+    { label: 'former short name', text: FORMERLY.shortName, guarded: true },
     {
       label: 'file stem',
       text: BRAND.fileStem,
       guarded: false,
-      note: 'The export file name fallback is BRAND.fileStem; the "motion-studio-*" IndexedDB stores and Vite plugin names share the text but are stable ids: renaming the stores loses everyone\'s projects.',
+      note: 'The export file name fallback is BRAND.fileStem.',
     },
     {
-      label: 'project format id',
-      text: BRAND.projectFile.format,
+      label: 'storage and plugin ids',
+      text: 'motion-studio',
       guarded: false,
-      note: 'Written inside every project file. It need not change; if it does, keep the old one in BRAND.projectFile.acceptedFormats.',
+      note: 'The "motion-studio-*" IndexedDB stores, the package name and the Vite plugin names carry the earlier working title but are stable ids: renaming the stores loses everyone\'s projects.',
     },
+    ...BRAND.projectFile.acceptedFormats.map((format): Term => ({
+      label: 'project format id',
+      text: format,
+      guarded: false,
+      note: 'Written inside every project file. Never shown; every id the app has written stays in BRAND.projectFile.acceptedFormats.',
+    })),
+    ...BRAND.kitFile.acceptedFormats.map((format): Term => ({
+      label: 'brand kit format id',
+      text: format,
+      guarded: false,
+      note: 'Written inside every brand kit file. Never shown; every id the app has written stays in BRAND.kitFile.acceptedFormats.',
+    })),
     {
       label: 'earlier working title',
       text: 'Motion Studio',
       guarded: false,
-      note: 'The working title before the current name: history files and the package name.',
+      note: 'The working title before the former name: history files only.',
     },
     {
       label: 'placeholder test card',
       text: 'MOTION STUDIO',
       guarded: false,
-      note: 'The words on the frame drawn while a design has not loaded (src/core/render/placeholder.ts), the earlier working title.',
+      note: 'The earlier working title, once drawn on the frame shown while a design loads (src/core/render/placeholder.ts), which now draws BRAND.name.',
     },
   ];
+  // The same text twice (a short name equal to the name) would hide both: each would count as covered by the other.
+  return terms.filter((term, i) => terms.findIndex((other) => other.text === term.text) === i);
 }
 
 /** Files whose words are history or about the rename itself: they keep the name they were written with. */
@@ -68,12 +90,16 @@ export const HISTORY_FILES: readonly string[] = [
   'Motion Studio on Phones.html',
 ];
 
-/** Pictures that carry the name in their own words (an SVG's <title>): redrawn with the logo, in the rename checklist. */
-export const PICTURES: readonly string[] = ['public/favicon.svg', 'brand/q-mark.svg'];
+/**
+ * Pictures that carry the name in their own words (an SVG's <title>): redrawn
+ * with the logo, in the rename checklist. The Q is kept, unused, so the owner
+ * can go back to it (D-198).
+ */
+export const PICTURES: readonly string[] = ['public/favicon.svg', 'brand/stovida-mark.svg', 'brand/stovida-icon.svg', 'brand/stovida-logo.svg', 'brand/s-mark.svg', 'brand/q-mark.svg'];
 
 export const HISTORY_DIRS: readonly string[] = ['docs/'];
 
-const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-ssr', 'coverage', '.git', '.claude', '.vite', 'graphify-out', 'test-results', 'playwright-report', 'blob-report', '.playwright']);
+const SKIP_DIRS = new Set(['node_modules', 'dist', 'dist-ssr', 'coverage', '.git', '.claude', '.vite', 'graphify-out', 'test-results', 'playwright-report', 'blob-report', '.playwright', 'review']);
 const TEXT = /\.(ts|tsx|js|mjs|cjs|json|jsonc|html|css|md|txt|svg|yml|yaml|webmanifest|toml)$/;
 
 export function isHistory(file: string): boolean {

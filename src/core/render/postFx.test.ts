@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { watermarkInk } from './postFx';
+import { drawWatermark, watermarkInk } from './postFx';
+import type { Ctx2D } from '@/core/types';
+import { BRAND } from '@/brand';
 import { LOOK_PRESETS } from '@/templates/_shared/look';
 
 describe('the watermark (D-121)', () => {
@@ -16,5 +18,13 @@ describe('the watermark (D-121)', () => {
       if (look.tone === 'light') expect(dark, look.id).toBe(true);
       if (look.tone === 'dark') expect(dark, look.id).toBe(false);
     }
+  });
+
+  it('says the product’s name, from the brand module (D-198)', () => {
+    const written: string[] = [];
+    const ctx = { save() {}, restore() {}, fillText: (text: string) => { written.push(text); } } as unknown as Ctx2D;
+    drawWatermark(ctx, { w: 1080, h: 1080 });
+    expect(written).toEqual([BRAND.watermark]);
+    expect(BRAND.watermark).toBe(`Made with ${BRAND.name}`);
   });
 });

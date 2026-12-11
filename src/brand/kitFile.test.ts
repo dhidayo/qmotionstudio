@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { BRAND, FORMERLY } from '@/brand';
 import { DEFAULT_LOGO } from '@/document/defaults';
 import { emptyKit, type BrandKit } from './kit';
 import { MAX_KIT_FILE_BYTES, MAX_KIT_LOGO_BYTES, kitFileName, readKitFile, writeKitFile } from './kitFile';
@@ -63,7 +64,18 @@ describe('a kit file (D-196)', () => {
   });
 
   it('names the file after the kit', () => {
-    expect(kitFileName('Acme Co.')).toBe('acme-co.qbrand');
-    expect(kitFileName('  ')).toBe('brand-kit.qbrand');
+    expect(kitFileName('Acme Co.')).toBe(`acme-co${BRAND.kitFile.extension}`);
+    expect(kitFileName('  ')).toBe(`brand-kit${BRAND.kitFile.extension}`);
+  });
+
+  it('writes the current format, and opens a kit saved under the former name (D-198)', async () => {
+    expect((await written()).format).toBe(BRAND.kitFile.format);
+    expect(BRAND.kitFile.acceptedExtensions[0]).toBe(BRAND.kitFile.extension);
+    expect(BRAND.kitFile.acceptedExtensions).toContain(FORMERLY.kitExtension);
+    expect(BRAND.kitFile.acceptedFormats).toContain(FORMERLY.kitFormat);
+    for (const format of BRAND.kitFile.acceptedFormats) {
+      const read = await readKitFile(file({ ...(await written()), format }), 5);
+      expect(read.kit.name).toBe(kit.name);
+    }
   });
 });

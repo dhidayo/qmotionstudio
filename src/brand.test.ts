@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { fileURLToPath } from 'node:url';
-import { BRAND } from './brand';
+import { BRAND, FORMERLY } from './brand';
 import { COMPANY } from './legal/company';
-import { isHistory, scan } from '../scripts/brand-scan';
+import { brandTerms, isHistory, scan } from '../scripts/brand-scan';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
@@ -20,5 +20,21 @@ describe('the brand module (D-197)', () => {
     expect(BRAND.projectFile.acceptedExtensions[0]).toBe(BRAND.projectFile.extension);
     expect(BRAND.projectFile.acceptedFormats).toContain(BRAND.projectFile.format);
     expect(COMPANY.tradingName.value).toBe(BRAND.name);
+    expect(BRAND.kitFile.acceptedExtensions[0]).toBe(BRAND.kitFile.extension);
+    expect(BRAND.kitFile.acceptedFormats).toContain(BRAND.kitFile.format);
+  });
+
+  it('still opens files saved under the former name (D-198)', () => {
+    expect(BRAND.projectFile.acceptedExtensions).toContain(FORMERLY.projectExtension);
+    expect(BRAND.projectFile.acceptedFormats).toContain(FORMERLY.projectFormat);
+    expect(BRAND.kitFile.acceptedExtensions).toContain(FORMERLY.kitExtension);
+    expect(BRAND.kitFile.acceptedFormats).toContain(FORMERLY.kitFormat);
+  });
+
+  it('guards the name even when the short name is the same text', () => {
+    const texts = brandTerms().map((term) => term.text);
+    expect(new Set(texts).size).toBe(texts.length);
+    expect(brandTerms().find((term) => term.text === BRAND.name)?.guarded).toBe(true);
+    expect(brandTerms().find((term) => term.text === FORMERLY.name)?.guarded).toBe(true);
   });
 });

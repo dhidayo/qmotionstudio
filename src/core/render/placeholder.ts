@@ -1,5 +1,6 @@
 import type { Ctx2D, Palette } from '@/core/types';
 import type { Viewport } from '@/core/math/aspect';
+import { BRAND } from '@/brand';
 
 /**
  * The M0 diagnostic frame.
@@ -114,7 +115,7 @@ export function drawPlaceholderFrame(
 
   ctx.fillStyle = palette.ink;
   ctx.font = `600 ${unit * 0.062}px ui-sans-serif, system-ui, sans-serif`;
-  ctx.fillText('MOTION STUDIO', cx, cy - unit * 0.3);
+  ctx.fillText(BRAND.name.toUpperCase(), cx, cy - unit * 0.3);
 
   ctx.fillStyle = palette.accent;
   ctx.font = `700 ${unit * 0.05}px ui-sans-serif, system-ui, sans-serif`;
