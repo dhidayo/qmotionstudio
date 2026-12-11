@@ -423,6 +423,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
     if (restore.phase !== 'ready') return;
     startCloudSync({
       currentProject: () => useEditor.getState().project,
+      watchProject: (listener) => { useEditor.subscribe((state, before) => { if (state.project !== before.project) listener(state.project); }); },
       tell: (message) => { useEditor.getState().showToast(message, { sticky: true }); },
     });
   }, [restore.phase]);

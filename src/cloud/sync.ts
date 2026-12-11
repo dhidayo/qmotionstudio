@@ -152,10 +152,18 @@ let started = false;
  * Once, from the studio: the online event, signing in and out, and what to
  * say about a conflict. Signing in sends the open project at once.
  */
-export function startCloudSync(options: { readonly currentProject: () => Project; readonly tell: (message: string) => void }): void {
+export function startCloudSync(options: {
+  readonly currentProject: () => Project;
+  /** Calls back with the open project whenever it is replaced (each edit, or another project opened). */
+  readonly watchProject: (listener: (project: Project) => void) => void;
+  readonly tell: (message: string) => void;
+}): void {
   onConflict = options.tell;
   if (started) return;
   started = true;
+  // The open project as it was before anything was done to it, and each one opened after.
+  saw(options.currentProject());
+  options.watchProject(saw);
   window.addEventListener('online', () => { queue.online(); });
   let was = cloudAccount();
   subscribeAccount(() => {
@@ -170,12 +178,16 @@ export function startCloudSync(options: { readonly currentProject: () => Project
 }
 
 /**
- * Each project as it was when this session first saved it. A project is
+ * Each project as it was when this session first had it open. A project is
  * sent only once it differs (the store replaces the project on every edit),
  * so opening a project, or the starter design every new device shows, never
  * adds a version nobody made.
  */
 const firstSeen = new Map<string, Project>();
+
+function saw(project: Project): void {
+  if (!firstSeen.has(project.id)) firstSeen.set(project.id, project);
+}
 
 function edited(project: Project): boolean {
   const seen = firstSeen.get(project.id);
@@ -185,7 +197,7 @@ function edited(project: Project): boolean {
 /** After the device's own save (useAutosave): send it on, if anyone is signed in. */
 export function cloudAfterSave(project: Project, media: MediaStore): void {
   liveMedia = media;
-  if (!firstSeen.has(project.id)) firstSeen.set(project.id, project);
+  saw(project);
   if (cloudAccount() === null || !edited(project)) return;
   queue.request(project.id);
 }
