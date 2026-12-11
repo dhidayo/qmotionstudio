@@ -4741,3 +4741,29 @@ Rejected:
 - Claiming any domain the owner types: an owner on gmail.com could otherwise claim a stranger's company.
 - Giving a joiner's paid Pro back automatically when the team plan ends while they are still on it: they leave (nothing then holds them) and it comes back then, so a renewal the owner pays a day late does not bounce people between plans.
 - Ownership transfer: out of scope, as decided; the owner cannot leave their own team.
+
+## D-202 — team designs and comments: shared in the sharer's space, comments pinned to a moment, mentions by email
+
+The owner: "This brings me to think that every design may have comment section where collaborators can tag members to pass instructions. You will have to intelligently know how to place that functionality."
+
+**Sharing.** Anyone on a team who may edit team designs (owner, admin, editor) shares one of their cloud projects from Switch project ("Share with team" beside it) or the project menu. It stays where it was: in the sharer's space, their rows, their R2 media and their storage allowance; `team_design` only records that it is shared. Switch project gains a second tab, Team designs, listing what is shared with the person's team, who shared it and how many threads are open, and `/team` lists the latest few with links into the studio. The sharer, the team owner and admins can stop sharing, and the sharer keeps the design. Leaving the team or being removed ends access to the others' designs and stops sharing the person's own. A team copy on a device is linked to its sharer's space, never sent as the person's own, and kept off Your projects; when access ends it is taken off the device unless it is open.
+
+**Editing.** Owner, admins and editors save into the shared design through the same version and conflict machinery as their own projects (the server checks the team role, not only the owner's id), and media they add goes into the sharer's media space. Each version records who saved it (`cloud_version.saved_by`), and version history says "by Ada Example" or "by you"; two editors saving at once keep both, as two devices always did. Opening a team design, or a mention's link, always takes the current version from the sharer's space.
+
+**Viewers.** A viewer opens, plays and scrubs a team design and comments on it. The studio says "View only — you can comment. Make a copy to change it." with Make a copy beside it, and never sends a viewer's changes; the server refuses a viewer's save, restore or upload regardless (`VIEW_ONLY`). When the team's licence has ended, team designs and their comments stay readable, but nothing saves and no new comments are taken, with D-201's wording: "Your team's licence ended on 3 January 2027, so team designs are read-only. Ask your team owner to renew it."
+
+**Comments.** A Comments button beside Export, on a team design only, shows the open threads; it opens a panel beside the picture on a computer or a tablet, so the timeline stays in reach, and a sheet on a phone. A new comment is pinned to the scene and the moment on screen when it is posted; the thread's "Scene 2 · 0:04" selects that scene and moves the playhead there. Threads take replies; the author, owner, admins and editors resolve and reopen them; authors edit their own; authors, the owner and admins delete (a deleted comment leaves "This comment was deleted." so replies keep their place). Show resolved brings resolved threads back. Comments are plain text up to 2,000 characters, drawn as text, never HTML. While the panel is open and the tab visible, it asks again every 25 seconds; no sockets.
+
+**Mentions.** Typing @ lists the team, by name and address, to choose from by keyboard or pointer; the body keeps a `<@id>` token, and the server accepts mentions of people on that design's team only. Each person mentioned gets an email (plain text and simple HTML, no tracking) with the design's name, the comment and a link that opens the studio on that design at that comment; one email per person per comment at most, and none while an earlier mention on the same design from the last ten minutes is still unread. New comments are limited to 30 in ten minutes per person. The account menu has Mentions with the unread count; opening a thread marks its mentions read.
+
+**Polish from D-201.** `/team`, the prices and the order page show who is signed in in place of Sign in (the initial alone on a phone); the seat count is in the heading font with tabular figures; every row of People has the same layout at desktop width. The role descriptions on `/team` now say what each role does with team designs.
+
+**Server.** Migration `0700_team_designs.sql`: `saved_by` on `cloud_version`, and the `team_design`, `design_comment` and `design_comment_mention` tables. New routes, in server/README.md: share and stop sharing, `GET /api/cloud/team`, `GET /api/cloud/mentions`, and the project, version, media and comment routes under `/api/cloud/team/:owner/:project`.
+
+Rejected:
+- Real-time comments over websockets: a Durable Object and a socket per open panel for something read every few minutes; polling while the panel is open is enough.
+- Comments on designs that are not shared: a private design has nobody to talk to, and a comment there would outlive any share it was meant for.
+- Copying a shared design into the team's own space: two copies drift apart, and the storage would be counted twice. The sharer's space is the one source.
+- Letting viewers save a separate draft of a team design on their device: changes nobody else can see look like lost work. Make a copy makes it theirs, openly.
+- An email for every mention, however many: a busy thread would bury the person mentioned. One a comment, and a quiet ten minutes while they have not read the last.
+- Mentioning anyone by address: comments would become a way to email strangers.

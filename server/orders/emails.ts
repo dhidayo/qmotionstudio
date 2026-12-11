@@ -293,3 +293,19 @@ export function teamLeftEmail(input: { readonly memberName: string; readonly mem
     { label: 'See your team', link: `${base(input.appUrl)}/team` },
   ]);
 }
+
+/**
+ * To someone mentioned in a comment on a team design (D-202): who, on which
+ * design, the comment itself, and a link that opens the studio on that
+ * design and comment. One a person a comment, at most.
+ */
+export function designMentionEmail(input: { readonly authorName: string; readonly designName: string; readonly comment: string; readonly link: string }): Email {
+  const who = input.authorName === '' ? 'Someone on your team' : input.authorName;
+  return render(`${who} mentioned you on “${input.designName}”`, [
+    'Hello,',
+    `${who} mentioned you in a comment on the team design “${input.designName}” on ${PRODUCT}:`,
+    input.comment,
+    { label: 'Open the design at this comment', link: input.link },
+    'You get one email a comment, and none while an earlier one about this design is unread. Your mentions are also listed in the studio’s account menu.',
+  ]);
+}

@@ -15,7 +15,11 @@ import { MODE_COPY } from '@/ui/shell/modeLabels';
 import { useProjectActions } from './useProjectActions';
 import { cloudApi } from '@/cloud/api';
 import type { CloudProjectSummary } from '@/cloud/rules';
-import { accountIsNewer, cloudAccount, flushCloud, pullProject, useCloudAccount } from '@/cloud/sync';
+import { accountIsNewer, cloudAccount, flushCloud, pullProject, pullTeamDesign, useCloudAccount } from '@/cloud/sync';
+import { teamApi } from '@/cloud/teamApi';
+import { canEditTeamDesign, canUnshare, type TeamDesignSummary } from '@/cloud/teamDesigns';
+import { applyTeamAnswer, isTeamCopy, linkFor, teamLinkOf, useTeam } from '@/cloud/teamLinks';
+import { ROLE_LABELS } from '@/orders/teamRoles';
 
 /**
  * §13's project list: "on load, with rename, duplicate and delete".
@@ -48,6 +52,10 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
   const [error, setError] = useState<string | null>(null);
   /** The row asking "delete this?" — deleting is permanent, so it asks first. */
   const [confirming, setConfirming] = useState<string | null>(null);
+  /** Team designs (D-202): the list shows once the team has been asked. */
+  const { team, designs: teamDesigns } = useTeam();
+  const [teamAsked, setTeamAsked] = useState(false);
+  const [tab, setTab] = useState<'mine' | 'team'>(() => (teamLinkOf(current.id) !== null && isTeamCopy(current.id) ? 'team' : 'mine'));
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -57,7 +65,13 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       setError('Could not read your saved projects.');
     }
     if (cloudAccount() === null) { setCloud(null); return; }
-    const listed = await cloudApi.projects();
+    const [listed, shared] = await Promise.all([cloudApi.projects(), teamApi.designs()]);
+    if (shared.ok) {
+      // Designs no longer shared with this person leave this device, unless one is open now.
+      const lost = await applyTeamAnswer(shared.data);
+      for (const id of lost) if (id !== useEditor.getState().project.id) await deleteProject(id).catch(() => undefined);
+    }
+    setTeamAsked(true);
     if (listed.ok) { setCloud(listed.data.projects); setCloudProblem(null); }
     else setCloudProblem(listed.code === 'OFFLINE' || listed.code === 'UNREACHABLE'
       ? 'You’re offline. Projects in your account show here once you’re back online.'
@@ -71,8 +85,51 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
   }, [refresh, account]);
 
   const inCloud = new Map((cloud ?? []).map((c) => [c.id, c]));
+  // Team designs others shared are listed under Team designs only (D-202).
+  const mine = (entries ?? []).filter((e) => !isTeamCopy(e.project.id));
   const localIds = new Set((entries ?? []).map((e) => e.project.id));
   const cloudOnly = (cloud ?? []).filter((c) => !localIds.has(c.id));
+  const sharedIds = new Set(teamDesigns.filter((d) => d.ownerId === account).map((d) => d.projectId));
+  const canShare = team !== null && canEditTeamDesign(team.role, false) && team.active;
+  const showTeam = account !== null && (team !== null || teamDesigns.length > 0);
+
+  /** Shares one of the person's own projects with their team, or stops (D-202). */
+  const toggleShare = async (id: string, name: string, shared: boolean): Promise<void> => {
+    if (account === null) return;
+    setBusy(id);
+    try {
+      if (!shared) await flushCloud();
+      const result = shared ? await teamApi.unshare(account, id) : await teamApi.share(id);
+      if (!result.ok) { setError(result.message !== '' ? result.message : 'Could not change sharing. Try again.'); return; }
+      showToast(shared ? `“${name}” is no longer shared with your team.` : `“${name}” is shared with your team.`);
+      await refresh();
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Opens a team design from its sharer's space, always as it is there now (D-202). */
+  const openTeamDesign = async (design: TeamDesignSummary): Promise<void> => {
+    const link = linkFor(design);
+    if (link === null) return;
+    setBusy(design.projectId);
+    try {
+      await flush();
+      await flushCloud();
+      const pulled = await pullTeamDesign(design.ownerId, design.projectId, link);
+      if (typeof pulled === 'string') { setError(pulled); return; }
+      await restoreMedia(media, referencedMedia(pulled.project));
+      await writeLastOpened(pulled.project.id);
+      openProject(pulled.project);
+      showToast(`Opened “${pulled.project.name}”, shared by ${design.ownerId === account ? 'you' : design.ownerName}.`);
+      onClose();
+    } catch (caught) {
+      console.error('Could not open that team design.', caught);
+      setError('Could not open that team design.');
+    } finally {
+      setBusy(null);
+    }
+  };
 
   /** Opens a project that is only in the account: it comes down to this device first (D-195). */
   const openFromAccount = async (summary: CloudProjectSummary): Promise<void> => {
@@ -237,16 +294,51 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
 
         {cloudProblem !== null && <p role="status" className="mb-3 text-[12px] text-ink-muted">{cloudProblem}</p>}
 
-        {entries === null && <p className="ui-empty">Reading…</p>}
+        {/* Your own projects, or the designs shared with your team (D-202). */}
+        {showTeam && (
+          <div className="ui-seg mb-3" role="group" aria-label="Which projects">
+            <button type="button" aria-pressed={tab === 'mine'} onClick={() => { setTab('mine'); }} className="ui-seg-opt px-3 py-1 text-[12px] pointer-coarse:min-h-11" data-projects-tab="mine">
+              Your projects
+            </button>
+            <button type="button" aria-pressed={tab === 'team'} onClick={() => { setTab('team'); }} className="ui-seg-opt px-3 py-1 text-[12px] pointer-coarse:min-h-11" data-projects-tab="team">
+              Team designs{teamDesigns.length > 0 ? ` (${String(teamDesigns.length)})` : ''}
+            </button>
+          </div>
+        )}
 
-        {entries?.length === 0 && cloudOnly.length === 0 && (
+        {tab === 'team' && showTeam && (
+          <TeamDesignList
+            designs={teamDesigns}
+            asked={teamAsked}
+            account={account}
+            role={team?.role ?? null}
+            active={team?.active ?? false}
+            busy={busy}
+            currentId={current.id}
+            onOpen={(design) => { void openTeamDesign(design); }}
+            onUnshare={(design) => {
+              if (design.ownerId === account) { void toggleShare(design.projectId, design.name, true); return; }
+              setBusy(design.projectId);
+              void teamApi.unshare(design.ownerId, design.projectId).then(async (result) => {
+                if (!result.ok) setError(result.message !== '' ? result.message : 'Could not stop sharing that design.');
+                else showToast(`“${design.name}” is no longer a team design. ${design.ownerName} keeps it.`);
+                await refresh();
+              }).finally(() => { setBusy(null); });
+            }}
+          />
+        )}
+
+        {tab === 'mine' && entries === null && <p className="ui-empty">Reading…</p>}
+
+        {tab === 'mine' && mine.length === 0 && entries !== null && cloudOnly.length === 0 && (
           <p className="ui-empty">
             Nothing saved yet. Your work is saved automatically as you edit.
           </p>
         )}
 
+        {tab === 'mine' && (
         <ul className="flex flex-col gap-2">
-          {entries?.map((stored) => {
+          {mine.map((stored) => {
             const isCurrent = stored.project.id === current.id;
             // The open project's name as it is now, not as last written: the
             // list is read from disk, and a rename typed a moment ago is not
@@ -280,6 +372,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                   )}
                   <p className="tabular mt-0.5 text-[11px] text-ink-muted">
                     {account !== null && <Where cloud={inCloud.has(stored.project.id)} device />}
+                    {sharedIds.has(stored.project.id) && <span data-shared-with-team>Shared with your team · </span>}
                     {isCurrent && 'Open now · '}
                     {stored.project.scenes.length} {stored.project.scenes.length === 1 ? 'scene' : 'scenes'}
                     {' · '}
@@ -296,6 +389,18 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                     className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
                   >
                     Open
+                  </button>
+                )}
+                {(sharedIds.has(stored.project.id) || (canShare && inCloud.has(stored.project.id))) && (
+                  <button
+                    type="button"
+                    aria-label={sharedIds.has(stored.project.id) ? `Stop sharing ${name} with your team` : `Share ${name} with your team`}
+                    onClick={() => { void toggleShare(stored.project.id, name, sharedIds.has(stored.project.id)); }}
+                    disabled={busy !== null}
+                    data-share-project={stored.project.id}
+                    className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+                  >
+                    {sharedIds.has(stored.project.id) ? 'Stop sharing' : 'Share with team'}
                   </button>
                 )}
                 <button
@@ -400,6 +505,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
             </li>
           ))}
         </ul>
+        )}
         </div>
 
         <div className="ui-dialog-foot border-t border-edge px-5 py-3.5">
@@ -420,6 +526,86 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The designs shared with the person's team (D-202), most recently changed
+ * first: who shared each, its open threads, and Open. The person who shared
+ * one, the owner and admins can stop sharing it; the sharer keeps it.
+ */
+function TeamDesignList({ designs, asked, account, role, active, busy, currentId, onOpen, onUnshare }: {
+  designs: readonly TeamDesignSummary[];
+  asked: boolean;
+  account: string | null;
+  role: Parameters<typeof canUnshare>[0];
+  active: boolean;
+  busy: string | null;
+  currentId: string;
+  onOpen: (design: TeamDesignSummary) => void;
+  onUnshare: (design: TeamDesignSummary) => void;
+}): React.JSX.Element {
+  if (!asked) return <p className="ui-empty" role="status">Reading…</p>;
+  return (
+    <>
+      <p className="mb-3 text-[12px] text-ink-muted" data-team-role-note>
+        {role === null ? 'You are not on a team.' : `You are ${role === 'admin' || role === 'owner' || role === 'editor' ? 'an' : 'a'} ${ROLE_LABELS[role].toLowerCase()} on your team. `}
+        {role !== null && (!active
+          ? 'Your team’s licence has ended, so team designs are read-only.'
+          : canEditTeamDesign(role, false) ? 'You can change these designs and comment on them.' : 'You can open these designs and comment on them. Make a copy to change one.')}
+      </p>
+      {designs.length === 0 && (
+        <p className="ui-empty" data-team-designs-empty>
+          No team designs yet. {role !== null && canEditTeamDesign(role, false) ? 'Share one of your projects from Your projects, and everyone on your team can open it.' : 'When someone on your team shares a design, it appears here.'}
+        </p>
+      )}
+      <ul className="flex flex-col gap-2" data-team-designs>
+        {designs.map((design) => {
+          const mine = design.ownerId === account;
+          return (
+            <li key={`${design.ownerId}.${design.projectId}`} data-team-design={design.name} className={`ui-row flex flex-wrap items-center gap-x-2 gap-y-2 px-3 py-2.5 ${design.projectId === currentId ? 'bg-accent-soft' : ''}`}>
+              <div className="min-w-[160px] flex-1">
+                <button
+                  type="button"
+                  onClick={() => { onOpen(design); }}
+                  disabled={busy !== null}
+                  className="block w-full truncate text-left text-[13px] font-medium hover:underline"
+                >
+                  {design.name}
+                </button>
+                <p className="tabular mt-0.5 text-[11px] text-ink-muted">
+                  {mine ? 'Shared by you' : `Shared by ${design.ownerName}`}
+                  {' · '}
+                  {design.openThreads === 0 ? 'No open comments' : `${String(design.openThreads)} open ${design.openThreads === 1 ? 'thread' : 'threads'}`}
+                  {' · '}
+                  {when(design.updatedAt)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { onOpen(design); }}
+                disabled={busy !== null}
+                aria-label={`Open ${design.name}, shared by ${mine ? 'you' : design.ownerName}`}
+                className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+              >
+                {busy === design.projectId ? 'Opening…' : 'Open'}
+              </button>
+              {canUnshare(role, mine) && (
+                <button
+                  type="button"
+                  onClick={() => { onUnshare(design); }}
+                  disabled={busy !== null}
+                  aria-label={`Stop sharing ${design.name} with the team`}
+                  className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+                >
+                  Stop sharing
+                </button>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </>
   );
 }
 

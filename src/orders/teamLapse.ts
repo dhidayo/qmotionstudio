@@ -59,3 +59,14 @@ export function lapsedSizeMessage(lapse: TeamLapse, freeShortEdge: number): stri
     ? `Your team’s licence ended on ${when}, so pictures go up to ${String(freeShortEdge)} pixels on the short side. Renew it to save up to 4K again.`
     : `Your team’s licence ended on ${when}, so pictures go up to ${String(freeShortEdge)} pixels on the short side. Ask your team owner to renew it.`;
 }
+
+/**
+ * Why a team design cannot be changed or commented on (D-202): the team's
+ * licence ended. Team designs stay readable; the sharer keeps their own.
+ */
+export function lapsedTeamDesignMessage(lapse: TeamLapse): string {
+  const when = lapseDay(lapse.endedAt);
+  return lapse.owner
+    ? `Your team’s licence ended on ${when}, so team designs are read-only. Renew it to change them again.`
+    : `Your team’s licence ended on ${when}, so team designs are read-only. Ask your team owner to renew it.`;
+}

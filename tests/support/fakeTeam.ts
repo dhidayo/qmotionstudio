@@ -1,5 +1,6 @@
 import type { Page, Route } from '@playwright/test';
 import { verificationRecordName, verificationRecordValue } from '../../src/orders/teamDomain';
+import { fakeDesigns } from './fakeTeamDesigns';
 
 /**
  * A stand-in for a team's sessions and the team API (D-190, D-201), for the
@@ -42,6 +43,8 @@ export async function fakeTeamOwner(page: Page, options: { readonly domain?: Fak
     },
   };
   await session(page, { id: 'owner', email: team.ownerEmail, name: team.ownerName, plan: 'team', planEndsAt: team.endsAt, planSeats: 6 });
+  // The team's designs (D-202), listed on the page.
+  await page.route('**/api/cloud/team', (route) => json(route, 200, fakeDesigns(now, 'owner')));
   await page.route('**/api/team', (route) => json(route, 200, {
     context: { ownerId: 'owner', role: 'owner', active: true, endsAt: team.endsAt },
     team,
@@ -60,6 +63,7 @@ export async function fakeTeamMember(page: Page, options: { readonly locked?: bo
   const endsAt = options.ended === true ? now - 2 * DAY : now + 30 * DAY;
   const email = options.locked === true ? 'alan@acme.example.test' : 'joan@freelance.example.test';
   await session(page, { id: 'm2', email, name: '', plan: 'team', planEndsAt: endsAt, planSeats: 6 });
+  await page.route('**/api/cloud/team', (route) => json(route, 200, { ...fakeDesigns(now, 'viewer'), team: { ownerId: 'owner', role: 'editor', active: options.ended !== true, endsAt } }));
   await page.route('**/api/team', (route) => json(route, 200, {
     context: { ownerId: 'owner', role: 'editor', active: options.ended !== true, endsAt },
     team: null,

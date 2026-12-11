@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { normaliseReference } from '@/orders/order';
 import type { PublicOrder, PublicPayment } from '@/orders/api';
-import { Footer, Header } from '../Landing';
+import { Footer } from '../Landing';
 import { OrderConfirmation } from './OrderConfirmation';
 import { OrderForm } from './OrderForm';
 import '../landing.css';
 import './pricing.css';
 import './order.css';
 import { BRAND } from '@/brand';
+import { SiteHeader } from './SiteHeader';
 
 /**
  * `/order` (D-190): the order form, and once an order is placed, its
@@ -32,7 +33,7 @@ export function OrderPage(): React.JSX.Element {
   return (
     <div className="lp pr" data-order-page>
       <a href="#main" className="lp-skip">Skip to content</a>
-      <Header page="order" />
+      <SiteHeader page="order" />
       <main id="main" tabIndex={-1}>
         {reference === null
           ? (

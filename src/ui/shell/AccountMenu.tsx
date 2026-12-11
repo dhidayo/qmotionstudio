@@ -19,6 +19,8 @@ import { cloudApi } from '@/cloud/api';
 import { forgetAccountMarks } from '@/cloud/meta';
 import type { CloudUsage } from '@/cloud/rules';
 import { useCloudAccount } from '@/cloud/sync';
+import { teamApi } from '@/cloud/teamApi';
+import { designLink, type MentionSummary } from '@/cloud/teamDesigns';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
@@ -319,12 +321,14 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           >
             <span className="flex min-w-0 flex-col">
               <span className="font-semibold">Your team</span>
-              <span className="text-[12px] text-ink-muted">People, roles and seats. Members can leave the team here.</span>
+              <span className="text-[12px] text-ink-muted">People, roles, seats and the team’s shared designs. Members can leave the team here.</span>
             </span>
             <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="ml-auto shrink-0">
               <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
             </svg>
           </a>
+          {/* Mentions in comments on team designs (D-202). */}
+          <Mentions leave={leave} />
         </Section>
       )}
 
@@ -510,6 +514,84 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/**
+ * "Mentions" (D-202): the unread count, and when opened the latest
+ * mentions, each a link that opens the studio on that design and comment.
+ * Reading the thread there marks it read.
+ */
+function Mentions({ leave }: { leave: (url: string) => void }): React.JSX.Element | null {
+  const account = useCloudAccount();
+  const [answer, setAnswer] = useState<{ mentions: MentionSummary[]; unread: number } | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (account === null) return undefined;
+    const life = { alive: true };
+    void teamApi.mentions().then((result) => { if (life.alive && result.ok) setAnswer(result.data); });
+    return () => { life.alive = false; };
+  }, [account]);
+  if (account === null || answer === null) return null;
+  const listId = 'account-mentions';
+  return (
+    <>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={listId}
+        onClick={() => { setOpen(!open); }}
+        data-mentions-button
+        className="ui-menu-item flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left text-ink hover:bg-sunk"
+      >
+        <span className="flex min-w-0 flex-col">
+          <span className="font-semibold">Mentions</span>
+          <span className="text-[12px] text-ink-muted">Where people on your team mentioned you in comments.</span>
+        </span>
+        <span
+          className="tabular ml-auto grid min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-semibold leading-[22px]"
+          style={answer.unread > 0 ? { background: 'var(--chip-on-bg)', color: 'var(--chip-on-ink)' } : { color: 'var(--c-ink-muted)' }}
+          data-mentions-unread={answer.unread}
+          aria-hidden
+        >
+          {answer.unread}
+        </span>
+        <span className="sr-only">{answer.unread === 0 ? 'None unread' : `${String(answer.unread)} unread`}</span>
+      </button>
+      {open && (
+        <div id={listId} data-mentions-list className="px-2 pb-2">
+          {answer.mentions.length === 0
+            ? <p className="m-0 py-2 text-[12px] text-ink-muted">No mentions yet.</p>
+            : (
+              <ul className="m-0 flex list-none flex-col gap-1 p-0">
+                {answer.mentions.map((m) => {
+                  const href = designLink(location.origin, m.ownerId, m.projectId, m.commentId);
+                  return (
+                    <li key={m.commentId}>
+                      <a
+                        href={href}
+                        data-mention-link={m.commentId}
+                        onClick={(event) => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                          event.preventDefault();
+                          leave(href);
+                        }}
+                        className="flex min-h-11 flex-col gap-0.5 rounded-md px-2 py-1.5 text-ink no-underline hover:bg-sunk"
+                      >
+                        <span className="text-[12.5px]">
+                          {!m.read && <span className="sr-only">Unread: </span>}
+                          <span className={m.read ? '' : 'font-semibold'}>{m.authorName}</span> on “{m.designName}”
+                        </span>
+                        <span className="text-[12px] text-ink-muted [overflow-wrap:anywhere]">{m.excerpt}</span>
+                      </a>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+        </div>
+      )}
+    </>
   );
 }
 

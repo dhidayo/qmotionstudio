@@ -52,11 +52,18 @@ export async function getVersion(db: D1Database, ownerId: string, projectId: str
 }
 
 export async function listVersions(db: D1Database, ownerId: string, projectId: string, current: number): Promise<CloudVersionSummary[]> {
+  // Who saved each (D-202): the owner, or a team member editing a shared design.
   const { results } = await db
-    .prepare('SELECT version, created_at, kind, name, size FROM cloud_version WHERE owner_id = ? AND project_id = ? ORDER BY version DESC')
+    .prepare(`SELECT v.version, v.created_at, v.kind, v.name, v.size, v.saved_by, u.name AS saver_name, u.email AS saver_email
+                FROM cloud_version v LEFT JOIN "user" u ON u.id = v.saved_by
+               WHERE v.owner_id = ? AND v.project_id = ? ORDER BY v.version DESC`)
     .bind(ownerId, projectId)
-    .all<{ version: number; created_at: number; kind: VersionKind; name: string; size: number }>();
-  return results.map((r) => ({ version: r.version, createdAt: r.created_at, kind: r.kind, name: r.name, size: r.size, current: r.version === current }));
+    .all<{ version: number; created_at: number; kind: VersionKind; name: string; size: number; saved_by: string | null; saver_name: string | null; saver_email: string | null }>();
+  return results.map((r) => ({
+    version: r.version, createdAt: r.created_at, kind: r.kind, name: r.name, size: r.size, current: r.version === current,
+    savedBy: r.saved_by,
+    savedByName: r.saved_by === null ? null : r.saver_name !== null && r.saver_name !== '' ? r.saver_name : r.saver_email ?? null,
+  }));
 }
 
 /** Which of these hashes the account has stored. */
@@ -84,6 +91,8 @@ export type SaveInput = {
   /** The version the browser last had, or null for a project it has never saved. */
   readonly baseVersion: number | null;
   readonly kind?: 'save' | 'restore';
+  /** Who saved it (D-202): the owner, or a team member editing a shared design. */
+  readonly savedBy?: string;
   readonly now: number;
 };
 
@@ -128,8 +137,8 @@ export async function saveVersion(db: D1Database, input: SaveInput): Promise<Sav
   }
   const kind: VersionKind = saved ? input.kind ?? 'save' : 'conflict';
   await db
-    .prepare('INSERT INTO cloud_version (owner_id, project_id, version, created_at, kind, name, schema_version, size, document) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(ownerId, projectId, version, now, kind, input.name, input.schemaVersion, size, input.document).run();
+    .prepare('INSERT INTO cloud_version (owner_id, project_id, version, created_at, kind, name, schema_version, size, document, saved_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(ownerId, projectId, version, now, kind, input.name, input.schemaVersion, size, input.document, input.savedBy ?? ownerId).run();
   const unique = [...new Set(input.hashes)];
   for (const hash of unique) {
     await db
@@ -158,6 +167,11 @@ export async function deleteProjectRows(db: D1Database, ownerId: string, project
   const gone = await db.prepare('DELETE FROM cloud_project WHERE owner_id = ? AND id = ?').bind(ownerId, projectId).run();
   await db.prepare('DELETE FROM cloud_version WHERE owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
   await db.prepare('DELETE FROM cloud_version_media WHERE owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
+  // Shared with a team (D-202): it stops being a team design, and its comments go with it.
+  await db.prepare('DELETE FROM team_design WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
+  await db.prepare('DELETE FROM design_comment_mention WHERE comment_id IN (SELECT id FROM design_comment WHERE project_owner_id = ? AND project_id = ?)')
+    .bind(ownerId, projectId).run();
+  await db.prepare('DELETE FROM design_comment WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
   return gone.meta.changes === 1;
 }
 
@@ -238,6 +252,11 @@ export async function deleteEverything(db: D1Database, bucket: R2Bucket | undefi
   for (const table of ['cloud_version_media', 'cloud_version', 'cloud_project', 'cloud_media', 'cloud_upload']) {
     await db.prepare(`DELETE FROM ${table} WHERE owner_id = ?`).bind(ownerId).run();
   }
+  // Team designs (D-202): the account's shared designs and their comments, and its mentions.
+  // Its comments on other people's designs stay, under "Someone who left the team".
+  await db.prepare('DELETE FROM team_design WHERE project_owner_id = ?').bind(ownerId).run();
+  await db.prepare('DELETE FROM design_comment_mention WHERE user_id = ? OR comment_id IN (SELECT id FROM design_comment WHERE project_owner_id = ?)').bind(ownerId, ownerId).run();
+  await db.prepare('DELETE FROM design_comment WHERE project_owner_id = ?').bind(ownerId).run();
   return { projects: projects?.n ?? 0, media: media.length, bytes };
 }
 

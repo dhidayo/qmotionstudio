@@ -2,8 +2,12 @@ import {
   CLOUD_API, CLOUD_MAX_DOCUMENT_BYTES, CLOUD_PART_BYTES, HASH_PATTERN, PROJECT_ID_PATTERN, isMediaKind, mediaAllowed,
   type CloudMediaRef,
 } from '../../src/cloud/rules';
+import { designLink } from '../../src/cloud/teamDesigns';
+import { effectivePlan } from '../../src/entitlements/plan';
 import type { PlanId } from '../../src/plans/catalogue';
 import { recordAudit } from '../audit';
+import type { Email } from '../plans/emails';
+import { designMentionEmail } from '../orders/emails';
 import type { AppConfig } from '../config';
 import type { D1Database, R2Bucket, R2UploadedPart } from '../env';
 import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
@@ -12,6 +16,10 @@ import {
   abandonUpload, deleteProjectRows, getMedia, getProject, getVersion, listProjects, listVersions, mediaKey, recordMedia,
   saveVersion, storedHashes, sweepOrphans, trimVersions,
 } from './store';
+import {
+  createComment, deleteComment, editComment, emailText, listComments, markRead, mentionsOf, refusalFor, resolveThread, shareDesign,
+  teamDesigns, teamSpace, unshareDesign, type Notify, type TeamNeed, type TeamSpace,
+} from './team';
 
 /**
  * Cloud save's API (D-195). Every route needs a signed-in session, and every
@@ -33,6 +41,28 @@ import {
  *   POST   /api/cloud/media/:hash/uploads/:upload/complete    finish it
  *   DELETE /api/cloud/media/:hash/uploads/:upload             give it up
  *
+ * Team designs and comments (D-202):
+ *
+ *   POST   /api/cloud/projects/:id/share                      share one of your projects with your team
+ *   DELETE /api/cloud/projects/:id/share                      stop sharing it
+ *   GET    /api/cloud/team                                    your team, your role and the designs shared with it
+ *   GET    /api/cloud/mentions                                your latest mentions, and how many are unread
+ *   /api/cloud/team/:owner/:project…                         a team design in its sharer's space:
+ *          GET, PUT                                           read it (?version=n), save it (editors)
+ *          GET  …/versions, POST …/versions/:v/restore        its versions, restore one (editors)
+ *          DELETE …/share                                     stop sharing (the sharer, the owner, admins)
+ *          HEAD, GET, PUT …/media/:hash and …/uploads…        its media; adding needs an editor
+ *          GET, POST …/comments                               the comments; a new one or a reply
+ *          PATCH, DELETE …/comments/:id                       change one (its author), delete one
+ *          POST …/comments/:id/resolve, …/reopen              resolve or reopen a thread
+ *          POST …/comments/read                               mark mentions in these comments read
+ *
+ * Under /team the space is the sharer's, and the caller must be the sharer
+ * or on the team it is shared with now, with the role the route needs
+ * (`can()`, src/orders/teamRoles.ts). A viewer's save is refused here
+ * whatever the studio does. Once the team's licence ends, team designs stay
+ * readable and nothing in them can be changed; the sharer keeps their own.
+ *
  * Changes must come from the site itself (its Origin), as JSON where they
  * carry JSON. Saving keeps both sides of a conflict: the newer save stays
  * current and this one is kept as a version, and the answer says so.
@@ -46,6 +76,8 @@ export type CloudDeps = {
   readonly ip: string | null;
   /** The signed-in account and its paid plan, or null. */
   readonly account: () => Promise<{ readonly id: string; readonly paidPlan: PlanId } | null>;
+  /** Sends an email in the background (D-202's mentions); never awaited by the answer. */
+  readonly send?: (to: string, email: Email) => void;
 };
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
@@ -57,15 +89,34 @@ const refuse = (status: number, code: string, message: string, extra: Record<str
 type Call = {
   readonly request: Request;
   readonly deps: CloudDeps;
+  /** Who is asking. */
   readonly userId: string;
   readonly paidPlan: PlanId;
   readonly bucket: R2Bucket;
   readonly params: readonly string[];
+  /** Whose rows and media this call reads and writes: the caller's own, or a team design's sharer (D-202). */
+  readonly space: string;
+  readonly spacePlan: PlanId;
+  /** Reached through /team/:owner/:project, or null for the caller's own space. */
+  readonly team: TeamSpace | null;
 };
 
 type Handler = (call: Call) => Promise<Response>;
 
-type Route = { readonly method: string; readonly pattern: RegExp; readonly limit: ApiLimit; readonly handler: Handler; readonly body?: 'json' | 'bytes' };
+/**
+ * `team`: what the route needs when reached under /team/:owner/:project
+ * (D-202), or absent when it is for the caller's own space only. `teamOnly`:
+ * a route with no meaning outside a team design (comments).
+ */
+type Route = {
+  readonly method: string;
+  readonly pattern: RegExp;
+  readonly limit: ApiLimit;
+  readonly handler: Handler;
+  readonly body?: 'json' | 'bytes';
+  readonly team?: TeamNeed;
+  readonly teamOnly?: boolean;
+};
 
 const ID = '([A-Za-z0-9_-]{1,64})';
 const HASH = '([0-9a-f]{64})';
@@ -117,8 +168,9 @@ async function sha256(bytes: Uint8Array<ArrayBuffer>): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+/** The space's allowance: a team design's media and versions count against its sharer's (D-202). */
 async function access(call: Call): Promise<CloudAccess> {
-  return cloudAccess(call.deps.db, { id: call.userId, paidPlan: call.paidPlan }, call.deps.now);
+  return cloudAccess(call.deps.db, { id: call.space, paidPlan: call.spacePlan }, call.deps.now);
 }
 
 const storageFull = (a: CloudAccess): Response => refuse(
@@ -128,6 +180,9 @@ const storageFull = (a: CloudAccess): Response => refuse(
 
 const notFound = (): Response => refuse(404, 'NOT_FOUND', 'That is not in your account.');
 
+/** The design the call is about: under /team, the one in the address; otherwise the id in the path. */
+const projectOf = (call: Call): string => call.team?.projectId ?? call.params[0] ?? '';
+
 /* ── Usage and projects ─────────────────────────────────────────────────── */
 
 const usage: Handler = async (call) => {
@@ -135,18 +190,18 @@ const usage: Handler = async (call) => {
   return json({ usedBytes: a.usedBytes, limitBytes: a.limitBytes, canUpload: a.canUpload, canRead: a.canRead, versionsKept: a.versionsKept });
 };
 
-const projects: Handler = async (call) => json({ projects: await listProjects(call.deps.db, call.userId) });
+const projects: Handler = async (call) => json({ projects: await listProjects(call.deps.db, call.space) });
 
 const readProject: Handler = async (call) => {
   const [id = ''] = call.params;
-  const project = await getProject(call.deps.db, call.userId, id);
+  const project = await getProject(call.deps.db, call.space, id);
   if (project === null) return notFound();
   const a = await access(call);
   if (!a.canRead) return refuse(403, 'READ_STOPPED', 'Your plan has ended and your files are over its allowance. Order a plan to open them again.');
   const asked = new URL(call.request.url).searchParams.get('version');
   const number = asked === null ? project.currentVersion : Number(asked);
   if (!Number.isInteger(number) || number < 1) return refuse(400, 'BAD_REQUEST', 'Ask for a version by its number.');
-  const version = await getVersion(call.deps.db, call.userId, id, number);
+  const version = await getVersion(call.deps.db, call.space, id, number);
   if (version === null) return notFound();
   return json({
     id, name: version.name, version: version.version, currentVersion: project.currentVersion, createdAt: version.createdAt,
@@ -191,19 +246,20 @@ const putProject: Handler = async (call) => {
   const size = new TextEncoder().encode(document).length;
   if (size > CLOUD_MAX_DOCUMENT_BYTES) return refuse(413, 'TOO_LARGE', 'That project is too large to save to your account.');
   const hashes = [...new Set(parsed.media.map((m) => m.hash))];
-  const have = await storedHashes(call.deps.db, call.userId, hashes);
+  const have = await storedHashes(call.deps.db, call.space, hashes);
   const missing = hashes.filter((hash) => !have.has(hash));
   if (missing.length > 0) return refuse(409, 'MISSING_MEDIA', 'Some of this project’s files have not arrived yet.', { missing });
   const a = await access(call);
   if (!fits(a, size)) return storageFull(a);
   const result = await saveVersion(call.deps.db, {
-    ownerId: call.userId, projectId: id, name: parsed.name, schemaVersion: parsed.schemaVersion, document, hashes,
-    baseVersion: parsed.baseVersion, now: call.deps.now,
+    ownerId: call.space, projectId: id, name: parsed.name, schemaVersion: parsed.schemaVersion, document, hashes,
+    baseVersion: parsed.baseVersion, savedBy: call.userId, now: call.deps.now,
   });
-  await trimVersions(call.deps.db, call.userId, id, a.versionsKept);
-  await sweepOrphans(call.deps.db, call.bucket, call.userId, call.deps.now);
+  await trimVersions(call.deps.db, call.space, id, a.versionsKept);
+  await sweepOrphans(call.deps.db, call.bucket, call.space, call.deps.now);
   if (result.outcome === 'conflict') {
-    return refuse(409, 'CONFLICT', 'This project was changed on another device. Both are kept: that one is current, and yours is in its version history.', {
+    const by = call.team === null || call.team.sharer ? 'on another device' : 'by someone else on your team';
+    return refuse(409, 'CONFLICT', `This project was changed ${by}. Both are kept: that one is current, and yours is in its version history.`, {
       savedAs: result.version, currentVersion: result.currentVersion,
     });
   }
@@ -221,30 +277,30 @@ const deleteProject: Handler = async (call) => {
 
 const versions: Handler = async (call) => {
   const [id = ''] = call.params;
-  const project = await getProject(call.deps.db, call.userId, id);
+  const project = await getProject(call.deps.db, call.space, id);
   if (project === null) return notFound();
   const a = await access(call);
-  return json({ versions: await listVersions(call.deps.db, call.userId, id, project.currentVersion), versionsKept: a.versionsKept });
+  return json({ versions: await listVersions(call.deps.db, call.space, id, project.currentVersion), versionsKept: a.versionsKept });
 };
 
 const restore: Handler = async (call) => {
   const [id = '', raw = ''] = call.params;
-  const project = await getProject(call.deps.db, call.userId, id);
+  const project = await getProject(call.deps.db, call.space, id);
   if (project === null) return notFound();
-  const version = await getVersion(call.deps.db, call.userId, id, Number(raw));
+  const version = await getVersion(call.deps.db, call.space, id, Number(raw));
   if (version === null) return notFound();
   const a = await access(call);
   const size = new TextEncoder().encode(version.document).length;
   if (!fits(a, size)) return storageFull(a);
   const doc = JSON.parse(version.document) as { media?: CloudMediaRef[] };
   const result = await saveVersion(call.deps.db, {
-    ownerId: call.userId, projectId: id, name: version.name, schemaVersion: version.schemaVersion, document: version.document,
-    hashes: (doc.media ?? []).map((m) => m.hash), baseVersion: project.currentVersion, kind: 'restore', now: call.deps.now,
+    ownerId: call.space, projectId: id, name: version.name, schemaVersion: version.schemaVersion, document: version.document,
+    hashes: (doc.media ?? []).map((m) => m.hash), baseVersion: project.currentVersion, kind: 'restore', savedBy: call.userId, now: call.deps.now,
   });
-  await trimVersions(call.deps.db, call.userId, id, a.versionsKept);
+  await trimVersions(call.deps.db, call.space, id, a.versionsKept);
   await recordAudit(call.deps.db, {
     action: 'cloud.version.restored', actorId: call.userId, targetType: 'cloud_project', targetId: id,
-    before: { version: project.currentVersion }, after: { version: result.version, from: version.version }, ip: call.deps.ip,
+    before: { version: project.currentVersion }, after: { version: result.version, from: version.version, ...(call.space === call.userId ? {} : { space: call.space }) }, ip: call.deps.ip,
   }, call.deps.now);
   if (result.outcome === 'conflict') {
     return refuse(409, 'CONFLICT', 'This project changed while restoring. Try again.', { savedAs: result.version, currentVersion: result.currentVersion });
@@ -256,17 +312,17 @@ const restore: Handler = async (call) => {
 
 const headMedia: Handler = async (call) => {
   const [hash = ''] = call.params;
-  const row = await getMedia(call.deps.db, call.userId, hash);
+  const row = await getMedia(call.deps.db, call.space, hash);
   return row === null ? new Response(null, { status: 404 }) : new Response(null, { status: 200, headers: { 'Content-Length': String(row.bytes), 'Content-Type': row.type } });
 };
 
 const getMediaFile: Handler = async (call) => {
   const [hash = ''] = call.params;
-  const row = await getMedia(call.deps.db, call.userId, hash);
+  const row = await getMedia(call.deps.db, call.space, hash);
   if (row === null) return notFound();
   const a = await access(call);
   if (!a.canRead) return refuse(403, 'READ_STOPPED', 'Your plan has ended and your files are over its allowance. Order a plan to open them again.');
-  const object = await call.bucket.get(mediaKey(call.userId, hash));
+  const object = await call.bucket.get(mediaKey(call.space, hash));
   if (object === null) return notFound();
   return new Response(object.body, { status: 200, headers: { 'Content-Type': row.type, 'Content-Length': String(object.size), 'Cache-Control': 'no-store' } });
 };
@@ -284,7 +340,7 @@ const putMedia: Handler = async (call) => {
   const [hash = ''] = call.params;
   const declared = Number(call.request.headers.get('Content-Length') ?? NaN);
   if (Number.isFinite(declared) && declared > CLOUD_PART_BYTES) return refuse(413, 'TOO_LARGE', 'Send a file this large in parts.');
-  const known = await getMedia(call.deps.db, call.userId, hash);
+  const known = await getMedia(call.deps.db, call.space, hash);
   if (known !== null) return json({ ok: true, hash, bytes: known.bytes, existed: true });
   const bytes = await readCapped(call.request, CLOUD_PART_BYTES);
   if (bytes === null) return refuse(413, 'TOO_LARGE', 'Send a file this large in parts.');
@@ -293,8 +349,8 @@ const putMedia: Handler = async (call) => {
   if (await sha256(bytes) !== hash) return refuse(400, 'HASH_MISMATCH', 'The file did not arrive whole. Try again.');
   const a = await access(call);
   if (!fits(a, bytes.byteLength)) return storageFull(a);
-  await call.bucket.put(mediaKey(call.userId, hash), bytes, { httpMetadata: { contentType: what.type } });
-  await recordMedia(call.deps.db, call.userId, { hash, kind: what.kind, type: what.type, bytes: bytes.byteLength }, call.deps.now);
+  await call.bucket.put(mediaKey(call.space, hash), bytes, { httpMetadata: { contentType: what.type } });
+  await recordMedia(call.deps.db, call.space, { hash, kind: what.kind, type: what.type, bytes: bytes.byteLength }, call.deps.now);
   return json({ ok: true, hash, bytes: bytes.byteLength, existed: false }, 201);
 };
 
@@ -308,15 +364,15 @@ const startUpload: Handler = async (call) => {
   if (!isMediaKind(kind) || typeof size !== 'number' || !mediaAllowed(kind, type, size)) {
     return refuse(415, 'UNSUPPORTED_MEDIA', 'That file is not a type or size the studio accepts.');
   }
-  const known = await getMedia(call.deps.db, call.userId, hash);
+  const known = await getMedia(call.deps.db, call.space, hash);
   if (known !== null) return json({ ok: true, existed: true });
   const a = await access(call);
   if (!fits(a, size)) return storageFull(a);
-  const upload = await call.bucket.createMultipartUpload(mediaKey(call.userId, hash), { httpMetadata: { contentType: type } });
+  const upload = await call.bucket.createMultipartUpload(mediaKey(call.space, hash), { httpMetadata: { contentType: type } });
   const id = crypto.randomUUID();
   await call.deps.db
     .prepare('INSERT INTO cloud_upload (id, owner_id, hash, kind, type, declared_bytes, r2_upload_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
-    .bind(id, call.userId, hash, kind, type, size, upload.uploadId, call.deps.now).run();
+    .bind(id, call.space, hash, kind, type, size, upload.uploadId, call.deps.now).run();
   return json({ ok: true, existed: false, uploadId: id, partBytes: CLOUD_PART_BYTES }, 201);
 };
 
@@ -326,7 +382,7 @@ async function ownUpload(call: Call): Promise<UploadRow | null> {
   const [hash = '', id = ''] = call.params;
   return call.deps.db
     .prepare('SELECT id, hash, kind, type, declared_bytes, r2_upload_id FROM cloud_upload WHERE owner_id = ? AND id = ? AND hash = ?')
-    .bind(call.userId, id, hash).first<UploadRow>();
+    .bind(call.space, id, hash).first<UploadRow>();
 }
 
 const putPart: Handler = async (call) => {
@@ -340,7 +396,7 @@ const putPart: Handler = async (call) => {
   // Every part but the last is exactly the part size, which R2 needs and which keeps the total honest.
   const expected = part < parts ? CLOUD_PART_BYTES : upload.declared_bytes - CLOUD_PART_BYTES * (parts - 1);
   if (bytes.byteLength !== expected) return refuse(400, 'BAD_REQUEST', 'That part is not the size this file needs.');
-  const uploaded = await call.bucket.resumeMultipartUpload(mediaKey(call.userId, upload.hash), upload.r2_upload_id).uploadPart(part, bytes);
+  const uploaded = await call.bucket.resumeMultipartUpload(mediaKey(call.space, upload.hash), upload.r2_upload_id).uploadPart(part, bytes);
   return json({ ok: true, partNumber: uploaded.partNumber, etag: uploaded.etag });
 };
 
@@ -359,54 +415,190 @@ const completeUpload: Handler = async (call) => {
   if (parts.length !== Math.ceil(upload.declared_bytes / CLOUD_PART_BYTES)) return refuse(400, 'BAD_REQUEST', 'Some parts are missing.');
   const a = await access(call);
   if (!fits(a, upload.declared_bytes)) {
-    await abandonUpload(call.deps.db, call.bucket, call.userId, upload);
+    await abandonUpload(call.deps.db, call.bucket, call.space, upload);
     return storageFull(a);
   }
-  const key = mediaKey(call.userId, upload.hash);
+  const key = mediaKey(call.space, upload.hash);
   const object = await call.bucket.resumeMultipartUpload(key, upload.r2_upload_id).complete(parts.sort((x, y) => x.partNumber - y.partNumber));
-  await call.deps.db.prepare('DELETE FROM cloud_upload WHERE owner_id = ? AND id = ?').bind(call.userId, upload.id).run();
+  await call.deps.db.prepare('DELETE FROM cloud_upload WHERE owner_id = ? AND id = ?').bind(call.space, upload.id).run();
   if (object.size !== upload.declared_bytes) {
     await call.bucket.delete(key);
     return refuse(400, 'BAD_REQUEST', 'The file did not arrive whole. Try again.');
   }
-  await recordMedia(call.deps.db, call.userId, { hash: upload.hash, kind: upload.kind, type: upload.type, bytes: object.size }, call.deps.now);
+  await recordMedia(call.deps.db, call.space, { hash: upload.hash, kind: upload.kind, type: upload.type, bytes: object.size }, call.deps.now);
   return json({ ok: true, hash: upload.hash, bytes: object.size }, 201);
 };
 
 const cancelUpload: Handler = async (call) => {
   const upload = await ownUpload(call);
   if (upload === null) return notFound();
-  await abandonUpload(call.deps.db, call.bucket, call.userId, upload);
+  await abandonUpload(call.deps.db, call.bucket, call.space, upload);
   return json({ ok: true });
 };
+
+/* ── Team designs and comments (D-202) ─────────────────────────────────── */
+
+const share: Handler = async (call) => {
+  const [id = ''] = call.params;
+  const result = await shareDesign(call.deps.db, call.userId, id, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  await recordAudit(call.deps.db, { action: 'team.design.shared', actorId: call.userId, targetType: 'cloud_project', targetId: id, detail: { team: result.teamOwnerId }, ip: call.deps.ip }, call.deps.now);
+  return json({ ok: true });
+};
+
+const unshare: Handler = async (call) => {
+  const id = projectOf(call);
+  const result = await unshareDesign(call.deps.db, call.userId, call.space, id, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  await recordAudit(call.deps.db, {
+    action: 'team.design.unshared', actorId: call.userId, targetType: 'cloud_project', targetId: id,
+    ...(call.space === call.userId ? {} : { detail: { space: call.space } }), ip: call.deps.ip,
+  }, call.deps.now);
+  return json({ ok: true });
+};
+
+const team: Handler = async (call) => json(await teamDesigns(call.deps.db, call.userId, call.deps.now));
+
+const mentions: Handler = async (call) => json(await mentionsOf(call.deps.db, call.userId, call.deps.now));
+
+/** Comments are on a team design only, reached through /team (`teamOnly`), so `call.team` is set. */
+function spaceOf(call: Call): TeamSpace {
+  if (call.team === null) throw new Error('Comments are reached through a team design.');
+  return call.team;
+}
+
+/** A comment's writer may not be allowed to comment at all now (a licence that ended). */
+function commentRefusal(call: Call): Response | null {
+  const refusal = refusalFor(spaceOf(call), 'comment');
+  return refusal === null ? null : refuse(refusal.status, refusal.code, refusal.message);
+}
+
+const comments: Handler = async (call) => json(await listComments(call.deps.db, spaceOf(call), call.userId));
+
+/** The mention emails, sent after answering: one a person a comment (server/cloud/team.ts). */
+async function notifyMentions(call: Call, commentId: string, body: string, notify: readonly Notify[], people: Parameters<typeof emailText>[1]): Promise<void> {
+  if (notify.length === 0 || call.deps.send === undefined) return;
+  const space = spaceOf(call);
+  const project = await getProject(call.deps.db, space.ownerId, space.projectId);
+  const author = people.find((p) => p.id === call.userId);
+  const email = designMentionEmail({
+    authorName: author === undefined ? '' : author.name !== '' ? author.name : author.email,
+    designName: project?.name ?? 'a team design',
+    comment: emailText(body, people),
+    link: designLink(call.deps.config.appUrl, space.ownerId, space.projectId, commentId),
+  });
+  for (const person of notify) call.deps.send(person.email, email);
+}
+
+const addComment: Handler = async (call) => {
+  const refused = commentRefusal(call);
+  if (refused !== null) return refused;
+  const body = await jsonBody(call.request, 16 * 1024);
+  if (body === null) return refuse(400, 'BAD_REQUEST', 'Send the comment as JSON.');
+  const result = await createComment(call.deps.db, spaceOf(call), call.userId, body, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  await notifyMentions(call, result.id, String(body['body']), result.notify, result.people);
+  return json({ ok: true, id: result.id }, 201);
+};
+
+const changeComment: Handler = async (call) => {
+  const refused = commentRefusal(call);
+  if (refused !== null) return refused;
+  const body = await jsonBody(call.request, 16 * 1024);
+  if (body === null) return refuse(400, 'BAD_REQUEST', 'Send the comment as JSON.');
+  const result = await editComment(call.deps.db, spaceOf(call), call.userId, call.params[1] ?? '', body, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  await notifyMentions(call, result.id, String(body['body']), result.notify, result.people);
+  return json({ ok: true });
+};
+
+const removeComment: Handler = async (call) => {
+  const refused = commentRefusal(call);
+  if (refused !== null) return refused;
+  const result = await deleteComment(call.deps.db, spaceOf(call), call.userId, call.params[1] ?? '', call.deps.now);
+  return result.ok ? json({ ok: true }) : refuse(result.status, result.code, result.message);
+};
+
+const resolveOrReopen = (resolved: boolean): Handler => async (call) => {
+  const refused = commentRefusal(call);
+  if (refused !== null) return refused;
+  const result = await resolveThread(call.deps.db, spaceOf(call), call.userId, call.params[1] ?? '', resolved, call.deps.now);
+  return result.ok ? json({ ok: true }) : refuse(result.status, result.code, result.message);
+};
+
+const readComments: Handler = async (call) => {
+  const body = await jsonBody(call.request, 32 * 1024);
+  const ids = body?.['ids'];
+  if (!Array.isArray(ids)) return refuse(400, 'BAD_REQUEST', 'Send the comments read as a list.');
+  const marked = await markRead(call.deps.db, spaceOf(call), call.userId, ids.filter((id): id is string => typeof id === 'string'), call.deps.now);
+  return json({ ok: true, marked });
+};
+
+const PROJECT = `^/projects/${ID}`;
+const COMMENT_ID = '([A-Za-z0-9-]{1,64})';
 
 const ROUTES: readonly Route[] = [
   { method: 'GET', pattern: /^\/usage$/, limit: API_LIMITS.cloudRead, handler: usage },
   { method: 'GET', pattern: /^\/projects$/, limit: API_LIMITS.cloudRead, handler: projects },
-  { method: 'GET', pattern: new RegExp(`^/projects/${ID}$`), limit: API_LIMITS.cloudRead, handler: readProject },
-  { method: 'PUT', pattern: new RegExp(`^/projects/${ID}$`), limit: API_LIMITS.cloudWrite, handler: putProject, body: 'json' },
-  { method: 'DELETE', pattern: new RegExp(`^/projects/${ID}$`), limit: API_LIMITS.cloudWrite, handler: deleteProject },
-  { method: 'GET', pattern: new RegExp(`^/projects/${ID}/versions$`), limit: API_LIMITS.cloudRead, handler: versions },
-  { method: 'POST', pattern: new RegExp(`^/projects/${ID}/versions/([1-9][0-9]{0,8})/restore$`), limit: API_LIMITS.cloudWrite, handler: restore },
-  { method: 'HEAD', pattern: new RegExp(`^/media/${HASH}$`), limit: API_LIMITS.cloudRead, handler: headMedia },
-  { method: 'GET', pattern: new RegExp(`^/media/${HASH}$`), limit: API_LIMITS.cloudRead, handler: getMediaFile },
-  { method: 'PUT', pattern: new RegExp(`^/media/${HASH}$`), limit: API_LIMITS.cloudUpload, handler: putMedia, body: 'bytes' },
-  { method: 'POST', pattern: new RegExp(`^/media/${HASH}/uploads$`), limit: API_LIMITS.cloudUpload, handler: startUpload, body: 'json' },
-  { method: 'PUT', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}/([1-9][0-9]{0,4})$`), limit: API_LIMITS.cloudUpload, handler: putPart, body: 'bytes' },
-  { method: 'POST', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}/complete$`), limit: API_LIMITS.cloudUpload, handler: completeUpload, body: 'json' },
-  { method: 'DELETE', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}$`), limit: API_LIMITS.cloudUpload, handler: cancelUpload },
+  { method: 'GET', pattern: new RegExp(`${PROJECT}$`), limit: API_LIMITS.cloudRead, handler: readProject, team: 'view' },
+  { method: 'PUT', pattern: new RegExp(`${PROJECT}$`), limit: API_LIMITS.cloudWrite, handler: putProject, body: 'json', team: 'edit' },
+  { method: 'DELETE', pattern: new RegExp(`${PROJECT}$`), limit: API_LIMITS.cloudWrite, handler: deleteProject },
+  { method: 'GET', pattern: new RegExp(`${PROJECT}/versions$`), limit: API_LIMITS.cloudRead, handler: versions, team: 'view' },
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/versions/([1-9][0-9]{0,8})/restore$`), limit: API_LIMITS.cloudWrite, handler: restore, team: 'edit' },
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/share$`), limit: API_LIMITS.team, handler: share },
+  // Stopping: the sharer from their own space or from the team's; the owner and admins from the team's.
+  { method: 'DELETE', pattern: new RegExp(`${PROJECT}/share$`), limit: API_LIMITS.team, handler: unshare, team: 'view' },
+  { method: 'GET', pattern: /^\/team$/, limit: API_LIMITS.cloudRead, handler: team },
+  { method: 'GET', pattern: /^\/mentions$/, limit: API_LIMITS.cloudRead, handler: mentions },
+  { method: 'GET', pattern: new RegExp(`${PROJECT}/comments$`), limit: API_LIMITS.cloudRead, handler: comments, team: 'view', teamOnly: true },
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/comments$`), limit: API_LIMITS.comment, handler: addComment, body: 'json', team: 'view', teamOnly: true },
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/comments/read$`), limit: API_LIMITS.cloudWrite, handler: readComments, body: 'json', team: 'view', teamOnly: true },
+  { method: 'PATCH', pattern: new RegExp(`${PROJECT}/comments/${COMMENT_ID}$`), limit: API_LIMITS.cloudWrite, handler: changeComment, body: 'json', team: 'view', teamOnly: true },
+  { method: 'DELETE', pattern: new RegExp(`${PROJECT}/comments/${COMMENT_ID}$`), limit: API_LIMITS.cloudWrite, handler: removeComment, team: 'view', teamOnly: true },
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/comments/${COMMENT_ID}/resolve$`), limit: API_LIMITS.cloudWrite, handler: resolveOrReopen(true), team: 'view', teamOnly: true },
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/comments/${COMMENT_ID}/reopen$`), limit: API_LIMITS.cloudWrite, handler: resolveOrReopen(false), team: 'view', teamOnly: true },
+  { method: 'HEAD', pattern: new RegExp(`^/media/${HASH}$`), limit: API_LIMITS.cloudRead, handler: headMedia, team: 'view' },
+  { method: 'GET', pattern: new RegExp(`^/media/${HASH}$`), limit: API_LIMITS.cloudRead, handler: getMediaFile, team: 'view' },
+  { method: 'PUT', pattern: new RegExp(`^/media/${HASH}$`), limit: API_LIMITS.cloudUpload, handler: putMedia, body: 'bytes', team: 'edit' },
+  { method: 'POST', pattern: new RegExp(`^/media/${HASH}/uploads$`), limit: API_LIMITS.cloudUpload, handler: startUpload, body: 'json', team: 'edit' },
+  { method: 'PUT', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}/([1-9][0-9]{0,4})$`), limit: API_LIMITS.cloudUpload, handler: putPart, body: 'bytes', team: 'edit' },
+  { method: 'POST', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}/complete$`), limit: API_LIMITS.cloudUpload, handler: completeUpload, body: 'json', team: 'edit' },
+  { method: 'DELETE', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}$`), limit: API_LIMITS.cloudUpload, handler: cancelUpload, team: 'edit' },
 ];
+
+const TEAM_PATH = new RegExp(`^/team/${ID}/${ID}(/.*)?$`);
+
+/**
+ * A path under /team/:owner/:project as the route it stands for, with the
+ * project in the address: `''` is the project, `/versions…`, `/share` and
+ * `/comments…` are under it, `/media/…` is the space's media. Null for
+ * anything else.
+ */
+function teamInner(project: string, sub: string): string | null {
+  if (sub === '' || /^\/(versions|share|comments)(\/|$)/.test(sub)) return `/projects/${project}${sub}`;
+  if (sub.startsWith('/media/')) return sub;
+  return null;
+}
 
 /** Answers a path under /api/cloud, or null for any other path. */
 export async function handleCloudApi(request: Request, path: string, deps: CloudDeps): Promise<Response | null> {
   if (path !== CLOUD_API && !path.startsWith(`${CLOUD_API}/`)) return null;
-  const rest = path.slice(CLOUD_API.length);
+  let rest = path.slice(CLOUD_API.length);
+  // A team design (D-202): the sharer's space, reached by the team.
+  const teamMatch = TEAM_PATH.exec(rest);
+  const teamAddress = teamMatch === null ? null : { owner: teamMatch[1] ?? '', project: teamMatch[2] ?? '' };
+  if (teamMatch !== null && teamAddress !== null) {
+    const inner = teamInner(teamAddress.project, teamMatch[3] ?? '');
+    if (inner === null) return refuse(404, 'NOT_FOUND', 'There is nothing here.');
+    rest = inner;
+  }
   let route: Route | null = null;
   let params: string[] = [];
   let pathKnown = false;
   for (const candidate of ROUTES) {
     const match = candidate.pattern.exec(rest);
     if (match === null) continue;
+    if (teamAddress === null ? candidate.teamOnly === true : candidate.team === undefined) continue;
     pathKnown = true;
     if (candidate.method !== request.method) continue;
     route = candidate;
@@ -428,5 +620,21 @@ export async function handleCloudApi(request: Request, path: string, deps: Cloud
   if (!verdict.allowed) {
     return json({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests. Wait a minute, then try again.' }, 429, { 'Retry-After': String(verdict.retryAfterSeconds) });
   }
-  return route.handler({ request, deps, userId: account.id, paidPlan: account.paidPlan, bucket: deps.bucket, params });
+  const own = { request, deps, userId: account.id, paidPlan: account.paidPlan, bucket: deps.bucket, params, space: account.id, spacePlan: account.paidPlan, team: null };
+  if (teamAddress === null || route.team === undefined) return route.handler(own);
+  // Whose space, and whether the caller may do this there: from the caller's team now, never from the address alone.
+  const space = await teamSpace(deps.db, account.id, teamAddress.owner, teamAddress.project, deps.now);
+  if (space === null) return refuse(404, 'NOT_SHARED', 'That design is not shared with your team.');
+  // Comments are on designs shared with a team, never on a design that is only someone's own.
+  if (route.teamOnly === true && !space.shared) return refuse(404, 'NOT_SHARED', 'Share this design with your team to comment on it.');
+  const refusal = refusalFor(space, route.team);
+  if (refusal !== null) return refuse(refusal.status, refusal.code, refusal.message);
+  const spacePlan = space.sharer ? account.paidPlan : await paidPlanOf(deps.db, space.ownerId, deps.now);
+  return route.handler({ ...own, space: space.ownerId, spacePlan, team: space });
+}
+
+/** The plan a space's owner is on now, for its allowance and versions kept. */
+async function paidPlanOf(db: D1Database, id: string, now: number): Promise<PlanId> {
+  const row = await db.prepare('SELECT plan, planEndsAt FROM "user" WHERE id = ?').bind(id).first<{ plan: string | null; planEndsAt: string | number | null }>();
+  return row === null ? 'free' : effectivePlan(row.plan, row.planEndsAt, now);
 }

@@ -6,12 +6,13 @@ import { SCHEMA_VERSION, type Project } from '@/document/types';
 import { isBundledMediaId } from '@/media/sounds';
 import type { MediaStore } from '@/media/store';
 import { readMedia, readProject, writeMedia, writeProject } from '@/persist/db';
-import { cloudApi, isOffline, type CloudFailure } from './api';
+import { cloudApi, isOffline, teamDesignApi, type CloudApi, type CloudFailure } from './api';
 import {
   forgetUploaded, knownUploaded, markUploaded, readHash, readSyncMark, sha256Hex, writeHash, writeSyncMark,
 } from './meta';
 import { cloudTypeOf, type CloudDocument, type CloudMediaRef } from './rules';
 import { createSyncQueue, type CloudSyncState, type SyncOutcome } from './syncQueue';
+import { isViewOnly, loadTeamLinks, setTeamLink, teamLinkOf, type TeamLink } from './teamLinks';
 
 /**
  * Cloud save in the studio (D-195): local-first.
@@ -26,6 +27,11 @@ import { createSyncQueue, type CloudSyncState, type SyncOutcome } from './syncQu
  *
  * The development stand-in account (`ms.devAccount`) has no server, so it
  * never syncs: the browser tests against Vite alone see no change.
+ *
+ * A team design (D-202) syncs the same way, to its sharer's space instead of
+ * the person's own (./teamLinks.ts says which). A viewer's copy, or one whose
+ * team licence has ended, is never sent: their changes stay on this device,
+ * and the server would refuse them anyway.
  */
 
 /** Who is signed in for cloud save, or null when it does not apply. */
@@ -71,7 +77,11 @@ function ownMedia(project: Project): string[] {
 /** The latest media store, so a queued run reads blobs already decoded rather than reading the disk again. */
 let liveMedia: MediaStore | null = null;
 
-async function mediaRefs(account: string, project: Project): Promise<CloudMediaRef[] | SyncOutcome> {
+/**
+ * `space`: whose media this is, the account's own or a team design's sharer's
+ * (D-202), for remembering what that space already has.
+ */
+async function mediaRefs(space: string, api: CloudApi, project: Project): Promise<CloudMediaRef[] | SyncOutcome> {
   const refs: CloudMediaRef[] = [];
   for (const id of ownMedia(project)) {
     const live = liveMedia?.get(id);
@@ -85,18 +95,18 @@ async function mediaRefs(account: string, project: Project): Promise<CloudMediaR
       hash = await sha256Hex(entry.blob);
       await writeHash(id, hash);
     }
-    if (!await knownUploaded(account, hash)) {
-      const has = await cloudApi.hasMedia(hash);
+    if (!await knownUploaded(space, hash)) {
+      const has = await api.hasMedia(hash);
       if (!has.ok) return outcomeOf(has);
       if (!has.data) {
-        const sent = await cloudApi.upload(hash, entry.blob, entry.kind, type);
+        const sent = await api.upload(hash, entry.blob, entry.kind, type);
         if (!sent.ok) {
           // A file the account will not take (a type or size the studio would refuse) does not stop the rest.
           if (sent.code !== 'UNSUPPORTED_MEDIA' && sent.code !== 'TOO_LARGE') return outcomeOf(sent);
           continue;
         }
       }
-      await markUploaded(account, hash);
+      await markUploaded(space, hash);
     }
     refs.push({ id, hash, kind: entry.kind, name: entry.name, type });
   }
@@ -118,11 +128,17 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
   if (account === null) return 'signed-out';
   const stored = await readProject(projectId);
   if (stored === null) return 'saved';
+  // A team design someone else shared goes to their space, and a view-only one nowhere (D-202).
+  const link = teamLinkOf(projectId);
+  const theirs = link !== null && link.ownerId !== account;
+  if (theirs && isViewOnly(link)) return 'saved';
+  const api = theirs ? teamDesignApi(link.ownerId, projectId) : cloudApi;
+  const space = theirs ? link.ownerId : account;
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const refs = await mediaRefs(account, stored.project);
+    const refs = await mediaRefs(space, api, stored.project);
     if (typeof refs === 'string') return refs;
     const mark = await readSyncMark(account, projectId);
-    const result = await cloudApi.save(projectId, { baseVersion: mark?.version ?? null, schemaVersion: stored.schemaVersion, project: stored.project, media: refs });
+    const result = await api.save(projectId, { baseVersion: mark?.version ?? null, schemaVersion: stored.schemaVersion, project: stored.project, media: refs });
     if (result.ok) {
       await writeSyncMark(account, projectId, { version: result.data.version, at: stored.savedAt });
       return 'saved';
@@ -130,14 +146,22 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
     if (result.code === 'CONFLICT') {
       const current = Number(result.body['currentVersion']);
       if (Number.isInteger(current)) await writeSyncMark(account, projectId, { version: current, at: stored.savedAt });
-      onConflict(`“${stored.project.name}” was also changed on another device. Both are kept: yours is in its version history.`);
+      onConflict(theirs
+        ? `“${stored.project.name}” was also changed by someone else on your team. Both are kept: theirs is current, and yours is in its version history.`
+        : `“${stored.project.name}” was also changed on another device. Both are kept: yours is in its version history.`);
       return 'conflict';
     }
     if (result.code === 'MISSING_MEDIA' && attempt === 0) {
       // This device thought the account had a file it no longer has: send it again.
       const missing = Array.isArray(result.body['missing']) ? result.body['missing'] as string[] : [];
-      for (const hash of missing) await forgetUploaded(account, hash);
+      for (const hash of missing) await forgetUploaded(space, hash);
       continue;
+    }
+    if (theirs && (result.code === 'VIEW_ONLY' || result.code === 'TEAM_ENDED' || result.code === 'NOT_SHARED')) {
+      // The team changed since this device last asked: say why once, and stop sending this one.
+      await setTeamLink(projectId, { ...link, ...(result.code === 'NOT_SHARED' ? { lost: true } : result.code === 'TEAM_ENDED' ? { active: false } : { role: 'viewer' as const }) });
+      onConflict(result.message !== '' ? result.message : 'This team design can no longer be changed from here.');
+      return 'failed';
     }
     return outcomeOf(result);
   }
@@ -161,6 +185,7 @@ export function startCloudSync(options: {
   onConflict = options.tell;
   if (started) return;
   started = true;
+  void loadTeamLinks(cloudAccount());
   // The open project as it was before anything was done to it, and each one opened after.
   saw(options.currentProject());
   options.watchProject(saw);
@@ -171,6 +196,7 @@ export function startCloudSync(options: {
     if (now === was) return;
     was = now;
     queue.reset();
+    void loadTeamLinks(now);
     // Signing in sends the open project, if it was worked on; an untouched one waits for an edit.
     const project = options.currentProject();
     if (now !== null && edited(project)) queue.request(project.id);
@@ -199,6 +225,8 @@ export function cloudAfterSave(project: Project, media: MediaStore): void {
   liveMedia = media;
   saw(project);
   if (cloudAccount() === null || !edited(project)) return;
+  // A viewer's changes to a team design stay on this device (D-202).
+  if (isViewOnly(teamLinkOf(project.id))) return;
   queue.request(project.id);
 }
 
@@ -216,21 +244,21 @@ export type Pulled = { readonly project: Project; readonly missing: number };
  * needs that this device does not have, then returns it ready to open.
  * `asVersion` is the version this device now stands on (for a save's base).
  */
-export async function storePulled(account: string, document: CloudDocument, asVersion: number): Promise<Pulled | string> {
+export async function storePulled(account: string, document: CloudDocument, asVersion: number, from: { readonly api: CloudApi; readonly space: string } = { api: cloudApi, space: account }): Promise<Pulled | string> {
   const raw = document.project as Project;
   const result = migrate({ ...raw, schemaVersion: document.schemaVersion });
   if (!result.ok) return result.reason;
   let missing = 0;
   for (const ref of document.media) {
     if (await readMedia(ref.id) !== null) continue;
-    const file = await cloudApi.media(ref.hash);
+    const file = await from.api.media(ref.hash);
     if (!file.ok) { missing += 1; continue; }
     const blob = new Blob([file.data], { type: ref.type });
     // Checked on arrival: a file that did not come whole is not kept.
     if (await sha256Hex(blob) !== ref.hash) { missing += 1; continue; }
     await writeMedia({ id: ref.id, kind: ref.kind, name: ref.name, blob });
     await writeHash(ref.id, ref.hash);
-    await markUploaded(account, ref.hash);
+    await markUploaded(from.space, ref.hash);
   }
   await writeProject({ schemaVersion: SCHEMA_VERSION, project: result.project });
   const saved = await readProject(result.project.id);
@@ -245,6 +273,24 @@ export async function pullProject(id: string): Promise<Pulled | string> {
   const response = await cloudApi.project(id);
   if (!response.ok) return isOffline(response) ? 'You’re offline. Projects in your account open once you’re back online.' : 'Could not open that project from your account.';
   return storePulled(account, response.data.document, response.data.currentVersion);
+}
+
+/**
+ * A team design (D-202), from its sharer's space: always the current
+ * version, so a viewer's changes on this device never linger. Linked first,
+ * so the copy is never sent as the person's own.
+ */
+export async function pullTeamDesign(ownerId: string, projectId: string, link: TeamLink): Promise<Pulled | string> {
+  const account = cloudAccount();
+  if (account === null) return 'Sign in to open your team’s designs.';
+  const api = ownerId === account ? cloudApi : teamDesignApi(ownerId, projectId);
+  const response = await api.project(projectId);
+  if (!response.ok) {
+    if (isOffline(response)) return 'You’re offline. Team designs open once you’re back online.';
+    return response.message !== '' ? response.message : 'Could not open that team design.';
+  }
+  await setTeamLink(projectId, link);
+  return storePulled(account, response.data.document, response.data.currentVersion, { api, space: ownerId });
 }
 
 /**

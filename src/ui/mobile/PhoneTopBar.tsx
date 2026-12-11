@@ -3,6 +3,7 @@ import { useOverlays } from '@/ui/shell/overlays';
 import { Icon } from './Icon';
 import { AccountButton } from '@/ui/shell/AccountMenu';
 import { CloudBadge } from '@/ui/cloud/CloudStatus';
+import { CommentsButton } from '@/ui/comments/CommentsPanel';
 
 /**
  * The phone's top bar (D-109): one row, nothing hidden off the edge.
@@ -53,7 +54,7 @@ export function PhoneTopBar(): React.JSX.Element {
       <button
         type="button"
         onClick={() => { open('project'); }}
-        aria-label={`Project: ${name}. Menu`}
+        // Named by its words, the account's state under the name among them (WCAG 2.5.3), with "Project:" and "Menu" said around them.
         data-phone-project
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg pr-1 text-left"
       >
@@ -63,11 +64,13 @@ export function PhoneTopBar(): React.JSX.Element {
           * name, and the name ends in an ellipsis after several letters.
           */}
         <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md max-[379px]:hidden" />
+        <span className="sr-only">Project: </span>
         <span className="flex min-w-0 flex-col">
           <span className="min-w-0 truncate text-[14px] font-semibold" data-phone-title>{name}</span>
           {/* Cloud save's state under the name (D-195): only while signed in, so the bar is unchanged signed out. */}
           <CloudBadge phone />
         </span>
+        <span className="sr-only">. Menu</span>
       </button>
 
       <button
@@ -83,6 +86,8 @@ export function PhoneTopBar(): React.JSX.Element {
         </span>
       </button>
 
+      {/* Comments, on a team design only (D-202). */}
+      <CommentsButton phone />
       <button
         type="button"
         onClick={() => { setExporting(true); }}

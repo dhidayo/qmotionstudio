@@ -4,7 +4,7 @@
  * would refuse, and the server never trusts the page.
  *
  * Every seat is a full Pro licence, whatever the role. Roles are about
- * running the team and, from the next package, the team's shared designs.
+ * running the team and the team's shared designs (D-202).
  *
  *   owner   pays; everything. The only one who can make or unmake admins,
  *           claim and lock the company domain, and see billing and renewal.
@@ -12,10 +12,10 @@
  *   admin   invites (as editor or viewer), withdraws invitations, removes
  *           editors and viewers and moves people between those two roles.
  *           Cannot touch the owner or another admin.
- *   editor  the default for a new invitation. Creates and edits team
- *           designs, and comments on them.
- *   viewer  views team designs and comments on them; their own work is
- *           theirs as on any Pro licence.
+ *   editor  the default for a new invitation. Shares their designs with
+ *           the team, edits team designs, and comments on them.
+ *   viewer  opens team designs and comments on them, but cannot change or
+ *           share them; their own work is theirs as on any Pro licence.
  *
  * Pure and free of `import.meta.env`, like src/entitlements/plan.ts.
  */
@@ -40,9 +40,9 @@ export const ROLE_LABELS: Readonly<Record<TeamRole, string>> = {
 /** One line each, in plain words, for the role picker and the member's own page. */
 export const ROLE_DESCRIPTIONS: Readonly<Record<TeamRole, string>> = {
   owner: 'Pays for the team. Can do everything, including making admins, the company domain and billing.',
-  admin: 'Invites people, withdraws invitations, and removes or changes editors and viewers.',
-  editor: 'Full licence. When the team’s shared designs arrive, can create and edit them, and comment on them.',
-  viewer: 'Full licence for their own work. When the team’s shared designs arrive, can view them and comment on them.',
+  admin: 'Invites people, withdraws invitations, and removes or changes editors and viewers. Edits the team’s designs, and can stop sharing any of them.',
+  editor: 'Full licence. Shares their designs with the team, changes the team’s designs, and comments on them.',
+  viewer: 'Full licence for their own work. Opens the team’s designs and comments on them, but cannot change or share them.',
 };
 
 export const TEAM_ACTIONS = [
@@ -53,7 +53,7 @@ export const TEAM_ACTIONS = [
   'manage-domain',
   'see-billing',
   'leave',
-  // For the next package (shared team designs).
+  // The team's shared designs (D-202).
   'edit-team-designs',
   'view-team-designs',
   'comment',

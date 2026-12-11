@@ -19,6 +19,7 @@ import { PaceButton } from '@/ui/artboard/PaceControl';
 import { PhonePanelsPart } from './phonePanelsPart';
 import { PhoneToolbar } from './PhoneToolbar';
 import { PhoneTopBar } from './PhoneTopBar';
+import { TeamDesignBanner } from '@/ui/team/TeamDesignBanner';
 import { continueAsVideo } from '@/ui/editing/commands';
 import { useSceneTipOpen } from '@/ui/onboarding/SceneTip';
 import { useSceneReorder } from '@/ui/timeline/useSceneReorder';
@@ -74,6 +75,8 @@ export function PhoneLayout({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col" data-layout="phone">
       <PhoneTopBar />
+      {/* A team design this person can only view (D-202). */}
+      <TeamDesignBanner phone />
       {/*
         * Upright, one column: Purpose, the picture, then the controls under it.
         * Turned sideways (D-193), the picture takes the left and the controls

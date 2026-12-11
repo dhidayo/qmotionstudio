@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { create } from 'zustand';
-import { cloudApi, isOffline } from '@/cloud/api';
+import { cloudApi, isOffline, teamDesignApi } from '@/cloud/api';
 import type { CloudVersionSummary } from '@/cloud/rules';
 import { cloudAccount, flushCloud, storePulled } from '@/cloud/sync';
+import { isViewOnly, useTeamLink } from '@/cloud/teamLinks';
 import { referencedMedia } from '@/document/select/media';
 import { restoreMedia } from '@/persist/media';
 import { writeLastOpened } from '@/persist/db';
@@ -57,13 +58,20 @@ function VersionHistory({ onClose }: { onClose: () => void }): React.JSX.Element
   useDialogFocus(box, { onEscape: onClose });
 
   const id = project.id;
+  // A team design's versions are in its sharer's space (D-202), with who saved each.
+  const link = useTeamLink(id);
+  const account = cloudAccount();
+  const theirs = link !== null && link.lost !== true && link.ownerId !== account;
+  const api = theirs ? teamDesignApi(link.ownerId, id) : cloudApi;
+  const space = theirs ? link.ownerId : account;
+  const canRestore = !isViewOnly(link);
   useEffect(() => {
     const life = { alive: true };
     void (async () => {
       // What was just typed reaches the account first, so the list includes it.
       await flush();
       await flushCloud();
-      const listed = await cloudApi.versions(id);
+      const listed = await api.versions(id);
       if (!life.alive) return;
       if (listed.ok) { setVersions(listed.data.versions); setKept(listed.data.versionsKept); return; }
       setVersions([]);
@@ -72,16 +80,17 @@ function VersionHistory({ onClose }: { onClose: () => void }): React.JSX.Element
         : isOffline(listed) ? 'You’re offline. Version history needs a connection.' : 'Could not read this project’s versions.');
     })();
     return () => { life.alive = false; };
-  }, [id, flush]);
+    // `api` is made from these; listing again for a new object each render would loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id, flush, theirs, link?.ownerId]);
 
   const restore = async (version: CloudVersionSummary): Promise<void> => {
-    const account = cloudAccount();
-    if (account === null) return;
+    if (account === null || space === null) return;
     setBusy(version.version);
     try {
-      const restored = await cloudApi.restore(id, version.version);
-      if (!restored.ok) { setNote(isOffline(restored) ? 'You’re offline. Restoring needs a connection.' : 'Could not restore that version. Try again.'); return; }
-      const pulled = await storePulled(account, restored.data.document, restored.data.version);
+      const restored = await api.restore(id, version.version);
+      if (!restored.ok) { setNote(isOffline(restored) ? 'You’re offline. Restoring needs a connection.' : restored.message !== '' ? restored.message : 'Could not restore that version. Try again.'); return; }
+      const pulled = await storePulled(account, restored.data.document, restored.data.version, { api, space });
       if (typeof pulled === 'string') { setNote(pulled); return; }
       await restoreMedia(media, referencedMedia(pulled.project));
       await writeLastOpened(pulled.project.id);
@@ -108,7 +117,7 @@ function VersionHistory({ onClose }: { onClose: () => void }): React.JSX.Element
           <div className="min-w-0 flex-1">
             <h2 id="version-history-title" className="ui-dialog-title">Version history</h2>
             <p className="ui-dialog-note">
-              “{project.name}” in your account.{kept !== null && ` The newest ${String(kept)} versions are kept.`}
+              “{project.name}” {link === null || link.lost === true ? 'in your account' : 'shared with your team'}.{kept !== null && ` The newest ${String(kept)} versions are kept.`}
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label="Close version history" className="ui-btn ui-btn--secondary pointer-coarse:ui-close">
@@ -124,10 +133,14 @@ function VersionHistory({ onClose }: { onClose: () => void }): React.JSX.Element
                 <div className="min-w-0 flex-1">
                   <p className="m-0 truncate text-[13px] font-medium">{when(version.createdAt)}</p>
                   <p className="tabular m-0 mt-0.5 text-[11px] text-ink-muted">
-                    {version.current ? 'Current · ' : ''}{KIND_WORDS[version.kind]} · {version.name}
+                    {version.current ? 'Current · ' : ''}{KIND_WORDS[version.kind]}
+                    {link !== null && link.lost !== true && version.savedByName !== null && version.savedByName !== undefined && (
+                      <span data-version-saved-by> by {version.savedBy === account ? 'you' : version.savedByName}</span>
+                    )}
+                    {' · '}{version.name}
                   </p>
                 </div>
-                {!version.current && (
+                {!version.current && canRestore && (
                   <button
                     type="button"
                     onClick={() => { void restore(version); }}

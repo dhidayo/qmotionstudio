@@ -276,6 +276,12 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
         const account = await plansAccount(made.auth, request, Date.now());
         return account === null ? null : { id: account.id, paidPlan: account.paidPlan };
       },
+      // Mention emails (D-202), after the answer; a failure is noted without the address or the words.
+      send: (to, email) => {
+        made.waitUntil(made.sender.send({ to, ...email }).catch((error: unknown) => {
+          log(`Could not send a mention email: ${error instanceof Error ? error.message : 'unknown error'}`);
+        }));
+      },
     });
     if (cloud) return finish(cloud);
     // Orders by hand and team seats (D-190).

@@ -39,6 +39,8 @@ export const API_LIMITS = {
   cloudWrite: { name: 'cloud-write', windowMs: 60_000, max: 120 },
   /** Media uploads, counting each part: six hundred an account in ten minutes (about 4.8 GB in 8 MB parts). */
   cloudUpload: { name: 'cloud-upload', windowMs: 10 * 60_000, max: 600 },
+  /** New comments on team designs (D-202): thirty an account in ten minutes; a mention sends email. */
+  comment: { name: 'comment', windowMs: 10 * 60_000, max: 30 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {

@@ -10,6 +10,7 @@ import { PartBoundary } from './Boundaries';
 import { Sheet } from './Sheet';
 import { useOverlays } from './overlays';
 import { PurposeBar } from './PurposeBar';
+import { TeamDesignBanner } from '@/ui/team/TeamDesignBanner';
 import { PaneResizer, restorePaneWidths } from './PaneResizer';
 import { PartLoading } from './PartLoading';
 import { TIMELINE } from './parts';
@@ -42,6 +43,8 @@ export function WideLayout({ project, clock, rig, media, layout }: LayoutProps &
 
         <main className="flex min-w-0 flex-1 flex-col bg-stage">
           <PurposeBar variant="wide" />
+          {/* A team design this person can only view (D-202). */}
+          <TeamDesignBanner />
           {/* Notices sit at the foot of this, over the stage, never over a control (D-176). */}
           <div className="relative min-h-0 flex-1" data-toast-anchor>
             <Artboard project={project} clock={clock} rig={rig} media={media} />

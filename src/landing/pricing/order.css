@@ -339,10 +339,14 @@ select.of-input {
   list-style: none;
 }
 .of-people li {
-  display: flex;
-  flex-wrap: wrap;
+  /*
+   * One layout for every row (D-202): the person on the left, their role or
+   * its picker and the buttons on the right, whatever the length of the name.
+   * A long name wraps within its column rather than pushing the picker under it.
+   */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  justify-content: space-between;
   gap: 8px 12px;
   min-height: 48px;
   padding: 6px 0;
@@ -373,7 +377,52 @@ select.of-input {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
+}
+@media (max-width: 640px) {
+  /* A phone stacks the controls under the person, every row alike. */
+  .of-people li {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .of-person-actions {
+    justify-content: flex-start;
+  }
+}
+/* The seats used (D-202): the page's heading face with figures that line up, not the order reference's monospace. */
+.of-seats {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+/* The team's shared designs on /team (D-202). */
+.of-designs {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.of-designs li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--c-edge-strong);
+  overflow-wrap: anywhere;
+}
+.of-designs li:last-child {
+  border-bottom: 0;
+}
+@media (pointer: coarse), (max-width: 640px) {
+  .of-designs .ui-btn--sm {
+    min-height: 44px;
+  }
 }
 .of-role-select {
   width: auto;

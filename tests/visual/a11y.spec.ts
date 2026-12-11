@@ -2,7 +2,9 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { fakeAdmin } from '../support/fakeAdmin';
 import { fakeTeamMember, fakeTeamOwner } from '../support/fakeTeam';
+import { FAKE_DESIGN_LINK, fakeTeamDesigns } from '../support/fakeTeamDesigns';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
+import { SCHEMA_VERSION } from '../../src/document/types';
 
 /**
  * D-169: "Accessibility is important to me right now. We need to clean this
@@ -817,6 +819,65 @@ for (const theme of ['light', 'dark'] as const) {
           await expect(page.locator(locked ? '[data-team-locked]' : '[data-leave-confirm]')).toBeVisible();
           all.push(...await audit(page, `team member ${locked ? 'locked' : 'leaving'} ${where} ${theme}`, { phone }));
         }
+        expectClean(all);
+      });
+    }
+  });
+}
+
+/*
+ * Comments on a team design (D-202), as a viewer on the team, opened from a
+ * mention's link: the side panel on a computer and the sheet on a phone, with
+ * a pinned thread, a resolved one and the mention picker open; the view-only
+ * banner; focus going back to the Comments button on close; and the account
+ * menu's Mentions. The API is the stand-in in tests/support/fakeTeamDesigns.ts;
+ * the real one is tested in tests/accounts/teamDesigns.spec.ts.
+ */
+type ProjectHandle = { __motionStudio: { editor: { getState: () => { project: Record<string, unknown> } } } };
+
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`comments on a team design, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(where, async ({ page }) => {
+        const phone = where === 'phone';
+        await page.setViewportSize(viewport);
+        const fake = await fakeTeamDesigns(page);
+        await open(page, IMAGE, theme);
+        // Grace's design is this one, served as hers.
+        fake.serve(await page.evaluate(() => (globalThis as unknown as ProjectHandle).__motionStudio.editor.getState().project), SCHEMA_VERSION);
+        await open(page, FAKE_DESIGN_LINK, theme);
+        await expect(page.locator('[data-team-banner="view-only"]')).toContainText('View only — you can comment. Make a copy to change it.');
+        const panel = phone ? page.getByRole('dialog', { name: 'Comments' }) : page.locator('[data-comments-panel]');
+        await expect(panel).toBeVisible();
+        // The mention's comment, in view and focused.
+        await expect(panel.locator('[data-comment-id="c1r"]')).toBeFocused();
+        await panel.locator('[data-show-resolved]').check();
+        const all: Finding[] = [...await audit(page, `comments ${where} ${theme}`, { phone, focus: !phone })];
+        if (phone) all.push(...await trapFindings(page, 'Comments'));
+
+        // The mention picker, by keyboard.
+        const input = panel.locator('[data-comment-input]');
+        await input.focus();
+        await page.keyboard.type('Thanks @a');
+        await expect(panel.locator('[data-mention-picker]')).toBeVisible();
+        await expect(input).toHaveAttribute('aria-activedescendant', /person-0$/);
+        all.push(...await audit(page, `mention picker ${where} ${theme}`, { phone }));
+        await page.keyboard.press('Escape');
+        await expect(panel.locator('[data-mention-picker]')).toHaveCount(0);
+
+        // Closing gives focus back to the Comments button.
+        await page.keyboard.press('Escape');
+        await expect(panel).toHaveCount(0);
+        await expect(page.locator('[data-comments-button]')).toBeFocused();
+
+        // The account menu's Mentions.
+        await page.getByRole('button', { name: 'Account' }).click();
+        const menu = page.getByRole('dialog', { name: 'Account' });
+        await menu.locator('[data-mentions-button]').click();
+        await expect(menu.locator('[data-mention-link]')).toHaveCount(2);
+        all.push(...await audit(page, `mentions ${where} ${theme}`, { phone }));
         expectClean(all);
       });
     }

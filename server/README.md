@@ -99,6 +99,40 @@ Locally, `POST /api/dev/team-plan?seats=5&days=30` gives the signed-in account
 a Team plan of its own, and `POST /api/dev/team-domain-verified` marks its
 claimed domain proved, so the browser tests need neither an order nor DNS.
 
+## Team designs and comments (D-202)
+
+A team member who may edit shares one of their own cloud projects with their
+team; it stays in their space (their rows, their R2 media, their allowance)
+and `team_design` records the share. The rest of the team reaches it under
+`/api/cloud/team/:owner/:project…`, which runs the same project, version and
+media routes against the sharer's space once `teamSpace()` in `cloud/team.ts`
+has checked that the design is shared with the caller's team and what their
+role allows (`can()`): reading for everyone on the team, saving, restoring and
+adding media for the owner, admins and editors while the licence is in date.
+A viewer's save is refused with `VIEW_ONLY`; any save after the licence ends
+with `TEAM_ENDED`. Each version records who saved it (`cloud_version.saved_by`).
+Migration `0700_team_designs.sql`.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `POST /api/cloud/projects/:id/share` | the project's owner, if they may edit team designs | share it with their team |
+| `DELETE /api/cloud/projects/:id/share` (or under `/team/:owner/:id`) | the sharer, the team owner, admins | stop sharing; the sharer keeps it |
+| `GET /api/cloud/team` | signed in | `{ team, designs }`: the caller's role and the designs shared with their team, each with its open threads |
+| `GET /api/cloud/mentions` | signed in | the latest mentions of the caller, and how many are unread |
+| `GET, PUT /api/cloud/team/:owner/:id` | the team; saving: owner, admin, editor | read a team design (`?version=n`), save it with the version last seen |
+| `GET …/versions`, `POST …/versions/:v/restore` | the team; restoring: owner, admin, editor | its versions, with who saved each |
+| `HEAD, GET, PUT …/media/:hash`, `…/uploads…` | the team; adding: owner, admin, editor | its media, in the sharer's space |
+| `GET, POST …/comments` | the team, on a shared design only | the comments; `{ body, parentId?, sceneIndex, timeMs }` adds one (plain text, up to 2,000 characters, 30 in ten minutes) |
+| `PATCH, DELETE …/comments/:id` | change: the author; delete: the author, owner, admins | edit or delete a comment |
+| `POST …/comments/:id/resolve`, `…/reopen` | the author, owner, admins, editors | resolve or reopen a thread |
+| `POST …/comments/read` | the team | `{ ids }`: mark the caller's mentions in them read |
+
+A mention is `<@userId>` in the body, of someone on the design's team only,
+and is kept in `design_comment_mention`. Each person mentioned gets one email
+per comment at most, and none while an earlier mention on the same design
+from the last ten minutes is still unread. Leaving or removal ends access to
+others' designs and stops sharing the person's own.
+
 ## Files
 
 | File | What it does |

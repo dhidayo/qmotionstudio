@@ -12,11 +12,12 @@ import { TRIAL_STORAGE_GB } from '@/plans/limits';
 import { TRIAL_DAYS } from '@/plans/trial';
 import { setTrialStatus } from '@/plans/trialNotice';
 import { SignInNotice } from '@/ui/shell/LegalLinks';
-import { Footer, Header, OpenStudio, durationWords } from '../Landing';
+import { Footer, OpenStudio, durationWords } from '../Landing';
 import { orderHref, usePlans } from './usePlans';
 import '../landing.css';
 import './pricing.css';
 import { BRAND } from '@/brand';
+import { SiteHeader } from './SiteHeader';
 
 /**
  * The pricing page, `/pricing` (D-188), in the landing page's look (D-174).
@@ -39,7 +40,7 @@ export function PricingPage(): React.JSX.Element {
   return (
     <div className="lp pr" data-pricing data-pricing-loaded={plans.loaded ? 'true' : 'false'}>
       <a href="#main" className="lp-skip">Skip to content</a>
-      <Header page="pricing" />
+      <SiteHeader page="pricing" />
       <main id="main" tabIndex={-1}>
         <section className="lp-wrap pr-hero" aria-labelledby="pricing-title">
           <p className="lp-eyebrow">Pricing</p>

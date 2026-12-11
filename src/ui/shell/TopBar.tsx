@@ -15,6 +15,10 @@ import { useProjectActions } from '@/ui/projects/useProjectActions';
 import { useProjectFile } from '@/ui/projects/useProjectFile';
 import { showQuickStart } from '@/ui/onboarding/quickStartState';
 import { BRAND } from '@/brand';
+import { CommentsButton } from '@/ui/comments/CommentsPanel';
+import { canEditTeamDesign } from '@/cloud/teamDesigns';
+import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
+import { shareOpenProject, unshareOpenProject } from '@/ui/team/TeamDesignsHost';
 
 export function TopBar(): React.JSX.Element {
   const project = useEditor((s) => s.project);
@@ -99,6 +103,8 @@ export function TopBar(): React.JSX.Element {
             ?
           </button>
         )}
+        {/* Comments on a team design (D-202), beside Export. */}
+        <CommentsButton />
         <ExportButton />
         {/*
           * The account (D-175): its circle at the end of the bar, and in its
@@ -291,6 +297,16 @@ function AppMenu(): React.JSX.Element {
 
   const open = (event: React.MouseEvent<HTMLButtonElement>): void => {
     const box = event.currentTarget.getBoundingClientRect();
+    // Sharing with the team (D-202): the person's own project, on a team whose role can share.
+    const account = cloudAccount();
+    const projectId = useEditor.getState().project.id;
+    const link = teamLinkOf(projectId);
+    const team = currentTeam();
+    const sharing = account === null ? [] : link !== null && link.ownerId === account
+      ? [{ label: 'Stop sharing with team', hint: 'It stays in your projects', onSelect: () => { void unshareOpenProject(account); } }]
+      : link === null && team !== null && team.active && canEditTeamDesign(team.role, false)
+        ? [{ label: 'Share with team', hint: 'Everyone on your team can open it and comment', onSelect: () => { void shareOpenProject(); } }]
+        : [];
     openMenu({
       x: box.left,
       y: box.bottom + 4,
@@ -308,6 +324,7 @@ function AppMenu(): React.JSX.Element {
         { label: 'Make a copy', hint: 'A copy in your list; you stay here', onSelect: () => { void makeCopy(); } },
         // Signed in, the account keeps versions of the project (D-195).
         ...(cloudAccount() === null ? [] : [{ label: 'Version history…', hint: 'Earlier saves in your account', onSelect: openVersionHistory }]),
+        ...sharing,
         { kind: 'separator' },
         { label: 'Show the quick start', onSelect: () => { showQuickStart(); } },
         // The help that fits the device (D-161): its keys, or its gestures on a touch screen alone.

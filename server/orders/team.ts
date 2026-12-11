@@ -204,6 +204,9 @@ export async function leaveTeam(db: D1Database, userId: string, now: number, opt
   if (row === null) return null;
   const result = await db.prepare('DELETE FROM team_member WHERE user_id = ?').bind(userId).run();
   if (result.meta.changes !== 1) return null;
+  // The designs they shared stop being team designs (D-202); they keep them in their own space.
+  // Designs others shared are out of reach at once: every check asks who is on the team now.
+  await db.prepare('DELETE FROM team_design WHERE team_owner_id = ? AND project_owner_id = ?').bind(row.owner_id, userId).run();
   const back = returnPlan(row, now);
   if (options.keepPlan !== true) await setPlan(db, userId, back, now);
   return back;

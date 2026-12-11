@@ -12,11 +12,14 @@ import {
   DEFAULT_MEMBER_ROLE, ROLE_DESCRIPTIONS, ROLE_LABELS, assignableRoles, can, canManage,
   type MemberRole, type TeamRole,
 } from '@/orders/teamRoles';
-import { Footer, Header } from '../Landing';
+import { Footer } from '../Landing';
 import '../landing.css';
 import './pricing.css';
 import './order.css';
 import { BRAND } from '@/brand';
+import { teamApi } from '@/cloud/teamApi';
+import { designLink, type TeamDesignSummary } from '@/cloud/teamDesigns';
+import { SiteHeader } from './SiteHeader';
 
 /**
  * `/team` (D-190, D-201): a team's seats, people and roles.
@@ -53,7 +56,7 @@ export function TeamPage(): React.JSX.Element {
   return (
     <div className="lp pr" data-team-page>
       <a href="#main" className="lp-skip">Skip to content</a>
-      <Header page="team" />
+      <SiteHeader page="team" />
       <main id="main" tabIndex={-1}>
         <section className="lp-wrap pr-hero of" aria-labelledby="team-title">
           <p className="lp-eyebrow">Team</p>
@@ -169,7 +172,48 @@ function MemberView({ membership: m, onLeft }: { readonly membership: Membership
         </div>
         <LeaveCard membership={m} onLeft={onLeft} />
       </div>
+      <div className="of-stack"><TeamDesigns /></div>
     </div>
+  );
+}
+
+/**
+ * The designs shared with the team (D-202): the latest few, each opening in
+ * the studio. Shared from the studio's project menu or Your projects; all of
+ * them are under Team designs there.
+ */
+function TeamDesigns(): React.JSX.Element | null {
+  const [designs, setDesigns] = useState<readonly TeamDesignSummary[] | null>(null);
+  useEffect(() => {
+    const life = { alive: true };
+    void teamApi.designs().then((result) => { if (life.alive && result.ok) setDesigns(result.data.designs); });
+    return () => { life.alive = false; };
+  }, []);
+  // Cloud save not switched on here, or not answered: nothing to show.
+  if (designs === null) return null;
+  const shown = designs.slice(0, 5);
+  return (
+    <section className="of-card" aria-labelledby="team-designs-title" data-team-designs-card>
+      <h2 id="team-designs-title" className="of-legend">Team designs</h2>
+      {shown.length === 0
+        ? <p className="of-hint">No shared designs yet. In the studio, open a design and choose Share with team from the menu, or from Your projects. Everyone on the team can then open it and comment on it.</p>
+        : (
+          <>
+            <ul className="of-designs">
+              {shown.map((d) => (
+                <li key={`${d.ownerId}.${d.projectId}`} data-team-design-row={d.name}>
+                  <span>
+                    <strong>{d.name}</strong>
+                    <span className="of-hint"> shared by {d.ownerName}{d.openThreads > 0 ? `, ${String(d.openThreads)} open ${d.openThreads === 1 ? 'thread' : 'threads'}` : ''}</span>
+                  </span>
+                  <a className="ui-btn ui-btn--secondary ui-btn--sm" href={designLink(location.origin, d.ownerId, d.projectId)} aria-label={`Open ${d.name} in the studio`}>Open</a>
+                </li>
+              ))}
+            </ul>
+            {designs.length > shown.length && <p className="of-hint mt-3">{designs.length - shown.length} more under Team designs in the studio’s Your projects.</p>}
+          </>
+        )}
+    </section>
   );
 }
 
@@ -289,7 +333,7 @@ function Manager({ data, team, context, membership, onChange, onLeft }: {
       <div className="of-confirm">
         <div className="of-card">
           <h2 className="of-legend">Seats</h2>
-          <p className="of-reference" data-seats-used>{team.used} of {team.seats}</p>
+          <p className="of-seats" data-seats-used>{team.used} of {team.seats}</p>
           <p className="of-hint">seats used: the owner, {team.members.length} {team.members.length === 1 ? 'member' : 'members'} and {team.invites.length} {team.invites.length === 1 ? 'invitation' : 'invitations'} waiting. Every seat is a full Pro licence, whatever the role.</p>
           <meter className="sr-only" min={0} max={team.seats} value={team.used} aria-label="Seats used">{team.used} of {team.seats}</meter>
           {owner && <p className="of-hint mt-3"><a href="/pricing">Renew, or change the number of seats</a></p>}
@@ -362,6 +406,7 @@ function Manager({ data, team, context, membership, onChange, onLeft }: {
         </div>
       </div>
 
+      <div className="of-stack"><TeamDesigns /></div>
       {owner && data.domainSetup !== null && <DomainCard team={team} setup={data.domainSetup} onChange={onChange} />}
       {membership !== undefined && onLeft !== undefined && (
         <div className="of-stack"><LeaveCard membership={membership} onLeft={onLeft} /></div>

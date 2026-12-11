@@ -147,7 +147,13 @@ function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
   );
 }
 
-export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
+/**
+ * `signedIn`: the site's pages that read the account (pricing, order, team)
+ * pass who is signed in (D-202), and the bar then says so in place of Sign in.
+ * The landing page itself never loads the account: a signed-in visit to `/`
+ * goes straight on to the studio.
+ */
+export function Header({ page = 'home', signedIn = null }: { page?: SitePage; signedIn?: { readonly name: string; readonly email: string } | null }): React.JSX.Element {
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main">
@@ -160,9 +166,16 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
         </ul>
         <div className="lp-nav-end">
           <ThemeButton className="lp-hide-sm" />
-          <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
-            Sign in
-          </button>
+          {signedIn === null ? (
+            <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
+              Sign in
+            </button>
+          ) : (
+            <span className="lp-signin lp-signed-in" data-signed-in title={signedIn.email}>
+              <span aria-hidden className="lp-signed-in-mark">{(signedIn.name || signedIn.email).slice(0, 1).toUpperCase()}</span>
+              <span className="lp-signed-in-name"><span className="sr-only">Signed in as </span>{signedIn.name || signedIn.email}</span>
+            </span>
+          )}
           <OpenStudio tone="ink" />
         </div>
       </nav>

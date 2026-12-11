@@ -93,6 +93,9 @@ export type CloudVersionSummary = {
   readonly name: string;
   readonly size: number;
   readonly current: boolean;
+  /** Who saved it (D-202), or null for a version saved before that was recorded. */
+  readonly savedBy?: string | null;
+  readonly savedByName?: string | null;
 };
 
 /** A saved document, as sent and as fetched. */

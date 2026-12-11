@@ -49,6 +49,8 @@ const PATHS = {
   close: 'M6 6l12 12M18 6L6 18',
   // Pace beside Play (D-183): a dial, its needle part way round.
   pace: 'M4 17a8 8 0 1 1 16 0M12 17l3.5-4.5',
+  // Comments on a team design (D-202): a speech bubble.
+  comment: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
 } as const;
 
 export type IconName = keyof typeof PATHS;
