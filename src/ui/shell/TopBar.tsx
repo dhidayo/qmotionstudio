@@ -3,7 +3,7 @@ import { useEditor } from '@/state/store';
 import { AccountButton } from './AccountMenu';
 import { CloudBadge } from '@/ui/cloud/CloudStatus';
 import { openVersionHistory } from '@/ui/cloud/VersionHistory';
-import { cloudAccount } from '@/cloud/sync';
+import { cloudAccount, useCloudAccount, useCloudStatus } from '@/cloud/sync';
 import type { SaveState } from '@/ui/persist/saveState';
 import { ProjectTitle } from '@/ui/projects/ProjectTitle';
 import { MODE_COPY } from './modeLabels';
@@ -19,6 +19,8 @@ export function TopBar(): React.JSX.Element {
   const project = useEditor((s) => s.project);
   const setAspect = useEditor((s) => s.setAspect);
   const save = useEditor((s) => s.saveState);
+  const cloudState = useCloudStatus();
+  const cloudSaysSaved = useCloudAccount() !== null && (cloudState === 'saved' || cloudState === 'saving');
   const compact = useLayout() !== 'desktop';
   const caps = useInputCaps();
 
@@ -81,7 +83,7 @@ export function TopBar(): React.JSX.Element {
           * a minute, which is the worst possible state for the one indicator
           * that has to be believed when it says *not* saved (§16).
           */}
-        <SaveBadge state={save} />
+        <SaveBadge state={save} quiet={cloudSaysSaved} />
         {/* Cloud save (D-195): only while signed in. */}
         <CloudBadge />
         {/* Only where there is a keyboard (D-161); a touch screen finds its gestures in the menu. */}
@@ -242,11 +244,16 @@ function AspectButton({
   );
 }
 
-function SaveBadge({ state }: { state: SaveState }): React.JSX.Element | null {
+/**
+ * `quiet`: signed in, the cloud badge beside it already says "Saved to your
+ * account" (or "Saving…"), so a second "Saved" would only repeat it. The
+ * element stays, so the device's own state is still there to read.
+ */
+function SaveBadge({ state, quiet = false }: { state: SaveState; quiet?: boolean }): React.JSX.Element | null {
   if (state === 'idle' || state === 'saved') {
     return (
       <span className="text-[11px] text-ink-faint" data-save-state={state}>
-        {state === 'saved' ? 'Saved' : ''}
+        {state === 'saved' && !quiet ? 'Saved' : ''}
       </span>
     );
   }
