@@ -70,7 +70,16 @@ export async function signInBySheet(page: Page, email: string): Promise<void> {
   const code = await codeFor(page.request, email, since);
   await sheet.getByLabel('Code').fill(code);
   await sheet.locator('[data-verify-code]').click();
+  await skipNameStep(page);
   await expect(sheet).toHaveCount(0);
+}
+
+/** A new account has no name, so the sheet asks for one after a code (D-205): skipped where it is not the point. */
+export async function skipNameStep(page: Page): Promise<void> {
+  const sheet = page.locator('[data-sign-in-sheet]');
+  const step = sheet.locator('[data-name-step]');
+  await expect.poll(async () => await sheet.count() === 0 || await step.count() > 0, { timeout: 15_000 }).toBe(true);
+  if (await step.count() > 0) await step.locator('[data-name-step-skip]').click();
 }
 
 export type SessionBody = { session: { id: string }; user: { id: string; email: string; role: string; plan: string } } | null;

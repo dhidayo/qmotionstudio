@@ -82,5 +82,12 @@ export async function fakeTeamMember(page: Page, options: { readonly locked?: bo
       returnsTo: options.locked === true ? { plan: 'free', seats: null, endsAt: null } : { plan: 'pro', seats: null, endsAt: now + 45 * DAY },
     },
     domainSetup: null,
+    // Who they work with (D-205): the team's people and roles, as the server sends to every member.
+    people: [
+      { id: 'owner', name: 'Grace Example', email: 'owner@acme.example.test', image: null, role: 'owner' },
+      { id: 'a1', name: 'Ada Example', email: 'ada@acme.example.test', image: null, role: 'admin' },
+      { id: 'm2', name: '', email, image: null, role: 'editor' },
+      { id: 'v1', name: 'Mary Example', email: 'mary@acme.example.test', image: null, role: 'viewer' },
+    ],
   }));
 }

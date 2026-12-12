@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
-import { fakeAuth, signInByCode } from '../support/fakeAuth';
+import { FAKE_CODE, fakeAuth, signInByCode } from '../support/fakeAuth';
 import { BRAND } from '../../src/brand';
 
 /**
@@ -413,5 +413,119 @@ test.describe('signed in', () => {
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
     await button.click();
     await expect(page.getByRole('dialog', { name: 'Account' }).locator('[data-sign-out]')).toBeVisible();
+  });
+});
+
+/**
+ * The sign-in sheet's fixes (D-205): "Send a new code" once blanked the page;
+ * a mistyped provider ("gmai.com") is asked about before a code is sent;
+ * the code step says where the code went, with Change it; and an account
+ * with no name is asked for one, skippably.
+ */
+test.describe('D-205: the sign-in sheet', () => {
+  test.use({ storageState: SIGNED_OUT });
+  const SHOTS = process.env['D205_SHOTS'];
+
+  async function openSheet(page: Page): Promise<ReturnType<Page['locator']>> {
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign in' }).click();
+    const sheet = page.locator('[data-sign-in-sheet]');
+    await expect(sheet).toBeVisible();
+    return sheet;
+  }
+
+  test('Send a new code keeps the page and the sheet, and says a new code is on its way', async ({ page }) => {
+    const auth = await fakeAuth(page);
+    const errors: string[] = [];
+    page.on('pageerror', (error) => { errors.push(error.message); });
+    const sheet = await openSheet(page);
+    await sheet.getByLabel('Email').fill('user@example.test');
+    await sheet.locator('[data-send-code]').click();
+    await expect(sheet).toHaveAttribute('data-step', 'code');
+    // The check's own box is on the code step too, so a new code never borrows the page.
+    await expect(sheet.locator('[data-captcha]')).toHaveCount(1);
+    await sheet.locator('[data-resend]').click();
+    await expect(sheet.getByRole('status').filter({ hasText: 'A new code is on its way to user@example.test.' })).toBeVisible();
+    await expect(sheet).toHaveAttribute('data-step', 'code');
+    // The page behind is all still there.
+    await expect(page.locator('.lp-header')).toBeVisible();
+    await expect(page.locator('#root')).not.toBeEmpty();
+    expect(auth.codesSentTo).toEqual(['user@example.test', 'user@example.test']);
+    expect(errors).toEqual([]);
+  });
+
+  test('a likely typo is asked about before a code is sent, fixed in one tap or kept', async ({ page }) => {
+    const auth = await fakeAuth(page);
+    const sheet = await openSheet(page);
+    await sheet.getByLabel('Email').fill('user@gmai.com');
+    await sheet.locator('[data-send-code]').click();
+    const question = sheet.locator('[data-email-suggestion]');
+    await expect(question).toContainText('Did you mean user@gmail.com?');
+    expect(auth.codesSentTo).toEqual([]);
+    if (SHOTS !== undefined) await sheet.locator('[role="dialog"]').screenshot({ path: `${SHOTS}/sign-in-typo-suggestion.png` });
+    await question.locator('[data-use-suggestion]').click();
+    await expect(sheet).toHaveAttribute('data-step', 'code');
+    await expect(sheet.locator('[data-code-sent-to]')).toHaveText('user@gmail.com');
+    expect(auth.codesSentTo).toEqual(['user@gmail.com']);
+
+    // Wrong address? Change it: back to the address, and keeping it as typed sends it as typed.
+    await sheet.locator('[data-change-email]').click();
+    await expect(sheet).toHaveAttribute('data-step', 'start');
+    await sheet.getByLabel('Email').fill('user@gmai.com');
+    await sheet.locator('[data-send-code]').click();
+    await sheet.locator('[data-keep-email]').click();
+    await expect(sheet.locator('[data-code-sent-to]')).toHaveText('user@gmai.com');
+    expect(auth.codesSentTo).toEqual(['user@gmail.com', 'user@gmai.com']);
+  });
+
+  test('an address with no likely typo goes straight to the code', async ({ page }) => {
+    const auth = await fakeAuth(page);
+    const sheet = await openSheet(page);
+    await sheet.getByLabel('Email').fill('user@example.test');
+    await sheet.locator('[data-send-code]').click();
+    await expect(sheet).toHaveAttribute('data-step', 'code');
+    await expect(sheet.locator('[data-email-suggestion]')).toHaveCount(0);
+    await expect(sheet).toContainText('Wrong address? Change it');
+    expect(auth.codesSentTo).toEqual(['user@example.test']);
+  });
+
+  test('a new account with no name is asked what to call it, and the name is saved', async ({ page }) => {
+    await fakeAuth(page);
+    const saved: unknown[] = [];
+    await page.route('**/api/account/profile', async (route) => {
+      const body = route.request().postDataJSON() as { name: string };
+      saved.push(body);
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, name: body.name.trim() }) });
+    });
+    const sheet = await openSheet(page);
+    await sheet.getByLabel('Email').fill('user@example.test');
+    await sheet.locator('[data-send-code]').click();
+    await sheet.getByLabel('Code').fill(FAKE_CODE);
+    await sheet.locator('[data-verify-code]').click();
+    await expect(sheet).toHaveAttribute('data-step', 'name');
+    await expect(sheet.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
+    if (SHOTS !== undefined) await sheet.locator('[role="dialog"]').screenshot({ path: `${SHOTS}/sign-in-name-step.png` });
+    // Asked for nothing: said, not saved.
+    await sheet.locator('[data-name-step-save]').click();
+    await expect(sheet.locator('[data-name-step-error]')).toHaveText('Type your name.');
+    await sheet.getByLabel('Your name').fill('  Grace Example ');
+    await sheet.locator('[data-name-step-save]').click();
+    await expect(sheet).toHaveCount(0);
+    expect(saved).toEqual([{ name: 'Grace Example' }]);
+    await studioOpen(page);
+  });
+
+  test('the name step can be skipped, and closing it keeps the person signed in', async ({ page }) => {
+    await fakeAuth(page);
+    const sheet = await openSheet(page);
+    await sheet.getByLabel('Email').fill('user@example.test');
+    await sheet.locator('[data-send-code]').click();
+    await sheet.getByLabel('Code').fill(FAKE_CODE);
+    await sheet.locator('[data-verify-code]').click();
+    await expect(sheet).toHaveAttribute('data-step', 'name');
+    await sheet.getByRole('button', { name: 'Close' }).click();
+    await expect(sheet).toHaveCount(0);
+    await studioOpen(page);
+    expect(await session(page)).not.toBeNull();
   });
 });

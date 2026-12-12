@@ -69,6 +69,8 @@ export const FAKE_DESIGN_OPEN = `/studio?design=${FAKE_DESIGN_OWNER}.${FAKE_DESI
 export async function fakeTeamDesigns(page: Page, { role = 'viewer' }: { role?: 'viewer' | 'editor' } = {}): Promise<FakeTeamDesigns> {
   const now = Date.now();
   let document: { schemaVersion: number; project: Record<string, unknown>; media: unknown[] } | null = null;
+  /** Joan's own design, once she shares it from the top bar (D-205). */
+  let ownShared: { id: string; name: string } | null = null;
   await page.route('**/api/auth/get-session', (route) => json(route, 200, {
     session: { id: 's1', createdAt: new Date(now).toISOString(), expiresAt: new Date(now + 30 * DAY).toISOString(), signInMethod: 'email-code' },
     user: { id: 'm3', email: 'joan@freelance.example.test', name: 'Joan Example', plan: 'team', planEndsAt: new Date(now + 30 * DAY).toISOString(), planSeats: 6, role: 'user' },
@@ -80,7 +82,29 @@ export async function fakeTeamDesigns(page: Page, { role = 'viewer' }: { role?: 
     const method = request.method();
     if (path === '/team') {
       const answer = fakeDesigns(now);
-      return json(route, 200, answer.team === null ? answer : { ...answer, team: { ...answer.team, role } });
+      const own: TeamDesignSummary[] = ownShared === null ? [] : [{ ownerId: 'm3', ownerName: 'Joan Example', projectId: ownShared.id, name: ownShared.name, updatedAt: now, currentVersion: 1, sharedAt: now, openThreads: 1 }];
+      return json(route, 200, answer.team === null ? answer : { designs: [...own, ...answer.designs], team: { ...answer.team, role } });
+    }
+    // Sharing Joan's own design, and stopping (D-205).
+    const sharing = /^\/projects\/([^/]+)\/share$/.exec(path);
+    if (sharing !== null && method === 'POST') {
+      const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;
+      ownShared = { id: decodeURIComponent(sharing[1] ?? ''), name: typeof body['name'] === 'string' ? body['name'] : 'Your design' };
+      return json(route, 200, { ok: true });
+    }
+    if (ownShared !== null && path === `/team/m3/${ownShared.id}/share` && method === 'DELETE') {
+      ownShared = null;
+      return json(route, 200, { ok: true });
+    }
+    if (ownShared !== null && path === `/team/m3/${ownShared.id}/comments` && method === 'GET') {
+      // One comment from Grace that mentions Joan, not read yet.
+      const base = { editedAt: null, deleted: false, resolvedAt: null, resolvedByName: null };
+      const answer: CommentsAnswer = {
+        comments: [{ ...base, id: 'o1', parentId: null, authorId: 'owner', authorName: 'Grace Example', body: '<@m3> love this. Can the logo be larger?', sceneIndex: 0, timeMs: 0, createdAt: now - 60_000, unread: true }],
+        people: PEOPLE,
+        me: { id: 'm3', role, canComment: true, canEdit: true },
+      };
+      return json(route, 200, answer);
     }
     if (path === '/mentions') return json(route, 200, { mentions: mentions(now), unread: 1 });
     if (path === '/usage') return json(route, 200, { usedBytes: 48_000_000, limitBytes: 1_000_000_000_000, canUpload: true, canRead: true, versionsKept: 50 });

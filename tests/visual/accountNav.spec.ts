@@ -193,17 +193,47 @@ test.describe('the team console', () => {
     await expect(page.locator('[data-team-invite]')).toHaveCount(1);
   });
 
-  test('a member has Overview, Team designs and Leave team', async ({ page }) => {
+  test('a member has Overview, People, Team designs and Leave team', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await fakeTeamMember(page, { locked: true });
     await page.goto('/team/leave');
     const nav = page.getByRole('navigation', { name: 'Team sections' });
-    await expect(nav.locator('[data-team-nav]')).toHaveText(['Overview', 'Team designs', 'Leave team']);
+    await expect(nav.locator('[data-team-nav]')).toHaveText(['Overview', 'People', 'Team designs', 'Leave team']);
     await expect(page.locator('[data-team-locked]')).toBeVisible();
     // A manager's section is not there for a member: the overview instead.
-    await page.goto('/team/people');
+    await page.goto('/team/invitations');
     await expect(page.locator('[data-team-section="overview"]')).toBeVisible();
     await expect(page.locator('[data-team-member-view]')).toBeVisible();
+  });
+
+  test('a member sees who they work with on People, read only (D-205)', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await fakeTeamMember(page);
+    await page.goto('/team/people');
+    const people = page.locator('[data-team-people]');
+    await expect(people.locator('[data-team-person]')).toHaveCount(4);
+    // The owner first and marked; each person's name, address and role.
+    const owner = people.locator('[data-team-person]').first();
+    await expect(owner).toHaveAttribute('data-team-owner-row', '');
+    await expect(owner).toContainText('Grace Example');
+    await expect(owner).toContainText('owner@acme.example.test');
+    await expect(owner.locator('[data-person-role]')).toHaveText('Owner');
+    await expect(people.locator('[data-team-person="ada@acme.example.test"] [data-person-role]')).toHaveText('Admin');
+    await expect(people.locator('[data-team-person="mary@acme.example.test"] [data-person-role]')).toHaveText('Viewer');
+    await expect(people.locator('[data-team-person="joan@freelance.example.test"]')).toContainText('You');
+    // Read only: no role pickers, no Remove.
+    await expect(page.locator('[data-team-section="people"] select, [data-team-section="people"] [data-remove-member]')).toHaveCount(0);
+  });
+
+  test('on a phone, a member\'s People is in the row of sections', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 760 });
+    await fakeTeamMember(page);
+    await page.goto('/team');
+    const nav = page.getByRole('navigation', { name: 'Team sections' });
+    await nav.locator('[data-team-nav="people"]').click();
+    await expect(page).toHaveURL(/\/team\/people$/);
+    await expect(page.locator('[data-team-people] [data-team-person]')).toHaveCount(4);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 
   test('on a phone, the sections are a row across the top, and the page does not scroll sideways', async ({ page }) => {
@@ -274,5 +304,90 @@ test.describe('the profile page', () => {
   test('asks to sign in when signed out', async ({ page }) => {
     await page.goto('/account');
     await expect(page.locator('[data-profile-sign-in]')).toBeVisible({ timeout: 15_000 });
+  });
+});
+
+test.describe('D-205: the bar and the menu', () => {
+  const SHOTS = process.env['D205_SHOTS'];
+
+  /** The bar's last control, and the order of the theme toggle, Open Studio and the account in it. */
+  async function barEnd(page: Page): Promise<string[]> {
+    return page.locator('.lp-nav-end').first().evaluate((end) => Array.from(end.children)
+      .filter((el) => (el as HTMLElement).offsetParent !== null)
+      .map((el) => {
+        if (el.hasAttribute('data-profile-button')) return 'profile';
+        if (el.hasAttribute('data-sign-in')) return 'sign-in';
+        if (el.hasAttribute('data-open-studio') || el.textContent?.trim() === 'Open Studio') return 'open-studio';
+        if (el.matches('[data-theme-toggle], .lp-hide-sm') || /theme/i.test(el.getAttribute('aria-label') ?? '')) return 'theme';
+        return el.tagName.toLowerCase();
+      }));
+  }
+
+  test('signed in, the profile button is the last thing in the site\'s bar on every page', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await fakeTeamOwner(page);
+    await fakeProfile(page, 'owner', { name: 'Grace Example' });
+    await page.addInitScript(() => { sessionStorage.setItem('ms.home', '1'); });
+    for (const path of ['/', '/pricing', '/order?plan=pro&billing=monthly&currency=USD', '/team', '/account', '/privacy']) {
+      await page.goto(path);
+      await expect(profileButton(page)).toBeVisible({ timeout: 15_000 });
+      expect(await barEnd(page), path).toEqual(['theme', 'open-studio', 'profile']);
+      if (path === '/' && SHOTS !== undefined) await page.locator('.lp-header').screenshot({ path: `${SHOTS}/site-header-signed-in.png` });
+    }
+  });
+
+  test('signed out, Sign in takes the last place, and on a phone too', async ({ page }) => {
+    for (const viewport of [DESKTOP, PHONE]) {
+      await page.setViewportSize(viewport);
+      await page.goto('/pricing');
+      await expect(page.locator('[data-sign-in]')).toBeVisible({ timeout: 15_000 });
+      const order = await barEnd(page);
+      expect(order.at(-1)).toBe('sign-in');
+      expect(order.slice(-2)).toEqual(['open-studio', 'sign-in']);
+    }
+  });
+
+  test('in the studio, the Plan row is a link: the owner to the plan and seats', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await fakeTeamOwner(page);
+    await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
+    const menu = await openMenu(page);
+    const plan = menu.locator('[data-plan-link]');
+    await expect(plan).toHaveAttribute('href', '/team/plan', { timeout: 15_000 });
+    await expect(plan).toContainText('Team of 6');
+    if (SHOTS !== undefined) await menu.screenshot({ path: `${SHOTS}/studio-menu-plan-link.png` });
+    await plan.click();
+    await expect(page).toHaveURL(/\/team\/plan$/);
+    await expect(page.locator('[data-team-section="plan"]')).toBeVisible({ timeout: 15_000 });
+  });
+
+  test('in the studio, a member\'s Plan row goes to the team', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await fakeTeamMember(page);
+    await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
+    const menu = await openMenu(page);
+    await expect(menu.locator('[data-plan-link]')).toHaveAttribute('href', '/team', { timeout: 15_000 });
+  });
+
+  test('an account with no name is offered Add your name, to the profile, in the studio and on the site', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    // The member stand-in has no name, as an account made by an emailed code.
+    await fakeTeamMember(page);
+    await page.goto('/pricing');
+    let menu = await openMenu(page);
+    await expect(menu.locator('[data-add-name]')).toHaveAttribute('href', '/account');
+    await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
+    menu = await openMenu(page);
+    await menu.locator('[data-add-name]').click();
+    await expect(page).toHaveURL(/\/account$/);
+  });
+
+  test('an account with a name is not asked for one', async ({ page }) => {
+    await page.setViewportSize(DESKTOP);
+    await fakeTeamOwner(page);
+    await page.goto('/pricing');
+    const menu = await openMenu(page);
+    await expect(menu.locator('[data-account-state]')).toHaveText('Grace Example');
+    await expect(menu.locator('[data-add-name]')).toHaveCount(0);
   });
 });

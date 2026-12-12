@@ -111,9 +111,14 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
     projectId = listed.projects.find((p) => p.name === name)?.id ?? '';
     return projectId;
   }, { timeout: 40_000 }).not.toBe('');
+  // Share, in the top bar (D-205): Shared, then Comments beside it; Your projects says so too.
+  const share = boss.page.locator('header [data-share-button]');
+  await expect(share).toHaveAttribute('data-share-button', 'share', { timeout: 20_000 });
+  await share.click();
+  await expect(share).toHaveAttribute('data-share-button', 'shared', { timeout: 30_000 });
+  await expect(boss.page.locator('header [data-comments-button]')).toBeVisible();
   await boss.page.getByRole('button', { name: 'Switch project' }).click();
   const projects = boss.page.getByRole('dialog', { name: 'Switch project' });
-  await projects.getByRole('button', { name: `Share ${name} with your team` }).click();
   await expect(projects.locator(`[data-project="${projectId}"] [data-shared-with-team]`)).toBeVisible({ timeout: 20_000 });
   await projects.getByRole('button', { name: 'Close projects' }).click();
 
@@ -136,9 +141,13 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
     return listed.projects.find((p) => p.id === projectId)?.name ?? '';
   }, { timeout: 20_000 }).toBe(`${name} v2`);
 
-  // The viewer opens it read-only: the banner says so, and the server refuses a save.
-  await openStudio(viewer.page, DESIGN);
-  await openTeamDesign(viewer.page, `${name} v2`, ownerEmail);
+  // The viewer, a member, opens it from the team console's Team designs (D-205), read only: the banner says so,
+  // and the server refuses a save.
+  await viewer.page.goto('/team/designs');
+  const listed = viewer.page.locator(`[data-team-design-row="${name} v2"]`);
+  await expect(listed).toBeVisible({ timeout: 20_000 });
+  await listed.getByRole('link', { name: `Open ${name} v2 in the studio` }).click();
+  await expect(viewer.page.locator('[data-project-title]')).toHaveText(`${name} v2`, { timeout: 30_000 });
   const banner = viewer.page.locator('[data-team-banner="view-only"]');
   await expect(banner).toContainText('View only. You can comment; make a copy to change it.');
   await expect(banner.locator('[data-team-make-copy]')).toBeVisible();
@@ -153,13 +162,21 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   expect((await refused.json() as { code: string }).code).toBe('VIEW_ONLY');
   await shot(viewer.page, 'viewer-banner');
 
+  // Opened from a link, the design plays once as it opens: wait until it has stopped, so the pin is where the test put it.
+  await expect.poll(async () => {
+    const before = await playheadMs(viewer.page);
+    await viewer.page.waitForTimeout(400);
+    return (await playheadMs(viewer.page)) === before;
+  }, { timeout: 30_000 }).toBe(true);
+
   // The viewer moves the playhead, opens Comments and mentions the owner.
   const scrub = viewer.page.getByRole('slider', { name: 'Scrub' }).first();
   await scrub.focus();
   await scrub.press('PageUp');
   await scrub.press('PageUp');
-  await viewer.page.locator('[data-comments-button]').click();
+  // Opened from a link, the design's comments are already open; otherwise Comments opens them.
   const panel = viewer.page.locator('[data-comments-panel]');
+  if (!await panel.isVisible()) await viewer.page.locator('[data-comments-button]').click();
   await expect(panel).toBeVisible();
   const input = panel.locator('[data-comment-input]');
   await input.click();

@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import {
   ADMIN_EMAIL, ORIGIN, TEST_TOKEN, askForCode, asNewVisitor, codeFor, openAccountMenu, openStudio, sessionOf,
-  signInByApi, signInBySheet, uniqueEmail,
+  signInByApi, signInBySheet, skipNameStep, uniqueEmail,
 } from './helpers';
 
 /**
@@ -52,6 +52,31 @@ test('signs in with a code from the email, through the sheet, and the cookie is 
   await expect(page).toHaveURL(/\/studio/);
 });
 
+test('a new account is asked what to call it, and the name is saved to the account (D-205)', async ({ page }) => {
+  const email = uniqueEmail('named');
+  await openStudio(page);
+  const menu = await openAccountMenu(page);
+  await menu.locator('[data-account-sign-in]').click();
+  const sheet = page.locator('[data-sign-in-sheet]');
+  await sheet.getByLabel('Email').fill(email);
+  await sheet.locator('[data-send-code]').click();
+  await expect(sheet).toHaveAttribute('data-step', 'code');
+  await expect(sheet.locator('[data-code-sent-to]')).toHaveText(email);
+  // Send a new code: the page and the sheet stay (D-205).
+  await sheet.locator('[data-resend]').click();
+  await expect(sheet.getByRole('status').filter({ hasText: `A new code is on its way to ${email}.` })).toBeVisible();
+  const code = await codeFor(page.request, email, Date.now() - 500);
+  expect(code).toMatch(/^\d{6}$/);
+  await sheet.getByLabel('Code').fill(code);
+  await sheet.locator('[data-verify-code]').click();
+  await expect(sheet).toHaveAttribute('data-step', 'name');
+  await sheet.getByLabel('Your name').fill('Grace Example');
+  await sheet.locator('[data-name-step-save]').click();
+  await expect(sheet).toHaveCount(0);
+  await expect.poll(async () => (await sessionOf(page.request) as { user: { name?: string } } | null)?.user.name ?? '').toBe('Grace Example');
+  await expect(page.locator('[data-profile-button]').first()).toHaveAccessibleName('Account: Grace');
+});
+
 test('a wrong code is refused in plain words, and the right one then works', async ({ page }) => {
   const email = uniqueEmail('wrong');
   await openStudio(page);
@@ -68,6 +93,8 @@ test('a wrong code is refused in plain words, and the right one then works', asy
   await expect(sheet.locator('[data-sign-in-error]')).toHaveText('That code is not right. Check the latest email and try again.');
   await sheet.getByLabel('Code').fill(code);
   await sheet.locator('[data-verify-code]').click();
+  // A new account: the sheet asks for a name (D-205), skipped here.
+  await skipNameStep(page);
   await expect(sheet).toHaveCount(0);
   expect((await sessionOf(page.request))?.user.email).toBe(email);
 });

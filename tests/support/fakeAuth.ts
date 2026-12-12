@@ -1,4 +1,4 @@
-import type { Page, Route } from '@playwright/test';
+import { expect, type Page, type Route } from '@playwright/test';
 
 /**
  * A stand-in for the account service (D-187), for the specs that run against
@@ -52,11 +52,24 @@ export async function fakeAuth(page: Page, options: { signedIn?: boolean; email?
   return { signedIn: () => session !== null, codesSentTo };
 }
 
-/** Signs in through the sheet that is open, by email and code. */
+/**
+ * Signs in through the sheet that is open, by email and code. This stand-in's
+ * account has no name, so the sheet then asks for one (D-205): skipped here,
+ * where the name is not the point (landing.spec.ts tests the step itself).
+ */
 export async function signInByCode(page: Page, email = 'tester@example.test'): Promise<void> {
   const sheet = page.locator('[data-sign-in-sheet]');
   await sheet.getByLabel('Email').fill(email);
   await sheet.locator('[data-send-code]').click();
   await sheet.getByLabel('Code').fill(FAKE_CODE);
   await sheet.locator('[data-verify-code]').click();
+  await skipNameStep(page);
+}
+
+/** After a sign-in: the sheet's "What should we call you?" skipped, if it asked. */
+export async function skipNameStep(page: Page): Promise<void> {
+  const sheet = page.locator('[data-sign-in-sheet]');
+  const step = sheet.locator('[data-name-step]');
+  await expect.poll(async () => await sheet.count() === 0 || await step.count() > 0, { timeout: 10_000 }).toBe(true);
+  if (await step.count() > 0) await step.locator('[data-name-step-skip]').click();
 }
