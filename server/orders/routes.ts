@@ -1,4 +1,5 @@
 import { CONSENT_VERSION, checkOrderInput, normaliseReference } from '../../src/orders/order';
+import { teamRoster, type RosterPerson } from '../cloud/team';
 import { recordAudit } from '../audit';
 import type { Auth } from '../auth';
 import type { AppConfig } from '../config';
@@ -227,22 +228,29 @@ export type TeamAnswer = {
   readonly membership: Membership | null;
   /** The owner's company domain, set up (D-201): theirs alone, since it holds the record's token. */
   readonly domainSetup: { readonly ownDomain: string | null; readonly publicProvider: boolean; readonly record: { readonly name: string; readonly value: string } | null } | null;
+  /**
+   * Everyone on the team and their role (D-205), for the People section every
+   * member has, read only: the same people, names, addresses and pictures
+   * as a design's mentions. Null for anyone on no team.
+   */
+  readonly people: readonly RosterPerson[] | null;
 };
 
 /** What `/api/team` answers, and every team change after it. */
 async function teamAnswer(deps: OrdersDeps, user: SessionUser): Promise<TeamAnswer> {
   const context = await teamContextOf(deps.db, user.id, deps.now);
-  if (context === null) return { context: null, team: null, membership: null, domainSetup: null };
-  const [team, membership] = await Promise.all([
+  if (context === null) return { context: null, team: null, membership: null, domainSetup: null, people: null };
+  const [team, membership, people] = await Promise.all([
     can(context.role, 'invite') ? teamOf(deps.db, context.ownerId, deps.now) : Promise.resolve(null),
     context.role === 'owner' ? Promise.resolve(null) : membershipOf(deps.db, user.id, deps.now),
+    teamRoster(deps.db, context.ownerId),
   ]);
   let domainSetup: TeamAnswer['domainSetup'] = null;
   if (can(context.role, 'manage-domain')) {
     const own = emailDomain(user.email);
     domainSetup = { ownDomain: own, publicProvider: own !== null && isPublicEmailDomain(own), record: await domainRecordOf(deps.db, context.ownerId) };
   }
-  return { context, team: team === null ? null : teamFor(team, context), membership, domainSetup };
+  return { context, team: team === null ? null : teamFor(team, context), membership, domainSetup, people };
 }
 
 async function getTeam(request: Request, deps: OrdersDeps): Promise<Response> {

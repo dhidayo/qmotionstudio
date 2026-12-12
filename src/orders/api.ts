@@ -102,6 +102,16 @@ export type TeamAnswer = {
   readonly team: Team | null;
   readonly membership: Membership | null;
   readonly domainSetup: DomainSetup | null;
+  /** Everyone on the team and their role (D-205), for every member's People; absent from older answers. */
+  readonly people?: readonly RosterPerson[] | null;
+};
+/** One of the team's people (server/cloud/team.ts `teamRoster`). */
+export type RosterPerson = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  readonly image?: string | null;
+  readonly role: TeamRole;
 };
 export type InvitePreview =
   | { readonly state: 'open'; readonly ownerName: string; readonly ownerEmail: string; readonly email: string; readonly expiresAt: number; readonly role: MemberRole }

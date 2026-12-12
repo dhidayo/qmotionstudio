@@ -120,6 +120,30 @@ export async function teamPeople(db: D1Database, teamOwnerId: string): Promise<T
     .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
 }
 
+/** One of the team's people with their role (D-205): what a member sees on the team console's People. */
+export type RosterPerson = TeamPerson & { readonly role: TeamRole };
+
+/**
+ * The team's people and their roles (D-205), for every member's People
+ * section. The same people, names, addresses and pictures every member
+ * already sees in a design's mentions (`teamPeople`), with each one's role;
+ * nothing else (no join dates, no seats, no invitations).
+ */
+export async function teamRoster(db: D1Database, teamOwnerId: string): Promise<RosterPerson[]> {
+  const [people, { results }] = await Promise.all([
+    teamPeople(db, teamOwnerId),
+    db.prepare('SELECT user_id, role FROM team_member WHERE owner_id = ?').bind(teamOwnerId).all<{ user_id: string; role: string }>(),
+  ]);
+  const roles = new Map(results.map((r) => [r.user_id, r.role]));
+  const order: Record<TeamRole, number> = { owner: 0, admin: 1, editor: 2, viewer: 3 };
+  return people
+    .map((p): RosterPerson => {
+      const role = p.id === teamOwnerId ? 'owner' : roles.get(p.id);
+      return { ...p, role: role === 'admin' || role === 'viewer' || role === 'owner' ? role : 'editor' };
+    })
+    .sort((a, b) => order[a.role] - order[b.role] || (a.name || a.email).localeCompare(b.name || b.email));
+}
+
 /** The caller's team and the designs shared with it, most recently changed first. */
 export async function teamDesigns(db: D1Database, actorId: string, now: number): Promise<TeamDesignsAnswer> {
   const context = await teamContextOf(db, actorId, now);

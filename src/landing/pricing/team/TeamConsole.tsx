@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { can } from '@/orders/teamRoles';
+import { canEditTeamDesign } from '@/cloud/teamDesigns';
 import type { Membership, ReturnPlan, Team, TeamAnswer, TeamContext } from '@/orders/api';
 import type { TEAM_SECTIONS } from './paths';
 import { DomainCard } from './DomainSection';
 import { LeaveCard } from './LeaveSection';
-import { InvitationsSection, ManagerOverview, MemberOverview, PeopleSection, PlanSection, TeamDesigns } from './sections';
+import { InvitationsSection, ManagerOverview, MemberOverview, MemberPeople, PeopleSection, PlanSection, TeamDesigns } from './sections';
+import { useAccount } from '@/account/account';
 import type { Act } from './shared';
 
 /**
@@ -20,8 +22,9 @@ import type { Act } from './shared';
  *   domain (the owner only) and Plan and seats (renew, or change the number
  *   of seats, through the order form); an admin, who is a member too, can
  *   also leave;
- * - a member who cannot manage has Overview, Team designs and Leave team,
- *   which the company domain lock may hold.
+ * - a member who cannot manage has Overview, People (everyone on the team
+ *   and their role, read only: D-205), Team designs and Leave team, which
+ *   the company domain lock may hold.
  *
  * Each section has its own address under `/team/` (./paths.ts
  * `TEAM_SECTIONS`), so `/team/people` can be shared and reloaded; `/team`
@@ -39,6 +42,8 @@ export function sectionsFor(context: TeamContext, data: Pick<TeamAnswer, 'team' 
   if (!manager) {
     return [
       { id: 'overview', label: 'Overview' },
+      // Who they work with (D-205), read only.
+      { id: 'people', label: 'People' },
       { id: 'designs', label: 'Team designs' },
       ...(data.membership !== null ? [{ id: 'leave', label: 'Leave team' } as const] : []),
     ];
@@ -184,16 +189,17 @@ function SectionBody({ id, data, team, context, membership, busy, act, onChange,
   readonly onLeft: (returnsTo: ReturnPlan, owner: string) => void;
 }): React.JSX.Element | null {
   const managed = team !== null && can(context.role, 'invite') ? team : null;
+  const me = useAccount().account?.id ?? null;
   switch (id) {
     case 'overview':
       if (managed !== null) return <ManagerOverview team={managed} context={context} membership={membership} />;
       return membership !== null ? <MemberOverview membership={membership} /> : null;
     case 'people':
-      return managed === null ? null : <PeopleSection team={managed} role={context.role} busy={busy} act={act} />;
+      return managed === null ? <MemberPeople people={data.people} me={me} /> : <PeopleSection team={managed} role={context.role} busy={busy} act={act} />;
     case 'invitations':
       return managed === null ? null : <InvitationsSection team={managed} role={context.role} busy={busy} act={act} />;
     case 'designs':
-      return <TeamDesigns />;
+      return <TeamDesigns canShare={canEditTeamDesign(context.role, false)} />;
     case 'domain':
       return managed === null || data.domainSetup === null ? null : <DomainCard team={managed} setup={data.domainSetup} onChange={onChange} />;
     case 'plan':

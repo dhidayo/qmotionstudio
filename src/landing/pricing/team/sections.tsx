@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from 'react';
 import {
   changeMemberRole, inviteToTeam, removeFromTeam, withdrawInvite,
-  type Membership, type Team, type TeamContext,
+  type Membership, type RosterPerson, type Team, type TeamContext,
 } from '@/orders/api';
 import {
   DEFAULT_MEMBER_ROLE, ROLE_DESCRIPTIONS, ROLE_LABELS, assignableRoles, canManage,
@@ -97,6 +97,45 @@ export function PeopleSection({ team, role, busy, act }: { readonly team: Team; 
       {team.invites.length > 0 && (
         <p className="of-hint mt-3">{team.invites.length} {team.invites.length === 1 ? 'invitation is' : 'invitations are'} waiting. <a href="/team/invitations" data-team-go="invitations">See invitations</a></p>
       )}
+      <details className="of-roles mt-4">
+        <summary>What each role can do</summary>
+        <dl>
+          {(['owner', 'admin', 'editor', 'viewer'] as const).map((r) => (
+            <div key={r}><dt>{ROLE_LABELS[r]}</dt><dd>{ROLE_DESCRIPTIONS[r]}</dd></div>
+          ))}
+        </dl>
+      </details>
+    </div>
+  );
+}
+
+/**
+ * People for a member who cannot manage the team (D-205): who they work
+ * with, read only. Everyone's picture or initials, name, address and role,
+ * the owner first and marked; "You" beside their own row. The owner and
+ * admins keep their own People, where roles are changed.
+ */
+export function MemberPeople({ people, me }: { readonly people: readonly RosterPerson[] | null | undefined; readonly me: string | null }): React.JSX.Element {
+  if (people === null || people === undefined) {
+    return <p className="of-note" data-team-people-unavailable>The team’s people cannot be shown right now. Reload to try again.</p>;
+  }
+  return (
+    <div className="of-card">
+      <h3 className="of-legend">People on the team</h3>
+      <p className="of-hint">{people.length} {people.length === 1 ? 'person' : 'people'}. Only the team’s owner and admins can invite people or change roles.</p>
+      <ul className="of-people mt-3" data-team-people>
+        {people.map((p) => (
+          <li key={p.id} data-team-person={p.email} data-team-owner-row={p.role === 'owner' ? '' : undefined}>
+            <span>
+              <PersonName id={p.id} name={p.name} email={p.email} image={p.image} />
+              {p.id === me && <span className="of-hint"> · You</span>}
+            </span>
+            <span className="of-person-actions">
+              <span className="of-role-tag" data-person-role={p.role}>{ROLE_LABELS[p.role]}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
       <details className="of-roles mt-4">
         <summary>What each role can do</summary>
         <dl>
@@ -223,7 +262,7 @@ export function InvitationsSection({ team, role, busy, act }: { readonly team: T
  * Shared from the studio's project menu or Your projects; all of them are
  * under Team designs there too.
  */
-export function TeamDesigns(): React.JSX.Element {
+export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }): React.JSX.Element {
   const [designs, setDesigns] = useState<readonly TeamDesignSummary[] | null | 'unavailable'>(null);
   useEffect(() => {
     const life = { alive: true };
@@ -239,7 +278,20 @@ export function TeamDesigns(): React.JSX.Element {
     <section className="of-card" aria-labelledby="team-designs-title" data-team-designs-card>
       <h3 id="team-designs-title" className="of-legend">Shared with the team</h3>
       {shown.length === 0
-        ? <p className="of-hint">No shared designs yet. In the studio, open a design and choose Share with team from the menu, or from Your projects. Everyone on the team can then open it and comment on it.</p>
+        ? (
+          // A clear way on (D-205): comments live on shared designs, so the empty list says how to make one.
+          <div className="tc-empty" data-team-designs-empty>
+            <p className="of-reference of-role-name">No designs shared yet</p>
+            <p className="of-hint">
+              {canShare
+                ? 'Open a design in the studio and press Share in the top bar. Everyone on the team can then open it and leave comments on it.'
+                : 'When someone on the team shares a design, it shows here. You can open it and leave comments on it.'}
+            </p>
+            <div className="lp-actions mt-4">
+              <a href="/studio" className="ui-btn ui-btn--primary" data-team-designs-open-studio>Open the studio</a>
+            </div>
+          </div>
+        )
         : (
           <>
             <ul className="of-designs">
