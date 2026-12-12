@@ -15,6 +15,8 @@ import { setPreviewsPaused, usePreviewsPaused } from './previewMotion';
 import { CardPicture, useHoverIntent } from './CardPicture';
 import { LivePreview } from './LivePreview';
 import { libraryTrial, useTrialProject } from './useTrialProject';
+import { useViewOnly, VIEW_ONLY_NOTE } from '@/ui/team/viewOnly';
+import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
 
 /**
  * The template library (§1.1): grouped by purpose (D-143, D-160), with search,
@@ -42,6 +44,18 @@ export function LibraryRail({
     s.project.sourceAdTemplateId ?? s.project.scenes[s.selectedScene]?.templateId,
   );
   const setTemplate = useEditor((s) => s.setTemplate);
+  /*
+   * A team design this person cannot change (D-203): the designs can still be
+   * searched and looked at, but picking one would replace the team's design,
+   * so it says to make a copy instead.
+   */
+  const viewOnly = useViewOnly();
+  const showToast = useEditor((s) => s.showToast);
+  const use = (id: string): boolean => {
+    if (viewOnly) { showToast(VIEW_ONLY_NOTE); return false; }
+    setTemplate(id);
+    return true;
+  };
   const favourites = useEditor((s) => s.favourites);
   const toggleFavourite = useEditor((s) => s.toggleFavourite);
   const search = useEditor((s) => s.librarySearch);
@@ -120,7 +134,7 @@ export function LibraryRail({
         <DesignPreview
           template={previewing}
           onBack={() => { setPreviewing(null); }}
-          onUse={() => { setTemplate(previewing.id); setPreviewing(null); onPicked?.(); }}
+          onUse={() => { if (use(previewing.id)) { setPreviewing(null); onPicked?.(); } }}
         />
       )}
       {/*
@@ -187,7 +201,9 @@ export function LibraryRail({
           * choosing one was read as adding a scene, and it replaced every
           * scene the person had made; this says so before anything is picked.
           */}
-        {mode === 'motionAd' && (
+        {/* Said before anything is picked, on a team design this person cannot change (D-203). */}
+        {viewOnly && <ViewOnlyNote className={`mt-2 leading-snug ${sheet ? 'text-[13px]' : ''}`} />}
+        {mode === 'motionAd' && !viewOnly && (
           <p data-library-note className={`mt-2 leading-snug text-ink-muted ${sheet ? 'text-[13px]' : 'text-[11.5px]'}`}>
             A video template is a whole video — several scenes. Using one replaces your scenes. To add one scene, use + Scene.
           </p>
@@ -259,7 +275,7 @@ export function LibraryRail({
                         autoplay={sheet}
                         onSelect={() => {
                           if (sheet) setPreviewing(template);
-                          else { setTemplate(template.id); onPicked?.(); }
+                          else if (use(template.id)) onPicked?.();
                         }}
                         onToggleFavourite={() => { toggleFavourite(template.id); }}
                       />

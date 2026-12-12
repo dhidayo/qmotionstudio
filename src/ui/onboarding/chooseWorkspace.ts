@@ -5,6 +5,7 @@ import { readWorkspace, setWorkspace, storedWorkspace } from '@/state/workspace'
 import { WORKSPACES, type WorkspaceId } from '@/templates/workspaces';
 import { openTopGroups } from '@/ui/library/libraryFolds';
 import { bumpStarterVersion, restoreSettled } from './purposeState';
+import { viewOnlyNow } from '@/ui/team/viewOnly';
 
 /**
  * Sets the purpose (D-149, D-150), from the Purpose bar above the picture.
@@ -28,9 +29,10 @@ export function chooseWorkspace(next: WorkspaceId): void {
   /*
    * Swapped only while the project is still exactly a starting design. A
    * changed frame shape does not count as work (D-150) — the frame is kept —
-   * but anything that could be redone does, so nothing undone is lost.
+   * but anything that could be redone does, so nothing undone is lost. A
+   * team design this person cannot change is never swapped (D-203).
    */
-  if (restoreSettled() && !editor.canRedo()) {
+  if (restoreSettled() && !editor.canRedo() && !viewOnlyNow()) {
     const project = editor.project;
     const from = untouchedStarterOf(project);
     if (from !== null && from !== next) {

@@ -121,6 +121,8 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   await openStudio(editor.page, DESIGN);
   await openTeamDesign(editor.page, name, ownerEmail);
   await expect(editor.page.locator('[data-team-banner]')).toHaveCount(0);
+  // An editor's studio is untouched (D-203).
+  await expect(editor.page.locator('[data-inspector-inert]')).toHaveCount(0);
   await editor.page.locator('[data-project-title]').click();
   await editor.page.getByRole('textbox', { name: 'Rename project' }).fill(`${name} v2`);
   await editor.page.keyboard.press('Enter');
@@ -138,8 +140,10 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   await openStudio(viewer.page, DESIGN);
   await openTeamDesign(viewer.page, `${name} v2`, ownerEmail);
   const banner = viewer.page.locator('[data-team-banner="view-only"]');
-  await expect(banner).toContainText('View only — you can comment. Make a copy to change it.');
+  await expect(banner).toContainText('View only. You can comment; make a copy to change it.');
   await expect(banner.locator('[data-team-make-copy]')).toBeVisible();
+  // The editing controls are dimmed and inert for a viewer (D-203).
+  await expect(viewer.page.locator('[data-inspector-inert]')).toHaveAttribute('inert', '');
   const current = await (await viewer.page.request.get(teamPath)).json() as { version: number };
   const refused = await viewer.page.request.put(teamPath, {
     headers: { Origin: ORIGIN, 'Content-Type': 'application/json' },

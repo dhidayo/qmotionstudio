@@ -4750,7 +4750,7 @@ The owner: "This brings me to think that every design may have comment section w
 
 **Editing.** Owner, admins and editors save into the shared design through the same version and conflict machinery as their own projects (the server checks the team role, not only the owner's id), and media they add goes into the sharer's media space. Each version records who saved it (`cloud_version.saved_by`), and version history says "by Ada Example" or "by you"; two editors saving at once keep both, as two devices always did. Opening a team design, or a mention's link, always takes the current version from the sharer's space.
 
-**Viewers.** A viewer opens, plays and scrubs a team design and comments on it. The studio says "View only — you can comment. Make a copy to change it." with Make a copy beside it, and never sends a viewer's changes; the server refuses a viewer's save, restore or upload regardless (`VIEW_ONLY`). When the team's licence has ended, team designs and their comments stay readable, but nothing saves and no new comments are taken, with D-201's wording: "Your team's licence ended on 3 January 2027, so team designs are read-only. Ask your team owner to renew it."
+**Viewers.** A viewer opens, plays and scrubs a team design and comments on it. The studio says "View only. You can comment; make a copy to change it." with Make a copy beside it (D-203), and never sends a viewer's changes; the server refuses a viewer's save, restore or upload regardless (`VIEW_ONLY`). When the team's licence has ended, team designs and their comments stay readable, but nothing saves and no new comments are taken, with D-201's wording: "Your team's licence ended on 3 January 2027, so team designs are read-only. Ask your team owner to renew it."
 
 **Comments.** A Comments button beside Export, on a team design only, shows the open threads; it opens a panel beside the picture on a computer or a tablet, so the timeline stays in reach, and a sheet on a phone. A new comment is pinned to the scene and the moment on screen when it is posted; the thread's "Scene 2 · 0:04" selects that scene and moves the playhead there. Threads take replies; the author, owner, admins and editors resolve and reopen them; authors edit their own; authors, the owner and admins delete (a deleted comment leaves "This comment was deleted." so replies keep their place). Show resolved brings resolved threads back. Comments are plain text up to 2,000 characters, drawn as text, never HTML. While the panel is open and the tab visible, it asks again every 25 seconds; no sockets.
 
@@ -4767,3 +4767,23 @@ Rejected:
 - Letting viewers save a separate draft of a team design on their device: changes nobody else can see look like lost work. Make a copy makes it theirs, openly.
 - An email for every mention, however many: a busy thread would bury the person mentioned. One a comment, and a quiet ten minutes while they have not read the last.
 - Mentioning anyone by address: comments would become a way to email strangers.
+
+## D-203 — viewers cannot reach the editing controls
+
+After D-202 a viewer saw "View only" over a studio whose every control still worked: they could change photos, text and the design, and none of it was ever saved. That reads as lost work.
+
+**The rule.** On a team design this person cannot change (a viewer's, one whose team's licence has ended, or one no longer shared with them; `isViewOnly`), every control that changes the design is visibly unavailable. One hook, `useViewOnly()` in `src/ui/team/viewOnly.ts`, answers "is the open project view-only for me" for all of them, and `viewOnlyNow()` gives the same answer to key presses and pastes. A person's own designs, and an editor's, admin's or owner's team designs, are never view-only and nothing changes for them.
+
+- The inspector stays in view, so its settings can be read, but dimmed and `inert`, under one line: "View only. Make a copy to change this design."
+- The row of actions under the picture (Use this frame, Choose a design, + Photos, + Text and the rest), the top bar's mode, frame shape and undo/redo, and the timeline's rows other than the time ruler are dimmed and `inert`. The picture moment's mark still moves the playhead but no longer chooses a frame.
+- The library can still be searched and browsed; picking a design does nothing but say the same line in a notice, and the line sits under the library's search. The Purpose bar never swaps a view-only design for an opener.
+- The picture has no selection layer, so nothing on it can be selected, dragged, resized or typed into.
+- Delete, undo, redo, duplicate, bring to front or back and moving a scene do nothing from the keyboard; a pasted photo is not added.
+- On a phone the toolbar, the frame shape chip, Elements, + Video mode and the scene strip's scenes are dimmed and `inert`, undo and redo are disabled, the menu's Mode is inert, and an editing sheet asked for some other way says the line instead of opening.
+- Play, the pace, the slider and the playhead, Comments, Export, Projects and Switch project, Make a copy, help and the account menu all work as ever.
+
+`inert` rather than `disabled` on each control: one attribute on a container covers every control inside it, it takes them out of the Tab order and the accessibility tree, and the audit does not judge the contrast of what cannot be reached. React 18 does not know the attribute, so `globals.d.ts` declares it and `inertWhen` sets it.
+
+Rejected:
+- Hiding the editing controls: the studio would look broken, and the inspector is worth reading.
+- Refusing changes in the store: the controls would still look usable, which was the problem.

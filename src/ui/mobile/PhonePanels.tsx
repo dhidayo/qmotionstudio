@@ -32,6 +32,8 @@ import { Icon } from './Icon';
 import { useCloudAccount } from '@/cloud/sync';
 import { openVersionHistory } from '@/ui/cloud/VersionHistory';
 import { BRAND } from '@/brand';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
+import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
 
 /**
  * Every phone panel, one at a time, each a bottom sheet (D-109). The panels
@@ -75,6 +77,15 @@ function Panel({ panel, clock }: { panel: PhonePanel; clock: PreviewClock }): Re
    */
   const scene = useEditor((s) => (s.project.mode === 'motionAd' && s.project.scenes.length > 1 ? s.selectedScene + 1 : null));
   const of = (name: string): string => (scene === null ? name : `${name} · Scene ${scene}`);
+  /*
+   * A team design this person cannot change (D-203): the panels that change
+   * it say so rather than open, should one be asked for. The menu and the
+   * timeline (to look at, its rows inert) still open.
+   */
+  const viewOnly = useViewOnly();
+  if (viewOnly && panel !== 'project' && panel !== 'timeline') {
+    return <BottomSheet title="View only" onClose={done}><ViewOnlyNote className="text-[14px]" /></BottomSheet>;
+  }
 
   switch (panel) {
     case 'designs':
@@ -199,6 +210,7 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const file = useProjectFile();
   const cloud = useCloudAccount();
   const [draft, setDraft] = useState(name);
+  const viewOnly = useViewOnly();
 
   // A menu's row (D-179): the shared item, a thumb's 44px, a sunk band when pressed.
   const row = (label: string, run: () => void, hint?: string): React.JSX.Element => (
@@ -223,7 +235,13 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
       />
 
       <div className="mt-4 text-[13px] font-medium text-ink-muted" id="phone-mode-label">Mode</div>
-      <div className="mt-1 grid grid-cols-2 gap-1.5" role="group" aria-labelledby="phone-mode-label">
+      <div
+        className={`mt-1 grid grid-cols-2 gap-1.5 ${viewOnly ? VIEW_ONLY_DIM : ''}`}
+        role="group"
+        aria-labelledby="phone-mode-label"
+        // The mode is the design's, so a team design this person cannot change keeps its own (D-203).
+        {...inertWhen(viewOnly)}
+      >
         {(['showcase', 'motionAd'] as const).map((m) => (
           <button
             key={m}

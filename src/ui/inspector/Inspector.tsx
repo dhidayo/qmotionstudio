@@ -8,6 +8,8 @@ import { OverlayPanel } from './OverlayPanel';
 import { AudioPanel } from './AudioPanel';
 import { TimelineEffectPanel } from '@/ui/effects/EffectEditors';
 import { soundFor } from '@/audio/library';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
+import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
 
 /*
  * Logo became part of Look, and its place went to Motion — the template's
@@ -33,6 +35,24 @@ const TABS: readonly { id: InspectorTab; label: string }[] = [
  * place a logo says so rather than offering a dead control.
  */
 export function Inspector(): React.JSX.Element {
+  const viewOnly = useViewOnly();
+  if (!viewOnly) return <InspectorPanel />;
+  /*
+   * A team design this person cannot change (D-203): the panel stays in view,
+   * so its settings can be read, but dimmed and inert, under a line that says
+   * why. Nothing in it can be pressed, focused or typed into.
+   */
+  return (
+    <div className="flex shrink-0 flex-col bg-panel" style={{ width: 'var(--w-inspector)' }} data-inspector-view-only>
+      <ViewOnlyNote className="border-b border-l border-edge px-3 py-2" />
+      <div className={`flex min-h-0 flex-1 ${VIEW_ONLY_DIM}`} {...inertWhen(true)} data-inspector-inert>
+        <InspectorPanel />
+      </div>
+    </div>
+  );
+}
+
+function InspectorPanel(): React.JSX.Element {
   const tab = useEditor((s) => s.inspectorTab);
   const setTab = useEditor((s) => s.setInspectorTab);
   // Resolved by AppShell once the lazy registry (D-029) has fetched it.

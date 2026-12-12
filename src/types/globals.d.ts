@@ -28,4 +28,15 @@ interface ImportMetaEnv {
   readonly VITE_TURNSTILE_SITE_KEY?: string;
 }
 
+/**
+ * `inert` (D-203). React 18 does not know the attribute yet, so it passes it
+ * through as written: an empty string turns it on, leaving it out turns it
+ * off. Set it through `inertWhen` in src/ui/team/viewOnly.ts.
+ */
+declare module 'react' {
+  interface HTMLAttributes<T> {
+    inert?: '' | undefined;
+  }
+}
+
 export {};

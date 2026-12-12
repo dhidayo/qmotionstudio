@@ -19,6 +19,7 @@ import { CommentsButton } from '@/ui/comments/CommentsPanel';
 import { canEditTeamDesign } from '@/cloud/teamDesigns';
 import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
 import { shareOpenProject, unshareOpenProject } from '@/ui/team/TeamDesignsHost';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 
 export function TopBar(): React.JSX.Element {
   const project = useEditor((s) => s.project);
@@ -28,6 +29,7 @@ export function TopBar(): React.JSX.Element {
   const cloudSaysSaved = useCloudAccount() !== null && (cloudState === 'saved' || cloudState === 'saving');
   const compact = useLayout() !== 'desktop';
   const caps = useInputCaps();
+  const viewOnly = useViewOnly();
 
   return (
     <header
@@ -50,32 +52,43 @@ export function TopBar(): React.JSX.Element {
         </span>
       </div>
 
-      <ModeSwitch />
+      {/*
+        * What changes the design as a whole: the mode, the frame shape and the
+        * history. Dimmed and inert on a team design this person cannot change
+        * (D-203); the project, Comments, Export and the account stay in reach.
+        */}
+      <div
+        className={`flex shrink-0 items-center gap-2 lg:gap-4 ${viewOnly ? VIEW_ONLY_DIM : ''}`}
+        {...inertWhen(viewOnly)}
+        data-edit-actions
+      >
+        <ModeSwitch />
 
-      {/* One chip that opens the five shapes when the bar is short of room (D-116). */}
-      {compact ? (
-        <button
-          type="button"
-          onClick={() => { useOverlays.getState().openPhonePanel('aspect'); }}
-          aria-label={`Frame shape ${project.aspect}. Change`}
-          className="ui-chip h-7 shrink-0 gap-1 px-2.5 text-[12px] font-medium tabular"
-        >
-          {project.aspect} <span aria-hidden className="text-[10px] text-ink-faint">▾</span>
-        </button>
-      ) : (
-      <div className="ui-seg items-center" role="group" aria-label="Aspect ratio">
-        {ASPECTS.map((aspect) => (
-          <AspectButton
-            key={aspect}
-            aspect={aspect}
-            active={project.aspect === aspect}
-            onSelect={setAspect}
-          />
-        ))}
+        {/* One chip that opens the five shapes when the bar is short of room (D-116). */}
+        {compact ? (
+          <button
+            type="button"
+            onClick={() => { useOverlays.getState().openPhonePanel('aspect'); }}
+            aria-label={`Frame shape ${project.aspect}. Change`}
+            className="ui-chip h-7 shrink-0 gap-1 px-2.5 text-[12px] font-medium tabular"
+          >
+            {project.aspect} <span aria-hidden className="text-[10px] text-ink-faint">▾</span>
+          </button>
+        ) : (
+        <div className="ui-seg items-center" role="group" aria-label="Aspect ratio">
+          {ASPECTS.map((aspect) => (
+            <AspectButton
+              key={aspect}
+              aspect={aspect}
+              active={project.aspect === aspect}
+              onSelect={setAspect}
+            />
+          ))}
+        </div>
+        )}
+
+        <UndoRedo />
       </div>
-      )}
-
-      <UndoRedo />
 
       {/* The open project's name, its menu, and "Switch project" (D-099). */}
       <ProjectTitle />

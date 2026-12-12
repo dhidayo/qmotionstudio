@@ -11,6 +11,7 @@ import { useClockFrames } from '@/ui/hooks/useClockFrames';
 import { useClockEnded } from '@/ui/hooks/useClockEnded';
 import { chosenMomentMs, restMomentMs } from '@/templates/restMoment';
 import { setPictureMoment } from '@/document/actions';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 
 /**
  * §1.1: showcase scrubs with a simple slider, not a track timeline.
@@ -32,6 +33,8 @@ export function ScrubBar({
   variant?: 'full' | 'phone';
 }): React.JSX.Element {
   const phone = variant === 'phone';
+  // A team design this person cannot change (D-203): play and the slider work, nothing that edits does.
+  const viewOnly = useViewOnly();
   const setPlayhead = useEditor((s) => s.setPlayhead);
   /*
    * The length comes from the document, not from sampling the clock: paused,
@@ -115,8 +118,14 @@ export function ScrubBar({
           </span>
           {/* How long each photo stays in focus, one tap from Play (D-183). */}
           <PaceButton />
-          {frameButtons}
-          <AddBar className="flex-1" />
+          <div
+            className={`flex min-w-0 flex-1 items-center gap-2 ${viewOnly ? VIEW_ONLY_DIM : ''}`}
+            {...inertWhen(viewOnly)}
+            data-edit-actions
+          >
+            {frameButtons}
+            <AddBar className="flex-1" />
+          </div>
         </div>
       )}
 
@@ -154,7 +163,7 @@ export function ScrubBar({
               chosen={chosenMs !== null}
               onSeek={seek}
               onPreview={(at) => { clock.pause(); clock.seek(at); }}
-              onChoose={(at) => { seek(at); dispatch(setPictureMoment(at)); }}
+              onChoose={(at) => { seek(at); if (!viewOnly) dispatch(setPictureMoment(at)); }}
             />
           )}
           {/* Template elements and overlays alike (D-153), drawn only while they move. */}
@@ -164,8 +173,11 @@ export function ScrubBar({
         {phone && <PaceButton phone />}
       </div>
       {/* A phone has no row of actions, so the frame's buttons sit under the slider, only when they apply. */}
-      {phone && frameButtons !== null && <div className="flex items-center gap-2 px-3 pb-2">{frameButtons}</div>}
-      <EffectStrip durationMs={durationMs} onSeek={seek} phone={phone} under={sliderBox} />
+      {phone && frameButtons !== null && !viewOnly && <div className="flex items-center gap-2 px-3 pb-2">{frameButtons}</div>}
+      {/* Where the effects sit can still be seen; a view-only design's cannot be moved (D-203). */}
+      <div {...inertWhen(viewOnly)}>
+        <EffectStrip durationMs={durationMs} onSeek={seek} phone={phone} under={sliderBox} />
+      </div>
     </div>
   );
 }

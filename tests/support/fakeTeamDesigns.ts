@@ -58,8 +58,15 @@ export type FakeTeamDesigns = {
   readonly serve: (project: Record<string, unknown>, schemaVersion: number) => void;
 };
 
-/** Joan's session and the cloud API, team designs and comments included. */
-export async function fakeTeamDesigns(page: Page): Promise<FakeTeamDesigns> {
+/** The design Grace shared, opened without a comment in view. */
+export const FAKE_DESIGN_OPEN = `/studio?design=${FAKE_DESIGN_OWNER}.${FAKE_DESIGN_ID}`;
+
+/**
+ * Joan's session and the cloud API, team designs and comments included. A
+ * viewer unless told otherwise: as an editor, she can change Grace's design
+ * (D-203 checks that her studio is then untouched).
+ */
+export async function fakeTeamDesigns(page: Page, { role = 'viewer' }: { role?: 'viewer' | 'editor' } = {}): Promise<FakeTeamDesigns> {
   const now = Date.now();
   let document: { schemaVersion: number; project: Record<string, unknown>; media: unknown[] } | null = null;
   await page.route('**/api/auth/get-session', (route) => json(route, 200, {
@@ -71,7 +78,10 @@ export async function fakeTeamDesigns(page: Page): Promise<FakeTeamDesigns> {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/cloud', '');
     const method = request.method();
-    if (path === '/team') return json(route, 200, fakeDesigns(now));
+    if (path === '/team') {
+      const answer = fakeDesigns(now);
+      return json(route, 200, answer.team === null ? answer : { ...answer, team: { ...answer.team, role } });
+    }
     if (path === '/mentions') return json(route, 200, { mentions: mentions(now), unread: 1 });
     if (path === '/usage') return json(route, 200, { usedBytes: 48_000_000, limitBytes: 1_000_000_000_000, canUpload: true, canRead: true, versionsKept: 50 });
     if (path === '/projects') return json(route, 200, { projects: [] });
@@ -81,7 +91,7 @@ export async function fakeTeamDesigns(page: Page): Promise<FakeTeamDesigns> {
       return json(route, 200, { id: FAKE_DESIGN_ID, name: FAKE_DESIGN_NAME, version: 4, currentVersion: 4, createdAt: now - 3_600_000, kind: 'save', document });
     }
     if (path === `${design}/comments` && method === 'GET') {
-      const answer: CommentsAnswer = { comments: comments(now), people: PEOPLE, me: { id: 'm3', role: 'viewer', canComment: true, canEdit: false } };
+      const answer: CommentsAnswer = { comments: comments(now), people: PEOPLE, me: { id: 'm3', role, canComment: true, canEdit: role === 'editor' } };
       return json(route, 200, answer);
     }
     if (path === `${design}/versions`) return json(route, 200, { versions: [], versionsKept: 50 });

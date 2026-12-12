@@ -5,9 +5,10 @@ import { useProjectActions } from '@/ui/projects/useProjectActions';
 /**
  * Over the picture, on a team design this person cannot change (D-202): a
  * viewer's, one whose team licence has ended, or one no longer shared with
- * them. The studio works as ever, so they can play, scrub and try things,
- * but nothing they change reaches the team design: the sync does not send
- * it, and the server would refuse it. "Make a copy" makes it theirs.
+ * them. They can play, scrub, comment and export; the editing controls are
+ * dimmed and inert (D-203, `useViewOnly`), and were anything to change,
+ * nothing would reach the team design: the sync does not send it, and the
+ * server would refuse it. "Make a copy" makes it theirs.
  */
 export function TeamDesignBanner({ phone = false }: { phone?: boolean }): React.JSX.Element | null {
   const projectId = useEditor((s) => s.project.id);
@@ -20,7 +21,7 @@ export function TeamDesignBanner({ phone = false }: { phone?: boolean }): React.
     ? 'This design is no longer shared with you. Changes stay on this device. Make a copy to keep working on it.'
     : !link.active
       ? 'Your team’s licence has ended, so this team design is read-only. Make a copy to change it.'
-      : 'View only — you can comment. Make a copy to change it.';
+      : 'View only. You can comment; make a copy to change it.';
   return (
     <div
       role="status"

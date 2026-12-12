@@ -5,6 +5,7 @@ import { decodeAudio, isAudioFile, UnsupportedAudioError, ACCEPTED_AUDIO_TYPES }
 import type { MediaStore } from '@/media/store';
 import { useEditor } from '@/state/store';
 import { failureMessage, type UploadFailure, type UploadProgress } from './uploadMessages';
+import { viewOnlyNow } from '@/ui/team/viewOnly';
 
 /**
  * Photo upload (§8.1: drag/drop, paste and file picker all work; §9 for decode).
@@ -65,7 +66,8 @@ function onPaste(event: ClipboardEvent): void {
   const typing =
     target instanceof HTMLElement &&
     (target.isContentEditable || ['INPUT', 'TEXTAREA'].includes(target.tagName));
-  if (typing) return;
+  // Nothing is added to a team design this person cannot change (D-203).
+  if (typing || viewOnlyNow()) return;
 
   const files = [...(event.clipboardData?.files ?? [])];
   const answer = pasteTargets[pasteTargets.length - 1];

@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { AccountButton } from '@/ui/shell/AccountMenu';
 import { CloudBadge } from '@/ui/cloud/CloudStatus';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 
 /**
  * The phone's top bar (D-109): one row, nothing hidden off the edge.
@@ -19,6 +20,8 @@ export function PhoneTopBar(): React.JSX.Element {
   const aspect = useEditor((s) => s.project.aspect);
   const setExporting = useEditor((s) => s.setExporting);
   const open = useOverlays((o) => o.openPhonePanel);
+  // The frame shape cannot be changed on a team design this person cannot change (D-203).
+  const viewOnly = useViewOnly();
 
   return (
     <>
@@ -78,8 +81,9 @@ export function PhoneTopBar(): React.JSX.Element {
         onClick={() => { open('aspect'); }}
         aria-label={`Frame shape ${aspect}. Change`}
         data-phone-aspect
+        {...inertWhen(viewOnly)}
         // 44px to the finger, around a slimmer pill (D-169).
-        className="flex h-11 shrink-0 items-center"
+        className={`flex h-11 shrink-0 items-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
       >
         <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[379px]:gap-0.5 max-[379px]:px-2">
           {aspect} <span aria-hidden className="text-ink-faint"><Icon name="down" size={14} /></span>

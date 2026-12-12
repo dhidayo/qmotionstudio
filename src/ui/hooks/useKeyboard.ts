@@ -3,6 +3,7 @@ import type { PreviewClock } from '@/core/time/clock';
 import { useEditor } from '@/state/store';
 import { arrangeSelection, deleteSelection, duplicateSelection, moveSelectedScene } from '@/ui/editing/commands';
 import { useOverlays } from '@/ui/shell/overlays';
+import { viewOnlyNow } from '@/ui/team/viewOnly';
 
 /**
  * §13's keyboard map.
@@ -17,6 +18,9 @@ import { useOverlays } from '@/ui/shell/overlays';
  *   ⌘D           duplicate what is selected (D-107)
  *   ] / [        bring to front / send to back
  *   ?            the list of shortcuts
+ *
+ * On a team design this person cannot change (D-203), only the keys that
+ * change nothing work: space, the arrows' frame steps, ⌘E, ⌘S and ?.
  *
  * Every binding is suppressed while a text field has focus. Arrow keys in
  * particular would otherwise scrub the timeline while someone is editing a
@@ -45,11 +49,14 @@ export function useKeyboard(clock: PreviewClock, options: { onExport: () => void
         (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 
       const meta = event.metaKey || event.ctrlKey;
+      // Read at the key press, so a design opened since still answers for itself.
+      const viewOnly = viewOnlyNow();
 
       // ⌘Z still works while typing — the browser's own field-level undo is
       // less useful here than the document's, and people expect one ⌘Z.
       if (meta && event.key.toLowerCase() === 'z') {
         event.preventDefault();
+        if (viewOnly) return;
         if (event.shiftKey) redo();
         else undo();
         return;
@@ -74,11 +81,11 @@ export function useKeyboard(clock: PreviewClock, options: { onExport: () => void
       if (meta && event.key.toLowerCase() === 'd') {
         // Never the browser's "bookmark this page".
         event.preventDefault();
-        if (!covered) duplicateSelection();
+        if (!covered && !viewOnly) duplicateSelection();
         return;
       }
 
-      if (!meta && !covered && (event.key === ']' || event.key === '[')) {
+      if (!meta && !covered && !viewOnly && (event.key === ']' || event.key === '[')) {
         if (arrangeSelection(event.key === ']' ? 'front' : 'back')) event.preventDefault();
         return;
       }
@@ -90,7 +97,7 @@ export function useKeyboard(clock: PreviewClock, options: { onExport: () => void
       }
 
       if ((event.key === 'Delete' || event.key === 'Backspace') && !meta) {
-        if (covered) return;
+        if (covered || viewOnly) return;
         if (deleteSelection()) event.preventDefault();
         return;
       }
@@ -104,7 +111,7 @@ export function useKeyboard(clock: PreviewClock, options: { onExport: () => void
 
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         // ⌥ with a scene's clip selected moves the scene, as its menu's Move earlier / later (D-162).
-        if (event.altKey && !covered && moveSelectedScene(event.key === 'ArrowRight' ? 1 : -1)) {
+        if (event.altKey && !covered && !viewOnly && moveSelectedScene(event.key === 'ArrowRight' ? 1 : -1)) {
           event.preventDefault();
           return;
         }

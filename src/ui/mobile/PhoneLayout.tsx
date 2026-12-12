@@ -20,6 +20,7 @@ import { PhonePanelsPart } from './phonePanelsPart';
 import { PhoneToolbar } from './PhoneToolbar';
 import { PhoneTopBar } from './PhoneTopBar';
 import { TeamDesignBanner } from '@/ui/team/TeamDesignBanner';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { continueAsVideo } from '@/ui/editing/commands';
 import { useSceneTipOpen } from '@/ui/onboarding/SceneTip';
 import { useSceneReorder } from '@/ui/timeline/useSceneReorder';
@@ -128,6 +129,8 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
   // Subscribed so the arrows enable and disable as the history changes.
   useEditor((s) => s.history);
   const { undo, redo, canUndo, canRedo } = useEditor.getState();
+  // A team design this person cannot change (D-203): Play and the pace work; Elements, + Video mode and the history do not.
+  const viewOnly = useViewOnly();
 
   // The time is written straight to the page each frame (D-112); only the
   // play/pause icon is React state, and it changes when playback does.
@@ -162,7 +165,8 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
           type="button"
           data-phone-elements
           onClick={() => { useOverlays.getState().openPhonePanel('elements'); }}
-          className="group flex h-11 shrink-0 items-center"
+          {...inertWhen(viewOnly)}
+          className={`group flex h-11 shrink-0 items-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
         >
           {/* Under 380 pixels only the icon shows; the word stays for screen readers, so the name is unchanged. */}
           <span className="ui-chip h-9 gap-1 px-2.5 text-[12px] font-medium group-active:bg-panel-alt @max-[379px]:px-2">
@@ -200,17 +204,18 @@ function PhoneTransport({ clock }: { clock: PreviewClock }): React.JSX.Element {
             onClick={continueAsVideo}
             title="Switch to Video mode: this image becomes scene 1"
             aria-label="Switch to Video mode: this image becomes scene 1"
-            className="mr-0.5 flex h-11 items-center"
+            {...inertWhen(viewOnly)}
+            className={`mr-0.5 flex h-11 items-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
           >
             {/* A hairline pill in ink: a change of mode, not the screen's main action (D-176). */}
             <span className="ui-btn ui-btn--secondary ui-btn--sm whitespace-nowrap px-1.5 text-[11px]">+ Video mode</span>
           </button>
         )}
         {/* 44px tall, the height of a finger (D-169); narrower, so the line still fits a small phone. */}
-        <button type="button" onClick={undo} disabled={!canUndo()} aria-label="Undo" className="ui-iconbtn h-11 w-9 rounded-full text-ink @max-[379px]:w-8">
+        <button type="button" onClick={undo} disabled={viewOnly || !canUndo()} aria-label="Undo" className="ui-iconbtn h-11 w-9 rounded-full text-ink @max-[379px]:w-8">
           <Icon name="undo" size={20} />
         </button>
-        <button type="button" onClick={redo} disabled={!canRedo()} aria-label="Redo" className="ui-iconbtn h-11 w-9 rounded-full text-ink @max-[379px]:w-8">
+        <button type="button" onClick={redo} disabled={viewOnly || !canRedo()} aria-label="Redo" className="ui-iconbtn h-11 w-9 rounded-full text-ink @max-[379px]:w-8">
           <Icon name="redo" size={20} />
         </button>
       </span>
@@ -243,6 +248,8 @@ function PhoneTimeline({ clock }: { clock: PreviewClock }): React.JSX.Element {
   const selectSceneClip = useEditor((s) => s.selectSceneClip);
   const setPlayhead = useEditor((s) => s.setPlayhead);
   const open = useOverlays((o) => o.openPhonePanel);
+  // A team design this person cannot change (D-203): its scenes can be seen and scrubbed, not picked or moved.
+  const viewOnly = useViewOnly();
   const durationMs = Math.max(1, timelineSpanMs(project));
   const spans = useMemo(() => sceneSpans(project.scenes), [project.scenes]);
   // Each scene as the person made it, drawn small (D-166).
@@ -335,6 +342,7 @@ function PhoneTimeline({ clock }: { clock: PreviewClock }): React.JSX.Element {
                 if (on && sceneClip) useEditor.getState().selectScene(span.index);
                 else selectSceneClip(span.index);
               }}
+              {...inertWhen(viewOnly)}
               className="absolute inset-y-0 overflow-hidden rounded-md border-2 text-left text-[11px] font-semibold"
               style={{
                 left: `calc(${(span.startMs / durationMs) * 100}% + 1px)`,

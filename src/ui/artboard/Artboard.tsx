@@ -12,6 +12,7 @@ import { useLayout } from '@/ui/shell/useLayout';
 import { useDevicePixelRatio } from '@/ui/hooks/useDevicePixelRatio';
 import { usePreviewLoop } from './usePreviewLoop';
 import { CanvasSelection } from './CanvasSelection';
+import { useViewOnly } from '@/ui/team/viewOnly';
 import { RestFade } from './RestFade';
 import { useDrawnScene } from './drawnScene';
 import { QUALITY_STEPS, previewSizes } from './previewResolution';
@@ -86,6 +87,7 @@ export function Artboard({ project, clock, rig, media, padding = 24 }: Props): R
   const zoom = useOverlays((o) => o.viewZoom);
   const setZoom = useOverlays((o) => o.setViewZoom);
   const zoomed = zoom.scale !== 1;
+  const viewOnly = useViewOnly();
 
   return (
     <div
@@ -130,7 +132,8 @@ export function Artboard({ project, clock, rig, media, padding = 24 }: Props): R
             }}
           />
           <RestFade canvas={canvas} clock={clock} />
-          <CanvasSelection project={project} drawn={drawn} width={shown.w} />
+          {/* No selecting, dragging or typing on a team design this person cannot change (D-203). */}
+          {!viewOnly && <CanvasSelection project={project} drawn={drawn} width={shown.w} />}
           {/* Said while the design's code is still arriving, so a slow
               connection shows progress rather than an empty frame (D-112). */}
           {drawn === null && thumb === null && !placeholder && (

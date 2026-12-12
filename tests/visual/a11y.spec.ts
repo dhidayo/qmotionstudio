@@ -848,7 +848,7 @@ for (const theme of ['light', 'dark'] as const) {
         // Grace's design is this one, served as hers.
         fake.serve(await page.evaluate(() => (globalThis as unknown as ProjectHandle).__motionStudio.editor.getState().project), SCHEMA_VERSION);
         await open(page, FAKE_DESIGN_LINK, theme);
-        await expect(page.locator('[data-team-banner="view-only"]')).toContainText('View only — you can comment. Make a copy to change it.');
+        await expect(page.locator('[data-team-banner="view-only"]')).toContainText('View only. You can comment; make a copy to change it.');
         const panel = phone ? page.getByRole('dialog', { name: 'Comments' }) : page.locator('[data-comments-panel]');
         await expect(panel).toBeVisible();
         // The mention's comment, in view and focused.

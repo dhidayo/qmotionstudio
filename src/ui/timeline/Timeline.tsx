@@ -15,6 +15,7 @@ import { EffectClipView, laneEffects } from './EffectRows';
 import { ClipMore, TrimHandle } from './ClipParts';
 import { useEditor } from '@/state/store';
 import { AddBar } from '@/ui/editing/AddBar';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { Icon } from '@/ui/mobile/Icon';
 import { capturePointer } from './pointerCapture';
 import { ScenePicker } from './ScenePicker';
@@ -65,6 +66,7 @@ export function Timeline({
   embedded?: boolean;
 }): React.JSX.Element {
   const project = useEditor((s) => s.project);
+  const viewOnly = useViewOnly();
   const dispatch = useEditor((s) => s.dispatch);
   const endInteraction = useEditor((s) => s.endInteraction);
   const selectedScene = useEditor((s) => s.selectedScene);
@@ -496,7 +498,14 @@ export function Timeline({
         {!embedded && <PaceButton />}
 
         {/* In the phone's sheet, a line of its own, without the designs: the toolbar has those. */}
-        <AddBar className={embedded ? 'basis-full' : 'flex-1'} lead={!embedded} />
+        {/* Nothing to add to a team design this person cannot change (D-203). */}
+        <div
+          className={`flex min-w-0 ${embedded ? 'basis-full' : 'flex-1'} ${viewOnly ? VIEW_ONLY_DIM : ''}`}
+          {...inertWhen(viewOnly)}
+          data-edit-actions
+        >
+          <AddBar className="flex-1" lead={!embedded} />
+        </div>
 
         <span data-timeline-summary className="ml-auto hidden shrink-0 text-[10px] text-ink-faint @6xl:inline">
           {project.scenes.length} scenes · {project.overlays.length} overlays
@@ -960,8 +969,14 @@ function Row({
   laneProps?: Record<string, unknown> & { style?: React.CSSProperties | undefined };
   children: React.ReactNode;
 }): React.JSX.Element {
+  /*
+   * A team design this person cannot change (D-203): every row but the time
+   * ruler is inert, so its clips can be seen but not moved, opened or
+   * deleted; the ruler and the playhead still scrub.
+   */
+  const viewOnly = useViewOnly() && name !== 'time';
   return (
-    <div className="flex border-b border-edge" style={{ height }} data-row={name}>
+    <div className="flex border-b border-edge" style={{ height }} data-row={name} {...inertWhen(viewOnly)}>
       <div
         className="flex shrink-0 items-center truncate border-r border-edge text-[10px] uppercase tracking-wide text-ink-faint"
         style={{ width: LABEL_PX, paddingInline: labelNode === undefined ? 8 : 0 }}

@@ -16,6 +16,7 @@ import { partsIn } from '@/core/render/parts';
 import { frameEffect } from '@/core/effects/catalog';
 import type { Overlay } from '@/document/types';
 import { Icon, type IconName } from './Icon';
+import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 
 /**
  * The phone's bottom toolbar (D-109).
@@ -236,9 +237,15 @@ function useMainTools(): readonly Tool[] {
 export function PhoneToolbar(): React.JSX.Element {
   const selection = useSelectionTools();
   const tools = useMainTools();
+  /*
+   * A team design this person cannot change (D-203): the tools stay in view,
+   * dimmed and inert, and no selection's row is offered. Play, Comments,
+   * Export and the menu (Projects, Make a copy) are elsewhere and still work.
+   */
+  const viewOnly = useViewOnly();
   return (
     <>
-    {selection !== null ? (
+    {viewOnly ? null : selection !== null ? (
       <ActionRow
         name={selection.name}
         tools={selection.tools}
@@ -251,6 +258,7 @@ export function PhoneToolbar(): React.JSX.Element {
     <nav
       aria-label="Tools"
       data-phone-toolbar="main"
+      {...inertWhen(viewOnly)}
       // Frosted, over the colour field (D-174).
       className="glass-bar shrink-0 border-t"
       // Above the home indicator, and clear of the corners held sideways (D-179).
@@ -260,7 +268,7 @@ export function PhoneToolbar(): React.JSX.Element {
         paddingRight: 'var(--phone-inset-right, env(safe-area-inset-right, 0px))',
       }}
     >
-      <div className="flex items-stretch justify-around px-1 py-1">
+      <div className={`flex items-stretch justify-around px-1 py-1 ${viewOnly ? VIEW_ONLY_DIM : ''}`}>
         {tools.map((tool) => (
           <button
             key={tool.label}
