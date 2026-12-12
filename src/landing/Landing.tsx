@@ -136,7 +136,7 @@ export function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent
  * other pages (D-188: /pricing, /order), where the landing page's sections
  * are links back to it rather than to places on this page.
  */
-export type SitePage = 'home' | 'pricing' | 'order' | 'team' | 'account';
+export type SitePage = 'home' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
 
 function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
   const home = page === 'home' ? '' : '/';

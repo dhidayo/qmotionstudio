@@ -1,8 +1,10 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { fakeAdmin } from '../support/fakeAdmin';
+import { fakeAuth } from '../support/fakeAuth';
 import { fakeTeamMember, fakeTeamOwner } from '../support/fakeTeam';
 import { FAKE_PICTURE_PNG, fakeProfile } from '../support/fakeProfile';
+import { fakeMessages, fakeNoTeamMessages } from '../support/fakeMessages';
 import { FAKE_DESIGN_LINK, fakeTeamDesigns } from '../support/fakeTeamDesigns';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 import { SCHEMA_VERSION } from '../../src/document/types';
@@ -946,13 +948,73 @@ for (const theme of ['light', 'dark'] as const) {
         await expect(panel).toHaveCount(0);
         await expect(page.locator('[data-comments-button]')).toBeFocused();
 
-        // The account menu's Mentions.
+        // The account menu, with the Inbox (D-206) in place of D-202's Mentions;
+        // the mentions themselves are audited on the Inbox below.
         await page.getByRole('button', { name: 'Account' }).click();
         const menu = page.getByRole('dialog', { name: 'Account' });
-        await menu.locator('[data-mentions-button]').click();
-        await expect(menu.locator('[data-mention-link]')).toHaveCount(2);
-        all.push(...await audit(page, `mentions ${where} ${theme}`, { phone }));
+        await expect(menu.locator('[data-account-place="inbox"]')).toBeVisible();
+        all.push(...await audit(page, `account menu ${where} ${theme}`, { phone }));
         expectClean(all);
+      });
+    }
+  });
+}
+
+/*
+/*
+ * The Inbox (D-206), as a team owner, in both themes, on a computer and a
+ * phone: the team chat, a direct message, Mentions and comments and the new
+ * message picker; and the Inbox of someone on no team. The API is the stand-in
+ * in tests/support/fakeMessages.ts; the real one is tested in
+ * tests/accounts/teamMessages.spec.ts.
+ */
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`the Inbox, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(`team chat, a direct message and mentions, ${where}`, async ({ page }) => {
+        const phone = where === 'phone';
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        await fakeTeamOwner(page);
+        await fakeMessages(page);
+        await page.goto(phone ? '/inbox' : '/inbox?c=c-team');
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        const all: Finding[] = [];
+        if (phone) {
+          await expect(page.locator('[data-conversation-link="c-team"]')).toBeVisible();
+          all.push(...await audit(page, `inbox list ${where} ${theme}`, { phone }));
+          await page.locator('[data-conversation-link="c-team"]').click();
+        }
+        await expect(page.locator('[data-conversation="c-team"] [data-message-id]').first()).toBeVisible();
+        all.push(...await audit(page, `inbox team chat ${where} ${theme}`, { phone, focus: !phone }));
+        if (phone) await page.locator('[data-inbox-back]').click();
+        await page.locator('[data-conversation-link="c-ada"]').click();
+        await expect(page.locator('[data-conversation="c-ada"] [data-message-id]').first()).toBeVisible();
+        all.push(...await audit(page, `inbox direct message ${where} ${theme}`, { phone }));
+        if (phone) await page.locator('[data-inbox-back]').click();
+        await page.locator('[data-inbox-mentions-link]').click();
+        await expect(page.locator('[data-inbox-mentions] [data-mention-link]').first()).toBeVisible();
+        all.push(...await audit(page, `inbox mentions ${where} ${theme}`, { phone }));
+        if (phone) await page.locator('[data-inbox-back]').click();
+        await page.locator('[data-new-message]').click();
+        await expect(page.locator('[data-new-message-to]').first()).toBeVisible();
+        all.push(...await audit(page, `inbox new message ${where} ${theme}`, { phone }));
+        expectClean(all);
+      });
+
+      test(`not on a team, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        await fakeAuth(page, { signedIn: true, email: 'solo@example.test' });
+        await fakeNoTeamMessages(page);
+        await page.goto('/inbox');
+        await expect(page.locator('[data-inbox-no-team]')).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        expectClean(await audit(page, `inbox not on a team ${where} ${theme}`, { phone: where === 'phone' }));
       });
     }
   });

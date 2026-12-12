@@ -16,6 +16,7 @@ import { NO_CLOUD_STORAGE, handlePlansApi, runDailyPlanJobs, type Account, type 
 import { runDailyOrderJobs, type OrderJobReport } from './orders/jobs';
 import { handleOrdersApi } from './orders/routes';
 import { handleCloudApi } from './cloud/routes';
+import { handleMessagesApi } from './messages/routes';
 import { r2CloudStorage } from './cloud/store';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { verifyTurnstile } from './turnstile';
@@ -301,6 +302,24 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       ip: clientIp(request, made.config.dev),
     });
     if (account) return finish(account, path);
+    // Team messages (D-206), before the team's own routes, which answer the rest of /api/team.
+    const messages = await handleMessagesApi(request, path, {
+      db: env.DB,
+      config: made.config,
+      now: Date.now(),
+      ip: clientIp(request, made.config.dev),
+      account: async () => {
+        const account = await plansAccount(made.auth, request, Date.now());
+        return account === null ? null : { id: account.id };
+      },
+      // Message emails, after the answer; a failure is noted without the address or the words.
+      send: (to, email) => {
+        made.waitUntil(made.sender.send({ to, ...email }).catch((error: unknown) => {
+          log(`Could not send a message email: ${error instanceof Error ? error.message : 'unknown error'}`);
+        }));
+      },
+    });
+    if (messages) return finish(messages);
     // Orders by hand and team seats (D-190).
     const orders = await handleOrdersApi(request, {
       db: env.DB,

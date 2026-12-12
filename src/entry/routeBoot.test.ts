@@ -144,6 +144,13 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/team/people?template=pop-float').route).toBe('studio');
   });
 
+  it('opens the Inbox with the site’s code, and sends an old /mentions link to its mentions (D-206)', () => {
+    expect(run('/inbox')).toMatchObject({ route: 'landing', url: '/inbox' });
+    expect(run('/inbox?c=abc-123', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/inbox?c=abc-123' });
+    expect(run('/mentions', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/inbox?view=mentions' });
+    expect(run('/mentions/')).toMatchObject({ route: 'landing', url: '/inbox?view=mentions' });
+  });
+
   it('shows the home page signed in after the logo or Home was chosen in this tab (D-204)', () => {
     const home = { [HOME_MARK]: '1' };
     expect(run('/', SIGNED_IN, home)).toMatchObject({ route: 'landing', url: '/' });
@@ -181,7 +188,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names every page: the studio, the landing site’s own pages, the team console and profile, and the legal pages (D-188, D-189, D-190, D-194, D-204)', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', ...LEGAL_PATHS]);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS]);
   });
 
   it('serves each legal page as the page itself, never cached', () => {
@@ -199,6 +206,13 @@ describe('every host serves the page at /studio (D-175)', () => {
     }
     expect(cloudflareRedirects()).toContain('/account / 200');
     expect(cloudflareRedirects()).toContain('/team/* / 200');
+  });
+
+  it('serves the Inbox and the old /mentions address as the page, never cached (D-206)', () => {
+    for (const path of ['/inbox', '/mentions']) {
+      expect(headersFor(path)['Cache-Control'], path).toBe('no-cache');
+      expect(cloudflareRedirects(), path).toContain(`${path} / 200`);
+    }
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {

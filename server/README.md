@@ -133,6 +133,43 @@ per comment at most, and none while an earlier mention on the same design
 from the last ten minutes is still unread. Leaving or removal ends access to
 others' designs and stops sharing the person's own.
 
+## Team messages (D-206)
+
+`messages/routes.ts` and `messages/store.ts`, mounted before `orders/` (which
+owns the rest of `/api/team`). A team has one team chat and a direct
+conversation for each pair of people on it, kept in `team_conversation`
+(`kind` `team` or `direct`; `group` is allowed by the table for later).
+Every route takes the user from the session and asks afresh, on every call,
+whether they are on an active team (`teamContextOf`), so leaving, removal or
+the licence ending closes everything at once. A direct conversation is
+reachable by its two members only: the owner, admins and platform admins
+get the same 404 as a stranger. Changes need one of our origins and a JSON
+body; bodies are capped at 32 KB (413). Sending is limited to 60 in ten
+minutes (`API_LIMITS.message`), reads and other changes by
+`messageRead` and `messageWrite`. Migration `0800_team_messages.sql`.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/team/messages/conversations` | on an active team | the team chat and the caller's direct conversations with unread counts, the team's people, and the email setting |
+| `POST …/conversations/direct` | on an active team | `{ userId }` of someone on the same team: finds or starts the one conversation of the pair (404 `NOT_ON_TEAM` otherwise) |
+| `GET …/conversations/:id/messages` | its members | 30 messages, newest first; `?before=ms&beforeId=id` for the page before |
+| `POST …/conversations/:id/messages` | its members | `{ body }`: plain text, 1 to 4,000 characters after control characters other than new lines are removed; mentions `<@id>` of people in the conversation only. 403 `CONVERSATION_CLOSED` when the other person has left |
+| `PATCH …/messages/:message` | its author | `{ body }`: edit; marked "edited", no new emails |
+| `DELETE …/messages/:message` | its author; in the team chat also the owner and admins | leaves "Message deleted"; a moderator's delete is audited as `team.message.moderated`, without the words |
+| `POST …/conversations/:id/read` | its members | `{ upTo }`: read up to that time |
+| `GET /api/team/messages/inbox` | on an active team | mentions of the caller in messages and design comments, and comments on designs they shared |
+| `POST …/inbox/read` | on an active team | marks them read |
+| `GET /api/team/messages/unread` | signed in | `{ total, messages, mentions }` for the badge; zeros off a team |
+| `PUT /api/team/messages/settings` | signed in | `{ emails }`: unread-message emails on or off |
+
+Emails go out when a message is sent: to the other person in a direct
+conversation, and to the people mentioned in the team chat. None to someone
+who has turned them off, who read the conversation in the last 30 seconds,
+or who was emailed about the same conversation in the last ten minutes
+(`notified_at`). Deleting an account removes the person's read markers,
+setting and mentions, and empties their messages, which then show as from
+"Deleted account".
+
 ## The profile (D-204)
 
 `account/routes.ts`. Every route takes the user from the session, never from
@@ -161,6 +198,7 @@ replace, on removal and when the account is deleted (`auth.ts`).
 | `adminApi.ts`, `adminData.ts` | The console's API at `/api/admin/*`: the guard, the routes, and their D1 queries. |
 | `adminSecurity.ts`, `adminRecovery.ts` | The sign-in method on each session, admins' passkeys, recovery codes and their emails. |
 | `account/` | The profile's routes (D-204): the name, and the picture in R2. |
+| `messages/` | Team messages (D-206): the team chat, direct conversations, the Inbox and their emails. |
 | `rateLimit.ts` | Limits per caller for the plans and admin routes, kept in D1. |
 | `plans/` | Plans, prices, trials and the daily job (D-188), mounted in `app.ts` and run from the cron in `index.ts`. |
 | `orders/`, `adminOrders.ts` | Orders, payment details, their emails, team seats and invitations, and their daily job (D-190); the console's order routes. |

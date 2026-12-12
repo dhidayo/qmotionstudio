@@ -198,13 +198,15 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   expect(mail.text).toContain('Can the price land a beat later?');
   expect(mail.text).toContain(`/studio?design=${ownerId}.${projectId}&comment=`);
 
-  // The owner: the account menu's Mentions has it, unread; its link opens the design at the pinned moment.
+  // The owner: the account menu's Inbox shows something unread (D-206); its
+  // Mentions and comments has the mention, and its link opens the design at the pinned moment.
   await openStudio(boss.page, '/studio');
   const menu = await openAccountMenu(boss.page);
-  const mentions = menu.locator('[data-mentions-button]');
-  await expect(mentions.locator('[data-mentions-unread]')).toHaveText('1', { timeout: 20_000 });
-  await mentions.click();
-  const link = menu.locator('[data-mention-link]').first();
+  await expect(menu.locator('[data-account-place="inbox"] [data-inbox-unread]')).toBeVisible({ timeout: 20_000 });
+  await menu.locator('[data-account-place="inbox"]').click();
+  await expect(boss.page).toHaveURL(/\/inbox/, { timeout: 30_000 });
+  await boss.page.locator('[data-inbox-mentions-link]').click();
+  const link = boss.page.locator('[data-inbox-mentions] [data-mention-link]').first();
   await expect(link).toContainText(`${name} v2`);
   await link.click();
   await expect(boss.page).toHaveURL(/\/studio$/, { timeout: 30_000 });

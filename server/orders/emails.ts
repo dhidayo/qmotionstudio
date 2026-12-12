@@ -306,6 +306,23 @@ export function designMentionEmail(input: { readonly authorName: string; readonl
     `${who} mentioned you in a comment on the team design “${input.designName}” on ${PRODUCT}:`,
     input.comment,
     { label: 'Open the design at this comment', link: input.link },
-    'You get one email a comment, and none while an earlier one about this design is unread. Your mentions are also listed in the studio’s account menu.',
+    'You get one email a comment, and none while an earlier one about this design is unread. Your mentions are also listed in your Inbox.',
+  ]);
+}
+
+/**
+ * About a team message left unread (D-206): who wrote, where, a short preview
+ * (never the whole message) and a link to the Inbox. At most one a
+ * conversation in the quiet period, and only while it is unread.
+ */
+export function teamMessageEmail(input: { readonly authorName: string; readonly why: 'direct' | 'mention'; readonly preview: string; readonly link: string }): Email {
+  const who = input.authorName === '' ? 'Someone on your team' : input.authorName;
+  const subject = input.why === 'direct' ? `${who} sent you a message` : `${who} mentioned you in your team chat`;
+  return render(subject, [
+    'Hello,',
+    input.why === 'direct' ? `${who} sent you a direct message on ${PRODUCT}:` : `${who} mentioned you in your team chat on ${PRODUCT}:`,
+    input.preview,
+    { label: 'Read it in your Inbox', link: input.link },
+    'You get at most one email a conversation every ten minutes, and none while you are reading it. You can turn these emails off in your Inbox.',
   ]);
 }

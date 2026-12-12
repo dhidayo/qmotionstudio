@@ -10,7 +10,7 @@ import { PAGE_MODULES } from './deploy/routes';
 import { BRAND } from './src/brand';
 
 /** The account's pages (D-204), always fetched afresh: see `navigateFallbackDenylist` below. */
-const ACCOUNT_PAGES: readonly RegExp[] = [/^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/];
+const ACCOUNT_PAGES: readonly RegExp[] = [/^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/, /^\/inbox(\/|$)/, /^\/mentions(\/|$)/];
 
 /**
  * The host configuration, from one definition (D-094).

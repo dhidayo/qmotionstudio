@@ -1,0 +1,375 @@
+/*
+ * The Inbox (D-206), in the team console's look (src/landing/pricing/team/team.css):
+ * the conversations on the left in a panel, the open one on the right; on a phone the
+ * list, then the conversation over it. Only semantic tokens, so dark mode follows.
+ * Your own messages carry "You" and a bar down their side, not only a tint.
+ */
+
+.ib-page.pr-hero { padding-bottom: 32px; }
+.ib-lede { margin-bottom: 0; }
+
+.ib-body {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 20px;
+}
+.ib-body [hidden] { display: none !important; }
+
+.ib-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: sticky;
+  top: 96px;
+}
+
+.ib-list,
+.ib-setting {
+  padding: 10px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-2xl);
+  background: var(--c-panel);
+}
+.ib-list ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ib-list-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 12px 4px 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--c-edge);
+}
+
+.ib-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 52px;
+  padding: 6px 10px;
+  border-radius: var(--r-md);
+  color: var(--c-ink);
+  text-decoration: none;
+}
+.ib-row:hover { background: var(--c-sunk); }
+.ib-row[aria-current='page'] {
+  background: var(--c-accent-soft);
+  box-shadow: inset 3px 0 0 var(--c-accent);
+}
+.ib-row-words {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.ib-row-title {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ib-row.is-unread .ib-row-title { font-weight: 800; }
+.ib-row-preview {
+  overflow: hidden;
+  color: var(--c-ink-muted);
+  font-size: 12.5px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ib-team-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  background: var(--c-sunk);
+  color: var(--c-ink);
+  font-weight: 800;
+}
+
+.ib-count {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--chip-on-bg, var(--c-ink));
+  color: var(--chip-on-ink, var(--c-panel));
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ib-h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 750;
+  letter-spacing: -0.012em;
+}
+.ib-h2:focus { outline: none; }
+.ib-h2:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; border-radius: 4px; }
+.ib-h3 {
+  margin: 0;
+  color: var(--c-ink-muted);
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+.ib-quiet {
+  margin: 0;
+  color: var(--c-ink-muted);
+  font-size: 12.5px;
+}
+.ib-list > .ib-quiet { padding: 4px 6px 8px; }
+.ib-problem {
+  margin: 6px 0 0;
+  color: var(--c-danger);
+  font-size: 13px;
+}
+.ib-btn { min-height: 36px; }
+
+/* The picker opens in the flow, under the heading, so it never covers the conversations. */
+.ib-new { display: contents; }
+.ib-new-panel {
+  flex-basis: 100%;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 6px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-lg);
+  background: var(--c-panel);
+}
+.ib-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--c-ink);
+  text-align: left;
+  cursor: pointer;
+}
+.ib-person:hover { background: var(--c-sunk); }
+
+.ib-setting { display: flex; flex-direction: column; gap: 4px; }
+.ib-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.ib-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--c-accent); }
+
+/* The open conversation. */
+.ib-pane {
+  display: flex;
+  flex-direction: column;
+  min-height: 520px;
+  height: calc(100dvh - 220px);
+  max-height: 820px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-2xl);
+  background: var(--c-panel);
+  overflow: hidden;
+}
+.ib-empty-pane { padding: 20px; height: auto; min-height: 0; gap: 10px; }
+.ib-pane-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--c-edge);
+}
+.ib-pane-words { min-width: 0; }
+.ib-back { padding-left: 8px; padding-right: 12px; }
+.ib-scroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 18px;
+  overscroll-behavior: contain;
+}
+.ib-scroll:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.ib-earlier { display: flex; justify-content: center; padding: 4px 0 12px; }
+.ib-first { padding: 24px 0; text-align: center; }
+.ib-messages {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ib-message {
+  display: flex;
+  gap: 10px;
+  padding: 8px 10px;
+  border-left: 3px solid transparent;
+  border-radius: var(--r-md);
+}
+.ib-message.is-mine {
+  border-left-color: var(--c-accent);
+  background: var(--c-panel-alt);
+}
+.ib-message-main { flex: 1; min-width: 0; }
+.ib-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: 12.5px;
+}
+.ib-author { color: var(--c-ink); font-weight: 700; }
+.ib-you {
+  padding: 0 6px;
+  border: 1px solid var(--c-edge-field);
+  border-radius: 999px;
+  color: var(--c-ink);
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ib-time, .ib-edited { color: var(--c-ink-muted); font-size: 12px; }
+.ib-edited { font-style: italic; }
+.ib-text {
+  margin: 2px 0 0;
+  color: var(--c-ink);
+  font-size: 14px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.ib-deleted { color: var(--c-ink-muted); font-style: italic; }
+.ib-mention {
+  padding: 0 3px;
+  border-radius: var(--r-xs);
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+  font-weight: 650;
+}
+.ib-link { color: var(--c-accent); text-decoration: underline; }
+.ib-message-actions, .ib-confirm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+
+.ib-pane-foot { padding: 12px 18px 14px; border-top: 1px solid var(--c-edge); }
+.ib-closed { margin: 0; color: var(--c-ink-muted); font-size: 13.5px; }
+
+/* The composer. */
+.ib-composer { display: flex; flex-direction: column; gap: 6px; }
+.ib-composer-field { position: relative; }
+.ib-textarea {
+  display: block;
+  width: 100%;
+  min-height: 64px;
+  max-height: 240px;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.ib-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ib-hint {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  margin: 0;
+  color: var(--c-ink-muted);
+  font-size: 12px;
+}
+.ib-near { color: var(--c-ink); font-weight: 700; }
+.ib-over { color: var(--c-danger); font-weight: 700; }
+.ib-composer-actions { display: flex; gap: 6px; }
+.ib-picker {
+  position: absolute;
+  z-index: 5;
+  right: 0;
+  bottom: calc(100% + 4px);
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: var(--c-panel);
+  box-shadow: var(--shadow-lg);
+}
+.ib-picker-option {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 44px;
+  padding: 4px 8px;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+.ib-picker-option.is-active { background: var(--c-sunk); }
+.ib-picker-name { color: var(--c-ink); font-size: 13.5px; font-weight: 650; }
+.ib-picker-email { color: var(--c-ink-muted); font-size: 12px; }
+
+/* Mentions and comments. */
+.ib-feed-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.ib-feed-item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg);
+  color: var(--c-ink);
+  text-decoration: none;
+}
+.ib-feed-item:hover { background: var(--c-sunk); }
+.ib-feed-item.is-unread { border-color: var(--c-edge-field); box-shadow: inset 3px 0 0 var(--c-accent); }
+.ib-feed-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.ib-feed-who { font-weight: 650; }
+.ib-feed-item.is-unread .ib-feed-who { font-weight: 800; }
+.ib-new-mark {
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--chip-on-bg, var(--c-ink));
+  color: var(--chip-on-ink, var(--c-panel));
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.ib-feed-excerpt { color: var(--c-ink-muted); font-size: 13.5px; overflow-wrap: anywhere; }
+.ib-feed-go { color: var(--c-accent); font-size: 12.5px; font-weight: 650; text-decoration: underline; }
+
+.ib-empty { max-width: 640px; margin-top: 20px; }
+.ib-empty p { margin: 10px 0 0; }
+
+@media (max-width: 760px) {
+  .ib-body { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
+  .ib-side { position: static; }
+  .ib-row, .ib-btn, .ib-check, .ib-person { min-height: 44px; }
+  .ib-pane { height: calc(100dvh - 150px); min-height: 420px; border-radius: var(--r-xl); }
+  .ib-pane-head { padding: 10px 12px; }
+  .ib-scroll { padding: 10px 12px; }
+  .ib-pane-foot { padding: 10px 12px 12px; }
+  .ib-composer-foot { align-items: flex-end; }
+  .ib-feed-item { min-height: 44px; }
+  [data-inbox-showing='conversation'] .ib-lede,
+  [data-inbox-showing='mentions'] .ib-lede { display: none; }
+}

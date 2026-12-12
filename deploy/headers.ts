@@ -32,9 +32,9 @@ export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
  * The addresses that are the page itself rather than a file (D-175), the
  * pricing and order pages too (D-188), the admin console (D-189), a team's
  * seats (D-190) and the legal pages (D-194); the team console's sections and
- * the profile (D-204).
+ * the profile (D-204); the Inbox, and `/mentions`, which it replaces (D-206).
  */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', ...LEGAL_PATHS];
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS];
 
 /**
  * Pages search engines must not list (D-189): the admin console. Said by a
@@ -114,6 +114,9 @@ export function cloudflareRedirects(): string {
     '/team / 200',
     '/team/* / 200',
     '/account / 200',
+    // The Inbox (D-206), and the old address of its mentions.
+    '/inbox / 200',
+    '/mentions / 200',
     // The admin console (D-189), the same page again; its code is fetched only there.
     '/admin / 200',
     // The legal pages (D-194), the same page at their own addresses.

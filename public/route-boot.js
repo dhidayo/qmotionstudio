@@ -38,10 +38,13 @@
 // tab-only mark, `ms.home` (src/account/home.ts), so a signed-in person who
 // asked for the home page sees it, signed in, rather than the studio. The
 // mark goes when the studio opens at `/studio`.
+//
+// D-206: the Inbox, `/inbox`, opens the same way. D-202's Mentions lived in
+// the account menu; an old `/mentions` link becomes the Inbox's mentions.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
-  var SITE_PAGES = ['/pricing', '/order', '/team', '/admin', '/account'];
+  var SITE_PAGES = ['/pricing', '/order', '/team', '/admin', '/account', '/inbox'];
   var SITE_SECTIONS = ['/team/'];
   var HOME_MARK = 'ms.home';
   var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
@@ -63,6 +66,10 @@
         homeWanted = sessionStorage.getItem(HOME_MARK) !== null;
       }
     } catch (error) { homeWanted = false; }
+    if (path === '/mentions') {
+      path = '/inbox';
+      history.replaceState(history.state, '', '/inbox?view=mentions' + location.hash);
+    }
     var section = SITE_SECTIONS.some(function (prefix) {
       return path.indexOf(prefix) === 0 && /^[a-z/-]+$/.test(path);
     });

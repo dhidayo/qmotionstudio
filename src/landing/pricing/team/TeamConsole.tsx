@@ -155,6 +155,8 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
                 <a href={sectionPath(s.id)} aria-current={current === s.id ? 'page' : undefined} data-team-nav={s.id}>{s.label}</a>
               </li>
             ))}
+            {/* D-206: the team's messages live in the Inbox; a plain link, so it leaves the console. */}
+            <li><a href="/inbox" data-team-messages-link>Messages</a></li>
           </ul>
         </nav>
         <div className="tc-main" ref={main} data-team-section={current}>
