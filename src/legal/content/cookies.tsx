@@ -30,6 +30,7 @@ export const STORED_KEYS: readonly (Necessary & { readonly key: string; readonly
   { necessary: true, key: 'ms.trialNoticeDismissed', where: 'local', purpose: 'That you closed the notice about your trial ending, so it is not shown again for that trial.', lasts: 'Until you clear site data' },
   { necessary: true, key: 'adm.q', where: 'session', purpose: 'Administrators only: the last search in the admin console.', lasts: 'Until you close the tab' },
   { necessary: true, key: 'ms.home', where: 'session', purpose: 'Remembers that you chose the home page from the logo or the account menu while signed in, so it opens instead of the studio. Holds only the number 1.', lasts: 'Until you open the studio or close the tab' },
+  { necessary: true, key: 'ms.missingFileReloadAt', where: 'session', purpose: 'The time the page last reloaded itself to fetch a new version after an update, so it never reloads over and over. Holds only a time.', lasts: 'Until you close the tab' },
   { necessary: true, key: 'ms.tab', where: 'session', purpose: 'Remembers that the studio is already open in this tab, so a reload does not ask "Welcome back" again.', lasts: 'Until you close the tab' },
   { necessary: true, key: 'ms.theme', where: 'local', purpose: 'Your choice of light, dark or system theme.', lasts: 'Until you change it or clear site data' },
   { necessary: true, key: 'ms.tier', where: 'local', purpose: 'The Free or Pro test switch, while the test release lasts.', lasts: 'Until you change it or clear site data' },

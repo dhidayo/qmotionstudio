@@ -82,9 +82,9 @@ let started = false;
 export async function keepUpToDate({ install }: { readonly install: boolean }): Promise<ServiceWorkerRegistration | null> {
   if (started || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
   const workers = navigator.serviceWorker;
-  if (!install && (await workers.getRegistration('/')) === undefined) return null;
-  if (started) return null;
+  // Taken before the wait, so two calls at once set up one set of checks.
   started = true;
+  if (!install && (await workers.getRegistration('/')) === undefined) { started = false; return null; }
 
   // The first worker to take over a page that had none is not an update; every later one is.
   let controlled = workers.controller !== null;
@@ -161,7 +161,7 @@ function isTextField(target: EventTarget | null): target is HTMLInputElement | H
 }
 
 const valueOf = (field: HTMLElement): string =>
-  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value : field.textContent ?? '';
+  field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement ? field.value : field.textContent;
 
 /**
  * Typing that has not been sent: a field the person typed in, still on the

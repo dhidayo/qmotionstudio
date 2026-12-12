@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { NameForm } from '@/account/NameStep';
 import { onTrial, refreshAccount, useAccount, type Account } from '@/account/account';
 import { requestSignIn } from '@/account/signIn';
 import { effectivePlan } from '@/entitlements/plan';
@@ -161,6 +162,8 @@ function Invitation({ token }: { readonly token: string }): React.JSX.Element {
   const account = useAccount();
   const [invite, setInvite] = useState<InvitePreview | null>(null);
   const [state, setState] = useState<{ kind: 'idle' } | { kind: 'busy' } | { kind: 'done'; owner: string; role: MemberRole } | { kind: 'refused'; message: string }>({ kind: 'idle' });
+  /** The name step after joining (D-205) has been answered or skipped. */
+  const [nameAsked, setNameAsked] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -180,10 +183,18 @@ function Invitation({ token }: { readonly token: string }): React.JSX.Element {
   const owner = invite.ownerName === '' ? invite.ownerEmail : invite.ownerName;
   const roleWords = `${article(ROLE_LABELS[invite.role])} ${ROLE_LABELS[invite.role].toLowerCase()}`;
   if (state.kind === 'done') {
+    const unnamed = account.status === 'signed-in' && account.account.name.trim() === '' && !nameAsked;
     return (
       <>
         <h1 id="team-title" className="lp-display lp-display--sm">You have joined the team</h1>
         <p className="lp-lede" data-invite-accepted>You are on {state.owner}’s team now, as {article(ROLE_LABELS[state.role])} {ROLE_LABELS[state.role].toLowerCase()}, with a full Pro licence.</p>
+        {unnamed && (
+          // A new account has no name yet (D-205): the team sees it beside comments and on People. Skippable.
+          <section className="of-card mb-6 max-w-[440px]" aria-labelledby="team-name-step" data-team-name-step>
+            <h2 id="team-name-step" className="of-legend">What should we call you?</h2>
+            <NameForm onDone={() => { setNameAsked(true); }} />
+          </section>
+        )}
         <div className="lp-actions">
           <a href="/studio" className="ui-btn ui-btn--primary lp-cta">Open the studio</a>
           <a href="/team" className="ui-btn ui-btn--secondary lp-cta">See your team</a>

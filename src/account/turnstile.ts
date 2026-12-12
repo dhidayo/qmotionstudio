@@ -44,8 +44,14 @@ function load(): Promise<TurnstileApi> {
 /**
  * A fresh token for one request (each works once). Shows Cloudflare's box in
  * `host` if it needs a tick, and resolves when it has an answer.
+ *
+ * `host` is emptied first, so it must be the sheet's own small box and
+ * nothing else (D-205): "Send a new code" once passed the whole page's body
+ * when the box was not drawn, and emptying it left a blank white page.
+ * Without its box it refuses, rather than draw anywhere else.
  */
-export async function turnstileToken(host: HTMLElement): Promise<string> {
+export async function turnstileToken(host: HTMLElement | null): Promise<string> {
+  if (!isCaptchaHost(host)) throw new Error('The security check has no place to show.');
   if (SITE_KEY === TEST_SITE_KEY) return TEST_TOKEN;
   const api = await load();
   return new Promise<string>((resolve, reject) => {
@@ -58,4 +64,9 @@ export async function turnstileToken(host: HTMLElement): Promise<string> {
       'expired-callback': () => { api.reset(id); },
     });
   });
+}
+
+/** Only the sheet's own box (`data-captcha`) may be emptied for the check: never the page's body or root. */
+export function isCaptchaHost(host: { readonly dataset?: DOMStringMap } | null | undefined): host is HTMLElement {
+  return host !== null && host !== undefined && host.dataset !== undefined && 'captcha' in host.dataset;
 }

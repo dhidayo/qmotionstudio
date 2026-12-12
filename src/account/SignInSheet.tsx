@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { Component, useEffect, useId, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { useLayout } from '@/ui/shell/useLayout';
 import { readInputCaps } from '@/ui/shell/platform';
@@ -6,6 +6,8 @@ import { Icon } from '@/ui/mobile/Icon';
 import { SignInNotice } from '@/ui/shell/LegalLinks';
 import { refreshAccount } from './account';
 import { SECURITY_CHECK, sendCode, signInWithCode, startGoogle } from './api';
+import { suggestEmail } from './emailTypos';
+import { NameForm } from './NameStep';
 import { passkeysSupported, signInWithPasskey } from './passkeys';
 import { turnstileToken } from './turnstile';
 
@@ -45,7 +47,8 @@ export type SheetOptions = {
   readonly leave: (url: string) => void;
 };
 
-type Step = 'start' | 'code';
+/** The steps: the ways in, the emailed code, and (D-205) a name for an account that has none. */
+type Step = 'start' | 'code' | 'name';
 
 const CODE_MINUTES = 10;
 
@@ -74,8 +77,29 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
   };
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
+  /** "Did you mean name@gmail.com?" (D-205): the address as probably meant, asked before a code is sent. */
+  const [suggestion, setSuggestion] = useState<string | null>(null);
+  /** An address the person chose to keep as typed, despite the question. */
+  const [kept, setKept] = useState<string | null>(null);
 
-  const cancel = (): void => { if (busy === null || busy === 'code') onDone(false); };
+  /**
+   * Every press runs through here (D-205): anything that throws is said in
+   * the sheet and the buttons come back, instead of a promise nobody caught
+   * leaving the sheet stuck.
+   */
+  const run = (task: () => Promise<void>): void => {
+    task().catch((thrown: unknown) => {
+      console.error('Sign-in failed.', thrown);
+      setBusy(null);
+      setError(navigator.onLine ? 'Something went wrong. Try again.' : "You're offline. Signing in needs a connection.");
+    });
+  };
+
+  // Closed on the name step, the person is signed in all the same: only the name was skipped.
+  const cancel = (): void => {
+    if (step === 'name') { onDone(true); return; }
+    if (busy === null || busy === 'code') onDone(false);
+  };
   useDialogFocus(box, { onEscape: cancel });
 
   useEffect(() => {
@@ -95,24 +119,38 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
 
   const finish = async (): Promise<void> => {
     const state = await refreshAccount();
-    if (state.status === 'signed-in') { onDone(true); return; }
+    if (state.status === 'signed-in') {
+      // An account made by an emailed code has no name yet (D-205): ask once, skippable.
+      if (!confirm && state.account.name.trim() === '') { setBusy(null); setError(null); setNotice(null); setStep('name'); return; }
+      onDone(true);
+      return;
+    }
     setBusy(null);
     setError('You are signed in, but we could not load your account. Try again.');
   };
 
-  const requestCode = async (again = false): Promise<void> => {
+  /** `use`: the address to send to, when a suggestion was taken or kept; otherwise the field's. */
+  const requestCode = async (again = false, use?: string): Promise<void> => {
     setError(null);
     setNotice(null);
-    const address = email.trim();
+    setSuggestion(null);
+    const address = (use ?? email).trim();
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(address)) {
       setError('Type your email address, like name@example.com.');
       emailField.current?.focus();
       return;
     }
+    // A likely typo of a common provider (D-205): asked once, before the code goes where nobody reads it.
+    const meant = confirm || again ? null : suggestEmail(address);
+    if (meant !== null && use === undefined && kept !== address.toLowerCase()) {
+      setSuggestion(meant);
+      return;
+    }
     setBusy('code');
     let token: string;
     try {
-      token = await turnstileToken(captchaHost.current ?? document.body);
+      // The sheet's own box for the check, drawn on every step: never the page's body (D-205).
+      token = await turnstileToken(captchaHost.current);
     } catch {
       setBusy(null);
       setError(navigator.onLine ? 'We could not check that it is you asking. Try again.' : "You're offline. Signing in needs a connection.");
@@ -178,12 +216,35 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
         <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className={`ui-dialog-title ${phone ? 'text-[19px]' : 'text-[17px]'}`}>
-              {step === 'code' ? 'Check your email' : options.title}
+              {step === 'code' ? 'Check your email' : step === 'name' ? 'What should we call you?' : options.title}
             </h2>
             <div id={noteId} className={`ui-dialog-note space-y-1 ${phone ? 'text-[14px]' : 'text-[12.5px]'}`}>
-              {step === 'code'
-                ? <p className="m-0">We sent a 6-digit code to <strong className="text-ink" data-code-sent-to>{email.trim()}</strong>. It works for {CODE_MINUTES} minutes.</p>
-                : options.note}
+              {step === 'code' ? (
+                <>
+                  <p className="m-0">We sent a 6-digit code to <strong className="text-ink [overflow-wrap:anywhere]" data-code-sent-to>{email.trim()}</strong>. It works for {CODE_MINUTES} minutes.</p>
+                  {!confirm && (
+                    <p className="m-0">
+                      Wrong address?{' '}
+                      <button
+                        type="button"
+                        data-change-email
+                        disabled={busy !== null}
+                        onClick={() => {
+                          setStep('start');
+                          setError(null);
+                          setNotice(null);
+                          requestAnimationFrame(() => { emailField.current?.focus(); emailField.current?.select(); });
+                        }}
+                        className={`inline-flex items-center font-semibold text-ink underline underline-offset-2 ${phone ? 'min-h-11' : 'min-h-6'}`}
+                      >
+                        Change it
+                      </button>
+                    </p>
+                  )}
+                </>
+              ) : step === 'name' ? (
+                <p className="m-0">You are signed in. Add your name so your team knows who you are, or skip it for now.</p>
+              ) : options.note}
             </div>
           </div>
           <button type="button" aria-label="Close" onClick={cancel} className={`ui-iconbtn ${phone ? 'ui-close size-11' : 'pointer-coarse:ui-close'}`}>
@@ -220,7 +281,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                     type="button"
                     data-google
                     disabled={offline || busy !== null}
-                    onClick={() => { void google(); }}
+                    onClick={() => { run(google); }}
                     className={`ui-btn ui-btn--secondary w-full gap-2.5 font-medium ${button}`}
                   >
                     <GoogleMark />
@@ -234,7 +295,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
 
               <form
                 className="flex flex-col gap-2"
-                onSubmit={(event) => { event.preventDefault(); void requestCode(); }}
+                onSubmit={(event) => { event.preventDefault(); run(() => requestCode()); }}
                 noValidate
               >
                 {confirm ? (
@@ -252,23 +313,51 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                       spellCheck={false}
                       placeholder="name@example.com"
                       value={email}
-                      onChange={(event) => { setEmail(event.target.value); }}
+                      onChange={(event) => { setEmail(event.target.value); setSuggestion(null); }}
                       aria-invalid={error !== null ? true : undefined}
                       aria-describedby={error !== null ? errorId : undefined}
                       className={field}
                     />
                   </>
                 )}
-                <button
-                  type="submit"
-                  data-send-code
-                  disabled={offline || busy !== null}
-                  className={`ui-btn ui-btn--primary w-full ${button}`}
-                >
-                  {busy === 'code' ? 'Sending…' : 'Email me a code'}
-                </button>
-                {/* Cloudflare's check, when it needs a tick; empty otherwise. */}
-                <div ref={captchaHost} data-captcha className="empty:hidden" />
+                {suggestion !== null && (
+                  // Before the code is sent (D-205): one tap to fix it, or keep it as typed.
+                  <div role="group" aria-labelledby={`${titleId}-meant`} data-email-suggestion className="flex flex-col gap-2 rounded-md bg-sunk px-3 py-2.5">
+                    <p id={`${titleId}-meant`} className="m-0 text-[13.5px] text-ink [overflow-wrap:anywhere]">
+                      Did you mean <strong data-suggested-email>{suggestion}</strong>?
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        data-use-suggestion
+                        disabled={offline || busy !== null}
+                        onClick={() => { setEmail(suggestion); run(() => requestCode(false, suggestion)); }}
+                        className={`ui-btn ui-btn--primary flex-1 ${button}`}
+                      >
+                        Yes, use it
+                      </button>
+                      <button
+                        type="button"
+                        data-keep-email
+                        disabled={offline || busy !== null}
+                        onClick={() => { const typed = email.trim(); setKept(typed.toLowerCase()); run(() => requestCode(false, typed)); }}
+                        className={`ui-btn ui-btn--secondary flex-1 ${button}`}
+                      >
+                        No, keep {email.trim()}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                {suggestion === null && (
+                  <button
+                    type="submit"
+                    data-send-code
+                    disabled={offline || busy !== null}
+                    className={`ui-btn ui-btn--primary w-full ${button}`}
+                  >
+                    {busy === 'code' ? 'Sending…' : 'Email me a code'}
+                  </button>
+                )}
               </form>
 
               {passkeysSupported() && (
@@ -276,7 +365,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                   type="button"
                   data-passkey
                   disabled={offline || busy !== null}
-                  onClick={() => { void passkey(); }}
+                  onClick={() => { run(passkey); }}
                   className={`ui-btn ui-btn--secondary w-full gap-2 font-medium ${button}`}
                 >
                   <KeyMark />
@@ -291,10 +380,12 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
               </p>
               {!confirm && <SignInNotice className="m-0 text-[12px] text-ink-muted" />}
             </>
+          ) : step === 'name' ? (
+            <NameForm compact={!phone} autoFocus={readInputCaps().keyboard} onDone={() => { onDone(true); }} />
           ) : (
             <form
               className="flex flex-col gap-2"
-              onSubmit={(event) => { event.preventDefault(); void verify(); }}
+              onSubmit={(event) => { event.preventDefault(); run(verify); }}
               noValidate
             >
               <label htmlFor={`${titleId}-code`} className="text-[12.5px] font-medium text-ink">Code</label>
@@ -316,23 +407,19 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
                 {busy === 'verify' ? 'Checking…' : confirm ? 'Confirm' : 'Sign in'}
               </button>
               <div className="flex flex-wrap justify-between gap-2 pt-1">
-                <button type="button" data-resend disabled={offline || busy !== null} onClick={() => { void requestCode(true); }} className={`ui-btn ui-btn--quiet px-2 text-[13px] ${phone ? 'min-h-11' : 'min-h-8'}`}>
+                <button type="button" data-resend disabled={offline || busy !== null} onClick={() => { run(() => requestCode(true)); }} className={`ui-btn ui-btn--quiet px-2 text-[13px] ${phone ? 'min-h-11' : 'min-h-8'}`}>
                   Send a new code
                 </button>
-                {!confirm && (
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => { setStep('start'); setError(null); setNotice(null); }}
-                    className={`ui-btn ui-btn--quiet px-2 text-[13px] ${phone ? 'min-h-11' : 'min-h-8'}`}
-                  >
-                    Use a different email
-                  </button>
-                )}
               </div>
               <p className="m-0 text-[12px] text-ink-muted">Not there? Check your junk folder. The newest code is the one that works.</p>
             </form>
           )}
+          {/*
+            * Cloudflare's check, when it needs a tick; empty otherwise. Drawn on
+            * every step (D-205): "Send a new code" on the code step once found
+            * none, handed the check the page's body instead, and it emptied it.
+            */}
+          <div ref={captchaHost} data-captcha className="empty:hidden" />
         </div>
       </div>
     </div>
@@ -358,4 +445,48 @@ function KeyMark(): React.JSX.Element {
       <path d="M10.8 12.2 20 3M16 7l3 3M18 5l2 2" />
     </svg>
   );
+}
+
+/**
+ * Around the sheet (D-205): an error while drawing it shows a short message
+ * with Reload and Close, never a blank page. The sheet is its own React root
+ * over the page (./signIn.ts), so without this an error there left a white
+ * box over the page, or nothing at all.
+ */
+export class SignInBoundary extends Component<{ readonly children?: ReactNode; readonly onClose: () => void }, { failed: boolean }> {
+  override state = { failed: false };
+
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true };
+  }
+
+  override componentDidCatch(error: unknown, info: ErrorInfo): void {
+    console.error('The sign-in window stopped with an error.', error, info.componentStack);
+  }
+
+  override render(): ReactNode {
+    if (!this.state.failed) return this.props.children;
+    return (
+      <div className="scrim fixed inset-0 z-[80] flex flex-col justify-end sm:items-center sm:justify-center sm:p-4">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="sign-in-failed-title" aria-describedby="sign-in-failed-note" data-sign-in-failed className="glass ui-dialog ui-picker text-ink sm:w-[420px]">
+          <div className="ui-dialog-head">
+            <div className="min-w-0 flex-1">
+              <h2 id="sign-in-failed-title" className="ui-dialog-title text-[17px]">Signing in stopped</h2>
+              <p id="sign-in-failed-note" className="ui-dialog-note m-0 text-[13px]">
+                Something went wrong in the sign-in window. Reload the page to try again. Your projects stay on this device.
+              </p>
+            </div>
+          </div>
+          <div className="ui-dialog-body flex flex-col gap-2">
+            <button type="button" data-sign-in-failed-reload onClick={() => { location.reload(); }} className="ui-btn ui-btn--primary min-h-11 w-full">
+              Reload
+            </button>
+            <button type="button" onClick={this.props.onClose} className="ui-btn ui-btn--secondary min-h-11 w-full">
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 }

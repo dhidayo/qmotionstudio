@@ -32,7 +32,7 @@ let open: Promise<boolean> | null = null;
 
 function mount(options: SheetOptions): Promise<boolean> {
   open ??= Promise.all([import('./SignInSheet'), import('react'), import('react-dom/client')])
-    .then(([{ SignInSheet }, React, { createRoot }]) => new Promise<boolean>((resolve) => {
+    .then(([{ SignInSheet, SignInBoundary }, React, { createRoot }]) => new Promise<boolean>((resolve) => {
       const host = document.createElement('div');
       host.dataset['signInHost'] = '';
       document.body.appendChild(host);
@@ -43,7 +43,8 @@ function mount(options: SheetOptions): Promise<boolean> {
         open = null;
         resolve(signedIn);
       };
-      root.render(React.createElement(SignInSheet, { options, onDone: done }));
+      // An error inside says so, with Reload, rather than leaving a blank page (D-205).
+      root.render(React.createElement(SignInBoundary, { onClose: () => { done(false); } }, React.createElement(SignInSheet, { options, onDone: done })));
     }))
     .catch((error: unknown) => {
       // The sheet's code did not download (offline before it was ever fetched).
