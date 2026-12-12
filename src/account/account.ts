@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { effectivePlan, parsePlan, tierForPlan, type Plan, type Tier } from '@/entitlements/plan';
 import { planWithTrial } from '@/plans/trial';
 import { getTrialStatus, refreshTrialStatus, setTrialStatus } from '@/plans/trialNotice';
+import { avatarSource } from './profileRules';
 
 /**
  * The signed-in account, as the app knows it (D-187).
@@ -24,6 +25,8 @@ export type Account = {
   readonly id: string;
   readonly email: string;
   readonly name: string;
+  /** The picture to show (D-204): an uploaded one, or Google's; null for the default avatar. */
+  readonly image: string | null;
   readonly plan: Plan;
   /** ISO date the plan ends, if it does. */
   readonly planEndsAt: string | null;
@@ -93,6 +96,26 @@ export function isSignedIn(): boolean {
 }
 
 /**
+ * Whether this browser was signed in when last asked (the mark above): while
+ * the server's answer is on its way, the site's header shows a place for the
+ * profile rather than Sign in, so a signed-in person never sees Sign in flash
+ * (D-204).
+ */
+export function wasSignedIn(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_IN_MARK) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/** The account as just changed on the profile page (D-204), without asking the server again. */
+export function updateAccount(change: Partial<Pick<Account, 'name' | 'image'>>): void {
+  if (state.status !== 'signed-in') return;
+  set({ status: 'signed-in', account: { ...state.account, ...change } }, false);
+}
+
+/**
  * The plan in force now (D-189): the account's own plan after its end date,
  * or Pro while a 7-day trial runs on a Free account (D-188's `planWithTrial`).
  * Free signed out.
@@ -126,6 +149,7 @@ export function toAccount(user: unknown): Account | null {
     id: u['id'],
     email: u['email'],
     name: typeof u['name'] === 'string' ? u['name'] : '',
+    image: avatarSource(u['image']),
     plan: parsePlan(u['plan']),
     planEndsAt: typeof ends === 'string' ? ends : null,
     planSeats: typeof seats === 'number' && Number.isInteger(seats) && seats > 0 ? seats : null,

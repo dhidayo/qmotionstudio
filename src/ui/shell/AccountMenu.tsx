@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useEditor } from '@/state/store';
 import { applyThemeChoice, readThemeChoice, type ThemeChoice } from '@/entry/theme';
-import { forgetAccount, getAccountState, isDevAccount, onTrial, refreshAccount, useAccount, type Account } from '@/account/account';
+import { forgetAccount, getAccountState, onTrial, refreshAccount, useAccount, type Account } from '@/account/account';
 import { getTrialStatus, subscribeTrialStatus } from '@/plans/trialNotice';
 import { confirmItIsYou, requestSignIn } from '@/account/signIn';
 import { effectivePlan } from '@/entitlements/plan';
@@ -19,8 +19,7 @@ import { cloudApi } from '@/cloud/api';
 import { forgetAccountMarks } from '@/cloud/meta';
 import type { CloudUsage } from '@/cloud/rules';
 import { useCloudAccount } from '@/cloud/sync';
-import { teamApi } from '@/cloud/teamApi';
-import { designLink, type MentionSummary } from '@/cloud/teamDesigns';
+import { AccountIdentity, AccountPlaces, ProfileButton, SignOutRows } from '@/account/AccountMenu';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
@@ -30,7 +29,9 @@ import { designLink, type MentionSummary } from '@/cloud/teamDesigns';
  * (D-187) it shows the account's email and plan, the storage this device
  * holds, and what can be done with the account: its passkeys (listed,
  * renamed, removed, added: D-192), sign out, sign out of every device,
- * delete it. An admin also has the admin console here (D-192). Deleting needs a fresh code or a
+ * delete it. Every place the person can go is here too, the same list as the
+ * site's account menu (D-204): the studio, home, the profile, the team, its
+ * mentions and, for an admin, the admin console. Deleting needs a fresh code or a
  * passkey, and says plainly that projects on this device stay. The theme and
  * help are here either way; the Free/Pro switch only in development builds.
  *
@@ -44,42 +45,44 @@ import { designLink, type MentionSummary } from '@/cloud/teamDesigns';
  * theme and help are the same either way. Signing in here keeps the person in
  * the studio, where they are.
  */
+// The button is the person's avatar and first name when signed in (D-204), the same as on every page.
 export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX.Element {
   /** Where the window opens: under the circle, wherever the bar puts it. Null while closed. */
   const [top, setTop] = useState<number | null>(null);
   const button = useRef<HTMLButtonElement>(null);
+  const account = useAccount().account;
   const open = top !== null;
+  const toggle = (el: HTMLButtonElement): void => { setTop(open ? null : el.getBoundingClientRect().bottom + 6); };
   return (
     <>
-      <button
-        ref={button}
-        type="button"
-        aria-label="Account"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        title="Your account, plan and preferences"
-        data-account-button
-        onClick={(event) => { setTop(open ? null : event.currentTarget.getBoundingClientRect().bottom + 6); }}
-        // 44px to the finger on a phone (D-169); the circle itself stays small.
-        className={`grid shrink-0 place-items-center rounded-full ${phone ? 'size-11' : 'size-9'}`}
-      >
-        <span className={CIRCLE + ' size-8'}>
-          <Avatar />
-        </span>
-      </button>
+      {account !== null ? (
+        // Signed in (D-204): the person's avatar, and on a wide screen their first name; the same button as the site's.
+        <ProfileButton account={account} open={open} onToggle={toggle} buttonRef={button} size={phone ? 32 : 30} touch={phone} nameClass={phone ? 'sr-only' : 'max-lg:sr-only'} />
+      ) : (
+        <button
+          ref={button}
+          type="button"
+          aria-label="Account"
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          title="Your account, plan and preferences"
+          data-account-button
+          onClick={(event) => { toggle(event.currentTarget); }}
+          // 44px to the finger on a phone (D-169); the circle itself stays small.
+          className={`grid shrink-0 place-items-center rounded-full ${phone ? 'size-11' : 'size-9'}`}
+        >
+          <span className={CIRCLE + ' size-8'}>
+            <PersonGlyph />
+          </span>
+        </button>
+      )}
       {top !== null && <AccountWindow anchor={button} top={top} phone={phone} onClose={() => { setTop(null); }} />}
     </>
   );
 }
 
-/** The circle: the account's initial when signed in, a neutral person when not. */
+/** The circle signed out: a neutral person. Signed in, the account's own avatar (D-204). */
 const CIRCLE = 'grid place-items-center rounded-full border border-edge-strong bg-sunk text-ink';
-
-function Avatar(): React.JSX.Element {
-  const account = useAccount().account;
-  const initial = account?.email.trim().charAt(0).toUpperCase() ?? '';
-  return initial === '' ? <PersonGlyph /> : <span aria-hidden className="text-[13px] font-semibold">{initial}</span>;
-}
 
 function PersonGlyph(): React.JSX.Element {
   return (
@@ -150,7 +153,7 @@ function planLine(account: Account): string {
   return `${name}, until ${ends}`;
 }
 
-type Confirming = null | 'sign-out' | 'everywhere' | 'delete';
+type Confirming = null | 'delete';
 
 function AccountWindow({ anchor, top, phone, onClose }: {
   anchor: React.RefObject<HTMLButtonElement>;
@@ -208,20 +211,6 @@ function AccountWindow({ anchor, top, phone, onClose }: {
     });
   };
 
-  /** Sign out, or out of every device: the server ends the session(s), then the landing page. */
-  const end = async (everywhere: boolean): Promise<void> => {
-    setProblem(null);
-    if (isDevAccount()) { forgetAccount(); leave('/'); return; }
-    setBusy(true);
-    const api = await import('@/account/api');
-    const result = await (everywhere ? api.signOutEverywhere() : api.signOut());
-    setBusy(false);
-    // Already ended on the server (another device signed out everywhere) is still signed out.
-    if (!result.ok && result.status !== 401) { setProblem(result.message); return; }
-    forgetAccount();
-    leave('/');
-  };
-
   const deleteAccount = async (): Promise<void> => {
     if (account === null) return;
     setConfirming(null);
@@ -259,77 +248,28 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       className={`glass ui-menu ui-menu--window fixed z-50 flex flex-col overflow-y-auto p-2 ${phone ? 'inset-x-2 text-[14px]' : 'right-3 w-[320px] text-[13px]'}`}
       style={{ top, maxHeight: `calc(100dvh - ${top + 12}px - env(safe-area-inset-bottom, 0px))` }}
     >
-      <div className="flex items-center gap-3 px-2 pb-3 pt-2">
-        <span className={CIRCLE + ' size-10'}><Avatar /></span>
-        <div className="min-w-0">
-          <p className="ui-dialog-title m-0 truncate" data-account-state={account ? 'signed-in' : 'signed-out'}>
-            {account ? account.email : 'Not signed in'}
-          </p>
-          <p className="ui-dialog-note m-0">
-            {account === null
-              ? 'Everything works signed out. Exports with Pro features ask you to sign in.'
-              : account.role === 'admin' ? 'Signed in, admin' : 'Signed in'}
-          </p>
+      {account !== null ? <AccountIdentity account={account} /> : (
+        <div className="flex items-center gap-3 px-2 pb-3 pt-2">
+          <span className={CIRCLE + ' size-10'}><PersonGlyph /></span>
+          <div className="min-w-0">
+            <p className="ui-dialog-title m-0 truncate" data-account-state="signed-out">Not signed in</p>
+            <p className="ui-dialog-note m-0">Everything works signed out. Exports with Pro features ask you to sign in.</p>
+          </div>
         </div>
-      </div>
-
-      {/*
-        * The admin console (D-189), for an admin (D-192): the role is the
-        * server's, from the session, and the console and every admin call
-        * check again (server/admin.ts). It asks for a passkey there when
-        * this sign-in did not use one, and can add the first one itself.
-        */}
-      {account !== null && account.role === 'admin' && (
-        <Section title="Admin">
-          <a
-            href="/admin"
-            data-admin-console-link
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-              event.preventDefault();
-              leave('/admin');
-            }}
-            className="ui-menu-item flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span className="font-semibold">Admin console</span>
-              <span className="text-[12px] text-ink-muted">Orders, users, team seats and security. Asks for your passkey.</span>
-            </span>
-            <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="ml-auto shrink-0">
-              <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </a>
-        </Section>
       )}
 
       {/*
-        * Your team (D-201), for a team's owner and its members: their plan
-        * is Team, whether in force or ended. The team page shows the
-        * people, the roles and, for a member, Leave with what they go back to.
+        * Every place the person can go (D-204): the same list, in the same
+        * order, as the site's account menu (src/account/AccountMenu.tsx):
+        * the studio, home, the profile, the team console (D-201) and its
+        * Mentions (D-202), and for an admin the admin console (D-189, D-192),
+        * whose role is the server's and is checked again there. Leaving
+        * saves the project first.
         */}
-      {account !== null && account.plan === 'team' && (
-        <Section title="Team">
-          <a
-            href="/team"
-            data-team-link
-            onClick={(event) => {
-              if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-              event.preventDefault();
-              leave('/team');
-            }}
-            className="ui-menu-item flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span className="font-semibold">Your team</span>
-              <span className="text-[12px] text-ink-muted">People, roles, seats and the team’s shared designs. Members can leave the team here.</span>
-            </span>
-            <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="ml-auto shrink-0">
-              <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
-          </a>
-          {/* Mentions in comments on team designs (D-202). */}
-          <Mentions leave={leave} />
-        </Section>
+      {account !== null && (
+        <section className="flex flex-col gap-1.5 border-t border-edge px-1 py-2" aria-label="Go to">
+          <AccountPlaces account={account} current="studio" leave={leave} onNavigate={onClose} phone={phone} />
+        </section>
       )}
 
       <Section title="Your account and plan">
@@ -452,45 +392,25 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           {/* The same notice as every sign-in (D-194, docs/legal/form-consents.md). */}
           <SignInNotice className="m-0 px-2 pb-1 text-[12px] text-ink-muted" />
           </>
-        ) : confirming === 'sign-out' || confirming === 'everywhere' ? (
-          <div role="group" aria-label={confirming === 'sign-out' ? 'Sign out' : 'Sign out of every device'} className="flex flex-col gap-2 p-1">
-            <p className="m-0 text-[13px]">
-              {confirming === 'sign-out'
-                ? 'Sign out? Your designs stay on this device.'
-                : 'Sign out on every device, this one too? Your designs stay on each device.'}
-            </p>
-            <div className="flex gap-2">
+        ) : (
+          <SignOutRows
+            leave={leave}
+            phone={phone}
+            busy={busy}
+            onProblem={setProblem}
+            after={(
               <button
                 type="button"
-                data-sign-out-confirm={confirming}
+                data-delete-account
                 disabled={busy}
-                onClick={() => { void end(confirming === 'everywhere'); }}
-                className={`ui-btn ui-btn--danger flex-1 ${phone ? 'min-h-11' : ''}`}
+                onClick={() => { setConfirming('delete'); }}
+                className={row}
+                style={{ color: 'var(--c-danger)' }}
               >
-                {confirming === 'sign-out' ? 'Sign out' : 'Sign out everywhere'}
+                Delete my account
               </button>
-              <button type="button" onClick={() => { setConfirming(null); }} className={`ui-btn ui-btn--secondary flex-1 ${phone ? 'min-h-11' : ''}`}>Cancel</button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <button type="button" data-sign-out disabled={busy} onClick={() => { setConfirming('sign-out'); }} className={row}>
-              Sign out
-            </button>
-            <button type="button" data-sign-out-everywhere disabled={busy} onClick={() => { setConfirming('everywhere'); }} className={row}>
-              Sign out of every device
-            </button>
-            <button
-              type="button"
-              data-delete-account
-              disabled={busy}
-              onClick={() => { setConfirming('delete'); }}
-              className={row}
-              style={{ color: 'var(--c-danger)' }}
-            >
-              Delete my account
-            </button>
-          </>
+            )}
+          />
         )}
       </div>
 
@@ -514,84 +434,6 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         </ConfirmDialog>
       )}
     </div>
-  );
-}
-
-/**
- * "Mentions" (D-202): the unread count, and when opened the latest
- * mentions, each a link that opens the studio on that design and comment.
- * Reading the thread there marks it read.
- */
-function Mentions({ leave }: { leave: (url: string) => void }): React.JSX.Element | null {
-  const account = useCloudAccount();
-  const [answer, setAnswer] = useState<{ mentions: MentionSummary[]; unread: number } | null>(null);
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (account === null) return undefined;
-    const life = { alive: true };
-    void teamApi.mentions().then((result) => { if (life.alive && result.ok) setAnswer(result.data); });
-    return () => { life.alive = false; };
-  }, [account]);
-  if (account === null || answer === null) return null;
-  const listId = 'account-mentions';
-  return (
-    <>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => { setOpen(!open); }}
-        data-mentions-button
-        className="ui-menu-item flex min-h-11 w-full items-center gap-3 px-2 py-1.5 text-left text-ink hover:bg-sunk"
-      >
-        <span className="flex min-w-0 flex-col">
-          <span className="font-semibold">Mentions</span>
-          <span className="text-[12px] text-ink-muted">Where people on your team mentioned you in comments.</span>
-        </span>
-        <span
-          className="tabular ml-auto grid min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-semibold leading-[22px]"
-          style={answer.unread > 0 ? { background: 'var(--chip-on-bg)', color: 'var(--chip-on-ink)' } : { color: 'var(--c-ink-muted)' }}
-          data-mentions-unread={answer.unread}
-          aria-hidden
-        >
-          {answer.unread}
-        </span>
-        <span className="sr-only">{answer.unread === 0 ? 'None unread' : `${String(answer.unread)} unread`}</span>
-      </button>
-      {open && (
-        <div id={listId} data-mentions-list className="px-2 pb-2">
-          {answer.mentions.length === 0
-            ? <p className="m-0 py-2 text-[12px] text-ink-muted">No mentions yet.</p>
-            : (
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {answer.mentions.map((m) => {
-                  const href = designLink(location.origin, m.ownerId, m.projectId, m.commentId);
-                  return (
-                    <li key={m.commentId}>
-                      <a
-                        href={href}
-                        data-mention-link={m.commentId}
-                        onClick={(event) => {
-                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                          event.preventDefault();
-                          leave(href);
-                        }}
-                        className="flex min-h-11 flex-col gap-0.5 rounded-md px-2 py-1.5 text-ink no-underline hover:bg-sunk"
-                      >
-                        <span className="text-[12.5px]">
-                          {!m.read && <span className="sr-only">Unread: </span>}
-                          <span className={m.read ? '' : 'font-semibold'}>{m.authorName}</span> on “{m.designName}”
-                        </span>
-                        <span className="text-[12px] text-ink-muted [overflow-wrap:anywhere]">{m.excerpt}</span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-        </div>
-      )}
-    </>
   );
 }
 

@@ -239,28 +239,9 @@
   font-size: 14px;
   color: var(--c-ink);
 }
-/* Signed in (D-202): who, in place of Sign in, on the pages that know. */
-.lp .lp-signed-in {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  max-width: 220px;
-  font-weight: 600;
-}
-.lp-signed-in-mark {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--c-edge-strong);
-  border-radius: 999px;
-  background: var(--c-sunk);
-  font-size: 13px;
-}
-.lp-signed-in-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
+/* Signed in (D-204): the profile button, the same as the studio's, in the bar's height. */
+.lp .lp-nav-end .ui-profile-btn {
+  min-height: 44px;
 }
 .lp-nav .lp-cta {
   min-height: 44px;
@@ -293,18 +274,6 @@
   }
   .lp .lp-signin {
     padding-inline: 10px;
-  }
-  /* Signed in, on a phone: the initial alone; the name stays for screen readers. */
-  .lp .lp-signed-in {
-    padding-inline: 4px;
-  }
-  .lp .lp-signed-in .lp-signed-in-name {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
   .lp-nav .lp-cta {
     padding-inline: 14px;

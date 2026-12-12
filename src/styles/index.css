@@ -506,6 +506,15 @@
     border-radius: var(--r-sm);
     transition: background-color var(--t-instant) ease;
   }
+  /* The profile button (D-204): the avatar and the first name, the same on every page. */
+  .ui-profile-btn {
+    color: var(--c-ink);
+    transition: background-color var(--t-instant) ease;
+  }
+  .ui-profile-btn:hover,
+  .ui-profile-btn[aria-expanded='true'] {
+    background-color: var(--c-sunk);
+  }
   /*
    * The dropdown menus (the app menu, right-click menus) in the chosen chip's
    * ink (owner's request, D-199): filled, so they stand clear of the studio

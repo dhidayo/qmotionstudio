@@ -11,6 +11,8 @@ import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 import { BRAND } from '@/brand';
+import { SiteAccountMenu } from '@/account/AccountMenu';
+import { homeLinkProps, markHomeWanted } from '@/account/home';
 
 /**
  * The landing page (D-175), in Soft editorial · Clay at full warmth (D-174).
@@ -134,30 +136,37 @@ export function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent
  * other pages (D-188: /pricing, /order), where the landing page's sections
  * are links back to it rather than to places on this page.
  */
-export type SitePage = 'home' | 'pricing' | 'order' | 'team';
+export type SitePage = 'home' | 'pricing' | 'order' | 'team' | 'account';
 
 function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
   const home = page === 'home' ? '' : '/';
   return (
     <>
-      <li><a href={`${home}#designs`}>Templates</a></li>
-      <li><a href={`${home}#how`}>How it works</a></li>
+      <li><a href={`${home}#designs`} onClick={home === '' ? undefined : markHomeWanted}>Templates</a></li>
+      <li><a href={`${home}#how`} onClick={home === '' ? undefined : markHomeWanted}>How it works</a></li>
       <li><a href="/pricing" aria-current={page === 'pricing' ? 'page' : undefined}>Pricing</a></li>
     </>
   );
 }
 
 /**
- * `signedIn`: the site's pages that read the account (pricing, order, team)
- * pass who is signed in (D-202), and the bar then says so in place of Sign in.
- * The landing page itself never loads the account: a signed-in visit to `/`
- * goes straight on to the studio.
+ * The site's bar (D-175), the same on every page outside the studio (D-204):
+ * the logo, which always goes to the home page (signed in, the home page
+ * still, not the studio: src/account/home.ts); the site's links; and the
+ * account. Signed in, the account is the person's avatar and first name and
+ * the one account menu (src/account/AccountMenu.tsx), never Sign in; while
+ * the account is being asked for in a browser that was signed in, a quiet
+ * place for it.
  */
-export function Header({ page = 'home', signedIn = null }: { page?: SitePage; signedIn?: { readonly name: string; readonly email: string } | null }): React.JSX.Element {
+export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
+  const brand = page === 'home'
+    ? { href: '#main', label: `${BRAND.name}, top of the page` }
+    : { ...homeLinkProps(), label: `${BRAND.name}, home` };
+  const { label, ...link } = brand;
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main">
-        <a href={page === 'home' ? '#main' : '/'} className="lp-brand" aria-label={page === 'home' ? `${BRAND.name}, top of the page` : `${BRAND.name}, home`}>
+        <a {...link} className="lp-brand" aria-label={label} data-site-brand>
           <Mark />
           <span>{BRAND.name}</span>
         </a>
@@ -166,16 +175,14 @@ export function Header({ page = 'home', signedIn = null }: { page?: SitePage; si
         </ul>
         <div className="lp-nav-end">
           <ThemeButton className="lp-hide-sm" />
-          {signedIn === null ? (
-            <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
-              Sign in
-            </button>
-          ) : (
-            <span className="lp-signin lp-signed-in" data-signed-in title={signedIn.email}>
-              <span aria-hidden className="lp-signed-in-mark">{(signedIn.name || signedIn.email).slice(0, 1).toUpperCase()}</span>
-              <span className="lp-signed-in-name"><span className="sr-only">Signed in as </span>{signedIn.name || signedIn.email}</span>
-            </span>
-          )}
+          <SiteAccountMenu
+            current={page === 'home' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : 'other'}
+            signedOut={(
+              <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
+                Sign in
+              </button>
+            )}
+          />
           <OpenStudio tone="ink" />
         </div>
       </nav>

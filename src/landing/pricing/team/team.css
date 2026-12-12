@@ -1,0 +1,117 @@
+/*
+ * The team console (D-204): the sections on the left, as the admin
+ * console's (src/admin/admin.css); on a phone, a row of them across the top
+ * that scrolls sideways, each 44 pixels tall. The cards are the site's
+ * (order.css).
+ */
+
+.tc-body {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+  margin-top: 20px;
+}
+
+.tc-nav {
+  position: sticky;
+  top: 96px;
+  padding: 10px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-2xl);
+  background: var(--c-panel);
+}
+.tc-nav ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tc-nav a {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-md, 10px);
+  color: var(--c-ink-muted);
+  font-weight: 550;
+  text-decoration: none;
+}
+.tc-nav a:hover {
+  background: var(--c-sunk);
+  color: var(--c-ink);
+}
+.tc-nav a[aria-current='page'] {
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+  font-weight: 700;
+}
+
+.tc-main {
+  min-width: 0;
+}
+.tc-h2 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.015em;
+}
+.tc-h2:focus {
+  outline: none;
+}
+.tc-h2:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 4px;
+}
+.tc-status {
+  margin-top: 8px;
+}
+.pr-hero .tc-lede {
+  margin-bottom: 0;
+}
+.tc-main > .of-card,
+.tc-main > section,
+.tc-main > div:not(.tc-cards):not([data-team-member-view]) {
+  margin-top: 18px;
+}
+.tc-cards {
+  margin-top: 18px;
+}
+
+/* A person in a list: the avatar, then the name and the address. */
+.tc-person {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 900px) {
+  .tc-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+  }
+  .tc-nav {
+    position: static;
+    padding: 6px;
+    overflow-x: auto;
+    scrollbar-width: thin;
+  }
+  .tc-nav ul {
+    flex-direction: row;
+    gap: 6px;
+  }
+  .tc-nav a {
+    min-height: 44px;
+    white-space: nowrap;
+    border: 1px solid var(--c-edge);
+    border-radius: 999px;
+  }
+  .tc-h2 {
+    font-size: 21px;
+  }
+}

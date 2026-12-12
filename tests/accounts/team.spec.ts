@@ -46,6 +46,9 @@ async function owner(browser: Browser, email: string): Promise<{ page: Page; con
 
 /** The owner invites `email` as `role`; the invitation link from the email. */
 async function invite(page: Page, email: string, role: 'admin' | 'editor' | 'viewer' | null = null): Promise<string> {
+  // The team console's Invitations section (D-204).
+  await page.locator('[data-team-nav="invitations"]').click();
+  await expect(page).toHaveURL(/\/team\/invitations$/);
   await page.locator('[data-invite-email]').fill(email);
   if (role !== null) await page.locator('[data-invite-role]').selectOption(role);
   await page.locator('[data-send-invite]').click();
@@ -79,6 +82,7 @@ test('the owner invites an editor, they accept, the owner changes their role, an
   const boss = await owner(browser, ownerEmail);
 
   // Editor is the role a new invitation has unless another is chosen.
+  await boss.page.goto('/team/invitations');
   await expect(boss.page.locator('[data-invite-role]')).toHaveValue('editor');
   const link = await invite(boss.page, memberEmail);
   await expect(boss.page.locator(`[data-team-invite="${memberEmail}"]`)).toContainText('invited as editor');
@@ -88,8 +92,8 @@ test('the owner invites an editor, they accept, the owner changes their role, an
   await expect(member.page.locator('[data-my-role="editor"]')).toBeVisible();
   await expect(member.page.locator('[data-team-membership]')).toContainText(ownerEmail);
 
-  // The owner makes them a viewer; they see it.
-  await boss.page.reload();
+  // The owner makes them a viewer, in People; they see it.
+  await boss.page.goto('/team/people');
   await boss.page.locator(`[data-member-role="${memberEmail}"]`).selectOption('viewer');
   await expect(boss.page.locator('[data-team-status]')).toContainText(`${memberEmail} is a viewer now.`);
   await member.page.reload();
@@ -104,6 +108,8 @@ test('the owner invites an editor, they accept, the owner changes their role, an
   await expect(member.page).toHaveURL(/\/team$/);
 
   // Leaving says what they go back to, and asks first.
+  await member.page.locator('[data-team-nav="leave"]').click();
+  await expect(member.page).toHaveURL(/\/team\/leave$/);
   await member.page.locator('[data-leave-team]').click();
   const confirm = member.page.locator('[data-leave-confirm]');
   await expect(confirm).toBeFocused();
@@ -115,7 +121,7 @@ test('the owner invites an editor, they accept, the owner changes their role, an
 
   // The owner is told, and the seat is free again.
   await mailTo(boss.page.request, ownerEmail, 'Someone has left your team');
-  await boss.page.reload();
+  await boss.page.goto('/team');
   await expect(boss.page.locator('[data-seats-used]')).toHaveText('1 of 5');
 
   await Promise.all([boss.context.close(), member.context.close()]);
@@ -129,7 +135,8 @@ test('a company domain keeps its members on the team until the owner lets them g
   const boss = await owner(browser, ownerEmail);
   const page = boss.page;
 
-  // Claim: the DNS record to add, with its name and value.
+  // Claim, in the Company domain section (D-204): the DNS record to add, with its name and value.
+  await page.goto('/team/domain');
   const card = page.locator('[data-team-domain]');
   await card.locator('[data-claim-domain]').click();
   await expect(card.locator('[data-record-name]')).toHaveText(new RegExp(`^_[a-z]+-verify\\.${domain.replace(/\./g, '\\.')}$`));
@@ -146,16 +153,17 @@ test('a company domain keeps its members on the team until the owner lets them g
   // A member on the domain cannot leave, and is told why; the server refuses too.
   const link = await invite(page, onDomain, 'viewer');
   const member = await accept(browser, onDomain, link, 'viewer');
-  await member.page.goto('/team');
+  await member.page.goto('/team/leave');
   await expect(member.page.locator('[data-team-locked]')).toHaveText(`Your organisation, ${domain}, manages your place on this team. Ask your team owner if you need to leave.`);
   await expect(member.page.locator('[data-leave-team]')).toHaveCount(0);
   const refused = await member.page.request.post('/api/team/leave', { headers: { Origin: ORIGIN }, data: {} });
   expect(refused.status()).toBe(409);
   expect((await refused.json() as { code: string }).code).toBe('LOCKED');
-  await page.reload();
+  await page.goto('/team/people');
   await expect(page.locator(`[data-team-member="${onDomain}"] [data-member-locked]`)).toBeVisible();
 
   // The owner turns the lock off: they can leave again.
+  await page.goto('/team/domain');
   await card.locator('[data-domain-lock]').click();
   await expect(card.locator('[data-domain-lock]')).not.toBeChecked();
   await expect(card.locator('[data-domain-status]')).toContainText('can leave the team again');

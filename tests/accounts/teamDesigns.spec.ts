@@ -48,7 +48,7 @@ async function person(browser: Browser, email: string): Promise<{ page: Page; co
 
 /** The owner invites `email` as `role`, and they accept by the email's link. */
 async function join(owner: Page, member: Page, email: string, role: 'editor' | 'viewer'): Promise<void> {
-  await owner.goto('/team');
+  await owner.goto('/team/invitations');
   await owner.locator('[data-invite-email]').fill(email);
   await owner.locator('[data-invite-role]').selectOption(role);
   await owner.locator('[data-send-invite]').click();

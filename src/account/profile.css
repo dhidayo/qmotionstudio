@@ -1,0 +1,40 @@
+/*
+ * The profile page (D-204), on the site's cards (order.css): the picture
+ * beside the name and the email on a computer, one above the other on a
+ * phone, down to 320 pixels wide.
+ */
+
+.pf-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+  margin: 28px 0;
+}
+.pf-stack {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.pf-picture-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+.pf-email {
+  margin: 0 0 8px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 760px) {
+  .pf-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 420px) {
+  .pf-picture-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

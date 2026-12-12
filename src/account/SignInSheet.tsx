@@ -5,7 +5,7 @@ import { readInputCaps } from '@/ui/shell/platform';
 import { Icon } from '@/ui/mobile/Icon';
 import { SignInNotice } from '@/ui/shell/LegalLinks';
 import { refreshAccount } from './account';
-import { sendCode, signInWithCode, startGoogle } from './api';
+import { SECURITY_CHECK, sendCode, signInWithCode, startGoogle } from './api';
 import { passkeysSupported, signInWithPasskey } from './passkeys';
 import { turnstileToken } from './turnstile';
 
@@ -64,7 +64,14 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
   const [email, setEmail] = useState(options.email ?? '');
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<null | 'code' | 'verify' | 'google' | 'passkey'>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setErrorText] = useState<string | null>(null);
+  /** The error is a security check in front of the service (D-204): a reload is the way past it. */
+  const [reloadable, setReloadable] = useState(false);
+  const setError = (message: string | null): void => { setErrorText(message); setReloadable(false); };
+  const fail = (outcome: { readonly code: string; readonly message: string }): void => {
+    setErrorText(outcome.message);
+    setReloadable(outcome.code === SECURITY_CHECK);
+  };
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
 
@@ -113,7 +120,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     }
     const sent = await sendCode(address, token);
     setBusy(null);
-    if (!sent.ok) { setError(sent.message); return; }
+    if (!sent.ok) { fail(sent); return; }
     setCode('');
     setStep('code');
     if (again) setNotice(`A new code is on its way to ${address}.`);
@@ -126,7 +133,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     if (digits.length !== 6) { setError('The code is the 6 digits in the email.'); codeField.current?.focus(); return; }
     setBusy('verify');
     const result = await signInWithCode(email.trim(), digits);
-    if (!result.ok) { setBusy(null); setError(result.message); codeField.current?.select(); return; }
+    if (!result.ok) { setBusy(null); fail(result); codeField.current?.select(); return; }
     await finish();
   };
 
@@ -134,7 +141,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     setError(null);
     setBusy('google');
     const result = await startGoogle(options.returnTo);
-    if (!result.ok) { setBusy(null); setError(result.message); return; }
+    if (!result.ok) { setBusy(null); fail(result); return; }
     // Google's own page, then back to `returnTo`; the state and PKCE are in its address and a cookie.
     options.leave(result.data.url);
   };
@@ -143,7 +150,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     setError(null);
     setBusy('passkey');
     const result = await signInWithPasskey();
-    if (!result.ok) { setBusy(null); setError(result.message); return; }
+    if (!result.ok) { setBusy(null); fail(result); return; }
     await finish();
   };
 
@@ -191,9 +198,17 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
             </p>
           )}
           {error !== null && (
-            <p id={errorId} role="alert" data-sign-in-error className="m-0 rounded-md px-3 py-2 text-[13px]" style={{ color: 'var(--c-danger)', background: 'color-mix(in srgb, var(--c-danger) 9%, transparent)' }}>
-              {error}
-            </p>
+            <div className="flex flex-col gap-2">
+              <p id={errorId} role="alert" data-sign-in-error className="m-0 rounded-md px-3 py-2 text-[13px]" style={{ color: 'var(--c-danger)', background: 'color-mix(in srgb, var(--c-danger) 9%, transparent)' }}>
+                {error}
+              </p>
+              {reloadable && (
+                // The site's security check answered instead of the account service (D-204): a fresh page passes it again.
+                <button type="button" data-sign-in-reload onClick={() => { location.reload(); }} className={`ui-btn ui-btn--secondary w-full ${button}`}>
+                  Reload the page
+                </button>
+              )}
+            </div>
           )}
           {notice !== null && <p role="status" className="m-0 text-[13px] text-ink-muted">{notice}</p>}
 

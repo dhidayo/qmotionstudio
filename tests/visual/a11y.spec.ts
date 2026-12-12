@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type CDPSession, type Page } from '@playwright/test';
 import { fakeAdmin } from '../support/fakeAdmin';
 import { fakeTeamMember, fakeTeamOwner } from '../support/fakeTeam';
+import { FAKE_PICTURE_PNG, fakeProfile } from '../support/fakeProfile';
 import { FAKE_DESIGN_LINK, fakeTeamDesigns } from '../support/fakeTeamDesigns';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 import { SCHEMA_VERSION } from '../../src/document/types';
@@ -775,16 +776,17 @@ for (const theme of ['light', 'dark'] as const) {
 }
 
 /*
- * The team page (D-190), as a team's owner, with members and an invitation
- * out, in both themes on a computer and a phone. The API is the stand-in in
+ * The team console (D-190, D-204), as a team's owner, with members and an
+ * invitation out, in both themes on a computer and a phone: each section in
+ * turn, through its own address. The API is the stand-in in
  * tests/support/fakeTeam.ts; the real one is tested in tests/accounts/orders.spec.ts.
  */
 for (const theme of ['light', 'dark'] as const) {
-  test.describe(`the team page, ${theme}`, () => {
+  test.describe(`the team console, ${theme}`, () => {
     test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
 
     for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
-      test(`seats, members and the invite form, ${where}`, async ({ page }) => {
+      test(`overview, people, invitations, designs and plan, ${where}`, async ({ page }) => {
         await page.setViewportSize(viewport);
         await page.emulateMedia({ colorScheme: theme });
         await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
@@ -792,7 +794,20 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto('/team');
         await expect(page.locator('[data-seats-used]')).toBeVisible();
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
-        expectClean(await audit(page, `team ${where} ${theme}`, { phone: where === 'phone', focus: true }));
+        const phone = where === 'phone';
+        const all: Finding[] = [...await audit(page, `team overview ${where} ${theme}`, { phone, focus: true })];
+        for (const [section, ready] of [
+          ['people', '[data-team-members]'],
+          ['invitations', '[data-invite-email]'],
+          ['designs', '[data-team-section="designs"]'],
+          ['plan', '[data-team-renew]'],
+        ] as const) {
+          await page.locator(`[data-team-nav="${section}"]`).click();
+          await expect(page.locator(ready)).toBeVisible();
+          await expect(page.locator('[data-team-section-title]')).toBeFocused();
+          all.push(...await audit(page, `team ${section} ${where} ${theme}`, { phone }));
+        }
+        expectClean(all);
       });
 
       // D-201: the company domain's DNS record and its lock, a member who can leave (and the confirm), and one the domain keeps on.
@@ -805,7 +820,7 @@ for (const theme of ['light', 'dark'] as const) {
         for (const domain of ['claimed', 'verified'] as const) {
           await page.unrouteAll();
           await fakeTeamOwner(page, { domain });
-          await page.goto('/team');
+          await page.goto('/team/domain');
           await expect(page.locator('[data-team-domain]')).toBeVisible();
           await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
           all.push(...await audit(page, `team domain ${domain} ${where} ${theme}`, { phone }));
@@ -814,12 +829,71 @@ for (const theme of ['light', 'dark'] as const) {
           await page.unrouteAll();
           await fakeTeamMember(page, { locked });
           await page.goto('/team');
+          await expect(page.locator('[data-team-member-view]')).toBeVisible();
+          all.push(...await audit(page, `team member overview ${locked ? 'locked' : 'free'} ${where} ${theme}`, { phone }));
+          await page.goto('/team/leave');
           await expect(page.locator('[data-team-leave-card]')).toBeVisible();
           if (!locked) await page.locator('[data-leave-team]').click();
           await expect(page.locator(locked ? '[data-team-locked]' : '[data-leave-confirm]')).toBeVisible();
           all.push(...await audit(page, `team member ${locked ? 'locked' : 'leaving'} ${where} ${theme}`, { phone }));
         }
         expectClean(all);
+      });
+    }
+  });
+}
+
+/*
+ * Signed in everywhere (D-204): the site's account menu open on the home
+ * page, as a team owner who is also a platform admin; the profile page with
+ * a name error and a picture; and the admin console's menu. Both themes, on
+ * a computer and a phone. The calls are stand-ins (tests/support).
+ */
+for (const theme of ['light', 'dark'] as const) {
+  test.describe(`signed in everywhere, ${theme}`, () => {
+    test.use({ storageState: async ({ baseURL }, use) => { await use(seededState(SIGNED_OUT_STORAGE, baseURL ?? '')); } });
+
+    for (const [where, viewport] of [['desktop', DESKTOP], ['phone', PHONE]] as const) {
+      test(`the site's account menu and the profile page, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); sessionStorage.setItem('ms.home', '1'); }, theme);
+        await fakeTeamOwner(page, { admin: true });
+        await fakeProfile(page, 'owner', { name: 'Grace Example' });
+        const phone = where === 'phone';
+        await page.goto('/');
+        await expect(page.locator('.lp-hero')).toBeVisible();
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await page.locator('[data-profile-button]').click();
+        const menu = page.getByRole('dialog', { name: 'Account' });
+        await expect(menu.locator('[data-account-place="admin"]')).toBeVisible();
+        const all: Finding[] = [...await audit(page, `site menu ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Account')];
+        await page.keyboard.press('Escape');
+        await expect(page.locator('[data-profile-button]')).toBeFocused();
+
+        await page.goto('/account');
+        await expect(page.locator('[data-profile-name]')).toHaveValue('Grace Example');
+        all.push(...await audit(page, `profile ${where} ${theme}`, { phone, focus: true }));
+        await page.locator('[data-profile-name]').fill('');
+        await page.locator('[data-profile-save-name]').click();
+        await expect(page.locator('[data-profile-name-error]')).toBeVisible();
+        all.push(...await audit(page, `profile name error ${where} ${theme}`, { phone }));
+        await page.locator('[data-profile-file]').setInputFiles({ name: 'me.png', mimeType: 'image/png', buffer: FAKE_PICTURE_PNG });
+        await expect(page.locator('[data-profile-remove]')).toBeVisible({ timeout: 10_000 });
+        all.push(...await audit(page, `profile picture ${where} ${theme}`, { phone }));
+        expectClean(all);
+      });
+
+      test(`the admin console's account menu, ${where}`, async ({ page }) => {
+        await page.setViewportSize(viewport);
+        await page.emulateMedia({ colorScheme: theme });
+        await page.addInitScript((t) => { localStorage.setItem('ms.theme', t); }, theme);
+        await fakeAdmin(page);
+        await page.goto('/admin');
+        await expect(page.locator('[data-admin-console]')).toBeVisible({ timeout: 15_000 });
+        await page.locator('[data-profile-button]').click();
+        await expect(page.getByRole('dialog', { name: 'Account' }).locator('[data-account-place="admin"]')).toHaveAttribute('aria-current', 'page');
+        expectClean([...await audit(page, `admin site menu ${where} ${theme}`, { phone: where === 'phone' }), ...await trapFindings(page, 'Account')]);
       });
     }
   });

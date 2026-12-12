@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 import { Mark, ThemeButton } from '@/landing/chrome';
+import { SiteAccountMenu } from '@/account/AccountMenu';
+import { homeLinkProps } from '@/account/home';
 import { COMPANY, formatDate, type Company } from './company';
 import { LEGAL_PAGES, type LegalPageInfo } from './pages';
 import { SiteFooter } from './SiteFooter';
@@ -66,12 +68,14 @@ export function LegalPage({ doc, company = COMPANY }: { doc: LegalDoc; company?:
       <a href="#main" className="lp-skip">Skip to content</a>
       <header className="lp-header">
         <nav className="lp-nav glass" aria-label="Main">
-          <a href="/" className="lp-brand" aria-label={`${BRAND.name}, home`}>
+          <a {...homeLinkProps()} className="lp-brand" aria-label={`${BRAND.name}, home`} data-site-brand>
             <Mark />
             <span>{BRAND.name}</span>
           </a>
           <div className="lp-nav-end">
             <ThemeButton className="lp-hide-sm" />
+            {/* Signed in, the same account menu as every page (D-204); signed out, nothing to sign in to here. */}
+            <SiteAccountMenu current="other" />
             <a href="/studio" className="ui-btn lp-cta lp-cta--ink">Open Studio</a>
           </div>
         </nav>

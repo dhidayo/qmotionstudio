@@ -1,6 +1,7 @@
 import { Mark, ThemeButton } from '@/landing/chrome';
 import { LEGAL_PAGES } from './pages';
 import { BRAND } from '@/brand';
+import { homeLinkProps, markHomeWanted } from '@/account/home';
 
 /**
  * The footer of the landing page and of every legal page (D-194).
@@ -27,11 +28,12 @@ export function SiteFooter({ links, home = false }: {
       <div className="lp-wrap lp-footer-row">
         {home
           ? <div className="lp-brand lp-brand--static">{brand}</div>
-          : <a href="/" className="lp-brand lp-brand--static" aria-label={`${BRAND.name}, home`}>{brand}</a>}
+          : <a {...homeLinkProps()} className="lp-brand lp-brand--static" aria-label={`${BRAND.name}, home`}>{brand}</a>}
         {links !== undefined && links.length > 0 && (
           <nav aria-label="Footer">
             <ul className="lp-footer-links">
-              {links.map((link) => <li key={link.href}><a href={link.href}>{link.label}</a></li>)}
+              {/* A section of the home page is the home page, signed in or not (D-204). */}
+              {links.map((link) => <li key={link.href}><a href={link.href} onClick={link.href.startsWith('/#') ? markHomeWanted : undefined}>{link.label}</a></li>)}
             </ul>
           </nav>
         )}

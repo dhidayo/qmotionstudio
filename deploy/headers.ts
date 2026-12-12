@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { NOINDEX } from '../src/admin/noindex';
 import { LEGAL_PATHS } from './routes';
+import { TEAM_SECTION_PATHS } from '../src/landing/pricing/team/paths';
 import { contentSecurityPolicy, securityHeaders } from './securityHeaders';
 
 /**
@@ -30,9 +31,10 @@ export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
 /**
  * The addresses that are the page itself rather than a file (D-175), the
  * pricing and order pages too (D-188), the admin console (D-189), a team's
- * seats (D-190) and the legal pages (D-194).
+ * seats (D-190) and the legal pages (D-194); the team console's sections and
+ * the profile (D-204).
  */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', '/admin', ...LEGAL_PATHS];
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', ...LEGAL_PATHS];
 
 /**
  * Pages search engines must not list (D-189): the admin console. Said by a
@@ -106,8 +108,10 @@ export function cloudflareRedirects(): string {
     // The pricing and order pages (D-188) are the same page, drawn by the landing page's code.
     '/pricing / 200',
     '/order / 200',
-    // A team's seats (D-190), the same page again.
+    // A team's seats (D-190), the same page again; its console's sections and the profile too (D-204).
     '/team / 200',
+    '/team/* / 200',
+    '/account / 200',
     // The admin console (D-189), the same page again; its code is fetched only there.
     '/admin / 200',
     // The legal pages (D-194), the same page at their own addresses.

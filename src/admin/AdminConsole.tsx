@@ -14,6 +14,8 @@ import { UserDetail } from './sections/UserDetail';
 import { UsersSection } from './sections/UsersSection';
 import './admin.css';
 import { BRAND } from '@/brand';
+import { SiteAccountMenu } from '@/account/AccountMenu';
+import { homeLinkProps } from '@/account/home';
 
 /**
  * The platform admin's console, `/admin` (D-189).
@@ -160,9 +162,11 @@ function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged:
     <div className="adm" data-admin-console>
       <a href="#admin-main" className="adm-skip">Skip to content</a>
       <header className="adm-bar">
-        <p className="adm-brand">{BRAND.name} <span>Admin</span></p>
+        <p className="adm-brand">
+          <a {...homeLinkProps()} aria-label={`${BRAND.name}, home`} data-site-brand>{BRAND.name}</a> <span>Admin</span>
+        </p>
         <p className="adm-who" data-admin-email>{who.email}</p>
-        <a href="/studio" className="ui-btn ui-btn--secondary ui-btn--sm">Open the studio</a>
+        <SiteAccountMenu current="admin" />
       </header>
       <div className="adm-body">
         <nav className="adm-nav" aria-label="Admin sections">

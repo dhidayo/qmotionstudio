@@ -2,8 +2,10 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { SIGNED_IN_MARK as SESSION_KEY } from '../account/account';
+import { HOME_MARK } from '../account/home';
 import { PAGE_PATHS, cloudflareHeaders, cloudflareRedirects, apacheHtaccess, headersFor } from '../../deploy/headers';
 import { LEGAL_PATHS } from '../../deploy/routes';
+import { TEAM_SECTION_PATHS } from '../landing/pricing/team/paths';
 
 /**
  * `public/route-boot.js` decides, before anything draws, whether an address
@@ -15,9 +17,10 @@ const SOURCE = readFileSync(new URL('../../public/route-boot.js', import.meta.ur
 
 type Run = { route: string | undefined; url: string; stored: Map<string, string> };
 
-function run(url: string, stored: Record<string, string> = {}): Run {
+function run(url: string, stored: Record<string, string> = {}, session: Record<string, string> = {}): Run & { session: Map<string, string> } {
   const parsed = new URL(url, 'https://example.test');
   const store = new Map(Object.entries(stored));
+  const tab = new Map(Object.entries(session));
   let current = `${parsed.pathname}${parsed.search}${parsed.hash}`;
   const dataset: Record<string, string> = {};
   const fake = {
@@ -27,6 +30,11 @@ function run(url: string, stored: Record<string, string> = {}): Run {
       setItem: (k: string, v: string) => { store.set(k, v); },
       removeItem: (k: string) => { store.delete(k); },
     },
+    sessionStorage: {
+      getItem: (k: string) => tab.get(k) ?? null,
+      setItem: (k: string, v: string) => { tab.set(k, v); },
+      removeItem: (k: string) => { tab.delete(k); },
+    },
     history: { state: null, replaceState: (_s: unknown, _t: string, next: string) => { current = next; } },
     document: { documentElement: { dataset }, getElementById: () => null, head: { appendChild: () => undefined } },
     URLSearchParams,
@@ -34,7 +42,7 @@ function run(url: string, stored: Record<string, string> = {}): Run {
     Date,
   };
   runInNewContext(SOURCE, fake);
-  return { route: dataset['route'], url: current, stored: store };
+  return { route: dataset['route'], url: current, stored: store, session: tab };
 }
 
 /** The mark the app keeps once the server says this browser is signed in (D-187). */
@@ -125,6 +133,34 @@ describe('the address decides the page (D-175)', () => {
     expect(listed.split(',').map((p) => p.trim().replace(/'/g, ''))).toEqual([...LEGAL_PATHS]);
   });
 
+  it('opens the profile page and every team console section with the site’s code, signed in or not (D-204)', () => {
+    for (const path of ['/account', ...TEAM_SECTION_PATHS]) {
+      expect(run(path), path).toMatchObject({ route: 'landing', url: path });
+      expect(run(path, SIGNED_IN), path).toMatchObject({ route: 'landing', url: path });
+      expect(run(`${path}/`, SIGNED_IN).route, path).toBe('landing');
+    }
+    // Only plain section names: anything else under /team is an address the app does not have.
+    expect(run('/team/People%2e', SIGNED_IN).route).toBe('studio');
+    expect(run('/team/people?template=pop-float').route).toBe('studio');
+  });
+
+  it('shows the home page signed in after the logo or Home was chosen in this tab (D-204)', () => {
+    const home = { [HOME_MARK]: '1' };
+    expect(run('/', SIGNED_IN, home)).toMatchObject({ route: 'landing', url: '/' });
+    // Without the choice, signed in still goes on to the studio (D-175).
+    expect(run('/', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio' });
+    // An editor link still opens the editor.
+    expect(run('/?template=pop-float', SIGNED_IN, home).route).toBe('studio');
+    // Opening the studio forgets the choice, so the next visit to / goes on to it again.
+    const studio = run('/studio', SIGNED_IN, home);
+    expect(studio.session.has(HOME_MARK)).toBe(false);
+    expect(run('/', SIGNED_IN, Object.fromEntries(studio.session)).route).toBe('studio');
+  });
+
+  it('knows the same home mark as the app (src/account/home.ts)', () => {
+    expect(SOURCE).toContain(`var HOME_MARK = '${HOME_MARK}';`);
+  });
+
   it('shows the landing page at an address the app does not have', () => {
     expect(run('/nowhere')).toMatchObject({ route: 'landing', url: '/' });
   });
@@ -144,8 +180,8 @@ describe('the address decides the page (D-175)', () => {
 });
 
 describe('every host serves the page at /studio (D-175)', () => {
-  it('names every page: the studio, the landing site’s own pages and the legal pages (D-188, D-189, D-190, D-194)', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/team', '/admin', ...LEGAL_PATHS]);
+  it('names every page: the studio, the landing site’s own pages, the team console and profile, and the legal pages (D-188, D-189, D-190, D-194, D-204)', () => {
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', ...LEGAL_PATHS]);
   });
 
   it('serves each legal page as the page itself, never cached', () => {
@@ -154,6 +190,15 @@ describe('every host serves the page at /studio (D-175)', () => {
       expect(cloudflareRedirects(), path).toContain(`${path} / 200`);
       expect(cloudflareHeaders(), path).toContain(`${path}\n  Cache-Control: no-cache`);
     }
+  });
+
+  it('serves the profile page and the team console’s sections as the page, never cached (D-204)', () => {
+    for (const path of ['/account', ...TEAM_SECTION_PATHS]) {
+      expect(headersFor(path)['Cache-Control'], path).toBe('no-cache');
+      expect(cloudflareHeaders(), path).toContain(`${path}\n  Cache-Control: no-cache`);
+    }
+    expect(cloudflareRedirects()).toContain('/account / 200');
+    expect(cloudflareRedirects()).toContain('/team/* / 200');
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {

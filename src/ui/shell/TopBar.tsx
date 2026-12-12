@@ -15,6 +15,8 @@ import { useProjectActions } from '@/ui/projects/useProjectActions';
 import { useProjectFile } from '@/ui/projects/useProjectFile';
 import { showQuickStart } from '@/ui/onboarding/quickStartState';
 import { BRAND } from '@/brand';
+import { homeLinkProps } from '@/account/home';
+import { saveAndLeave } from './reload';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
 import { canEditTeamDesign } from '@/cloud/teamDesigns';
 import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
@@ -44,13 +46,23 @@ export function TopBar(): React.JSX.Element {
       }}
     >
       <AppMenu />
-      <div className="flex shrink-0 items-center gap-2 pr-1">
-        {/* The mark (brand/s-mark.svg), cut by `npm run brand`. */}
+      {/*
+        * The mark (brand/s-mark.svg), cut by `npm run brand`: a link to the
+        * home page (D-204), still signed in. The project is saved first; it
+        * stays on this device either way.
+        */}
+      <a
+        {...homeLinkProps((url) => { saveAndLeave(useEditor.getState().project, url); })}
+        aria-label={`${BRAND.name}, home`}
+        title="Home"
+        data-studio-brand
+        className="flex min-h-9 shrink-0 items-center gap-2 rounded-md pr-1 text-ink no-underline"
+      >
         <img src="/brand-mark.png" alt="" aria-hidden width={24} height={24} className="size-6 rounded-md" />
         <span className="font-headline hidden text-[14px] font-bold lg:inline">
           {BRAND.name}
         </span>
-      </div>
+      </a>
 
       {/*
         * What changes the design as a whole: the mode, the frame shape and the

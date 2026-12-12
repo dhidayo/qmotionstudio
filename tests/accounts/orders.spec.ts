@@ -153,9 +153,12 @@ test('order a team, mark it paid, invite, accept and remove', async ({ browser }
   // The owner invites someone; the seats count them.
   await page.goto('/team');
   await expect(page.locator('[data-seats-used]')).toHaveText('1 of 3');
+  // The team console's Invitations section (D-204).
+  await page.locator('[data-team-nav="invitations"]').click();
   await page.locator('[data-invite-email]').fill(memberEmail);
   await page.locator('[data-send-invite]').click();
   await expect(page.locator('[data-team-status]')).toContainText(`Invitation sent to ${memberEmail}, as an editor.`);
+  await page.locator('[data-team-nav="overview"]').click();
   await expect(page.locator('[data-seats-used]')).toHaveText('2 of 3');
   const invitation = await mailTo(page.request, memberEmail, 'You are invited to a team');
   const link = /\/team\?invite=[A-Za-z0-9_-]+/.exec(invitation.text)?.[0];
@@ -175,12 +178,13 @@ test('order a team, mark it paid, invite, accept and remove', async ({ browser }
   await admin.page.reload();
   await expect(admin.page.locator(`[data-admin-team-member="${memberEmail}"]`)).toBeVisible({ timeout: 20_000 });
 
-  // The owner takes them off the team: back to Free, and told.
-  await page.reload();
+  // The owner takes them off the team, in People: back to Free, and told.
+  await page.goto('/team/people');
   await expect(page.locator(`[data-team-member="${memberEmail}"]`)).toBeVisible();
   page.once('dialog', (d) => { void d.accept(); });
   await page.locator(`[data-remove-member="${memberEmail}"]`).click();
   await expect(page.locator('[data-team-status]')).toContainText(`${memberEmail} has been removed.`);
+  await page.locator('[data-team-nav="overview"]').click();
   await expect(page.locator('[data-seats-used]')).toHaveText('1 of 3');
   expect((await sessionOf(member.page.request))?.user.plan).toBe('free');
   await mailTo(page.request, memberEmail, 'You have left a team');

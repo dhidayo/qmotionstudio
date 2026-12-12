@@ -31,10 +31,19 @@
 //
 // The legal pages (D-194) open for everyone, signed in or not: a person who
 // is signed in still needs to read the terms without being sent to the editor.
+//
+// D-204: the account's own pages open the same way: the profile, `/account`,
+// and the team console's sections under `/team/`, so a link such as
+// `/team/people` works. And the logo, or Home in the account menu, leaves a
+// tab-only mark, `ms.home` (src/account/home.ts), so a signed-in person who
+// asked for the home page sees it, signed in, rather than the studio. The
+// mark goes when the studio opens at `/studio`.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
-  var SITE_PAGES = ['/pricing', '/order', '/team', '/admin'];
+  var SITE_PAGES = ['/pricing', '/order', '/team', '/admin', '/account'];
+  var SITE_SECTIONS = ['/team/'];
+  var HOME_MARK = 'ms.home';
   var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
   var root = document.documentElement;
   var route = 'landing';
@@ -47,12 +56,24 @@
       localStorage.removeItem('ms.session');
       signedIn = localStorage.getItem(SIGNED_IN_MARK) !== null;
     } catch (error) { signedIn = false; }
+    var homeWanted = false;
+    try {
+      if (typeof sessionStorage !== 'undefined') {
+        if (path === '/studio') sessionStorage.removeItem(HOME_MARK);
+        homeWanted = sessionStorage.getItem(HOME_MARK) !== null;
+      }
+    } catch (error) { homeWanted = false; }
+    var section = SITE_SECTIONS.some(function (prefix) {
+      return path.indexOf(prefix) === 0 && /^[a-z/-]+$/.test(path);
+    });
 
     if (path === '/studio') {
       route = 'studio';
     } else if (LEGAL_PATHS.indexOf(path) !== -1) {
       route = 'legal';
-    } else if (SITE_PAGES.indexOf(path) !== -1 && !linked) {
+    } else if ((SITE_PAGES.indexOf(path) !== -1 || section) && !linked) {
+      route = 'landing';
+    } else if (signedIn && homeWanted && !linked && (path === '/' || path === '/index.html')) {
       route = 'landing';
     } else if (linked || signedIn) {
       route = 'studio';

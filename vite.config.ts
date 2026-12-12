@@ -9,6 +9,9 @@ import { LAYOUT_MEDIA, LAYOUT_MODULES } from './deploy/layouts';
 import { PAGE_MODULES } from './deploy/routes';
 import { BRAND } from './src/brand';
 
+/** The account's pages (D-204), always fetched afresh: see `navigateFallbackDenylist` below. */
+const ACCOUNT_PAGES: readonly RegExp[] = [/^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/];
+
 /**
  * The host configuration, from one definition (D-094).
  *
@@ -215,13 +218,21 @@ export default defineConfig({
          */
         navigateFallback: 'index.html',
         /*
+         * Nor are the account's pages (D-204): the team console, the profile,
+         * the admin console, pricing and ordering. Their navigations go to
+         * the network, so they are never yesterday's version kept by the
+         * service worker; their hashed files then come from the network too
+         * where the precache does not have them. Offline they say so, as a
+         * page that needs the account must. The studio keeps working
+         * offline, with its own "a new version is ready" notice (D-171).
+         *
          * Nor is anything under /api (D-187): the account server's answers,
          * and Google's return to /api/auth/callback/google, which must reach
          * the server rather than be answered with the cached page. Nothing
          * under /api is cached at all: no rule below matches it, and the
          * precache holds only the build's files.
          */
-        navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+$/, /^\/api(\/|$)/],
+        navigateFallbackDenylist: [/\/[^/?]+\.[^/?]+$/, /^\/api(\/|$)/, ...ACCOUNT_PAGES],
         // Takes over the open page as soon as it is ready, as it did when the
         // plugin registered it; a late registration must not mean "offline
         // only from the next visit".

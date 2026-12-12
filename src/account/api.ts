@@ -20,10 +20,46 @@ export type Outcome<T> =
 
 const OFFLINE = "You're offline. Signing in needs a connection; everything else in the studio works offline.";
 
+/**
+ * Something in front of the Worker answered instead of it (D-204): a
+ * security check (Cloudflare's browser check, or Cloudflare Access on the
+ * test version) sent a page of its own or a redirect elsewhere, which the
+ * account service never saw. A reload lets the browser pass the check again.
+ */
+export const SECURITY_CHECK = 'SECURITY_CHECK';
+export const SECURITY_CHECK_MESSAGE = "The site's security check needs refreshing. Reload the page, then try again.";
+
+/**
+ * Whether an answer is the account service's own. Not when it was
+ * redirected away from this site, or is not JSON: the service always answers
+ * in JSON. In a development build a page from this site with no redirect is
+ * Vite with no service running (plain `npm run dev`), said as such.
+ */
+export function answerProblem(answer: {
+  readonly ok: boolean;
+  readonly status: number;
+  readonly contentType: string;
+  readonly redirected: boolean;
+  readonly url: string;
+}, origin: string, dev = false): { readonly status: number; readonly code: string } | null {
+  let elsewhere = false;
+  try { elsewhere = answer.url !== '' && new URL(answer.url).origin !== origin; } catch { elsewhere = true; }
+  if (elsewhere || answer.status === 0) return { status: 0, code: SECURITY_CHECK };
+  if (answer.contentType.toLowerCase().includes('application/json')) return null;
+  if (dev && !answer.redirected) return { status: answer.ok ? 503 : answer.status, code: 'UNREACHABLE' };
+  return { status: answer.status, code: SECURITY_CHECK };
+}
+
+/** A request that threw: offline is offline; online, something between here and the service stopped it. */
+export function thrownProblem(online: boolean): { readonly status: number; readonly code: string } {
+  return online ? { status: 0, code: SECURITY_CHECK } : { status: 0, code: 'OFFLINE' };
+}
+
 /** The words for what went wrong, by the server's code or status. */
 export function explain(status: number, code: string): string {
   switch (code) {
     case 'OFFLINE': return OFFLINE;
+    case SECURITY_CHECK: return SECURITY_CHECK_MESSAGE;
     case 'INVALID_OTP': return 'That code is not right. Check the latest email and try again.';
     case 'OTP_EXPIRED': return 'That code has run out. Send a new one.';
     case 'TOO_MANY_ATTEMPTS': return 'Too many wrong tries for that code. Send a new one.';
@@ -65,11 +101,18 @@ export async function call<T>(path: string, options: { method?: 'GET' | 'POST'; 
       ...(options.body === undefined ? {} : { body: JSON.stringify(options.body) }),
     });
   } catch {
-    return failed(0, isOnline() ? 'UNREACHABLE' : 'OFFLINE');
+    const thrown = thrownProblem(isOnline());
+    return failed(thrown.status, thrown.code);
   }
-  const type = response.headers.get('Content-Type') ?? '';
-  // No account service at all (plain `npm run dev`): Vite answers with the page.
-  if (!type.includes('application/json')) return failed(response.ok ? 503 : response.status, 'UNREACHABLE');
+  // Not the account service's own answer: a security check in front of it, or no service at all in development.
+  const problem = answerProblem({
+    ok: response.ok,
+    status: response.status,
+    contentType: response.headers.get('Content-Type') ?? '',
+    redirected: response.redirected,
+    url: response.url,
+  }, location.origin, import.meta.env.DEV);
+  if (problem !== null) return failed(problem.status, problem.code);
   let body: unknown;
   try { body = await response.json(); } catch { body = null; }
   if (!response.ok) {

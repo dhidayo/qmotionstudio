@@ -16,21 +16,27 @@ function json(route: Route, status: number, body: unknown): Promise<void> {
   return route.fulfill({ status, contentType: 'application/json', headers: { 'Cache-Control': 'no-store' }, body: JSON.stringify(body) });
 }
 
-async function session(page: Page, user: { id: string; email: string; name: string; plan: string; planEndsAt: number | null; planSeats: number | null }): Promise<void> {
+type FakeUser = {
+  id: string; email: string; name: string; plan: string; planEndsAt: number | null; planSeats: number | null;
+  /** A platform admin too (D-204's menu), and the picture's address, if any. */
+  role?: 'user' | 'admin'; image?: string | null;
+};
+
+async function session(page: Page, user: FakeUser): Promise<void> {
   const now = Date.now();
   await page.route('**/api/auth/get-session', (route) => json(route, 200, {
     session: { id: 's1', createdAt: new Date(now).toISOString(), expiresAt: new Date(now + 30 * DAY).toISOString(), signInMethod: 'email-code' },
-    user: { ...user, planEndsAt: user.planEndsAt === null ? null : new Date(user.planEndsAt).toISOString(), role: 'user' },
+    user: { ...user, planEndsAt: user.planEndsAt === null ? null : new Date(user.planEndsAt).toISOString(), role: user.role ?? 'user', image: user.image ?? null },
   }));
 }
 
 export type FakeDomain = 'none' | 'claimed' | 'verified';
 
-export async function fakeTeamOwner(page: Page, options: { readonly domain?: FakeDomain } = {}): Promise<void> {
+export async function fakeTeamOwner(page: Page, options: { readonly domain?: FakeDomain; readonly admin?: boolean; readonly image?: string | null } = {}): Promise<void> {
   const now = Date.now();
   const domainState = options.domain ?? 'none';
   const team = {
-    ownerId: 'owner', ownerEmail: 'owner@acme.example.test', ownerName: 'Grace Example', active: true, seats: 6, endsAt: now + 30 * DAY,
+    ownerId: 'owner', ownerEmail: 'owner@acme.example.test', ownerName: 'Grace Example', ownerImage: options.image ?? null, active: true, seats: 6, endsAt: now + 30 * DAY,
     members: [
       { userId: 'm1', email: 'ada@acme.example.test', name: 'Ada Example', joinedAt: now - 3 * DAY, role: 'admin', locked: domainState === 'verified' },
       { userId: 'm2', email: 'alan@acme.example.test', name: '', joinedAt: now - DAY, role: 'editor', locked: domainState === 'verified' },
@@ -42,7 +48,10 @@ export async function fakeTeamOwner(page: Page, options: { readonly domain?: Fak
       domain: 'acme.example.test', verifiedAt: domainState === 'verified' ? now - DAY : null, lockMembers: domainState === 'verified', createdAt: now - 2 * DAY, checkedAt: null,
     },
   };
-  await session(page, { id: 'owner', email: team.ownerEmail, name: team.ownerName, plan: 'team', planEndsAt: team.endsAt, planSeats: 6 });
+  await session(page, {
+    id: 'owner', email: team.ownerEmail, name: team.ownerName, plan: 'team', planEndsAt: team.endsAt, planSeats: 6,
+    role: options.admin === true ? 'admin' : 'user', image: options.image ?? null,
+  });
   // The team's designs (D-202), listed on the page.
   await page.route('**/api/cloud/team', (route) => json(route, 200, fakeDesigns(now, 'owner')));
   await page.route('**/api/team', (route) => json(route, 200, {

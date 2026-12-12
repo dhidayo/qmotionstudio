@@ -146,8 +146,9 @@ test('the admin, signed in with a passkey, goes from the account menu straight i
       await page.locator(`[data-admin-nav="${section}"]`).click();
       await expect(page.locator(`[data-admin-section="${section}"]`)).toBeVisible();
     }
-    // The way back to the studio.
-    await page.getByRole('link', { name: 'Open the studio' }).click();
+    // The way back to the studio: the same account menu as everywhere else (D-204).
+    await page.locator('[data-profile-button]').click();
+    await page.locator('[data-site-account-menu] [data-account-place="studio"]').click();
     await expect(page).toHaveURL(/\/studio/);
     await context.close();
   }
