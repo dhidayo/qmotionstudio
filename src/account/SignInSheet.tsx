@@ -117,11 +117,12 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     else if (!confirm) emailField.current?.focus();
   }, [step, confirm]);
 
-  const finish = async (): Promise<void> => {
+  /** `askName`: after a code, the way a new account is made, an account with no name is asked for one. */
+  const finish = async (askName = false): Promise<void> => {
     const state = await refreshAccount();
     if (state.status === 'signed-in') {
-      // An account made by an emailed code has no name yet (D-205): ask once, skippable.
-      if (!confirm && state.account.name.trim() === '') { setBusy(null); setError(null); setNotice(null); setStep('name'); return; }
+      // An account made by an emailed code has no name yet (D-205): ask, skippable. A passkey's account is not new.
+      if (askName && !confirm && state.account.name.trim() === '') { setBusy(null); setError(null); setNotice(null); setStep('name'); return; }
       onDone(true);
       return;
     }
@@ -172,7 +173,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     setBusy('verify');
     const result = await signInWithCode(email.trim(), digits);
     if (!result.ok) { setBusy(null); fail(result); codeField.current?.select(); return; }
-    await finish();
+    await finish(true);
   };
 
   const google = async (): Promise<void> => {

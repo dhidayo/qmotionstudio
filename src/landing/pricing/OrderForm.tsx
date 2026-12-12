@@ -219,7 +219,8 @@ export function OrderForm({ onPlaced }: { readonly onPlaced: (result: { order: P
     try {
       let token: string;
       try {
-        token = await turnstileToken(captchaHost.current ?? document.body);
+        // Only its own box, never the page's body, which the check empties (D-205).
+        token = await turnstileToken(captchaHost.current);
       } catch {
         setFormProblem('We could not check that a person is sending this. Please try again.');
         return;
@@ -401,7 +402,7 @@ export function OrderForm({ onPlaced }: { readonly onPlaced: (result: { order: P
         <aside className="of-total of-card" aria-labelledby={`${id}-total`} data-order-total>
           <h2 id={`${id}-total`} className="of-legend">Total</h2>
           <Total usdCents={usdCents} currency={currency} rates={rates} billing={billing} storageGb={storageGb} />
-          <div ref={captchaHost} className="of-captcha" />
+          <div ref={captchaHost} data-captcha className="of-captcha" />
           <button type="submit" className="ui-btn ui-btn--primary lp-cta of-submit" disabled={busy || usdCents === null} data-place-order>
             {busy ? 'Sending…' : account.status === 'signed-in' ? 'Place order' : 'Sign in and place order'}
           </button>
