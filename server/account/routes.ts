@@ -87,10 +87,13 @@ async function setImage(db: D1Database, userId: string, image: string | null, no
   await db.prepare('UPDATE "user" SET image = ?, updatedAt = ? WHERE id = ?').bind(image, new Date(now).toISOString(), userId).run();
 }
 
-/** Deletes a stored picture's object; a Google picture or nothing at all is left alone. */
-export async function deleteAvatarObject(bucket: R2Bucket | undefined, image: unknown): Promise<boolean> {
+/**
+ * Deletes a stored picture's object; a Google picture or nothing at all is left alone.
+ * Only a picture under `ownerId`'s own folder is ever deleted, whatever address `image` holds.
+ */
+export async function deleteAvatarObject(bucket: R2Bucket | undefined, image: unknown, ownerId: string): Promise<boolean> {
   const key = avatarKey(image);
-  if (key === null || bucket === undefined) return false;
+  if (key === null || bucket === undefined || !key.startsWith(`avatars/${ownerId}/`)) return false;
   await bucket.delete(key);
   return true;
 }
@@ -130,7 +133,7 @@ const putAvatar = async (call: Call): Promise<Response> => {
   await bucket.put(`avatars/${call.me.id}/${file}`, bytes, { httpMetadata: { contentType: sniffed } });
   const before = await currentImage(call.deps.db, call.me.id);
   await setImage(call.deps.db, call.me.id, image, call.deps.now);
-  const replaced = await deleteAvatarObject(bucket, before);
+  const replaced = await deleteAvatarObject(bucket, before, call.me.id);
   await recordAudit(call.deps.db, { action: 'account.avatar.set', actorId: call.me.id, targetType: 'user', targetId: call.me.id, detail: { replaced, bytes: bytes.byteLength }, ip: call.deps.ip }, call.deps.now);
   return json({ ok: true, image }, 201);
 };
@@ -139,7 +142,7 @@ const deleteAvatar = async (call: Call): Promise<Response> => {
   const before = await currentImage(call.deps.db, call.me.id);
   if (before === null) return json({ ok: true, image: null });
   await setImage(call.deps.db, call.me.id, null, call.deps.now);
-  const removed = await deleteAvatarObject(call.deps.bucket, before);
+  const removed = await deleteAvatarObject(call.deps.bucket, before, call.me.id);
   await recordAudit(call.deps.db, { action: 'account.avatar.removed', actorId: call.me.id, targetType: 'user', targetId: call.me.id, detail: { removed }, ip: call.deps.ip }, call.deps.now);
   return json({ ok: true, image: null });
 };

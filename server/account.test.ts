@@ -233,6 +233,23 @@ describe('the picture (D-204)', () => {
     expect((await call(env, '/api/account/avatar', { method: 'DELETE', cookie })).status).toBe(200);
   });
 
+  it('never deletes someone else\'s picture, whatever address an account holds', async () => {
+    const env = devEnv();
+    const ada = await signIn(env, 'ada@example.test');
+    const grace = await signIn(env, 'grace@example.test');
+    const adaImage = await upload(env, ada);
+    // Better Auth's own route for changing the name or picture is switched off.
+    const direct = await call(env, `${AUTH_BASE_PATH}/update-user`, { method: 'POST', cookie: grace, json: { image: adaImage } });
+    expect(direct.status).toBe(404);
+    // Even an address pointing at Ada's picture leaves it alone when Grace removes or replaces hers.
+    env.DB.sqlite.prepare('UPDATE "user" SET image = ? WHERE email = ?').run(adaImage, 'grace@example.test');
+    expect((await call(env, '/api/account/avatar', { method: 'DELETE', cookie: grace })).status).toBe(200);
+    env.DB.sqlite.prepare('UPDATE "user" SET image = ? WHERE email = ?').run(adaImage, 'grace@example.test');
+    await upload(env, grace);
+    expect((await call(env, adaImage, { cookie: ada })).status).toBe(200);
+    expect(env.MEDIA.objects.size).toBe(2);
+  });
+
   it('replaces a Google picture left by a Google sign-in, and never deletes anything for it', async () => {
     const env = devEnv();
     const cookie = await signIn(env, 'ada@example.test');

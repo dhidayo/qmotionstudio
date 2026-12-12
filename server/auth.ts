@@ -56,6 +56,8 @@ export const DISABLED_PATHS: readonly string[] = [
   '/send-verification-email',
   '/verify-email',
   '/change-email',
+  // The name and picture change through /api/account only (D-204), which checks both.
+  '/update-user',
   '/link-social',
   '/delete-user/callback',
   '/email-otp/request-password-reset',
@@ -228,7 +230,7 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
         delete: {
           after: async (user) => {
             // The profile picture (D-204), if one was uploaded.
-            await deleteAvatarObject(deps.media, (user as { image?: unknown }).image);
+            await deleteAvatarObject(deps.media, (user as { image?: unknown }).image, user.id);
             const gone = await deleteEverything(deps.db, deps.media, user.id);
             if (gone.projects > 0 || gone.media > 0) {
               await recordAudit(deps.db, {
