@@ -35,6 +35,10 @@ export const SECURITY_CHECK_MESSAGE = "The site's security check needs refreshin
  * in JSON. In a development build a page from this site with no redirect is
  * Vite with no service running (plain `npm run dev`), said as such.
  */
+function isElsewhere(url: string, origin: string): boolean {
+  try { return url !== '' && new URL(url).origin !== origin; } catch { return true; }
+}
+
 export function answerProblem(answer: {
   readonly ok: boolean;
   readonly status: number;
@@ -42,9 +46,7 @@ export function answerProblem(answer: {
   readonly redirected: boolean;
   readonly url: string;
 }, origin: string, dev = false): { readonly status: number; readonly code: string } | null {
-  let elsewhere = false;
-  try { elsewhere = answer.url !== '' && new URL(answer.url).origin !== origin; } catch { elsewhere = true; }
-  if (elsewhere || answer.status === 0) return { status: 0, code: SECURITY_CHECK };
+  if (isElsewhere(answer.url, origin) || answer.status === 0) return { status: 0, code: SECURITY_CHECK };
   if (answer.contentType.toLowerCase().includes('application/json')) return null;
   if (dev && !answer.redirected) return { status: answer.ok ? 503 : answer.status, code: 'UNREACHABLE' };
   return { status: answer.status, code: SECURITY_CHECK };

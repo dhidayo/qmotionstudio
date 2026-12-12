@@ -13,7 +13,7 @@ describe('the security headers (D-094, D-187)', () => {
     expect(csp.get('default-src')).toEqual(["'self'"]);
     expect(csp.get('script-src')).toEqual(expect.arrayContaining(["'self'", "'wasm-unsafe-eval'", "'sha256-abc'"]));
     expect(csp.get('worker-src')).toEqual(["'self'", 'blob:']);
-    expect(csp.get('img-src')).toEqual(["'self'", 'blob:', 'data:', 'https://lh3.googleusercontent.com']);
+    expect(csp.get('img-src')).toEqual(["'self'", 'blob:', 'data:']);
     expect(csp.get('media-src')).toEqual(["'self'", 'blob:']);
     expect(csp.get('connect-src')).toEqual(["'self'", 'blob:', 'data:']);
   });

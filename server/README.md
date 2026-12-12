@@ -133,6 +133,22 @@ per comment at most, and none while an earlier mention on the same design
 from the last ten minutes is still unread. Leaving or removal ends access to
 others' designs and stops sharing the person's own.
 
+## The profile (D-204)
+
+`account/routes.ts`. Every route takes the user from the session, never from
+the request; changes need one of our origins; each has a rate limit
+(`API_LIMITS.profile`, `API_LIMITS.avatarRead`). Pictures live in R2 (`MEDIA`)
+at `avatars/<userId>/<32 hex>.<webp|png|jpg>`, with their type, and the
+user's `image` field holds the address below. The old object is deleted on
+replace, on removal and when the account is deleted (`auth.ts`).
+
+| Route | Who | What |
+| --- | --- | --- |
+| `PATCH /api/account/profile` | signed in | `{ name }` only: 1 to 80 characters, trimmed, no control characters (400 `INVALID_NAME`); body at most 4 KB (413). The email never changes |
+| `PUT /api/account/avatar` | signed in | the picture's bytes, `Content-Type` WebP, PNG or JPEG (415 otherwise), matching its first bytes (400 `NOT_AN_IMAGE`), at most 512 KB (413) |
+| `DELETE /api/account/avatar` | signed in | removes the picture; the initials show again |
+| `GET /api/account/avatar/:userId/:file` | the person, their teammates, admins | the current picture, with its stored type, `nosniff` and a year's private cache; 404 to anyone else and for an old one |
+
 ## Files
 
 | File | What it does |
@@ -144,6 +160,7 @@ others' designs and stops sharing the person's own.
 | `admin.ts`, `audit.ts` | The admin role from `ADMIN_EMAILS`, `requireAdmin` (passkey sessions only), and the audit log. |
 | `adminApi.ts`, `adminData.ts` | The console's API at `/api/admin/*`: the guard, the routes, and their D1 queries. |
 | `adminSecurity.ts`, `adminRecovery.ts` | The sign-in method on each session, admins' passkeys, recovery codes and their emails. |
+| `account/` | The profile's routes (D-204): the name, and the picture in R2. |
 | `rateLimit.ts` | Limits per caller for the plans and admin routes, kept in D1. |
 | `plans/` | Plans, prices, trials and the daily job (D-188), mounted in `app.ts` and run from the cron in `index.ts`. |
 | `orders/`, `adminOrders.ts` | Orders, payment details, their emails, team seats and invitations, and their daily job (D-190); the console's order routes. |

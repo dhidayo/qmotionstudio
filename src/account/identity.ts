@@ -13,7 +13,7 @@ export function firstName(name: string): string {
 
 function firstLetter(word: string): string {
   // By code point, so a name that starts with an accented letter or an emoji is not cut in half.
-  const [letter = ''] = [...word.replace(/^[^\p{L}\p{N}]+/u, '')];
+  const [letter = ''] = Array.from(word.replace(/^[^\p{L}\p{N}]+/u, ''));
   return letter.toLocaleUpperCase('en-GB');
 }
 

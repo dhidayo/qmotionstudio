@@ -11,7 +11,9 @@ async function send<T>(path: string, init: RequestInit): Promise<Outcome<T>> {
   if (!navigator.onLine) return { ok: false, status: 0, code: 'OFFLINE', message: explain(0, 'OFFLINE') };
   let response: Response;
   try {
-    response = await fetch(path, { credentials: 'same-origin', ...init, headers: { Accept: 'application/json', ...init.headers } });
+    const headers = new Headers(init.headers);
+    headers.set('Accept', 'application/json');
+    response = await fetch(path, { credentials: 'same-origin', ...init, headers });
   } catch {
     const thrown = thrownProblem(navigator.onLine);
     return { ok: false, status: thrown.status, code: thrown.code, message: explain(thrown.status, thrown.code) };
@@ -20,7 +22,7 @@ async function send<T>(path: string, init: RequestInit): Promise<Outcome<T>> {
     ok: response.ok, status: response.status, contentType: response.headers.get('Content-Type') ?? '', redirected: response.redirected, url: response.url,
   }, location.origin, import.meta.env.DEV);
   if (problem !== null) return { ok: false, status: problem.status, code: problem.code, message: explain(problem.status, problem.code) };
-  let body: unknown = null;
+  let body: unknown;
   try { body = await response.json(); } catch { body = null; }
   if (!response.ok) {
     const said = typeof body === 'object' && body !== null ? body as { code?: unknown; message?: unknown } : {};

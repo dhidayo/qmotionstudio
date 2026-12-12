@@ -47,9 +47,9 @@ describe('the picture (D-204)', () => {
     expect(sniffImage(Uint8Array.from([0x89, 0x50]))).toBeNull();
   });
 
-  it('shows only our own stored pictures and Google account pictures', () => {
+  it('shows only our own stored pictures, never one from another site (a Google account picture included)', () => {
     expect(avatarSource(OURS)).toBe(OURS);
-    expect(avatarSource('https://lh3.googleusercontent.com/a/abc=s96-c')).toBe('https://lh3.googleusercontent.com/a/abc=s96-c');
+    expect(avatarSource('https://lh3.googleusercontent.com/a/abc=s96-c')).toBeNull();
     expect(avatarSource('https://example.test/me.png')).toBeNull();
     expect(avatarSource('javascript:alert(1)')).toBeNull();
     expect(avatarSource('/api/account/avatar/user_1/../../secret.webp')).toBeNull();

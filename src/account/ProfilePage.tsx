@@ -77,7 +77,6 @@ function PictureCard({ account }: { readonly account: Account }): React.JSX.Elem
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said>(null);
   const uploaded = account.image !== null && AVATAR_URL_PATTERN.test(account.image);
-  const google = account.image !== null && !uploaded;
 
   const choose = async (file: File): Promise<void> => {
     setSaid(null);
@@ -95,7 +94,7 @@ function PictureCard({ account }: { readonly account: Account }): React.JSX.Elem
     setBusy(false);
     if (!result.ok) { setSaid({ text: result.message, bad: true }); return; }
     updateAccount({ image: result.data.image });
-    setSaid({ text: uploaded || google ? 'Your picture has been replaced.' : 'Your picture has been saved.', bad: false });
+    setSaid({ text: uploaded ? 'Your picture has been replaced.' : 'Your picture has been saved.', bad: false });
   };
 
   const remove = async (): Promise<void> => {
@@ -114,9 +113,7 @@ function PictureCard({ account }: { readonly account: Account }): React.JSX.Elem
       <div className="pf-picture-row">
         <Avatar person={account} size={96} />
         <p className="of-hint" id={`${id}-hint`}>
-          {uploaded ? 'This is the picture you uploaded.'
-            : google ? 'This is your Google account’s picture. Upload one of your own to replace it.'
-              : 'Until you upload a picture, your initials show on a colour of your own.'}
+          {uploaded ? 'This is the picture you uploaded.' : 'Until you upload a picture, your initials show on a colour of your own.'}
           {' '}Any photo works: it is cut to a square and made small before it is sent.
         </p>
       </div>
@@ -137,9 +134,9 @@ function PictureCard({ account }: { readonly account: Account }): React.JSX.Elem
       />
       <div className="of-ask-actions mt-4">
         <button type="button" className="ui-btn ui-btn--primary" disabled={busy} aria-describedby={`${id}-hint`} data-profile-upload onClick={() => { input.current?.click(); }}>
-          {busy ? 'Saving…' : uploaded || google ? 'Replace picture' : 'Upload a picture'}
+          {busy ? 'Saving…' : uploaded ? 'Replace picture' : 'Upload a picture'}
         </button>
-        {(uploaded || google) && (
+        {uploaded && (
           <button type="button" className="ui-btn ui-btn--secondary" disabled={busy} data-profile-remove onClick={() => { void remove(); }}>
             Remove picture
           </button>

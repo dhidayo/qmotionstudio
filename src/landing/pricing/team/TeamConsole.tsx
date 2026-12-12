@@ -96,14 +96,19 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
   const manager = team !== null && can(context.role, 'invite');
   const owner = context.role === 'owner';
   const main = useRef<HTMLDivElement>(null);
-  const first = useRef(true);
+  const shown = useRef<SectionId | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
   // A new section: what was said about the last one goes, and focus goes to its heading.
+  // Compared with the section last shown, not "after the first run", so React's
+  // development double run of effects does not move focus on arrival.
   useEffect(() => {
+    if (shown.current === current) return;
+    const arriving = shown.current === null;
+    shown.current = current;
+    if (arriving) return;
     setSaid(null);
-    if (first.current) { first.current = false; return; }
     main.current?.querySelector<HTMLElement>('[data-team-section-title]')?.focus();
   }, [current]);
 

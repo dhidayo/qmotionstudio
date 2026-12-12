@@ -25,7 +25,7 @@ export type Account = {
   readonly id: string;
   readonly email: string;
   readonly name: string;
-  /** The picture to show (D-204): an uploaded one, or Google's; null for the default avatar. */
+  /** The picture to show (D-204): one uploaded here; null for the default avatar of initials. */
   readonly image: string | null;
   readonly plan: Plan;
   /** ISO date the plan ends, if it does. */

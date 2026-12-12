@@ -233,7 +233,7 @@ describe('the picture (D-204)', () => {
     expect((await call(env, '/api/account/avatar', { method: 'DELETE', cookie })).status).toBe(200);
   });
 
-  it('keeps a Google picture until one is uploaded, and never deletes anything for it', async () => {
+  it('replaces a Google picture left by a Google sign-in, and never deletes anything for it', async () => {
     const env = devEnv();
     const cookie = await signIn(env, 'ada@example.test');
     env.DB.sqlite.prepare('UPDATE "user" SET image = ? WHERE email = ?').run('https://lh3.googleusercontent.com/a/example', 'ada@example.test');

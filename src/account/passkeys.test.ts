@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SECURITY_CHECK, SECURITY_CHECK_MESSAGE } from './api';
+import type * as Passkeys from './passkeys';
 
 /**
  * The passkey button's wait always ends (D-204): when getting the server's
@@ -9,7 +10,7 @@ import { SECURITY_CHECK, SECURITY_CHECK_MESSAGE } from './api';
 
 const ORIGIN = 'https://stovida.example.test';
 
-async function load(answer: () => Promise<Response>): Promise<typeof import('./passkeys')> {
+async function load(answer: () => Promise<Response>): Promise<typeof Passkeys> {
   vi.resetModules();
   // As built for the site: in development a page from Vite means no service is running.
   vi.stubEnv('DEV', false);

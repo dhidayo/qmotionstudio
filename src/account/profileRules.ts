@@ -23,9 +23,6 @@ export const AVATAR_EXTENSIONS: Readonly<Record<AvatarType, string>> = { 'image/
 /** The stored picture's address: `/api/account/avatar/<user id>/<32 hex>.<webp|png|jpg>`. */
 export const AVATAR_URL_PATTERN = /^\/api\/account\/avatar\/([A-Za-z0-9_-]{1,64})\/([0-9a-f]{32}\.(?:webp|png|jpg))$/;
 
-/** A Google account's picture (D-187's Google sign-in), shown as Google gives it. */
-const GOOGLE_PICTURE = /^https:\/\/lh3\.googleusercontent\.com\/[^\s"'<>]+$/;
-
 /** Control characters (C0, DEL and C1): never part of a name. */
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f]/;
@@ -39,7 +36,7 @@ export function checkName(input: unknown): { readonly ok: true; readonly name: s
   const name = input.trim();
   if (name === '') return { ok: false, message: 'Type your name.' };
   if (CONTROL.test(name)) return { ok: false, message: 'Your name can only have letters, spaces and punctuation in it.' };
-  if ([...name].length > NAME_MAX) return { ok: false, message: `Your name can be at most ${String(NAME_MAX)} characters.` };
+  if (Array.from(name).length > NAME_MAX) return { ok: false, message: `Your name can be at most ${String(NAME_MAX)} characters.` };
   return { ok: true, name };
 }
 
@@ -61,12 +58,15 @@ export function sniffImage(bytes: Uint8Array): AvatarType | null {
   return null;
 }
 
-/** The picture an account's `image` field may be shown from, or null for the default (initials) avatar. */
+/**
+ * The picture an account's `image` field may be shown from: only one
+ * uploaded here. Anything else, such as the Google account picture a Google
+ * sign-in leaves there, is null and the initials show: the site loads no
+ * images from other companies (the cookie policy, and the CSP's `img-src`).
+ */
 export function avatarSource(image: unknown): string | null {
   if (typeof image !== 'string' || image.length > 2048) return null;
-  if (AVATAR_URL_PATTERN.test(image)) return image;
-  if (GOOGLE_PICTURE.test(image)) return image;
-  return null;
+  return AVATAR_URL_PATTERN.test(image) ? image : null;
 }
 
 /** The R2 key of a stored picture, from its address; null for anything that is not ours. */

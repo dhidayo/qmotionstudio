@@ -27,8 +27,9 @@ import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
  * address in the user's `image` field, which the session already carries.
  * The bytes are checked by their own first bytes, not by the Content-Type
  * alone. Replacing or removing a picture deletes the old object; deleting
- * the account deletes it too (server/auth.ts). Google's picture, from a
- * Google sign-in, stays in `image` until a picture is uploaded.
+ * the account deletes it too (server/auth.ts). The Google account picture a
+ * Google sign-in leaves in `image` is never shown (the site loads no images
+ * from other companies) and is replaced by the first upload.
  *
  * A picture is served only to someone signed in who is that person, shares a
  * team with them, or is an admin; and only while it is their current one.
@@ -203,5 +204,5 @@ export async function handleAccountApi(request: Request, path: string, deps: Acc
   if (!verdict.allowed) {
     return json({ code: 'TOO_MANY_REQUESTS', message: 'Too many tries. Wait a minute, then try again.' }, 429, { 'Retry-After': String(verdict.retryAfterSeconds) });
   }
-  return route.handler({ request, deps, me: session.user as Me, params });
+  return route.handler({ request, deps, me: session.user, params });
 }

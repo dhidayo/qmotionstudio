@@ -3,8 +3,8 @@ import { avatarSource } from './profileRules';
 import { avatarColour, initials } from './identity';
 
 /**
- * A person's avatar (D-204): their picture once they have uploaded one (or
- * Google's, from a Google sign-in), and until then their initials on a calm
+ * A person's avatar (D-204): their picture once they have uploaded one, and
+ * until then their initials on a calm
  * colour of their own, from their account's id. A picture that does not load
  * falls back to the initials. It only decorates: whatever it sits in says
  * who, in words.
@@ -25,8 +25,6 @@ export function Avatar({ person, size = 32, className = '' }: {
         aria-hidden
         width={size}
         height={size}
-        // Google's picture host is told nothing about the page it is shown on.
-        referrerPolicy="no-referrer"
         decoding="async"
         data-avatar="picture"
         onError={() => { setFailed(source); }}
