@@ -72,7 +72,6 @@ src/
   media/        image/video/audio decode and the media store
   state/        Zustand editor state
   export/       encode + mux pipeline and its worker
-  capabilities/ native → wasm → remote provider resolution
   entitlements/ free/pro limits (stubbed in v1)
   ui/           all React lives here
 ```

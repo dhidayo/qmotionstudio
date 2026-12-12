@@ -163,6 +163,7 @@ inside it. §17 requires a commit per milestone, so `git init` was run here.
 
 ## D-009 — No runtime server in v1; build the capability seam instead
 Approved 2026-09-18. **This is the load-bearing one.**
+**Partly superseded by D-207:** the capability seam was removed and a server now exists; the browser-only renderer and export still hold.
 
 Every operation some browsers cannot perform is a *capability* with providers
 resolving in a fixed order:
@@ -4876,3 +4877,27 @@ Rejected:
 - Letting the team owner or admins read direct messages: people would not trust them with anything private. They can moderate the team chat, which everyone can read anyway.
 - Keeping the email switch on the profile page: the profile page is shared with other work in progress, and the switch sits best where the messages are.
 - Keeping messages readable after the licence ends: the team's people may already be leaving, and a read-only chat nobody can answer invites confusion. Renewing opens everything again.
+
+---
+
+## D-207 — the capability seam is removed; D-009 revisited
+**Partly supersedes D-009.**
+
+D-009 said that every operation some browsers cannot perform would go through a capability registry, with providers tried in a fixed order (native, then local-wasm, then remote), and that there would be no runtime server. Its own "Revisit if" list includes collaboration features. Those have now been built, so this entry records the revisit.
+
+**The seam was never wired up.** `src/capabilities/` (`registry.ts` and `types.ts`: `registerProvider`, `resolveCapability`, `CapabilityProvider` and the provider order) was imported by nothing else in `src/`. No provider was ever registered, and no test covered it. Export checks what the browser supports directly instead: `probeFormats` and `canUseOfflineExport` in `src/export/index.ts` choose the offline WebCodecs worker, and `src/export/fallback/mediaRecorder.ts` is the real-time fallback for browsers without WebCodecs. The folder has been removed, and so has its line in README.md's source map.
+
+**What still holds from D-009:**
+- The renderer runs in the browser. It is the preview, and decision A's single render function serves both the preview and export.
+- Export is not offloaded to a server. Video and images are still encoded on the person's device, and nothing is uploaded in order to export.
+
+**What is superseded:**
+- "No runtime server". There is now one Cloudflare Worker with D1 and R2. It handles accounts, plans and orders (D-187 to D-190), cloud save of projects and their media (D-195), team designs and comments (D-202), and team messages (D-206).
+- §9's "nothing is uploaded", which D-009 relied on, now holds only for someone who is signed out. Signed in, projects and their media are also saved to the account (D-195), and team designs, comments and messages are kept on the server.
+- The remote capability provider and the native → local-wasm → remote order. Nothing uses them.
+
+**If a render or export service is wanted later,** D-012 still applies: the thumbnail job already drives the real app in headless Chrome, so a render service would be packaging work. Any such service should get its own decision rather than bring back an unused registry.
+
+Rejected:
+- Keeping `src/capabilities/` "for later": 124 lines that nothing called, and a decision that pointed readers at them as if they were in use.
+- Routing export through the registry now: export's own checks already pick the right path, and wrapping them would add a layer without changing what any browser can do.
