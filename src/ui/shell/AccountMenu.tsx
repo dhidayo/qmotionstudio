@@ -316,7 +316,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
                 href={STORAGE_PLACE}
                 data-storage-link
                 onClick={(event) => { follow(event, STORAGE_PLACE); }}
-                className="text-ink underline decoration-edge-strong underline-offset-2"
+                className={`inline-flex items-center text-ink underline decoration-edge-strong underline-offset-2 ${phone ? 'min-h-11' : 'min-h-8'}`}
               >
                 Stored in your account
               </a>

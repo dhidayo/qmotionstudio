@@ -223,6 +223,7 @@ test.describe('the team console', () => {
     await expect(people.locator('[data-team-person="joan@freelance.example.test"]')).toContainText('You');
     // Read only: no role pickers, no Remove.
     await expect(page.locator('[data-team-section="people"] select, [data-team-section="people"] [data-remove-member]')).toHaveCount(0);
+    if (process.env['D205_SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['D205_SHOTS']}/member-people-computer.png`, fullPage: true });
   });
 
   test('on a phone, a member\'s People is in the row of sections', async ({ page }) => {
@@ -234,6 +235,7 @@ test.describe('the team console', () => {
     await expect(page).toHaveURL(/\/team\/people$/);
     await expect(page.locator('[data-team-people] [data-team-person]')).toHaveCount(4);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    if (process.env['D205_SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['D205_SHOTS']}/member-people-phone.png`, fullPage: true });
   });
 
   test('on a phone, the sections are a row across the top, and the page does not scroll sideways', async ({ page }) => {

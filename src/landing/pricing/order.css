@@ -250,6 +250,10 @@ select.of-input {
   padding-left: 20px;
 }
 .of-errors a {
+  /* Each a target of its own, at least 24 pixels tall, however the lines wrap (WCAG 2.5.8, D-205). */
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
   color: var(--c-danger);
   font-weight: 650;
 }

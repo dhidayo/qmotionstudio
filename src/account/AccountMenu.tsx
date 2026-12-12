@@ -385,7 +385,8 @@ export function AccountIdentity({ account, size = 40, leave, onNavigate }: {
               event.preventDefault();
               leave('/account');
             }}
-            className="inline-flex min-h-8 items-center text-[13px] font-semibold text-ink underline underline-offset-2"
+            // 44 pixels to the finger on a phone or a touch screen (D-169).
+            className="inline-flex min-h-8 items-center text-[13px] font-semibold text-ink underline underline-offset-2 max-sm:min-h-11 pointer-coarse:min-h-11"
           >
             Add your name
           </a>
