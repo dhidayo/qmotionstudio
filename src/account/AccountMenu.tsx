@@ -355,14 +355,41 @@ export function SignOutRows({ leave = plainLeave, phone = false, busy: outerBusy
 
 /* ── The site's menu ──────────────────────────────────────────────────── */
 
-/** Who is signed in, at the top of the window: the avatar, the name and the address. */
-export function AccountIdentity({ account, size = 40 }: { readonly account: Account; readonly size?: number }): React.JSX.Element {
+/**
+ * Who is signed in, at the top of the window: the avatar, the name and the
+ * address. An account with no name yet (one made by an emailed code) is
+ * offered "Add your name", to the profile (D-205), so the button shows more
+ * than a single letter.
+ */
+export function AccountIdentity({ account, size = 40, leave, onNavigate }: {
+  readonly account: Account;
+  readonly size?: number;
+  /** How the link leaves the page: the studio saves the project first. */
+  readonly leave?: Leave;
+  readonly onNavigate?: () => void;
+}): React.JSX.Element {
+  const named = account.name.trim() !== '';
   return (
     <div className="flex items-center gap-3 px-2 pb-3 pt-2">
       <Avatar person={account} size={size} />
       <div className="min-w-0">
-        <p className="ui-dialog-title m-0 truncate" data-account-state="signed-in">{account.name.trim() !== '' ? account.name : account.email}</p>
-        <p className="ui-dialog-note m-0 truncate">{account.name.trim() !== '' ? account.email : account.role === 'admin' ? 'Signed in, admin' : 'Signed in'}</p>
+        <p className="ui-dialog-title m-0 truncate" data-account-state="signed-in">{named ? account.name : account.email}</p>
+        <p className="ui-dialog-note m-0 truncate">{named ? account.email : account.role === 'admin' ? 'Signed in, admin' : 'Signed in'}</p>
+        {!named && (
+          <a
+            href="/account"
+            data-add-name
+            onClick={(event) => {
+              onNavigate?.();
+              if (leave === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+              event.preventDefault();
+              leave('/account');
+            }}
+            className="inline-flex min-h-8 items-center text-[13px] font-semibold text-ink underline underline-offset-2"
+          >
+            Add your name
+          </a>
+        )}
       </div>
     </div>
   );
@@ -440,7 +467,7 @@ function SiteAccountWindow({ account, current, at, anchor, onClose }: {
       className={`glass ui-menu ui-menu--window fixed z-[60] flex flex-col overflow-y-auto p-2 text-left text-ink ${narrow ? 'inset-x-2 text-[14px]' : 'w-[320px] text-[13px]'}`}
       style={{ top: at.top, ...(narrow ? {} : { right: at.right }), maxHeight: `calc(100dvh - ${String(at.top + 12)}px)` }}
     >
-      <AccountIdentity account={account} />
+      <AccountIdentity account={account} onNavigate={onClose} />
       <div className="border-t border-edge px-1 py-2">
         <AccountPlaces account={account} current={current} phone={narrow} onNavigate={onClose} />
       </div>

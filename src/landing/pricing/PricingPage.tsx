@@ -59,7 +59,8 @@ export function PricingPage(): React.JSX.Element {
         </section>
 
         <section className="lp-wrap pr-notes" aria-label="About these prices">
-          <p>
+          {/* The account menu's "Stored in your account" comes here (D-205). */}
+          <p id="storage">
             <strong>More storage?</strong> Add {money(catalogue.extraStorage.monthlyCents, plans.currency, rates)} per{' '}
             {formatStorage(catalogue.extraStorage.blockGb)} a month
             {plans.billing === 'yearly' && <>, or {money(extraStorageCents(1, 'yearly', catalogue), plans.currency, rates)} a year</>}.{' '}

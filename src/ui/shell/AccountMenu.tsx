@@ -19,7 +19,8 @@ import { cloudApi } from '@/cloud/api';
 import { forgetAccountMarks } from '@/cloud/meta';
 import type { CloudUsage } from '@/cloud/rules';
 import { useCloudAccount } from '@/cloud/sync';
-import { AccountIdentity, AccountPlaces, ProfileButton, SignOutRows } from '@/account/AccountMenu';
+import { AccountIdentity, AccountPlaces, ProfileButton, SignOutRows, useTeamRole } from '@/account/AccountMenu';
+import { STORAGE_PLACE, planPlace } from '@/account/planPlace';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
@@ -202,6 +203,15 @@ function AccountWindow({ anchor, top, phone, onClose }: {
 
   /** Saved first, as a reload is (D-171); the projects stay on this device. */
   const leave = (url: string): void => { saveAndLeave(useEditor.getState().project, url); };
+  const role = useTeamRole(account);
+  const planHref = planPlace(account?.plan ?? 'free', role);
+  /** A link in the window: closes it, and leaves through `leave`, unless opened in a new tab. */
+  const follow = (event: React.MouseEvent<HTMLAnchorElement>, url: string): void => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    onClose();
+    leave(url);
+  };
 
   const enter = (): void => {
     void requestSignIn({ leave }).then((signedIn) => {
@@ -248,7 +258,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       className={`glass ui-menu ui-menu--window fixed z-50 flex flex-col overflow-y-auto p-2 ${phone ? 'inset-x-2 text-[14px]' : 'right-3 w-[320px] text-[13px]'}`}
       style={{ top, maxHeight: `calc(100dvh - ${top + 12}px - env(safe-area-inset-bottom, 0px))` }}
     >
-      {account !== null ? <AccountIdentity account={account} /> : (
+      {account !== null ? <AccountIdentity account={account} leave={leave} onNavigate={onClose} /> : (
         <div className="flex items-center gap-3 px-2 pb-3 pt-2">
           <span className={CIRCLE + ' size-10'}><PersonGlyph /></span>
           <div className="min-w-0">
@@ -273,10 +283,21 @@ function AccountWindow({ anchor, top, phone, onClose }: {
       )}
 
       <Section title="Your account and plan">
-        <div className="flex min-h-11 items-center justify-between gap-3">
+        {/*
+          * What you see, you can click (D-205): the plan goes where it is
+          * managed or explained: a team's owner and admins to its plan and
+          * seats, a member to the team, anyone else to the plans.
+          */}
+        <a
+          href={planHref}
+          data-plan-link
+          onClick={(event) => { follow(event, planHref); }}
+          className="ui-menu-item -mx-2 flex min-h-11 items-center justify-between gap-3 px-2 text-ink no-underline hover:bg-sunk"
+        >
           <span>Plan</span>
-          <span className="font-semibold" data-plan>{account ? planLine(account) : 'Free'}</span>
-        </div>
+          <span className="ml-auto font-semibold" data-plan>{account ? planLine(account) : 'Free'}</span>
+          <PlaceChevron />
+        </a>
         {TIER_SWITCHABLE && (
           <>
             <div className="flex min-h-11 items-center justify-between gap-3">
@@ -289,7 +310,16 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         {cloud !== null && (
           <div data-cloud-usage className="flex flex-col gap-1.5 py-1">
             <div className="flex min-h-9 items-center justify-between gap-3">
-              <span id="cloud-usage-label">Stored in your account</span>
+              {/* Where the plans' storage is explained (D-205). */}
+              <a
+                id="cloud-usage-label"
+                href={STORAGE_PLACE}
+                data-storage-link
+                onClick={(event) => { follow(event, STORAGE_PLACE); }}
+                className="text-ink underline decoration-edge-strong underline-offset-2"
+              >
+                Stored in your account
+              </a>
               <span className="tabular text-ink-muted" data-cloud-used>
                 {cloud === 'unavailable' ? 'Not available' : `${bytes(cloud.usedBytes)} of ${allowance(cloud.limitBytes)}`}
               </span>
@@ -434,6 +464,15 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         </ConfirmDialog>
       )}
     </div>
+  );
+}
+
+/** The places' chevron (src/account/AccountMenu.tsx), on the rows that are links. */
+function PlaceChevron(): React.JSX.Element {
+  return (
+    <svg aria-hidden width={12} height={12} viewBox="0 0 12 12" className="shrink-0 text-ink-muted">
+      <path d="M4.5 2.5 8 6 4.5 9.5" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }
 
