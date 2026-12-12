@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { can, type TeamRole } from '@/orders/teamRoles';
 import { fetchTeam } from '@/orders/api';
-import { teamApi } from '@/cloud/teamApi';
-import { designLink, type MentionSummary } from '@/cloud/teamDesigns';
+import { badgeFigure, unreadWords } from '@/messages/rules';
+import { useUnread } from '@/messages/unread';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { forgetAccount, isDevAccount, useAccount, wasSignedIn, type Account } from './account';
 import { Avatar } from './Avatar';
@@ -20,8 +20,9 @@ import { firstName } from './identity';
  *   first name. Signed in, it is never "Sign in".
  * - `AccountPlaces`: every place the person can go: Open the studio, Home,
  *   Your profile, Your team (a member) or Manage your team (its owner and
- *   admins), Mentions with the unread count, and the Admin console for a
- *   platform admin. The current place is marked `aria-current`.
+ *   admins), the Inbox with the unread count (D-206, in place of D-202's
+ *   Mentions), and the Admin console for a platform admin. The current
+ *   place is marked `aria-current`.
  * - `SignOutRows`: Sign out, and Sign out of every device, each confirmed.
  * - `SiteAccountMenu`: the button and its small window, for the pages
  *   outside the studio. The studio's own window (src/ui/shell/AccountMenu.tsx)
@@ -34,7 +35,7 @@ import { firstName } from './identity';
  * to the button.
  */
 
-export type AccountPlace = 'studio' | 'home' | 'profile' | 'team' | 'admin' | 'other';
+export type AccountPlace = 'studio' | 'home' | 'profile' | 'team' | 'inbox' | 'admin' | 'other';
 
 /** Leaves the page for `url`: the studio saves the project first; elsewhere a plain visit. */
 export type Leave = (url: string) => void;
@@ -87,6 +88,7 @@ export function ProfileButton({ account, open, onToggle, size = 32, touch = fals
   readonly nameClass?: string;
 }): React.JSX.Element {
   const first = firstName(account.name);
+  const unread = useInboxUnread(account);
   return (
     <button
       ref={buttonRef}
@@ -97,15 +99,38 @@ export function ProfileButton({ account, open, onToggle, size = 32, touch = fals
       data-account-button
       data-profile-button
       onClick={(event) => { onToggle(event.currentTarget); }}
-      className={`ui-profile-btn inline-flex shrink-0 items-center gap-2 rounded-full ${touch ? 'min-h-11 min-w-11' : 'min-h-9 min-w-9'} ${first === '' ? 'justify-center' : 'pr-2.5 pl-0.5'}`}
+      className={`ui-profile-btn relative inline-flex shrink-0 items-center gap-2 rounded-full ${touch ? 'min-h-11 min-w-11' : 'min-h-9 min-w-9'} ${first === '' ? 'justify-center' : 'pr-2.5 pl-0.5'}`}
     >
       <Avatar person={account} size={size} />
+      {unread > 0 && <UnreadBadge count={unread} />}
       {/* The name is "Account: Grace" from the button's own words, so what shows is part of what is read out (WCAG 2.5.3). */}
       <span className="sr-only">{first === '' ? 'Account' : 'Account: '}</span>
       {first !== '' && (
         <span className={`max-w-[9rem] truncate text-[13.5px] font-semibold ${nameClass}`} data-profile-first-name>{first}</span>
       )}
+      {unread > 0 && <span className="sr-only">, {unreadWords(unread)}</span>}
     </button>
+  );
+}
+
+/* ── Unread (D-206) ───────────────────────────────────────────────────── */
+
+/** The Inbox's unread total for someone on a team, polled lightly (src/messages/unread.ts); 0 otherwise. */
+function useInboxUnread(account: Account): number {
+  return useUnread(account.plan === 'team' && !isDevAccount() ? account.id : null)?.total ?? 0;
+}
+
+/** The figure on the avatar: decoration only; the button's name says it in words. */
+function UnreadBadge({ count }: { readonly count: number }): React.JSX.Element {
+  return (
+    <span
+      aria-hidden
+      data-unread-badge={count}
+      className="tabular absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-bold leading-none"
+      style={{ background: 'var(--c-accent)', color: 'var(--c-accent-ink)', boxShadow: '0 0 0 2px var(--c-panel)' }}
+    >
+      {badgeFigure(count)}
+    </span>
   );
 }
 
@@ -121,7 +146,7 @@ function Chevron(): React.JSX.Element {
 
 const ITEM = 'ui-menu-item flex w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk';
 
-function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home = false, phone }: {
+function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home = false, phone, count }: {
   readonly href: string;
   readonly label: string;
   readonly hint?: string;
@@ -131,6 +156,8 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home =
   readonly onNavigate?: (() => void) | undefined;
   readonly home?: boolean;
   readonly phone: boolean;
+  /** An unread count beside it (the Inbox), in figures and in words. */
+  readonly count?: number;
 }): React.JSX.Element {
   const go = (event: React.MouseEvent<HTMLAnchorElement>): void => {
     onNavigate?.();
@@ -155,7 +182,20 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home =
           <span className={current ? 'font-semibold' : 'font-medium'}>{label}</span>
           {hint !== undefined && <span className="text-[12px] text-ink-muted">{hint}</span>}
         </span>
-        {current ? <span className="ml-auto shrink-0 text-[12px] text-ink-muted">You are here</span> : <Chevron />}
+        {count !== undefined && (
+          <>
+            <span
+              aria-hidden
+              data-inbox-unread={count}
+              className={`tabular ml-auto grid min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-semibold leading-[22px] ${count > 0 ? '' : 'text-ink-muted'}`}
+              style={count > 0 ? { background: 'var(--chip-on-bg)', color: 'var(--chip-on-ink)' } : undefined}
+            >
+              {badgeFigure(count)}
+            </span>
+            <span className="sr-only">{unreadWords(count)}</span>
+          </>
+        )}
+        {current ? <span className={`${count === undefined ? 'ml-auto' : ''} shrink-0 text-[12px] text-ink-muted`}>You are here</span> : <Chevron />}
       </a>
     </li>
   );
@@ -176,6 +216,7 @@ export function AccountPlaces({ account, current, leave, onNavigate, phone = fal
   const role = useTeamRole(account);
   const onTeam = account.plan === 'team';
   const common = { leave, onNavigate, phone };
+  const unread = useInboxUnread(account);
   return (
     <nav aria-label="Your places" data-account-places>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -192,90 +233,23 @@ export function AccountPlaces({ account, current, leave, onNavigate, phone = fal
             data="team"
           />
         )}
-        {onTeam && <Mentions account={account} leave={leave ?? plainLeave} phone={phone} />}
+        {onTeam && (
+          <PlaceLink
+            {...common}
+            href="/inbox"
+            label="Inbox"
+            hint="Team chat, direct messages, mentions and comments"
+            // The site's header names its own pages; the Inbox is known by its address.
+            current={current === 'inbox' || location.pathname.replace(/\/+$/, '') === '/inbox'}
+            data="inbox"
+            count={unread}
+          />
+        )}
         {account.role === 'admin' && (
           <PlaceLink {...common} href="/admin" label="Admin console" hint="Orders, users, team seats and security. Asks for your passkey." current={current === 'admin'} data="admin" />
         )}
       </ul>
     </nav>
-  );
-}
-
-/**
- * "Mentions" (D-202): the unread count, and when opened the latest
- * mentions, each a link that opens the studio on that design and comment.
- * Reading the thread there marks it read.
- */
-function Mentions({ account, leave, phone }: { readonly account: Account; readonly leave: Leave; readonly phone: boolean }): React.JSX.Element | null {
-  const [answer, setAnswer] = useState<{ mentions: MentionSummary[]; unread: number } | null>(null);
-  const [open, setOpen] = useState(false);
-  const id = isDevAccount() ? null : account.id;
-  useEffect(() => {
-    if (id === null) return undefined;
-    const life = { alive: true };
-    void teamApi.mentions().then((result) => { if (life.alive && result.ok) setAnswer(result.data); });
-    return () => { life.alive = false; };
-  }, [id]);
-  if (answer === null) return null;
-  const listId = 'account-mentions';
-  return (
-    <li>
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={listId}
-        onClick={() => { setOpen(!open); }}
-        data-mentions-button
-        className={`${ITEM} ${phone ? 'min-h-11' : 'min-h-10'}`}
-      >
-        <span className="flex min-w-0 flex-col">
-          <span className="font-medium">Mentions</span>
-          <span className="text-[12px] text-ink-muted">Where people on your team mentioned you in comments.</span>
-        </span>
-        <span
-          className="tabular ml-auto grid min-w-[22px] shrink-0 place-items-center rounded-full px-1.5 text-[12px] font-semibold leading-[22px]"
-          style={answer.unread > 0 ? { background: 'var(--chip-on-bg)', color: 'var(--chip-on-ink)' } : { color: 'var(--c-ink-muted)' }}
-          data-mentions-unread={answer.unread}
-          aria-hidden
-        >
-          {answer.unread}
-        </span>
-        <span className="sr-only">{answer.unread === 0 ? 'None unread' : `${String(answer.unread)} unread`}</span>
-      </button>
-      {open && (
-        <div id={listId} data-mentions-list className="px-2 pb-2">
-          {answer.mentions.length === 0
-            ? <p className="m-0 py-2 text-[12px] text-ink-muted">No mentions yet.</p>
-            : (
-              <ul className="m-0 flex list-none flex-col gap-1 p-0">
-                {answer.mentions.map((m) => {
-                  const href = designLink(location.origin, m.ownerId, m.projectId, m.commentId);
-                  return (
-                    <li key={m.commentId}>
-                      <a
-                        href={href}
-                        data-mention-link={m.commentId}
-                        onClick={(event) => {
-                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-                          event.preventDefault();
-                          leave(href);
-                        }}
-                        className="flex min-h-11 flex-col gap-0.5 rounded-md px-2 py-1.5 text-ink no-underline hover:bg-sunk"
-                      >
-                        <span className="text-[12.5px]">
-                          {!m.read && <span className="sr-only">Unread: </span>}
-                          <span className={m.read ? '' : 'font-semibold'}>{m.authorName}</span> on “{m.designName}”
-                        </span>
-                        <span className="text-[12px] text-ink-muted [overflow-wrap:anywhere]">{m.excerpt}</span>
-                      </a>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-        </div>
-      )}
-    </li>
   );
 }
 
