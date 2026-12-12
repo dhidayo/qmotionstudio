@@ -51,6 +51,9 @@ const PATHS = {
   pace: 'M4 17a8 8 0 1 1 16 0M12 17l3.5-4.5',
   // Comments on a team design (D-202): a speech bubble.
   comment: 'M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z',
+  // Share with the team (D-205): two people; shared, with a tick beside them.
+  team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.8-3 3-4.6 6-4.6s5.2 1.6 6 4.6M16 5.4a3 3 0 0 1 0 5.4M18 14.6c1.5.6 2.5 2 3 4.4',
+  teamShared: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.8-3 3-4.6 6-4.6s5.2 1.6 6 4.6M15.5 9.5l2 2 4-4.5',
 } as const;
 
 export type IconName = keyof typeof PATHS;

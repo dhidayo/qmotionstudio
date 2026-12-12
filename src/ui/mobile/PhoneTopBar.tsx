@@ -4,6 +4,7 @@ import { Icon } from './Icon';
 import { AccountButton } from '@/ui/shell/AccountMenu';
 import { CloudBadge } from '@/ui/cloud/CloudStatus';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
+import { ShareButton } from '@/ui/team/ShareButton';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 
 /**
@@ -90,7 +91,8 @@ export function PhoneTopBar(): React.JSX.Element {
         </span>
       </button>
 
-      {/* Comments, on a team design only (D-202). */}
+      {/* Share with the team (D-205), and Comments on a shared design (D-202). */}
+      <ShareButton phone />
       <CommentsButton phone />
       <button
         type="button"

@@ -18,6 +18,7 @@ import { BRAND } from '@/brand';
 import { homeLinkProps } from '@/account/home';
 import { saveAndLeave } from './reload';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
+import { ShareButton } from '@/ui/team/ShareButton';
 import { canEditTeamDesign } from '@/cloud/teamDesigns';
 import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
 import { shareOpenProject, unshareOpenProject } from '@/ui/team/TeamDesignsHost';
@@ -128,7 +129,8 @@ export function TopBar(): React.JSX.Element {
             ?
           </button>
         )}
-        {/* Comments on a team design (D-202), beside Export. */}
+        {/* Share with the team (D-205), then Comments on a shared design (D-202), beside Export. */}
+        <ShareButton />
         <CommentsButton />
         <ExportButton />
         {/*

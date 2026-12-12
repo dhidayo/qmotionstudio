@@ -48,8 +48,10 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
   const open = useComments((s) => s.open);
   const setOpen = useComments((s) => s.setOpen);
   const count = useComments((s) => openThreadCount(s.data));
+  // Comments that mention this person and they have not read yet (D-205): shown in the accent, so they are seen.
+  const unread = useComments((s) => s.data?.comments.filter((c) => c.unread).length ?? 0);
   if (link === null || link.lost === true) return null;
-  const threads = count === 0 ? '' : `, ${String(count)} open ${count === 1 ? 'thread' : 'threads'}`;
+  const threads = `${unread === 0 ? '' : `, ${String(unread)} unread`}${count === 0 ? '' : `, ${String(count)} open ${count === 1 ? 'thread' : 'threads'}`}`;
   // Named by what it shows (WCAG 2.5.3): "Comments", then the count, said in words.
   return (
     <button
@@ -64,7 +66,7 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
     >
       <Icon name="comment" size={phone ? 22 : 16} />
       <span className={phone ? 'sr-only' : undefined}>Comments</span>
-      {count > 0 && (
+      {count > 0 && unread === 0 && (
         <span
           aria-hidden
           data-comments-count
@@ -72,6 +74,17 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
           style={{ background: 'var(--chip-on-bg)', color: 'var(--chip-on-ink)' }}
         >
           {count}
+        </span>
+      )}
+      {unread > 0 && (
+        // Unread first: the number that asks for something (D-205). The open threads are still said, and in the title.
+        <span
+          aria-hidden
+          data-comments-unread={unread}
+          className={`tabular grid min-w-[18px] place-items-center rounded-full px-1 text-[11px] font-semibold leading-[18px] ${phone ? 'absolute right-0.5 top-0.5' : ''}`}
+          style={{ background: 'var(--c-accent)', color: 'var(--c-accent-ink)' }}
+        >
+          {unread}
         </span>
       )}
       {threads !== '' && <span className="sr-only">{threads}</span>}
