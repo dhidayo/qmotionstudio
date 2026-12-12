@@ -39,7 +39,10 @@ export function bootLanding(host: HTMLElement): void {
         : page === 'account'
           // The profile (D-204): the name and the picture.
           ? import('@/account/ProfilePage').then(({ ProfilePage }) => <ProfilePage />)
-          : Promise.resolve(<Landing />);
+          : page === 'inbox'
+            // Team messages (D-206).
+            ? import('@/messages/InboxPage').then(({ InboxPage }) => <InboxPage />)
+            : Promise.resolve(<Landing />);
   void Promise.all([ready.catch(() => undefined), content]).then(([, element]) => {
     root.render(<StrictMode>{element}</StrictMode>);
   }).catch(async (error: unknown) => {
@@ -53,13 +56,14 @@ export function bootLanding(host: HTMLElement): void {
  * chosen the landing code). The team console's sections are under `/team/`
  * (D-204), such as `/team/people`.
  */
-export function sitePage(pathname: string): 'home' | 'pricing' | 'order' | 'team' | 'admin' | 'account' {
+export function sitePage(pathname: string): 'home' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' {
   const path = pathname.replace(/\/+$/, '');
   if (path === '/pricing') return 'pricing';
   if (path === '/order') return 'order';
   if (path === '/team' || path.startsWith('/team/')) return 'team';
   if (path === '/admin') return 'admin';
   if (path === '/account') return 'account';
+  if (path === '/inbox') return 'inbox';
   return 'home';
 }
 

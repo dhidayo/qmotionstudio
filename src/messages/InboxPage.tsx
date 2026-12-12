@@ -1,0 +1,780 @@
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { BRAND } from '@/brand';
+import { Avatar } from '@/account/Avatar';
+import { useAccount, type Account } from '@/account/account';
+import { requestSignIn } from '@/account/signIn';
+import { bodyParts, designLink } from '@/cloud/teamDesigns';
+import { Footer } from '@/landing/Landing';
+import { SiteHeader } from '@/landing/pricing/SiteHeader';
+import '@/landing/landing.css';
+import '@/landing/pricing/pricing.css';
+import '@/landing/pricing/order.css';
+import './inbox.css';
+import { messagesApi } from './api';
+import { Composer } from './Composer';
+import { labelOf } from './mentionText';
+import {
+  MESSAGE_POLL_HIDDEN_MS, MESSAGE_POLL_MS, badgeFigure, linkPieces, unreadWords,
+  type ConversationSummary, type ConversationsAnswer, type InboxAnswer, type InboxItem, type MessagePerson, type TeamMessage,
+} from './rules';
+import { refreshUnread } from './unread';
+
+/**
+ * `/inbox` (D-206): the team chat, direct conversations and "Mentions and
+ * comments", in one place; it takes over the account menu's Mentions
+ * (D-202), and `/mentions` comes here.
+ *
+ * On a computer the conversations are on the left (Team chat first, then
+ * direct ones, each with its picture and unread count) and the chosen one on
+ * the right. On a phone the list fills the screen, and a conversation opens
+ * over it with a Back button. The chosen conversation is in the address
+ * (`?c=`; `?view=mentions` for mentions), so a link from an email opens it.
+ *
+ * No sockets: while the page is open it asks for news every twelve seconds
+ * with the tab in view, at once when the tab comes back, and only every two
+ * minutes while it is hidden.
+ */
+export function InboxPage(): React.JSX.Element {
+  useEffect(() => { document.title = `Inbox · ${BRAND.name}`; }, []);
+  const state = useAccount();
+  return (
+    <div className="lp pr" data-inbox-page>
+      <a href="#main" className="lp-skip">Skip to content</a>
+      <SiteHeader page="inbox" />
+      <main id="main" tabIndex={-1}>
+        <section className="lp-wrap pr-hero of ib-page" aria-labelledby="inbox-title">
+          <h1 id="inbox-title" className="lp-display lp-display--sm">Inbox</h1>
+          {state.status === 'checking' && <p className="of-note" role="status">Loading…</p>}
+          {state.status === 'signed-out' && (
+            <>
+              <p className="lp-lede">Sign in to read your team’s messages.</p>
+              <button type="button" className="ui-btn ui-btn--primary lp-cta" data-inbox-sign-in onClick={() => { void requestSignIn({ returnTo: '/inbox' }); }}>
+                Sign in
+              </button>
+            </>
+          )}
+          {state.status === 'signed-in' && <Inbox account={state.account} />}
+        </section>
+      </main>
+      <Footer page="inbox" />
+    </div>
+  );
+}
+
+/* ── Where we are: the address ──────────────────────────────────────────── */
+
+type Place = { readonly kind: 'list' } | { readonly kind: 'conversation'; readonly id: string } | { readonly kind: 'mentions' };
+
+function readPlace(): Place {
+  const query = new URLSearchParams(location.search);
+  const id = query.get('c');
+  if (id !== null && /^[A-Za-z0-9-]{1,64}$/.test(id)) return { kind: 'conversation', id };
+  if (query.get('view') === 'mentions') return { kind: 'mentions' };
+  return { kind: 'list' };
+}
+
+const placeUrl = (place: Place): string =>
+  place.kind === 'conversation' ? `/inbox?c=${encodeURIComponent(place.id)}` : place.kind === 'mentions' ? '/inbox?view=mentions' : '/inbox';
+
+function useNarrow(): boolean {
+  const query = '(max-width: 760px)';
+  const [narrow, setNarrow] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const list = window.matchMedia(query);
+    const change = (): void => { setNarrow(list.matches); };
+    list.addEventListener('change', change);
+    return () => { list.removeEventListener('change', change); };
+  }, []);
+  return narrow;
+}
+
+/**
+ * Runs `ask` now, then every `MESSAGE_POLL_MS` while the tab is visible, at
+ * once when it becomes visible again, and every `MESSAGE_POLL_HIDDEN_MS`
+ * while it is hidden.
+ */
+function usePoll(ask: () => Promise<void>, on: boolean): void {
+  const latest = useRef(ask);
+  latest.current = ask;
+  useEffect(() => {
+    if (!on) return undefined;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const life = { alive: true };
+    // Asked as a function: the page may have closed while `ask` was waiting.
+    const gone = (): boolean => !life.alive;
+    const next = (): void => {
+      if (timer !== null) clearTimeout(timer);
+      timer = setTimeout(() => { void run(); }, document.visibilityState === 'visible' ? MESSAGE_POLL_MS : MESSAGE_POLL_HIDDEN_MS);
+    };
+    const run = async (): Promise<void> => {
+      if (gone()) return;
+      await latest.current();
+      if (!gone()) next();
+    };
+    const shown = (): void => { if (document.visibilityState === 'visible') void run(); else next(); };
+    void run();
+    document.addEventListener('visibilitychange', shown);
+    return () => {
+      life.alive = false;
+      if (timer !== null) clearTimeout(timer);
+      document.removeEventListener('visibilitychange', shown);
+    };
+  }, [on]);
+}
+
+/* ── The Inbox ──────────────────────────────────────────────────────────── */
+
+function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
+  const [answer, setAnswer] = useState<ConversationsAnswer | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [feedUnread, setFeedUnread] = useState(0);
+  const [place, setPlace] = useState<Place>(readPlace);
+  const narrow = useNarrow();
+  const listRef = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    const [result, feed] = await Promise.all([messagesApi.conversations(), messagesApi.unread()]);
+    if (result.ok) { setAnswer(result.data); setProblem(null); } else if (answer === null) setProblem(result.message);
+    if (feed.ok) setFeedUnread(feed.data.mentions);
+  }, [answer]);
+  usePoll(load, true);
+
+  useEffect(() => {
+    const back = (): void => { setPlace(readPlace()); };
+    window.addEventListener('popstate', back);
+    return () => { window.removeEventListener('popstate', back); };
+  }, []);
+
+  const go = useCallback((next: Place) => {
+    if (placeUrl(next) !== `${location.pathname}${location.search}`) history.pushState(history.state, '', placeUrl(next));
+    setPlace(next);
+  }, []);
+
+  if (problem !== null && answer === null) return <p className="of-note" role="alert" data-inbox-problem>{problem}</p>;
+  if (answer === null) return <p className="of-note" role="status">Loading your messages…</p>;
+  if (answer.team === null) return <NotOnTeam />;
+  if (!answer.team.active) return <TeamEnded owner={answer.team.role === 'owner'} />;
+
+  const conversations = answer.conversations;
+  // On a computer something is always open: the team chat to begin with.
+  const shown: Place = place.kind === 'list' && !narrow && conversations[0] !== undefined ? { kind: 'conversation', id: conversations[0].id } : place;
+  const open = shown.kind === 'conversation' ? conversations.find((c) => c.id === shown.id) ?? null : null;
+  const backToList = (): void => {
+    go({ kind: 'list' });
+    requestAnimationFrame(() => {
+      const target = shown.kind === 'mentions' ? '[data-inbox-mentions-link]' : `[data-conversation-link="${shown.kind === 'conversation' ? shown.id : ''}"]`;
+      listRef.current?.querySelector<HTMLElement>(target)?.focus();
+    });
+  };
+
+  return (
+    <div className="ib" data-inbox data-inbox-showing={shown.kind}>
+      <p className="lp-lede ib-lede">Your team’s chat, your direct messages, and where people mentioned you or commented on your designs.</p>
+      <div className="ib-body">
+        <div className="ib-side" ref={listRef} hidden={narrow && shown.kind !== 'list'}>
+          <ConversationList
+            account={account}
+            answer={answer}
+            current={shown}
+            feedUnread={feedUnread}
+            onOpen={go}
+            onStarted={async (id) => { await load(); go({ kind: 'conversation', id }); }}
+          />
+          <EmailSetting emails={answer.emails} onChange={(emails) => { setAnswer({ ...answer, emails }); }} />
+        </div>
+        <div className="ib-main" hidden={narrow && shown.kind === 'list'}>
+          {shown.kind === 'mentions' && (
+            <MentionsView narrow={narrow} onBack={backToList} onRead={() => { setFeedUnread(0); void refreshUnread(); }} onOpen={go} />
+          )}
+          {shown.kind === 'conversation' && open !== null && (
+            <ConversationView
+              key={open.id}
+              summary={open}
+              people={answer.people}
+              meId={account.id}
+              narrow={narrow}
+              onBack={backToList}
+              onRead={() => { void load(); void refreshUnread(); }}
+            />
+          )}
+          {shown.kind === 'conversation' && open === null && (
+            <div className="ib-pane ib-empty-pane" data-conversation-missing>
+              <h2 className="ib-h2" tabIndex={-1}>Not found</h2>
+              <p className="of-note">That conversation is not one of yours, or the person is no longer on your team.</p>
+              {narrow && <button type="button" className="ui-btn ui-btn--secondary ib-btn" onClick={backToList}>Back to the list</button>}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function NotOnTeam(): React.JSX.Element {
+  return (
+    <div className="of-card ib-empty" data-inbox-no-team>
+      <h2 className="ib-h2">Messages are for teams</h2>
+      <p>
+        You are not on a team, so there are no messages here yet. With the Team plan, everyone on your team shares a chat, can write to
+        each other directly, and is told here when someone mentions them or comments on a design they shared.
+      </p>
+      <p>If someone has invited you to their team, open the link in their email to join it.</p>
+      <p><a className="ui-btn ui-btn--primary ib-btn" href="/pricing#team" data-inbox-team-plan>See the Team plan</a></p>
+    </div>
+  );
+}
+
+function TeamEnded({ owner }: { readonly owner: boolean }): React.JSX.Element {
+  return (
+    <div className="of-card ib-empty" data-inbox-team-ended>
+      <h2 className="ib-h2">Your team’s messages are closed</h2>
+      <p>{owner ? 'Your team plan has ended. Renew it to open your team’s messages again.' : 'Your team’s plan has ended. Ask your team owner to renew it.'}</p>
+      {owner && <p><a className="ui-btn ui-btn--primary ib-btn" href="/team/plan">Renew the plan</a></p>}
+    </div>
+  );
+}
+
+/* ── The list ───────────────────────────────────────────────────────────── */
+
+function Count({ n }: { readonly n: number }): React.JSX.Element | null {
+  if (n === 0) return null;
+  return (
+    <>
+      <span className="ib-count tabular" aria-hidden data-unread-count={n}>{badgeFigure(n)}</span>
+      <span className="sr-only">, {unreadWords(n)}</span>
+    </>
+  );
+}
+
+const TEAM_PERSON = { id: 'team-chat', name: 'Team chat', email: '', image: null };
+
+function ConversationList({ account, answer, current, feedUnread, onOpen, onStarted }: {
+  readonly account: Account;
+  readonly answer: ConversationsAnswer;
+  readonly current: Place;
+  readonly feedUnread: number;
+  readonly onOpen: (place: Place) => void;
+  readonly onStarted: (id: string) => Promise<void>;
+}): React.JSX.Element {
+  const link = (place: Place) => (event: React.MouseEvent<HTMLAnchorElement>): void => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    event.preventDefault();
+    onOpen(place);
+  };
+  const team = answer.conversations.filter((c) => c.kind === 'team');
+  const direct = answer.conversations.filter((c) => c.kind !== 'team');
+  const row = (c: ConversationSummary): React.JSX.Element => {
+    const here = current.kind === 'conversation' && current.id === c.id;
+    return (
+      <li key={c.id}>
+        <a
+          href={placeUrl({ kind: 'conversation', id: c.id })}
+          aria-current={here ? 'page' : undefined}
+          data-conversation-link={c.id}
+          data-conversation-kind={c.kind}
+          onClick={link({ kind: 'conversation', id: c.id })}
+          className={`ib-row ${c.unread > 0 ? 'is-unread' : ''}`}
+        >
+          {c.kind === 'team'
+            ? <span className="ib-team-mark" aria-hidden>#</span>
+            : <Avatar person={c.with ?? TEAM_PERSON} size={32} />}
+          <span className="ib-row-words">
+            <span className="ib-row-title">{c.title}</span>
+            <span className="ib-row-preview">{c.preview === '' ? (c.kind === 'team' ? 'Everyone on your team' : 'No messages yet') : c.preview}</span>
+          </span>
+          <Count n={c.unread} />
+        </a>
+      </li>
+    );
+  };
+  const mentionsHere = current.kind === 'mentions';
+  return (
+    <nav className="ib-list" aria-label="Conversations" data-conversation-list>
+      <ul>
+        {team.map(row)}
+        <li>
+          <a
+            href={placeUrl({ kind: 'mentions' })}
+            aria-current={mentionsHere ? 'page' : undefined}
+            data-inbox-mentions-link
+            onClick={link({ kind: 'mentions' })}
+            className={`ib-row ${feedUnread > 0 ? 'is-unread' : ''}`}
+          >
+            <span className="ib-team-mark" aria-hidden>@</span>
+            <span className="ib-row-words">
+              <span className="ib-row-title">Mentions and comments</span>
+              <span className="ib-row-preview">Mentions of you, and comments on designs you shared</span>
+            </span>
+            <Count n={feedUnread} />
+          </a>
+        </li>
+      </ul>
+      <div className="ib-list-head">
+        <h2 className="ib-h3" id="ib-direct">Direct messages</h2>
+        <NewMessage account={account} people={answer.people} onStarted={onStarted} />
+      </div>
+      {direct.length === 0
+        ? <p className="ib-quiet" data-no-direct>No direct messages yet. Choose New message to write to someone on your team.</p>
+        : <ul aria-labelledby="ib-direct">{direct.map(row)}</ul>}
+    </nav>
+  );
+}
+
+/** New message: choose someone on the team, and their conversation opens. */
+function NewMessage({ account, people, onStarted }: {
+  readonly account: Account;
+  readonly people: readonly MessagePerson[];
+  readonly onStarted: (id: string) => Promise<void>;
+}): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const id = useId();
+  const button = useRef<HTMLButtonElement>(null);
+  const others = people.filter((p) => p.id !== account.id);
+  const close = (): void => { setOpen(false); button.current?.focus(); };
+  return (
+    <div className="ib-new" onKeyDown={(event) => { if (event.key === 'Escape' && open) { event.stopPropagation(); close(); } }}>
+      <button
+        ref={button}
+        type="button"
+        aria-expanded={open}
+        aria-controls={`${id}-people`}
+        onClick={() => { setOpen(!open); setProblem(null); }}
+        className="ui-btn ui-btn--secondary ui-btn--sm ib-btn"
+        data-new-message
+      >
+        New message
+      </button>
+      {open && (
+        <div id={`${id}-people`} className="ib-new-panel" data-new-message-panel>
+          {others.length === 0
+            ? <p className="ib-quiet">Nobody else is on your team yet. Invite people from your team page.</p>
+            : (
+              <ul aria-label="Write to">
+                {others.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      data-new-message-to={p.email}
+                      className="ib-person"
+                      onClick={() => {
+                        setBusy(true);
+                        void messagesApi.startDirect(p.id).then(async (result) => {
+                          setBusy(false);
+                          if (!result.ok) { setProblem(result.message); return; }
+                          setOpen(false);
+                          await onStarted(result.data.id);
+                        });
+                      }}
+                    >
+                      <Avatar person={p} size={28} />
+                      <span className="ib-row-words">
+                        <span className="ib-row-title">{labelOf(p)}</span>
+                        {p.name !== '' && <span className="ib-row-preview">{p.email}</span>}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EmailSetting({ emails, onChange }: { readonly emails: boolean; readonly onChange: (emails: boolean) => void }): React.JSX.Element {
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const id = useId();
+  return (
+    <div className="ib-setting">
+      <label className="ib-check" htmlFor={id}>
+        <input
+          id={id}
+          type="checkbox"
+          checked={emails}
+          disabled={busy}
+          data-message-emails
+          onChange={(event) => {
+            const next = event.target.checked;
+            setBusy(true);
+            setProblem(null);
+            void messagesApi.setEmails(next).then((result) => {
+              setBusy(false);
+              if (result.ok) onChange(result.data.emails); else setProblem(result.message);
+            });
+          }}
+        />
+        <span>Email me about messages I have not read</span>
+      </label>
+      <p className="ib-quiet">At most one email a conversation every ten minutes, for direct messages and mentions.</p>
+      {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
+    </div>
+  );
+}
+
+/* ── A conversation ─────────────────────────────────────────────────────── */
+
+const timeOnly = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit' });
+const dayAndTime = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const fullTime = new Intl.DateTimeFormat('en-GB', { dateStyle: 'full', timeStyle: 'short' });
+
+function when(ms: number): string {
+  const today = new Date().toDateString() === new Date(ms).toDateString();
+  return today ? timeOnly.format(ms) : dayAndTime.format(ms);
+}
+
+/** Newest first, no repeats; what came back replaces what was there. */
+function merge(known: readonly TeamMessage[], fresh: readonly TeamMessage[]): TeamMessage[] {
+  const byId = new Map(known.map((m) => [m.id, m]));
+  for (const m of fresh) byId.set(m.id, m);
+  return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt || (b.id < a.id ? -1 : 1));
+}
+
+function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
+  readonly summary: ConversationSummary;
+  readonly people: readonly MessagePerson[];
+  readonly meId: string;
+  readonly narrow: boolean;
+  readonly onBack: () => void;
+  readonly onRead: () => void;
+}): React.JSX.Element {
+  const [messages, setMessages] = useState<TeamMessage[] | null>(null);
+  const [more, setMore] = useState(false);
+  const [canSend, setCanSend] = useState(summary.canSend);
+  const [problem, setProblem] = useState<string | null>(null);
+  const [said, setSaid] = useState('');
+  const [loadingEarlier, setLoadingEarlier] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const seen = useRef<Set<string> | null>(null);
+  const readUpTo = useRef(0);
+
+  // A new conversation: focus goes to its heading.
+  useEffect(() => { heading.current?.focus(); }, [summary.id]);
+
+  const markRead = useCallback((list: readonly TeamMessage[]) => {
+    const newest = list[0];
+    if (newest === undefined || newest.createdAt <= readUpTo.current || document.visibilityState !== 'visible') return;
+    readUpTo.current = newest.createdAt;
+    void messagesApi.read(summary.id, newest.createdAt).then(() => { onRead(); });
+  }, [summary.id, onRead]);
+
+  const ask = useCallback(async () => {
+    const result = await messagesApi.messages(summary.id);
+    if (!result.ok) { if (messages === null) setProblem(result.message); return; }
+    setProblem(null);
+    setCanSend(result.data.conversation.canSend);
+    const fresh = result.data.messages;
+    // New messages from others since the last look are announced once, politely, as one sentence.
+    if (seen.current !== null) {
+      const arrived = fresh.filter((m) => !seen.current?.has(m.id) && !m.mine && !m.deleted);
+      if (arrived.length === 1) setSaid(`New message from ${arrived[0]?.authorName ?? 'someone'}.`);
+      else if (arrived.length > 1) setSaid(`${String(arrived.length)} new messages.`);
+    } else {
+      setMore(result.data.more);
+    }
+    seen.current = new Set([...(seen.current ?? []), ...fresh.map((m) => m.id)]);
+    setMessages((known) => {
+      const merged = known === null ? [...fresh] : merge(known, fresh);
+      markRead(merged);
+      return merged;
+    });
+  }, [summary.id, messages, markRead]);
+  usePoll(ask, true);
+
+  // The newest is at the bottom: keep it in view as messages arrive, unless the person scrolled up to read.
+  const newestId = messages?.[0]?.id;
+  const atBottom = useRef(true);
+  useEffect(() => {
+    const el = scroller.current;
+    if (el !== null && atBottom.current) el.scrollTop = el.scrollHeight;
+  }, [newestId]);
+
+  const earlier = async (): Promise<void> => {
+    const oldest = messages?.[messages.length - 1];
+    if (oldest === undefined) return;
+    setLoadingEarlier(true);
+    const el = scroller.current;
+    const from = el === null ? 0 : el.scrollHeight - el.scrollTop;
+    const result = await messagesApi.messages(summary.id, { at: oldest.createdAt, id: oldest.id });
+    if (!result.ok) { setProblem(result.message); setLoadingEarlier(false); return; }
+    for (const m of result.data.messages) seen.current?.add(m.id);
+    setMore(result.data.more);
+    setMessages((known) => merge(known ?? [], result.data.messages));
+    requestAnimationFrame(() => {
+      if (el !== null) el.scrollTop = el.scrollHeight - from;
+      setLoadingEarlier(false);
+    });
+  };
+
+  const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
+  const readers = summary.kind === 'team' ? people : people.filter((p) => p.id === meId || p.id === summary.with?.id);
+  const ordered = messages === null ? [] : [...messages].reverse();
+
+  return (
+    <section className="ib-pane" aria-labelledby={`ib-title-${summary.id}`} data-conversation={summary.id} data-conversation-open-kind={summary.kind}>
+      <header className="ib-pane-head">
+        {narrow && (
+          <button type="button" onClick={onBack} className="ui-btn ui-btn--quiet ib-btn ib-back" data-inbox-back aria-label="Back to conversations">
+            <span aria-hidden>‹</span> Back
+          </button>
+        )}
+        {summary.kind === 'team' ? <span className="ib-team-mark" aria-hidden>#</span> : <Avatar person={summary.with ?? TEAM_PERSON} size={32} />}
+        <div className="ib-pane-words">
+          <h2 id={`ib-title-${summary.id}`} className="ib-h2" tabIndex={-1} ref={heading} data-conversation-title>{summary.title}</h2>
+          <p className="ib-quiet">{summary.kind === 'team' ? 'Everyone on your team can read this.' : 'Only the two of you can read this.'}</p>
+        </div>
+      </header>
+      <p className="sr-only" role="status" aria-live="polite" data-message-announce>{said}</p>
+      <div
+        className="ib-scroll"
+        ref={scroller}
+        data-message-scroll
+        tabIndex={0}
+        aria-label={`Messages in ${summary.title}`}
+        onScroll={(event) => { const el = event.currentTarget; atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
+      >
+        {more && (
+          <div className="ib-earlier">
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm ib-btn" disabled={loadingEarlier} onClick={() => { void earlier(); }} data-load-earlier>
+              {loadingEarlier ? 'Loading…' : 'Load earlier messages'}
+            </button>
+          </div>
+        )}
+        {messages === null && problem === null && <p className="ib-quiet" role="status">Loading messages…</p>}
+        {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
+        {messages !== null && messages.length === 0 && (
+          <p className="ib-quiet ib-first" data-no-messages>{summary.kind === 'team' ? 'No messages yet. Say hello to your team.' : `No messages yet. Write the first to ${summary.title}.`}</p>
+        )}
+        <ol className="ib-messages" data-messages>
+          {ordered.map((m) => (
+            <MessageItem
+              key={m.id}
+              message={m}
+              people={byId}
+              readers={readers}
+              meId={meId}
+              conversationId={summary.id}
+              onChanged={(changed) => { setMessages((known) => merge(known ?? [], [changed])); }}
+            />
+          ))}
+        </ol>
+      </div>
+      <div className="ib-pane-foot">
+        <Composer
+          people={readers}
+          meId={meId}
+          label={`Message ${summary.title}`}
+          placeholder={summary.kind === 'team' ? 'Write to your team' : `Write to ${summary.title}`}
+          disabledReason={canSend ? null : `${summary.title} is no longer on your team, so you cannot write to them here. Your messages stay.`}
+          onSubmit={async (body) => {
+            const result = await messagesApi.send(summary.id, body);
+            if (!result.ok) return result.message;
+            seen.current?.add(result.data.message.id);
+            setMessages((known) => merge(known ?? [], [result.data.message]));
+            if (scroller.current !== null) requestAnimationFrame(() => { if (scroller.current !== null) scroller.current.scrollTop = scroller.current.scrollHeight; });
+            onRead();
+            return null;
+          }}
+        />
+      </div>
+    </section>
+  );
+}
+
+/** A message's words: mentions marked, web addresses as plain links (never fetched or previewed), never HTML. */
+function Body({ body, people }: { readonly body: string; readonly people: ReadonlyMap<string, MessagePerson> }): React.JSX.Element {
+  return (
+    <p className="ib-text" data-message-body>
+      {bodyParts(body).map((part, i) => {
+        if (part.kind === 'mention') {
+          const p = people.get(part.id);
+          return <span key={i} className="ib-mention" data-mention>@{p === undefined ? 'someone' : labelOf(p)}</span>;
+        }
+        return linkPieces(part.text).map((piece, j) => (piece.kind === 'link'
+          ? <a key={`${String(i)}-${String(j)}`} href={piece.href} target="_blank" rel="noopener noreferrer nofollow" className="ib-link">{piece.text}</a>
+          : <span key={`${String(i)}-${String(j)}`}>{piece.text}</span>));
+      })}
+    </p>
+  );
+}
+
+function MessageItem({ message: m, people, readers, meId, conversationId, onChanged }: {
+  readonly message: TeamMessage;
+  readonly people: ReadonlyMap<string, MessagePerson>;
+  readonly readers: readonly MessagePerson[];
+  readonly meId: string;
+  readonly conversationId: string;
+  readonly onChanged: (message: TeamMessage) => void;
+}): React.JSX.Element {
+  const [editing, setEditing] = useState(false);
+  const [confirming, setConfirming] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const author = { id: m.authorId, name: m.authorGone ? '' : m.authorName, email: m.authorName, image: m.authorImage };
+  return (
+    <li className={`ib-message ${m.mine ? 'is-mine' : ''}`} data-message-id={m.id} data-message-mine={m.mine ? '' : undefined}>
+      <Avatar person={author} size={32} />
+      <div className="ib-message-main">
+        <p className="ib-meta">
+          <span className="ib-author">{m.authorName}</span>
+          {m.mine && <span className="ib-you">You</span>}
+          <time dateTime={new Date(m.createdAt).toISOString()} title={fullTime.format(m.createdAt)} className="ib-time">{when(m.createdAt)}</time>
+          {m.editedAt !== null && <span className="ib-edited" data-message-edited>edited</span>}
+        </p>
+        {m.deleted ? (
+          <p className="ib-text ib-deleted" data-message-deleted>Message deleted</p>
+        ) : editing ? (
+          <Composer
+            people={readers}
+            meId={meId}
+            initial={m.body}
+            label="Change your message"
+            placeholder="Your message"
+            submitLabel="Save"
+            autoFocus
+            onCancel={() => { setEditing(false); }}
+            onSubmit={async (body) => {
+              const result = await messagesApi.edit(conversationId, m.id, body);
+              if (!result.ok) return result.message;
+              onChanged(result.data.message);
+              setEditing(false);
+              return null;
+            }}
+          />
+        ) : (
+          <Body body={m.body} people={people} />
+        )}
+        {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
+        {!m.deleted && !editing && (m.mine || m.canDelete) && (
+          <div className="ib-message-actions">
+            {m.mine && <button type="button" className="ui-btn ui-btn--quiet ui-btn--sm ib-btn" onClick={() => { setEditing(true); }} aria-label="Edit your message">Edit</button>}
+            {m.canDelete && (confirming ? (
+              <span role="group" aria-label="Confirm deleting this message" className="ib-confirm">
+                <button
+                  type="button"
+                  className="ui-btn ui-btn--danger ui-btn--sm ib-btn"
+                  data-confirm-delete-message
+                  onClick={() => {
+                    void messagesApi.remove(conversationId, m.id).then((result) => {
+                      setConfirming(false);
+                      if (!result.ok) { setProblem(result.message); return; }
+                      onChanged({ ...m, body: '', deleted: true, moderated: !m.mine, canDelete: false, editedAt: null });
+                    });
+                  }}
+                >
+                  Delete
+                </button>
+                <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm ib-btn" onClick={() => { setConfirming(false); }}>Keep</button>
+              </span>
+            ) : (
+              <button
+                type="button"
+                className="ui-btn ui-btn--quiet ui-btn--sm ib-btn"
+                data-delete-message
+                onClick={() => { setConfirming(true); }}
+                aria-label={m.mine ? 'Delete your message' : `Delete ${m.authorName}’s message`}
+              >
+                Delete
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+}
+
+/* ── Mentions and comments ──────────────────────────────────────────────── */
+
+function itemWords(item: InboxItem): string {
+  switch (item.kind) {
+    case 'message-mention': return `${item.authorName} mentioned you in ${item.conversationTitle === 'Team chat' ? 'the team chat' : 'your messages'}`;
+    case 'comment-mention': return `${item.authorName} mentioned you on “${item.designName}”`;
+    case 'comment-on-yours': return `${item.authorName} commented on your design “${item.designName}”`;
+  }
+}
+
+function MentionsView({ narrow, onBack, onRead, onOpen }: {
+  readonly narrow: boolean;
+  readonly onBack: () => void;
+  readonly onRead: () => void;
+  readonly onOpen: (place: Place) => void;
+}): React.JSX.Element {
+  const [answer, setAnswer] = useState<InboxAnswer | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const marked = useRef(false);
+  useEffect(() => { heading.current?.focus(); }, []);
+  const ask = useCallback(async () => {
+    const result = await messagesApi.inbox();
+    if (!result.ok) { setProblem(result.message); return; }
+    setProblem(null);
+    // What was unread when this view opened stays marked as new while it is open.
+    setAnswer((known) => known === null ? result.data : {
+      ...result.data,
+      items: result.data.items.map((item) => ({ ...item, unread: item.unread || (known.items.find((k) => k.id === item.id)?.unread ?? false) })),
+    });
+    if (!marked.current && result.data.unread > 0 && document.visibilityState === 'visible') {
+      marked.current = true;
+      void messagesApi.readInbox().then(() => { onRead(); });
+    }
+  }, [onRead]);
+  usePoll(ask, true);
+
+  return (
+    <section className="ib-pane" aria-labelledby="ib-mentions-title" data-inbox-mentions>
+      <header className="ib-pane-head">
+        {narrow && (
+          <button type="button" onClick={onBack} className="ui-btn ui-btn--quiet ib-btn ib-back" data-inbox-back aria-label="Back to conversations">
+            <span aria-hidden>‹</span> Back
+          </button>
+        )}
+        <span className="ib-team-mark" aria-hidden>@</span>
+        <div className="ib-pane-words">
+          <h2 id="ib-mentions-title" className="ib-h2" tabIndex={-1} ref={heading}>Mentions and comments</h2>
+          <p className="ib-quiet">Where people mentioned you, and new comments on designs you shared.</p>
+        </div>
+      </header>
+      <div className="ib-scroll ib-feed">
+        {answer === null && problem === null && <p className="ib-quiet" role="status">Loading…</p>}
+        {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
+        {answer !== null && answer.items.length === 0 && <p className="ib-quiet ib-first" data-no-mentions>Nothing here yet. When someone mentions you or comments on a design you shared, it shows here.</p>}
+        {answer !== null && answer.items.length > 0 && (
+          <ul className="ib-feed-list">
+            {answer.items.map((item) => {
+              const href = item.kind === 'message-mention' ? placeUrl({ kind: 'conversation', id: item.conversationId }) : designLink(location.origin, item.ownerId, item.projectId, item.id);
+              return (
+                <li key={`${item.kind}-${item.id}`}>
+                  <a
+                    href={href}
+                    className={`ib-feed-item ${item.unread ? 'is-unread' : ''}`}
+                    data-inbox-item={item.kind}
+                    data-mention-link={item.id}
+                    onClick={(event) => {
+                      if (item.kind !== 'message-mention' || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+                      event.preventDefault();
+                      onOpen({ kind: 'conversation', id: item.conversationId });
+                    }}
+                  >
+                    <span className="ib-feed-head">
+                      {item.unread && <span className="ib-new-mark">New<span className="sr-only">: </span></span>}
+                      <span className="ib-feed-who">{itemWords(item)}</span>
+                      <time className="ib-time" dateTime={new Date(item.createdAt).toISOString()}>{when(item.createdAt)}</time>
+                    </span>
+                    <span className="ib-feed-excerpt">{item.excerpt}</span>
+                    <span className="ib-feed-go">{item.kind === 'message-mention' ? 'Open the conversation' : 'Open the design at this comment'}</span>
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}
