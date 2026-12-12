@@ -175,6 +175,8 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
         </ul>
         <div className="lp-nav-end">
           <ThemeButton className="lp-hide-sm" />
+          <OpenStudio tone="ink" />
+          {/* The account is the last thing in the bar (D-205), as in the studio's: the profile button, or Sign in. */}
           <SiteAccountMenu
             current={page === 'home' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : 'other'}
             signedOut={(
@@ -183,7 +185,6 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
               </button>
             )}
           />
-          <OpenStudio tone="ink" />
         </div>
       </nav>
     </header>

@@ -74,9 +74,9 @@ export function LegalPage({ doc, company = COMPANY }: { doc: LegalDoc; company?:
           </a>
           <div className="lp-nav-end">
             <ThemeButton className="lp-hide-sm" />
-            {/* Signed in, the same account menu as every page (D-204); signed out, nothing to sign in to here. */}
-            <SiteAccountMenu current="other" />
             <a href="/studio" className="ui-btn lp-cta lp-cta--ink">Open Studio</a>
+            {/* Signed in, the same account menu as every page (D-204), last in the bar (D-205); signed out, nothing to sign in to here. */}
+            <SiteAccountMenu current="other" />
           </div>
         </nav>
       </header>
