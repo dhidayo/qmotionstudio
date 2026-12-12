@@ -10,6 +10,7 @@ import { signInMethodFor } from './adminSecurity';
 import { recordAudit } from './audit';
 import type { AppConfig } from './config';
 import { deleteEverything } from './cloud/store';
+import { forgetMessagesOf } from './messages/store';
 import { deleteAvatarObject } from './account/routes';
 import type { D1Database, R2Bucket } from './env';
 import type { EmailSender } from './email/send';
@@ -232,6 +233,8 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
             // The profile picture (D-204), if one was uploaded.
             await deleteAvatarObject(deps.media, (user as { image?: unknown }).image, user.id);
             const gone = await deleteEverything(deps.db, deps.media, user.id);
+            // Team messages (D-206): read markers and settings go; their messages keep their place as "Deleted account".
+            await forgetMessagesOf(deps.db, user.id, Date.now());
             if (gone.projects > 0 || gone.media > 0) {
               await recordAudit(deps.db, {
                 action: 'cloud.account-data.deleted', targetType: 'user', targetId: user.id,
