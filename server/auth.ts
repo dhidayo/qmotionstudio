@@ -10,6 +10,7 @@ import { signInMethodFor } from './adminSecurity';
 import { recordAudit } from './audit';
 import type { AppConfig } from './config';
 import { deleteEverything } from './cloud/store';
+import { deleteAvatarObject } from './account/routes';
 import type { D1Database, R2Bucket } from './env';
 import type { EmailSender } from './email/send';
 import { signInCodeEmail } from './email/templates';
@@ -226,6 +227,8 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
       user: {
         delete: {
           after: async (user) => {
+            // The profile picture (D-204), if one was uploaded.
+            await deleteAvatarObject(deps.media, (user as { image?: unknown }).image);
             const gone = await deleteEverything(deps.db, deps.media, user.id);
             if (gone.projects > 0 || gone.media > 0) {
               await recordAudit(deps.db, {

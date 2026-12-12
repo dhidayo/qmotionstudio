@@ -136,8 +136,8 @@ export async function fakeAdmin(page: Page, options: FakeAdminOptions = {}): Pro
     order(3, { status: 'expired', expiredAt: now - 2 * DAY, createdAt: now - 10 * DAY, reminderSentAt: now - 5 * DAY }),
   ];
   const team: Team = {
-    ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', active: true, seats: 3, endsAt: now + 364 * DAY,
-    members: [{ userId: 'u3', email: 'person3@example.test', name: '', joinedAt: now - 3_600_000, role: 'editor', locked: true }],
+    ownerId: 'u4', ownerEmail: 'person4@example.test', ownerName: 'Grace Example', ownerImage: null, active: true, seats: 3, endsAt: now + 364 * DAY,
+    members: [{ userId: 'u3', email: 'person3@example.test', name: '', joinedAt: now - 3_600_000, role: 'editor', locked: true, image: null }],
     invites: [{ id: 'i1', email: 'colleague@example.test', createdAt: now - 1_800_000, expiresAt: now + 7 * DAY, role: 'viewer' }],
     used: 3,
     domain: { domain: 'example.test', verifiedAt: now - DAY, lockMembers: true, createdAt: now - 2 * DAY, checkedAt: now - DAY },

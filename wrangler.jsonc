@@ -35,6 +35,8 @@
   // The plans' daily job (D-188, D-189: rates, the trial's emails, lapsed trials' files), at
   // 06:17 UTC. Cron Triggers are free on every plan; the job is a few small D1 queries.
   "triggers": { "crons": ["17 6 * * *"] },
+  // Request logs kept (D-204), so a sign-in that never reached the Worker can be told from one that failed in it.
+  "observability": { "enabled": true, "head_sampling_rate": 1 },
 
   // The development tools (the dev mailbox, the test keys' fixed answers) are not in this build.
   "define": { "__DEV_TOOLS__": "false" },
@@ -75,6 +77,7 @@
       "name": "qms-accounts-staging",
       "workers_dev": false,
       "preview_urls": false,
+      "observability": { "enabled": true, "head_sampling_rate": 1 },
       "routes": [{ "pattern": "qms-staging.cloudpointsystems.com.ng", "custom_domain": true }],
       "d1_databases": [
         {

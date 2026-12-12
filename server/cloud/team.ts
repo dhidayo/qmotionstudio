@@ -3,6 +3,7 @@ import {
   type CommentsAnswer, type DesignComment, type MentionSummary, type TeamDesignSummary, type TeamDesignsAnswer, type TeamPerson,
 } from '../../src/cloud/teamDesigns';
 import { can, type TeamRole } from '../../src/orders/teamRoles';
+import { avatarSource } from '../../src/account/profileRules';
 import { lapsedTeamDesignMessage } from '../../src/orders/teamLapse';
 import type { D1Database } from '../env';
 import { teamContextOf, type TeamContext } from '../orders/team';
@@ -109,12 +110,14 @@ export async function unshareDesign(db: D1Database, actorId: string, ownerId: st
   return { ok: true };
 }
 
-/** The team's people: the owner and every member, for mentions. */
+/** The team's people: the owner and every member, for mentions, with their pictures (D-204). */
 export async function teamPeople(db: D1Database, teamOwnerId: string): Promise<TeamPerson[]> {
-  const { results } = await db.prepare(`SELECT id, name, email FROM "user" WHERE id = ?1
-                                        UNION SELECT u.id, u.name, u.email FROM team_member m JOIN "user" u ON u.id = m.user_id WHERE m.owner_id = ?1`)
-    .bind(teamOwnerId).all<{ id: string; name: string; email: string }>();
-  return results.map((r) => ({ id: r.id, name: r.name, email: r.email })).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
+  const { results } = await db.prepare(`SELECT id, name, email, image FROM "user" WHERE id = ?1
+                                        UNION SELECT u.id, u.name, u.email, u.image FROM team_member m JOIN "user" u ON u.id = m.user_id WHERE m.owner_id = ?1`)
+    .bind(teamOwnerId).all<{ id: string; name: string; email: string; image: string | null }>();
+  // Each person's picture (D-204): only one the app can show, never any other address.
+  return results.map((r) => ({ id: r.id, name: r.name, email: r.email, image: avatarSource(r.image) }))
+    .sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email));
 }
 
 /** The caller's team and the designs shared with it, most recently changed first. */

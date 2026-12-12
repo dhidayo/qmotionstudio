@@ -6,6 +6,7 @@ import {
   type MemberRole, type TeamRole,
 } from '../../src/orders/teamRoles';
 import { DAY_MS } from '../../src/plans/trial';
+import { avatarSource } from '../../src/account/profileRules';
 import { setPlan, toMs } from '../adminData';
 import type { D1Database } from '../env';
 import { domainOf, lockHolds, type TeamDomainState } from './teamDomain';
@@ -37,6 +38,8 @@ export type TeamMember = {
   readonly role: MemberRole;
   /** Kept on the team by the company domain lock: cannot leave. */
   readonly locked: boolean;
+  /** Their picture's address (D-204), or null for the default avatar. */
+  readonly image: string | null;
 };
 export type TeamInvite = { readonly id: string; readonly email: string; readonly createdAt: number; readonly expiresAt: number; readonly role: MemberRole };
 
@@ -44,6 +47,8 @@ export type Team = {
   readonly ownerId: string;
   readonly ownerEmail: string;
   readonly ownerName: string;
+  /** The owner's picture's address (D-204), or null. */
+  readonly ownerImage: string | null;
   /** The team plan is in force now. */
   readonly active: boolean;
   readonly seats: number;
@@ -89,10 +94,10 @@ export type Membership = {
   readonly returnsTo: ReturnPlan;
 };
 
-type UserRow = { id: string; email: string; name: string; plan: string | null; planEndsAt: string | number | null; planSeats: number | null };
+type UserRow = { id: string; email: string; name: string; image: string | null; plan: string | null; planEndsAt: string | number | null; planSeats: number | null };
 
 async function userRow(db: D1Database, id: string): Promise<UserRow | null> {
-  return db.prepare('SELECT id, email, name, plan, planEndsAt, planSeats FROM "user" WHERE id = ?').bind(id).first<UserRow>();
+  return db.prepare('SELECT id, email, name, image, plan, planEndsAt, planSeats FROM "user" WHERE id = ?').bind(id).first<UserRow>();
 }
 
 type MemberRow = {
@@ -153,8 +158,8 @@ export async function teamOf(db: D1Database, ownerId: string, now: number): Prom
   if (owner === null || parsePlan(owner.plan) !== 'team') return null;
   if (await memberRow(db, ownerId) !== null) return null;
   const [members, invites, domain] = await Promise.all([
-    db.prepare('SELECT m.user_id, m.joined_at, m.role, u.email, u.name FROM team_member m JOIN "user" u ON u.id = m.user_id WHERE m.owner_id = ? ORDER BY m.joined_at')
-      .bind(ownerId).all<{ user_id: string; joined_at: number; role: string | null; email: string; name: string }>(),
+    db.prepare('SELECT m.user_id, m.joined_at, m.role, u.email, u.name, u.image FROM team_member m JOIN "user" u ON u.id = m.user_id WHERE m.owner_id = ? ORDER BY m.joined_at')
+      .bind(ownerId).all<{ user_id: string; joined_at: number; role: string | null; email: string; name: string; image: string | null }>(),
     db.prepare('SELECT id, email, role, created_at, expires_at FROM team_invite WHERE owner_id = ? AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > ? ORDER BY created_at')
       .bind(ownerId, now).all<{ id: string; email: string; role: string | null; created_at: number; expires_at: number }>(),
     domainOf(db, ownerId),
@@ -165,11 +170,13 @@ export async function teamOf(db: D1Database, ownerId: string, now: number): Prom
     ownerId,
     ownerEmail: owner.email,
     ownerName: owner.name,
+    ownerImage: avatarSource(owner.image),
     active,
     seats,
     endsAt: toMs(owner.planEndsAt),
     members: members.results.map((m) => ({
       userId: m.user_id, email: m.email, name: m.name, joinedAt: m.joined_at, role: storedMemberRole(m.role), locked: lockHolds(domain, active, m.email),
+      image: avatarSource(m.image),
     })),
     invites: invites.results.map((i) => ({ id: i.id, email: i.email, createdAt: i.created_at, expiresAt: i.expires_at, role: storedMemberRole(i.role) })),
     used: 1 + members.results.length + invites.results.length,

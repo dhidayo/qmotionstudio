@@ -50,6 +50,8 @@ export type TeamMember = {
   readonly role: MemberRole;
   /** Kept on the team by the company domain lock (D-201). */
   readonly locked: boolean;
+  /** Their picture's address (D-204); absent or null for the default avatar. */
+  readonly image?: string | null;
 };
 export type TeamInvite = { readonly id: string; readonly email: string; readonly createdAt: number; readonly expiresAt: number; readonly role: MemberRole };
 export type TeamDomainState = {
@@ -63,6 +65,8 @@ export type Team = {
   readonly ownerId: string;
   readonly ownerEmail: string;
   readonly ownerName: string;
+  /** The owner's picture's address (D-204); absent or null for the default avatar. */
+  readonly ownerImage?: string | null;
   readonly active: boolean;
   readonly seats: number;
   /** The renewal date: the owner's to see; null for an admin (D-201). */

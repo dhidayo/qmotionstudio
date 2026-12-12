@@ -41,6 +41,10 @@ export const API_LIMITS = {
   cloudUpload: { name: 'cloud-upload', windowMs: 10 * 60_000, max: 600 },
   /** New comments on team designs (D-202): thirty an account in ten minutes; a mention sends email. */
   comment: { name: 'comment', windowMs: 10 * 60_000, max: 30 },
+  /** The profile (D-204): a name or a picture changed, thirty an account in ten minutes. */
+  profile: { name: 'profile', windowMs: 10 * 60_000, max: 30 },
+  /** Pictures shown in headers and team lists: six hundred an account a minute. */
+  avatarRead: { name: 'avatar-read', windowMs: 60_000, max: 600 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {

@@ -101,7 +101,13 @@ export function canUnshare(role: TeamRole | null, isSharer: boolean): boolean {
 
 /* ── What the API sends ────────────────────────────────────────────────── */
 
-export type TeamPerson = { readonly id: string; readonly name: string; readonly email: string };
+export type TeamPerson = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+  /** Their picture's address (D-204), or null for the default avatar. */
+  readonly image?: string | null;
+};
 
 export type TeamDesignSummary = {
   readonly ownerId: string;

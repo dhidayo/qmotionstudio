@@ -11,6 +11,9 @@
 /** Cloudflare Turnstile, the check on "Email me a code" (D-187): its script and its frame. */
 export const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
 
+/** Where a Google account's picture comes from (src/account/profileRules.ts `avatarSource`). */
+export const GOOGLE_PICTURES = 'https://lh3.googleusercontent.com';
+
 /**
  * The Content Security Policy, reasoned from what the bundle actually does.
  *
@@ -30,6 +33,10 @@ export const TURNSTILE_ORIGIN = 'https://challenges.cloudflare.com';
  *                       directive here governs, and the account calls are
  *                       same-origin (`connect-src 'self'`).
  *
+ *   Google pictures     a Google sign-in's profile picture (D-204), shown as
+ *                       the account's avatar until the person uploads their
+ *                       own, from Google's picture host only, without a referrer.
+ *
  * Fonts, samples and templates all ship with the app, which is the policy's
  * way of stating §9's promise: a person's projects never leave the device.
  */
@@ -39,7 +46,7 @@ export function contentSecurityPolicy(routeBootHash: string): string {
     `script-src 'self' 'wasm-unsafe-eval' '${routeBootHash}' ${TURNSTILE_ORIGIN}`,
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' blob: data:",
+    `img-src 'self' blob: data: ${GOOGLE_PICTURES}`,
     "media-src 'self' blob:",
     "font-src 'self' data:",
     "connect-src 'self' blob: data:",

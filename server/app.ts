@@ -4,6 +4,7 @@ import { PLANS_API } from '../src/plans/api';
 import { PASSKEY_REQUIRED, Refusal, isAdmin, requireAdmin } from './admin';
 import { ADMIN_PASSKEYS_WANTED, adminSecurityEmail, passkeysOf, readSignInMethod, type SecurityEvent } from './adminSecurity';
 import { handleAdminApi } from './adminApi';
+import { handleAccountApi, isAvatarPath } from './account/routes';
 import { recordAudit } from './audit';
 import { AUTH_BASE_PATH, createAuth, ipHeaders, type Auth } from './auth';
 import { readConfig, type AppConfig } from './config';
@@ -58,14 +59,20 @@ export function json(body: unknown, status = 200, extra: Record<string, string> 
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', ...extra } });
 }
 
-/** Every `/api` answer carries the API's security headers and is never cached. */
-function finish(response: Response): Response {
+/**
+ * Every `/api` answer carries the API's security headers and is never cached,
+ * but for a profile picture (D-204): each has an address of its own that is
+ * never reused, so it keeps its own private, long caching.
+ */
+function finish(response: Response, path = ''): Response {
   // Better Auth's answers can have immutable headers (a redirect); copy them first.
   const out = new Response(response.body, response);
   // The dev mailbox's email page sets a policy of its own, as strict but for the email's inline styles.
   const own = response.headers.get('Content-Security-Policy');
+  const cache = response.headers.get('Cache-Control');
   for (const [name, value] of Object.entries(apiHeaders())) out.headers.set(name, value);
   if (own !== null) out.headers.set('Content-Security-Policy', own);
+  if (response.status === 200 && cache !== null && isAvatarPath(path)) out.headers.set('Cache-Control', cache);
   return out;
 }
 
@@ -284,6 +291,16 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       },
     });
     if (cloud) return finish(cloud);
+    // The profile (D-204): the display name and the picture.
+    const account = await handleAccountApi(request, path, {
+      db: env.DB,
+      bucket: env.MEDIA,
+      auth: made.auth,
+      config: made.config,
+      now: Date.now(),
+      ip: clientIp(request, made.config.dev),
+    });
+    if (account) return finish(account, path);
     // Orders by hand and team seats (D-190).
     const orders = await handleOrdersApi(request, {
       db: env.DB,
