@@ -319,7 +319,7 @@ test.describe('D-205: the bar and the menu', () => {
       .map((el) => {
         if (el.hasAttribute('data-profile-button')) return 'profile';
         if (el.hasAttribute('data-sign-in')) return 'sign-in';
-        if (el.hasAttribute('data-open-studio') || el.textContent?.trim() === 'Open Studio') return 'open-studio';
+        if (el.hasAttribute('data-open-studio') || el.textContent.trim() === 'Open Studio') return 'open-studio';
         if (el.matches('[data-theme-toggle], .lp-hide-sm') || /theme/i.test(el.getAttribute('aria-label') ?? '')) return 'theme';
         return el.tagName.toLowerCase();
       }));
