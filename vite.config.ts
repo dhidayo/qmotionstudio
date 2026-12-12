@@ -174,8 +174,13 @@ export default defineConfig({
      * bundled, the media is in IndexedDB, and the encoders are the browser's.
      */
     VitePWA({
-      // A new version waits until the person reloads, offered by a notice (src/pwa.ts, D-171).
-      registerType: 'prompt',
+      /*
+       * A new version takes over by itself (D-205). Under D-171's 'prompt' it
+       * waited for a "Reload" on a notice most devices never showed, so phones
+       * kept a very old version for weeks. src/update/ decides what each open
+       * page does once it has.
+       */
+      registerType: 'autoUpdate',
       // Registered by the app once the editor is up and idle (src/pwa.ts), not
       // on page load, where its download competed with the first visit (D-112).
       injectRegister: false,
@@ -238,12 +243,18 @@ export default defineConfig({
         // only from the next visit".
         clientsClaim: true,
         /*
-         * But an *update* waits (D-171). Skipping the wait swapped the cached
-         * files under a page still running the old code, whose lazy designs
-         * then failed to load. The notice's Reload sends the worker its
-         * SKIP_WAITING message once the project is saved.
+         * And an update no longer waits (D-205, replacing D-171's wait). The
+         * new worker calls skipWaiting itself, in its own install, so it
+         * takes over even on a device whose open page runs a version from
+         * before this, which never sends it the message to. The next
+         * navigation or reload then gets the new app. A page still running
+         * the old code whose lazy files are now gone reloads once for them
+         * (src/update/updates.ts `watchForMissingFiles`), the studio saving
+         * first; src/update/policy.ts says when an open page reloads.
          */
-        skipWaiting: false,
+        skipWaiting: true,
+        // The old version's precache is removed once the new one is in charge.
+        cleanupOutdatedCaches: true,
         runtimeCaching: [
           {
             urlPattern: ({ url }) => /^\/(thumbs|samples|samples\/hero)\/[^/]+\.webp$/.test(url.pathname),

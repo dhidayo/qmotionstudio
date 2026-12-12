@@ -1,12 +1,18 @@
 /**
- * Offline support, switched on once the editor is up (D-112).
+ * Offline support and new versions in the studio (D-112, D-171, D-205).
  *
  * The service worker precaches the whole app — several megabytes of code — and
  * registering it on page load started that download alongside the first visit
  * itself, so on a slow phone connection the editor and its own cache competed
  * for the same thin pipe. It waits now: until the editor has rendered and the
  * page has gone quiet, and not at all when the person has asked their browser
- * to save data.
+ * to save data (a worker already on the device is still kept up to date).
+ *
+ * New versions (D-205, src/update/): the worker takes over by itself, and the
+ * studio reloads into the new version quietly only when the project is saved
+ * and nothing is being typed, dragged or exported, or open over the editor.
+ * Otherwise it keeps D-171's notice, "A new version is ready", with Reload,
+ * which writes the project first; and tries again when the tab is put away.
  *
  * Production only, like the worker itself (see vite.config.ts).
  */
@@ -15,48 +21,73 @@ import { SCHEMA_VERSION } from '@/document/types';
 import { writeProject } from '@/persist/db';
 import { useEditor } from '@/state/store';
 import { UPDATE_READY } from '@/ui/shell/failures';
+import { keepUpToDate, setUpdateHooks } from '@/update/updates';
+import type { StudioFacts } from '@/update/policy';
 
 /** Long enough for the opening design and its photographs to have arrived. */
 const SETTLE_MS = 4_000;
 
 type NetworkInformation = { readonly saveData?: boolean };
 
+/** The project last written to this device, to tell "saved" from "changed since" (the autosave waits 700ms). */
+let savedProject: unknown = null;
+let pointerDown = false;
+
+function watchSaves(): void {
+  const state = useEditor.getState();
+  if (state.saveState === 'idle' || state.saveState === 'saved') savedProject = state.project;
+  useEditor.subscribe((next, before) => {
+    if (next.saveState === 'saved' && before.saveState !== 'saved') savedProject = next.project;
+  });
+  window.addEventListener('pointerdown', () => { pointerDown = true; }, true);
+  const up = (): void => { pointerDown = false; };
+  window.addEventListener('pointerup', up, true);
+  window.addEventListener('pointercancel', up, true);
+}
+
+/** Typing in a field, a press or drag under way, or a window, sheet or menu open over the editor. */
+function editingNow(): boolean {
+  const active = document.activeElement;
+  const typing = active instanceof HTMLElement && (active.isContentEditable
+    || active.matches('textarea, select, input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"])'));
+  return typing || pointerDown || document.querySelector('[role="dialog"], [role="alertdialog"], [role="menu"]') !== null;
+}
+
+export function studioFacts(): StudioFacts {
+  const state = useEditor.getState();
+  const settled = state.saveState === 'idle' || state.saveState === 'saved';
+  return {
+    area: 'studio',
+    projectSaved: settled && (state.saveState === 'idle' || state.project === savedProject),
+    editing: editingNow(),
+    exporting: state.exporting,
+  };
+}
+
+/** Writes the project as it stands: every reload into a new version goes through here first. */
+function saveProject(): Promise<void> {
+  return writeProject({ schemaVersion: SCHEMA_VERSION, project: useEditor.getState().project });
+}
+
 export function registerOfflineSupport(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return;
+
+  watchSaves();
+  setUpdateHooks({
+    facts: studioFacts,
+    notify: (reload) => {
+      useEditor.getState().showToast(UPDATE_READY, { sticky: true, action: { label: 'Reload', run: reload } });
+    },
+    beforeReload: saveProject,
+  });
+
   const connection = (navigator as Navigator & { connection?: NetworkInformation }).connection;
-  if (connection?.saveData === true) return;
+  const install = connection?.saveData !== true;
 
   const register = (): void => {
-    void import('virtual:pwa-register')
-      .then(({ registerSW }) => {
-        const update = registerSW({
-          immediate: true,
-          /*
-           * A newer version has been downloaded and is waiting (D-171). It
-           * used to take over the open page at once, while that page was
-           * still running the old code — which then asked for designs and
-           * windows by file names the new version no longer had, and they
-           * failed to load. Now the old version keeps serving this page until
-           * the person chooses to reload, saved first.
-           */
-          onNeedRefresh: () => {
-            useEditor.getState().showToast(UPDATE_READY, {
-              sticky: true,
-              action: {
-                label: 'Reload',
-                run: () => {
-                  void writeProject({ schemaVersion: SCHEMA_VERSION, project: useEditor.getState().project })
-                    .catch((error: unknown) => { console.error('Could not save before updating.', error); })
-                    .finally(() => { void update(true); });
-                },
-              },
-            });
-          },
-          onRegisterError: (error: unknown) => {
-            console.warn('Offline support could not be set up.', error);
-          },
-        });
-        void navigator.serviceWorker.ready.then(keepWhatWasShown);
+    keepUpToDate({ install })
+      .then((registration) => {
+        if (registration !== null) void navigator.serviceWorker.ready.then(keepWhatWasShown);
       })
       .catch((error: unknown) => {
         // §16: said, not swallowed. The app still works; it just will not open offline.

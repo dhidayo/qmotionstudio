@@ -84,6 +84,8 @@ export function cloudflareHeaders(): string {
     if (NOINDEX_PATHS.includes(page)) lines.push(`  X-Robots-Tag: ${NOINDEX}`);
     lines.push('');
   }
+  // Any address under /studio/ is the page too (`_redirects`), and must be checked like it (D-205).
+  lines.push('/studio/*', '  Cache-Control: no-cache', '');
   return lines.join('\n');
 }
 
@@ -186,7 +188,7 @@ export function headersFor(path: string): Record<string, string> {
   const clean = path.split('?')[0] ?? path;
   const page = clean.length > 1 ? clean.replace(/\/+$/, '') : clean;
   // The site root, the studio and the legal pages are all the page itself (D-175, D-194).
-  const target = PAGE_PATHS.includes(page) ? '/index.html' : clean;
+  const target = PAGE_PATHS.includes(page) || page.startsWith('/studio/') ? '/index.html' : clean;
   if (NOINDEX_PATHS.includes(page)) headers['X-Robots-Tag'] = NOINDEX;
   for (const rule of CACHE_RULES) {
     const hit = rule.pattern.endsWith('/*')

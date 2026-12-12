@@ -1,4 +1,6 @@
 import { BRAND } from '@/brand';
+import { isChunkLoadError } from '@/ui/shell/failures';
+import { reloadForMissingFile } from '@/update/updates';
 
 /**
  * A page whose code did not download says so, with Reload (D-171, D-175).
@@ -9,6 +11,9 @@ import { BRAND } from '@/brand';
  */
 export function pageDidNotLoad(host: HTMLElement, page: 'landing' | 'studio' | 'legal', error: unknown): void {
   console.error(`${BRAND.name}: the ${page === 'studio' ? 'studio' : 'page'} did not load.`, error);
+  // A file an update removed (D-205): one reload fetches the new version's. The words below are shown meanwhile,
+  // and stay if the reload is refused as a loop.
+  if (isChunkLoadError(error)) reloadForMissingFile();
   const offline = typeof navigator !== 'undefined' && !navigator.onLine;
   const box = document.createElement('div');
   box.className = 'grid h-full place-items-center p-6 text-center';

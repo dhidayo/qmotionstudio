@@ -2,6 +2,7 @@ import { currentRoute } from '@/entry/session';
 import { startAccount } from '@/account/account';
 import { pageDidNotLoad } from '@/entry/failed';
 import { watchKeyboardInset } from '@/ui/shell/keyboardInset';
+import { keepSiteUpToDate, watchForMissingFiles } from '@/update/updates';
 import './styles/index.css';
 
 /**
@@ -22,6 +23,12 @@ startAccount();
 // Windows and sheets stand above the on-screen keyboard while something is typed (D-193): the
 // studio's, and the sign-in sheet on the landing, pricing and order pages (D-192). Once, for every page.
 watchKeyboardInset();
+
+// A code file gone after an update reloads the page once, into the new version (D-205).
+watchForMissingFiles();
+
+// Outside the studio, a new version is taken at once (D-205); the studio decides for itself, once it is up (src/pwa.ts).
+if (import.meta.env.PROD && currentRoute() !== 'studio') keepSiteUpToDate();
 
 if (currentRoute() === 'studio') {
   import('@/studio/boot')
