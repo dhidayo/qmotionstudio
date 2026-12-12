@@ -462,7 +462,7 @@ test.describe('D-205: the sign-in sheet', () => {
     const question = sheet.locator('[data-email-suggestion]');
     await expect(question).toContainText('Did you mean user@gmail.com?');
     expect(auth.codesSentTo).toEqual([]);
-    if (SHOTS !== undefined) await sheet.locator('[role="dialog"]').screenshot({ path: `${SHOTS}/sign-in-typo-suggestion.png` });
+    if (SHOTS !== undefined) await sheet.screenshot({ path: `${SHOTS}/sign-in-typo-suggestion.png` });
     await question.locator('[data-use-suggestion]').click();
     await expect(sheet).toHaveAttribute('data-step', 'code');
     await expect(sheet.locator('[data-code-sent-to]')).toHaveText('user@gmail.com');
@@ -504,7 +504,7 @@ test.describe('D-205: the sign-in sheet', () => {
     await sheet.locator('[data-verify-code]').click();
     await expect(sheet).toHaveAttribute('data-step', 'name');
     await expect(sheet.getByRole('heading', { name: 'What should we call you?' })).toBeVisible();
-    if (SHOTS !== undefined) await sheet.locator('[role="dialog"]').screenshot({ path: `${SHOTS}/sign-in-name-step.png` });
+    if (SHOTS !== undefined) await sheet.screenshot({ path: `${SHOTS}/sign-in-name-step.png` });
     // Asked for nothing: said, not saved.
     await sheet.locator('[data-name-step-save]').click();
     await expect(sheet.locator('[data-name-step-error]')).toHaveText('Type your name.');
