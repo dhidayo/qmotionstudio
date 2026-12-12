@@ -103,6 +103,14 @@ export function privacyDoc(company: Company): LegalDoc {
                 device. We do not look at your projects or files, except where the law requires it or you ask us to help
                 with a problem.
               </li>
+              <li>
+                <strong>Team messages</strong>: on the Team plan, what you write in your team chat and in direct messages
+                to people on your team, who wrote it and when, who you mentioned, and how far you have read each
+                conversation. Only the people in a conversation can read it: everyone on the team for the team chat,
+                and only the two of you for a direct message. Team owners and admins cannot read direct messages, and
+                neither do we, except where the law requires it. We email you about unread messages unless you turn
+                that off in your Inbox.
+              </li>
               <li><strong>Messages you send us</strong>, such as a refund request or a report of an accessibility barrier.</li>
             </ul>
           </>
@@ -126,6 +134,7 @@ export function privacyDoc(company: Company): LegalDoc {
                 ['Passkeys and sign-in records', 'To sign you in and spot misuse of your account', 'Contract, and our legitimate interest in security'],
                 ['Plan, trial and order details', 'To give you the plan you chose and to bill you', 'Contract'],
                 ['Projects, photos, videos and sounds saved to your account', 'To keep your work in your account and open it on your other devices', 'To perform our contract with you'],
+                ['Team messages', 'To carry your messages to the people on your team you wrote to, and to tell you about unread ones', 'To perform our contract with the team’s owner and with you'],
                 ['Order and payment records', 'To keep accounts for tax', 'Legal obligation'],
                 ['Account and service emails', 'To tell you about your account, your trial and changes to these terms', 'Contract, and our legitimate interest'],
                 ['Marketing emails', 'Only if you tick a box to ask for them. Today we send none.', 'Your consent, which you can withdraw at any time'],
@@ -152,6 +161,7 @@ export function privacyDoc(company: Company): LegalDoc {
               ['Technical details in our host’s logs', 'A short time, normally no more than 30 days, unless needed to look into an attack.'],
               ['Account details', 'While your account is open. We delete them within 30 days after you close it.'],
               ['Sign-in records', 'Up to 12 months.'],
+              ['Team messages', 'While the team exists. A message you delete is removed straight away and shows as “Message deleted”. If you leave the team, what you wrote stays for the others, under your name. If you delete your account, the words of your messages are removed and they show as from “Deleted account”, and we delete your read markers and email settings.'],
               ['Files stored online after a trial ends', 'Kept for 30 days after the trial lapses, then deleted. We warn you by email 7 days and 1 day before.'],
               ['Orders and payment records', '6 years after the order, because tax law requires it.'],
               ['Messages to us', 'Up to 2 years after we last reply, unless the law needs us to keep them longer.'],
