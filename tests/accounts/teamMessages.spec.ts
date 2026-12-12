@@ -77,7 +77,7 @@ test('the team chat, a direct message each way, and a design mention in the Inbo
 
   // The team console links to the Inbox; the owner writes in the team chat.
   await boss.page.goto('/team');
-  await boss.page.locator('[data-team-nav="messages"]').click();
+  await boss.page.locator('[data-team-messages-link]').click();
   await expect(boss.page).toHaveURL(/\/inbox/);
   const teamLink = boss.page.locator('[data-conversation-link][data-conversation-kind="team"]');
   await expect(teamLink).toHaveAttribute('aria-current', 'page', { timeout: 20_000 });

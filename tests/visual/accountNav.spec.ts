@@ -121,7 +121,7 @@ test.describe('the account menu lists the same places for each person', () => {
     await page.goto('/pricing');
     const menu = await openMenu(page);
     await expect(menu.locator('[data-account-place="team"]')).toContainText('Your team');
-    expect((await places(menu)).filter((p) => p !== 'mentions')).toEqual(['studio', 'home', 'profile', 'team']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox']);
   });
 
   test('an owner: Manage your team', async ({ page }) => {
@@ -131,7 +131,7 @@ test.describe('the account menu lists the same places for each person', () => {
     const menu = await openMenu(page);
     await expect(menu.locator('[data-account-place="team"]')).toContainText('Manage your team');
     await expect(menu.locator('[data-account-place="team"]')).toHaveAttribute('aria-current', 'page');
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox']);
     // Escape closes it and gives focus back to the button.
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
@@ -143,12 +143,12 @@ test.describe('the account menu lists the same places for each person', () => {
     await fakeTeamOwner(page, { admin: true });
     await page.goto('/pricing');
     let menu = await openMenu(page);
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'admin']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox', 'admin']);
     await page.keyboard.press('Escape');
     await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
     await page.waitForSelector('canvas', { timeout: 20_000 });
     menu = await openMenu(page);
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'admin']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox', 'admin']);
     await expect(menu.locator('[data-account-place="studio"]')).toHaveAttribute('aria-current', 'page');
   });
 });

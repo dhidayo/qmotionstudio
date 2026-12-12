@@ -125,7 +125,7 @@ test.describe('the Inbox on a computer', () => {
     await shot(page, 'menu-unread-badge');
     // The team console has Messages, which goes to the Inbox.
     await page.keyboard.press('Escape');
-    await expect(page.locator('[data-team-nav="messages"]')).toHaveAttribute('href', '/inbox');
+    await expect(page.locator('[data-team-messages-link]')).toHaveAttribute('href', '/inbox');
   });
 
   test('explains the Inbox to someone on no team', async ({ page }) => {

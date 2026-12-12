@@ -151,7 +151,7 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
               </li>
             ))}
             {/* D-206: the team's messages live in the Inbox; a plain link, so it leaves the console. */}
-            <li><a href="/inbox" data-team-nav="messages">Messages</a></li>
+            <li><a href="/inbox" data-team-messages-link>Messages</a></li>
           </ul>
         </nav>
         <div className="tc-main" ref={main} data-team-section={current}>
