@@ -1,5 +1,9 @@
 # Handover: Cloudflare preview (10 December 2026)
 
+> **Out of date.** See `2026-12-18-accounts-and-teams.md` for where things
+> stand now. The product name has since been chosen (Stovida, D-197 and
+> D-198), so the "Product name" section below is history.
+
 Written for the next session. The previous session became too long for the
 owner's Cloudflare token to be saved from it.
 
