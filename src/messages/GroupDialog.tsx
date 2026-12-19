@@ -142,7 +142,8 @@ function GroupForm({ group, people, meId, onCancel, cancelLabel, onDone }: {
 }): React.JSX.Element {
   const before = { name: group?.title ?? '', memberIds: group?.memberIds ?? [] };
   const [name, setName] = useState(before.name);
-  const [chosen, setChosen] = useState<readonly string[]>(before.memberIds);
+  // A new group starts with its maker in it: joining at creation is not "adding yourself", and they can untick themselves.
+  const [chosen, setChosen] = useState<readonly string[]>(group === null ? [meId] : before.memberIds);
   const [problem, setProblem] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState(false);

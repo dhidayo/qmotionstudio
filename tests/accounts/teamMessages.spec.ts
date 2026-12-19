@@ -181,6 +181,9 @@ test('groups: the owner makes one, its member writes in it, and the owner reads 
   await expect(newGroup).toBeFocused();
   await newGroup.click();
   await dialog.getByLabel('Name').fill('Launch crew');
+  // The maker is ticked to begin with; here the owner unticks themselves, to try the audited path later.
+  await expect(dialog.locator(`[data-group-member="${ownerEmail}"]`)).toBeChecked();
+  await dialog.locator(`[data-group-member="${ownerEmail}"]`).uncheck();
   await dialog.locator(`[data-group-member="${memberEmail}"]`).check();
   await dialog.locator('[data-save-group]').click();
   await expect(dialog).toHaveCount(0);

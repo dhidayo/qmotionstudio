@@ -551,6 +551,23 @@ describe('groups: who may make and manage them (D-211)', () => {
     expect(t.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM team_message WHERE conversation_id = ?').get(id)).toEqual({ n: 0 });
   });
 
+  it('puts its maker in it at creation with only the "created" line, not "added themselves", and no self-add audit', async () => {
+    const t = await team();
+    const made = await makeGroup(t, t.admin, 'Launch', [t.ids.admin, t.ids.editor]);
+    expect(made.status).toBe(201);
+    const id = (await made.json() as { id: string }).id;
+    const lines = (await (await page(t, t.admin, id)).json() as Page).messages as GroupMessage[];
+    expect(lines.map((m) => m.event)).toEqual(['created']);
+    expect((await conversations(t, t.admin)).conversations.some((c) => c.id === id)).toBe(true);
+    expect(groupAudit(t).map((a) => a.action)).toEqual(['team.group.created']);
+    // Leaving it and coming back later is the audited path again.
+    expect((await changeGroup(t, t.admin, id, { memberIds: [t.ids.editor] })).status).toBe(200);
+    expect((await changeGroup(t, t.admin, id, { memberIds: [t.ids.editor, t.ids.admin] })).status).toBe(200);
+    const after = (await (await page(t, t.editor, id)).json() as Page).messages as GroupMessage[];
+    expect(after.map((m) => m.event).slice(0, 2).sort()).toEqual(['left', 'self-added']);
+    expect(groupAudit(t).map((a) => a.action)).toContain('team.group.self-added');
+  });
+
   it('refuses an editor, a viewer, someone on no team and another team’s owner', async () => {
     const t = await team();
     const id = await designGroup(t);
