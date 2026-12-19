@@ -126,7 +126,7 @@ test('a photo can be taken out of the design, put back, and deleted from the pro
   // Deleted: out of the design first, then from the project, where undo could bring it back.
   await page.getByRole('button', { name: 'Take your photo out of spot 2' }).click();
   await seeWaitingPhotos(page);
-  await tiles.first().getByRole('button', { name: 'Delete this photo from the project' }).click();
+  await tiles.first().getByRole('button', { name: 'Delete this photo from the design' }).click();
   await expect(page.locator('[data-your-photos]')).toHaveCount(0);
   await expect.poll(() => library(page)).toBe(1);
   await expect.poll(() => distinctOwn(page)).toBe(1);

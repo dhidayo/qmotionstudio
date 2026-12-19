@@ -336,7 +336,7 @@ test.describe('nothing pushed off a short phone screen (D-136)', () => {
   // The library tool is Designs in Image and Templates in Video (D-155).
   for (const [mode, card, tool] of [['Image', 'type-typewriter', 'Designs'], ['Video', 'story-big-news', 'Templates']] as const) {
     test(`"Use this design" stays on screen — ${mode}`, async ({ page }) => {
-      await page.goto(mode === 'Video' ? '/?template=story-big-news&aspect=9:16' : '/');
+      await page.goto(mode === 'Video' ? '/?template=story-big-news&aspect=9:16' : '/studio');
       await page.waitForSelector('canvas');
       await page.waitForTimeout(800);
       await page.locator('[data-phone-toolbar="main"]').getByRole('button', { name: tool }).click();

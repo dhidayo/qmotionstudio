@@ -14,7 +14,7 @@ test.use({ viewport: { width: 1500, height: 940 } });
 
 const toast = (page: Page) => page.locator('[data-toast]');
 
-async function openEditor(page: Page, url = '/'): Promise<void> {
+async function openEditor(page: Page, url = '/studio'): Promise<void> {
   await page.goto(url);
   await page.waitForSelector('canvas');
   await page.waitForTimeout(1_500);

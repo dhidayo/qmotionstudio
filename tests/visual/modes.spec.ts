@@ -323,7 +323,7 @@ test.describe('switching modes', () => {
   });
 
   test('a single scene with no sound switches without asking', async ({ page }) => {
-    await open(page, '/');
+    await open(page, '/studio');
     const modes = page.getByRole('group', { name: 'Mode' });
     await modes.getByRole('button', { name: 'Video', exact: true }).click();
     await modes.getByRole('button', { name: 'Image', exact: true }).click();

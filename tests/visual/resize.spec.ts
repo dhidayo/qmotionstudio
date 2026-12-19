@@ -197,7 +197,7 @@ test.describe('a team licence that has ended', () => {
 
 test('the caption is saved with the project, counted, and warned about past a ticked platform’s limit', async ({ page }) => {
   // The project the studio opens on, so a reload opens it again rather than a new one from a link.
-  await openExport(page, '/');
+  await openExport(page, '/studio');
   await exportDialog(page).getByRole('checkbox', { checked: true }).first().uncheck();
   await sizeBox(page, '1:1').check();
   const field = exportDialog(page).getByRole('textbox', { name: 'Caption' });

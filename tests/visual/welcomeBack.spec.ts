@@ -122,7 +122,7 @@ test('not on a first visit, an untouched design, or a deep link', async ({ page,
 
   // A design named in the address, as Home opens one (D-215): never asked either.
   const named = await context.newPage();
-  await named.goto('/?project=prj_from_home');
+  await named.goto('/studio?project=prj_from_home');
   await named.waitForSelector('canvas');
   await named.waitForTimeout(2_000);
   await expect(welcome(named)).toHaveCount(0);

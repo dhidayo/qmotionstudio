@@ -215,7 +215,7 @@ test.describe('on a computer', () => {
 
   test('elements are kept when the page is reloaded', async ({ page }) => {
     // No design in the address, so a reload reopens the saved project.
-    await open(page, '/');
+    await open(page, '/studio');
     await add(page, 'shape:badge');
     await add(page, 'sticker:check');
     await add(page, 'counter:rating');

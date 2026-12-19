@@ -12,7 +12,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 test.use({ viewport: { width: 1500, height: 1003 } });
 
-async function open(page: Page, url = '/'): Promise<void> {
+async function open(page: Page, url = '/studio'): Promise<void> {
   await page.goto(url);
   await page.waitForSelector('canvas');
   await page.waitForTimeout(2_000);

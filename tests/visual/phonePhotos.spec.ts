@@ -215,7 +215,7 @@ test.describe('photos not in the design (D-165)', () => {
     await threePhotos(page);
     await expect(page.locator('[data-your-photos]')).toHaveCount(0);
     await page.getByRole('button', { name: 'Take your photo out of spot 3' }).click();
-    await expect(page.locator('[data-toast]')).toContainText('Your photo is still in this project, under Photo spots.');
+    await expect(page.locator('[data-toast]')).toContainText('Your photo is still in this design, under Photo spots.');
 
     const waiting = page.locator('[data-design-photos] [data-your-photos]');
     await expect(waiting).toBeVisible();

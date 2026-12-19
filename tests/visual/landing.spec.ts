@@ -346,19 +346,20 @@ test.describe('signed in', () => {
     await expect(prompt(page)).toHaveCount(0);
   });
 
-  test('a visit to / goes straight to the studio, without drawing the landing page', async ({ page }) => {
+  test('a visit to / goes straight to Home, without drawing the landing page (D-213, D-216)', async ({ page }) => {
     await page.addInitScript(() => {
       new MutationObserver(() => {
         if (document.querySelector('.lp-hero')) (globalThis as unknown as { __landingSeen: boolean }).__landingSeen = true;
       }).observe(document, { childList: true, subtree: true });
     });
     await page.goto('/');
-    await studioOpen(page);
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 20_000 });
     expect(await page.evaluate(() => (globalThis as unknown as { __landingSeen?: boolean }).__landingSeen === true)).toBe(false);
   });
 
   test('Sign out, confirmed, returns to the landing page and keeps the designs', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await studioOpen(page);
     await page.getByRole('button', { name: 'Account' }).click();
     const menu = page.getByRole('dialog', { name: 'Account' });
