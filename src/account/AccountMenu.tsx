@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { can, type TeamRole } from '@/orders/teamRoles';
 import { fetchTeam } from '@/orders/api';
 import { badgeFigure, unreadWords } from '@/messages/rules';
+import { inboxLabel } from '@/landing/siteNav';
 import { useUnread } from '@/messages/unread';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { forgetAccount, isDevAccount, useAccount, wasSignedIn, type Account } from './account';
@@ -76,7 +77,7 @@ export function teamPlaceLabel(role: TeamRole | null): string {
  * a screen reader starts with "Account" and includes the first name it shows
  * (WCAG 2.5.3).
  */
-export function ProfileButton({ account, open, onToggle, size = 32, touch = false, buttonRef, nameClass = 'max-sm:sr-only' }: {
+export function ProfileButton({ account, open, onToggle, size = 32, touch = false, buttonRef, nameClass = 'max-sm:sr-only', unreadBadge = true }: {
   readonly account: Account;
   readonly open: boolean;
   readonly onToggle: (button: HTMLButtonElement) => void;
@@ -86,9 +87,15 @@ export function ProfileButton({ account, open, onToggle, size = 32, touch = fals
   readonly buttonRef?: React.Ref<HTMLButtonElement>;
   /** When the first name is hidden from sight (still read out): on narrow screens by default. */
   readonly nameClass?: string;
+  /**
+   * The unread count on the avatar (D-206). Off where the inbox button stands
+   * beside it (D-208), so the count is shown, and read out, once.
+   */
+  readonly unreadBadge?: boolean;
 }): React.JSX.Element {
   const first = firstName(account.name);
-  const unread = useInboxUnread(account);
+  const counted = useInboxUnread(account);
+  const unread = unreadBadge ? counted : 0;
   return (
     <button
       ref={buttonRef}
@@ -131,6 +138,58 @@ function UnreadBadge({ count }: { readonly count: number }): React.JSX.Element {
     >
       {badgeFigure(count)}
     </span>
+  );
+}
+
+/* ── The inbox button (D-208) ─────────────────────────────────────────── */
+
+/** A tray: the inbox. */
+function InboxGlyph({ size }: { readonly size: number }): React.JSX.Element {
+  return (
+    <svg aria-hidden width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3.5 13.5 6 5.8A1.6 1.6 0 0 1 7.5 4.7h9a1.6 1.6 0 0 1 1.5 1.1l2.5 7.7" />
+      <path d="M3.5 13.5V18a1.5 1.5 0 0 0 1.5 1.5h14a1.5 1.5 0 0 0 1.5-1.5v-4.5h-5l-1.3 2.2h-4.4l-1.3-2.2z" />
+    </svg>
+  );
+}
+
+/**
+ * Messages in one press (D-208): the team chat and direct messages were only
+ * in the account menu, two presses deep. A link to the Inbox, beside the
+ * profile button and never after it, for someone on a team. The count shows
+ * on it as a figure and is part of its name ("Messages, 3 unread"), so the
+ * figure is never the only sign; nothing shows when nothing is unread.
+ * `className` gives it the bar's own look: the site's round icon button or
+ * the studio's.
+ */
+export function InboxButton({ account, className, glyph = 20, leave }: {
+  readonly account: Account;
+  readonly className: string;
+  readonly glyph?: number;
+  /** How the link leaves the page: the studio saves the project first. */
+  readonly leave?: Leave;
+}): React.JSX.Element | null {
+  const unread = useInboxUnread(account);
+  if (account.plan !== 'team') return null;
+  const here = location.pathname.replace(/\/+$/, '') === '/inbox';
+  return (
+    <a
+      href="/inbox"
+      aria-label={inboxLabel(unread)}
+      title="Messages"
+      aria-current={here ? 'page' : undefined}
+      data-inbox-button
+      data-inbox-button-unread={unread}
+      onClick={(event) => {
+        if (leave === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        event.preventDefault();
+        leave('/inbox');
+      }}
+      className={`relative shrink-0 no-underline ${className}`}
+    >
+      <InboxGlyph size={glyph} />
+      {unread > 0 && <UnreadBadge count={unread} />}
+    </a>
   );
 }
 
@@ -394,9 +453,12 @@ export function SiteAccountMenu({ current, signedOut = null, size = 32 }: {
   const account = state.account;
   return (
     <>
+      {/* Messages, then the profile: the profile stays the last thing in the bar (D-205, D-208). */}
+      <InboxButton account={account} className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-sunk hover:text-ink" />
       <ProfileButton
         account={account}
         size={size}
+        unreadBadge={false}
         open={at !== null}
         buttonRef={button}
         onToggle={(el) => {

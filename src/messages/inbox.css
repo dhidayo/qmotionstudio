@@ -270,6 +270,43 @@
   font-weight: 650;
 }
 .ib-link { color: var(--c-accent); text-decoration: underline; }
+
+/*
+ * A design shared in a message (D-208): a card under the words, outlined in
+ * the accent (2px, which clears 3:1 against the panel in both themes, WCAG
+ * 1.4.11) on its soft ground, so it stands out from plain messages. It also
+ * says "Shared design" in words, so the colour is not the only sign.
+ */
+.ib-designs { display: flex; flex-direction: column; gap: 8px; margin: 6px 0 0; padding: 0; list-style: none; }
+.ib-design {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 420px;
+  min-height: 56px;
+  padding: 10px 12px;
+  border: 2px solid var(--c-accent);
+  border-radius: var(--r-lg);
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+  text-decoration: none;
+}
+.ib-design:hover { border-color: var(--c-accent-hover); }
+.ib-design-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--r-md);
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+}
+.ib-design-words { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.ib-design-kind { color: var(--c-ink-muted); font-size: 12px; font-weight: 600; }
+.ib-design-name { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.ib-design-detail { color: var(--c-ink-muted); font-size: 12.5px; }
+.ib-design-open { flex: none; color: var(--c-ink); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
 .ib-message-actions, .ib-confirm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 
 .ib-pane-foot { padding: 12px 18px 14px; border-top: 1px solid var(--c-edge); }

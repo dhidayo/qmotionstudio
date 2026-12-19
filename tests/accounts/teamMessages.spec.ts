@@ -83,11 +83,12 @@ test('the team chat, a direct message each way, and a design mention in the Inbo
   await expect(teamLink).toHaveAttribute('aria-current', 'page', { timeout: 20_000 });
   await write(boss.page, 'Morning, everyone. The spring designs are ready.');
 
-  // The member sees one unread on the account button, reads the team chat and replies.
+  // The member sees one unread on Messages in the bar (D-208), reads the team chat and replies.
   await member.page.goto('/team');
+  const inboxButton = member.page.locator('[data-inbox-button]');
+  await expect(inboxButton.locator('[data-unread-badge]')).toHaveText('1', { timeout: 20_000 });
+  await expect(inboxButton).toHaveAccessibleName('Messages, 1 unread');
   const button = member.page.getByRole('button', { name: /^Account/ });
-  await expect(button.locator('[data-unread-badge]')).toHaveText('1', { timeout: 20_000 });
-  await expect(button).toHaveAccessibleName(/1 unread$/);
   await button.click();
   const menu = member.page.getByRole('dialog', { name: /^Account/ });
   await expect(menu.locator('[data-account-place="inbox"] [data-inbox-unread]')).toHaveText('1');

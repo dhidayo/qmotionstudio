@@ -318,6 +318,8 @@ test.describe('D-205: the bar and the menu', () => {
       .filter((el) => (el as HTMLElement).offsetParent !== null)
       .map((el) => {
         if (el.hasAttribute('data-profile-button')) return 'profile';
+        if (el.hasAttribute('data-inbox-button')) return 'inbox';
+        if (el.classList.contains('lp-phone-menu')) return 'menu';
         if (el.hasAttribute('data-sign-in')) return 'sign-in';
         if (el.hasAttribute('data-open-studio') || el.textContent.trim() === 'Open Studio') return 'open-studio';
         if (el.matches('[data-theme-toggle], .lp-hide-sm') || /theme/i.test(el.getAttribute('aria-label') ?? '')) return 'theme';
@@ -333,7 +335,8 @@ test.describe('D-205: the bar and the menu', () => {
     for (const path of ['/', '/pricing', '/order?plan=pro&billing=monthly&currency=USD', '/team', '/account', '/privacy']) {
       await page.goto(path);
       await expect(profileButton(page)).toBeVisible({ timeout: 15_000 });
-      expect(await barEnd(page), path).toEqual(['theme', 'open-studio', 'profile']);
+      // Messages (D-208) stands just before the profile, which stays last.
+      expect(await barEnd(page), path).toEqual(['theme', 'open-studio', 'inbox', 'profile']);
       if (path === '/' && SHOTS !== undefined) await page.locator('.lp-header').screenshot({ path: `${SHOTS}/site-header-signed-in.png` });
     }
   });

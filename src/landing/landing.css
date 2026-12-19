@@ -248,9 +248,77 @@
   font-size: 14px;
   padding-inline: 18px;
 }
+/*
+ * The plan, signed in (D-208): a small chip in the bar, the plan badges' look
+ * (the accent's soft ground and its ink), so it reads as the plan, not as one
+ * more link.
+ */
+.lp-plan-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-inline: 10px;
+  border-radius: var(--r-pill);
+  background: var(--chip-on-bg);
+  color: var(--chip-on-ink);
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+/* The phone's menu (D-208): the bar's links under one button, where the bar has no room for them. */
+.lp-phone-menu {
+  display: none;
+}
+.lp-phone-panel {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  padding: 8px;
+  /* Solid, not frosted: the page's headings must not show through the links. */
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-xl);
+  background: var(--c-panel);
+  box-shadow: var(--glass-shadow);
+}
+.lp-phone-panel[hidden] {
+  display: none;
+}
+.lp-phone-panel ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.lp-phone-panel a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding-inline: 12px;
+  border-radius: var(--r-md);
+  color: var(--c-ink);
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.lp-phone-panel a[aria-current='page'],
+.lp-links a[aria-current='page'] {
+  color: var(--c-ink);
+}
+@media (hover: hover) {
+  .lp-phone-panel a:hover {
+    background-color: var(--c-sunk);
+  }
+}
 @media (max-width: 880px) {
   .lp-links {
     display: none;
+  }
+  .lp-phone-menu {
+    display: block;
   }
 }
 @media (max-width: 640px) {

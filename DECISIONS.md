@@ -4901,3 +4901,22 @@ D-009 said that every operation some browsers cannot perform would go through a 
 Rejected:
 - Keeping `src/capabilities/` "for later": 124 lines that nothing called, and a decision that pointed readers at them as if they were in use.
 - Routing export through the registry now: export's own checks already pick the right path, and wrapping them would add a layer without changing what any browser can do.
+
+---
+
+## D-208 — a signed-in bar, Messages in the bar, and shared designs that stand out
+
+The owner, after testing D-206: messages were hard to find (only inside the account menu), the main menu showed Templates, How it works and Pricing to people who were signed in and paying, and a design shared in a chat looked like any other link.
+
+**The site's bar by who is looking** (`src/landing/siteNav.ts`, one list for the wide bar and the phone's menu). Signed out, it is unchanged: Templates, How it works, Pricing, Open Studio and Sign in. Signed in, the links are the app's: Studio (the bar's Open Studio on a wide screen), Team for someone on a team, and the plan. Someone on Free (a trial included, since they are not paying) keeps one link to the plans, "Upgrade"; someone who pays sees their plan as a small badge ("Your plan: Pro" to a screen reader), going where D-205's `planPlace` sends it. A team member who cannot manage the team has no plan badge, because its place is the team page, already in the bar as Team. While a browser that was signed in waits for the account, the bar shows no links rather than the shop window for a moment. There is no Projects link: projects open inside the studio and have no address of their own yet.
+
+**The phone's menu.** Below 880 pixels, where the links never fitted, they are now under a Menu button (a disclosure: `aria-expanded`, Escape and a press elsewhere close it, focus goes back to the button), with the same items as the wide bar. The panel is solid, not frosted, so the page does not show through.
+
+**Messages in the bar.** For someone on a team, an inbox button stands just before the profile button, which stays the last thing in the bar (D-205), on every site page and in the studio on a computer. One press opens `/inbox`. It shows the unread count from D-206's `useUnread` (asked once a minute, only while the tab is visible, and on focus), and its name says it in words ("Messages, 3 unread", "Messages, none unread"), so the figure is never the only sign. Where the button shows, the avatar no longer carries the same count; on the studio's phone bar, which has no room for another button, the avatar keeps it as before. Messages is not also a text link, so it is never offered twice.
+
+**Shared designs in chat.** A link in a message to one of the team's designs on this site (`/studio?design=<owner>.<project>`, D-202's `designLink`) is drawn as a card under the words: "Shared design", the design's name and who shared it (from the team's design list), and Open. It has a 2px outline in the accent (`--c-accent`) on the accent's soft ground; the outline is 5.5:1 against the panel in the light theme and 5.9:1 in the dark one, above WCAG 1.4.11's 3:1. Any other address stays a plain link, and nothing is fetched from it (D-206).
+
+Rejected:
+- Keeping Pricing for everyone: a paying customer has no use for it in the main bar, and the plans are one press away from the plan badge and the account menu.
+- A text "Messages" link as well as the inbox button: two ways to the same place side by side, with the count shown twice.
+- Leaving the unread count on the avatar too: the same number twice, read out twice.

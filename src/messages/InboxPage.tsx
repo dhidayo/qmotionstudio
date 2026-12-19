@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { BRAND } from '@/brand';
 import { Avatar } from '@/account/Avatar';
 import { useAccount, type Account } from '@/account/account';
 import { requestSignIn } from '@/account/signIn';
-import { bodyParts, designLink } from '@/cloud/teamDesigns';
+import { bodyParts, designLink, type TeamDesignSummary } from '@/cloud/teamDesigns';
+import { teamApi } from '@/cloud/teamApi';
 import { Footer } from '@/landing/Landing';
 import { SiteHeader } from '@/landing/pricing/SiteHeader';
 import '@/landing/landing.css';
@@ -14,10 +15,11 @@ import { messagesApi } from './api';
 import { Composer } from './Composer';
 import { labelOf } from './mentionText';
 import {
-  MESSAGE_POLL_HIDDEN_MS, MESSAGE_POLL_MS, badgeFigure, linkPieces, unreadWords,
+  MESSAGE_POLL_HIDDEN_MS, MESSAGE_POLL_MS, badgeFigure, unreadWords,
   type ConversationSummary, type ConversationsAnswer, type InboxAnswer, type InboxItem, type MessagePerson, type TeamMessage,
 } from './rules';
 import { refreshUnread } from './unread';
+import { sharedDesignWords, splitSharedDesigns, type SharedDesignRef } from './sharedDesign';
 
 /**
  * `/inbox` (D-206): the team chat, direct conversations and "Mentions and
@@ -139,6 +141,18 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
   }, [answer]);
   usePoll(load, true);
 
+  // The team's shared designs, once, to name the designs shared in messages (D-208).
+  const [designs, setDesigns] = useState<ReadonlyMap<string, TeamDesignSummary>>(NO_DESIGNS);
+  const onActiveTeam = answer?.team?.active === true;
+  useEffect(() => {
+    if (!onActiveTeam) return undefined;
+    let alive = true;
+    void teamApi.designs().then((result) => {
+      if (alive && result.ok) setDesigns(new Map(result.data.designs.map((d) => [`${d.ownerId}.${d.projectId}`, d])));
+    });
+    return () => { alive = false; };
+  }, [onActiveTeam]);
+
   useEffect(() => {
     const back = (): void => { setPlace(readPlace()); };
     window.addEventListener('popstate', back);
@@ -168,6 +182,7 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
   };
 
   return (
+    <DesignNames.Provider value={designs}>
     <div className="ib" data-inbox data-inbox-showing={shown.kind}>
       <p className="lp-lede ib-lede">Your team’s chat, your direct messages, and where people mentioned you or commented on your designs.</p>
       <div className="ib-body">
@@ -207,6 +222,7 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
         </div>
       </div>
     </div>
+    </DesignNames.Provider>
   );
 }
 
@@ -587,20 +603,65 @@ function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
   );
 }
 
-/** A message's words: mentions marked, web addresses as plain links (never fetched or previewed), never HTML. */
+/** The team's shared designs by `<owner>.<project>`, to name a design shared in a message (D-208). */
+const NO_DESIGNS: ReadonlyMap<string, TeamDesignSummary> = new Map();
+const DesignNames = createContext<ReadonlyMap<string, TeamDesignSummary>>(NO_DESIGNS);
+
+/**
+ * A message's words: mentions marked, web addresses as plain links (never fetched or previewed), never HTML.
+ * A link to one of the team's designs is a card under the words instead (D-208), outlined in the accent so it stands out.
+ */
 function Body({ body, people }: { readonly body: string; readonly people: ReadonlyMap<string, MessagePerson> }): React.JSX.Element {
+  const designs: SharedDesignRef[] = [];
+  const words: React.ReactNode[] = [];
+  bodyParts(body).forEach((part, i) => {
+    if (part.kind === 'mention') {
+      const p = people.get(part.id);
+      words.push(<span key={i} className="ib-mention" data-mention>@{p === undefined ? 'someone' : labelOf(p)}</span>);
+      return;
+    }
+    const split = splitSharedDesigns(part.text, location.origin);
+    for (const d of split.designs) if (!designs.some((e) => e.ownerId === d.ownerId && e.projectId === d.projectId)) designs.push(d);
+    split.pieces.forEach((piece, j) => {
+      if (piece.text.trim() === '' && split.designs.length > 0) return;
+      words.push(piece.kind === 'link'
+        ? <a key={`${String(i)}-${String(j)}`} href={piece.href} target="_blank" rel="noopener noreferrer nofollow" className="ib-link">{piece.text}</a>
+        : <span key={`${String(i)}-${String(j)}`}>{piece.text}</span>);
+    });
+  });
+  const wordy = words.length > 0;
   return (
-    <p className="ib-text" data-message-body>
-      {bodyParts(body).map((part, i) => {
-        if (part.kind === 'mention') {
-          const p = people.get(part.id);
-          return <span key={i} className="ib-mention" data-mention>@{p === undefined ? 'someone' : labelOf(p)}</span>;
-        }
-        return linkPieces(part.text).map((piece, j) => (piece.kind === 'link'
-          ? <a key={`${String(i)}-${String(j)}`} href={piece.href} target="_blank" rel="noopener noreferrer nofollow" className="ib-link">{piece.text}</a>
-          : <span key={`${String(i)}-${String(j)}`}>{piece.text}</span>));
-      })}
-    </p>
+    <>
+      {(wordy || designs.length === 0) && <p className="ib-text" data-message-body>{words}</p>}
+      {designs.length > 0 && (
+        <ul className="ib-designs" data-shared-designs>
+          {designs.map((d) => <li key={`${d.ownerId}.${d.projectId}`}><SharedDesignCard design={d} /></li>)}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/** A design shared in a message (D-208): its name and who shared it, and a link to open it in the studio. */
+function SharedDesignCard({ design }: { readonly design: SharedDesignRef }): React.JSX.Element {
+  const known = useContext(DesignNames).get(`${design.ownerId}.${design.projectId}`);
+  const { title, detail } = sharedDesignWords(known?.name ?? null, known?.ownerName ?? null);
+  return (
+    <a href={design.href} className="ib-design" data-shared-design={`${design.ownerId}.${design.projectId}`}>
+      <span className="ib-design-mark" aria-hidden>
+        <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3.5" y="4.5" width="17" height="15" rx="2.5" />
+          <path d="m3.5 16 4.6-4.6a1.6 1.6 0 0 1 2.3 0L15 16m-1.5-1.5 1.6-1.6a1.6 1.6 0 0 1 2.3 0l3.1 3.1" />
+          <circle cx="15.5" cy="9" r="1.5" />
+        </svg>
+      </span>
+      <span className="ib-design-words">
+        <span className="ib-design-kind">Shared design</span>
+        <span className="ib-design-name">{title}</span>
+        <span className="ib-design-detail">{detail}</span>
+      </span>
+      <span className="ib-design-open" aria-hidden>Open</span>
+    </a>
   );
 }
 

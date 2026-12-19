@@ -50,6 +50,11 @@ test.describe('the Inbox on a computer', () => {
     await expect(link).toHaveAttribute('href', 'https://brand.example.test/colours');
     await expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow');
     await expect(pane.locator('[data-message-id="t5"] [data-mention]')).toHaveText('@Grace Example');
+    // A design shared in a message is a card, outlined in the accent (D-208).
+    const card = pane.locator('[data-message-id="t1"] [data-shared-design="m1.prj_menuboard"]');
+    await expect(card).toHaveAttribute('href', /\/studio\?design=m1\.prj_menuboard$/);
+    await expect(card).toContainText('Café menu board');
+    await expect(card).toContainText('Shared by Ada Example');
     await expect(pane.locator('[data-load-earlier]')).toBeVisible();
     await shot(page, 'inbox-computer-team-chat');
 
@@ -109,13 +114,17 @@ test.describe('the Inbox on a computer', () => {
     await expect(page.locator('[data-inbox-mentions]')).toBeVisible({ timeout: 15_000 });
   });
 
-  test('shows the unread count on the account button and on the menu’s Inbox', async ({ page }) => {
+  test('shows the unread count on the inbox button and on the menu’s Inbox', async ({ page }) => {
     await asGrace(page);
     await page.goto('/team');
+    // D-208: the count is on Messages in the bar, one press from the Inbox, and no longer on the avatar too.
+    const inboxButton = page.locator('[data-inbox-button]').first();
+    await expect(inboxButton.locator('[data-unread-badge]')).toHaveText('5', { timeout: 15_000 });
+    await expect(inboxButton).toHaveAccessibleName('Messages, 5 unread');
+    await expect(inboxButton).toHaveAttribute('href', '/inbox');
     const button = page.locator('[data-profile-button]').first();
-    await expect(button.locator('[data-unread-badge]')).toHaveText('5', { timeout: 15_000 });
-    // The first name and the count are separate boxes, so a space may come between them.
-    await expect(button).toHaveAccessibleName(/^Account: Grace ?, 5 unread$/);
+    await expect(button.locator('[data-unread-badge]')).toHaveCount(0);
+    await expect(button).toHaveAccessibleName(/^Account: Grace$/);
     await button.click();
     const menu = page.getByRole('dialog', { name: 'Account' });
     const inbox = menu.locator('[data-account-place="inbox"]');

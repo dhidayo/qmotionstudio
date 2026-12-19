@@ -19,7 +19,7 @@ import { cloudApi } from '@/cloud/api';
 import { forgetAccountMarks } from '@/cloud/meta';
 import type { CloudUsage } from '@/cloud/rules';
 import { useCloudAccount } from '@/cloud/sync';
-import { AccountIdentity, AccountPlaces, ProfileButton, SignOutRows, useTeamRole } from '@/account/AccountMenu';
+import { AccountIdentity, AccountPlaces, InboxButton, ProfileButton, SignOutRows, useTeamRole } from '@/account/AccountMenu';
 import { STORAGE_PLACE, planPlace } from '@/account/planPlace';
 
 /**
@@ -58,7 +58,18 @@ export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX
     <>
       {account !== null ? (
         // Signed in (D-204): the person's avatar, and on a wide screen their first name; the same button as the site's.
-        <ProfileButton account={account} open={open} onToggle={toggle} buttonRef={button} size={phone ? 32 : 30} touch={phone} nameClass={phone ? 'sr-only' : 'max-lg:sr-only'} />
+        // On a computer, Messages stands just before it (D-208); the phone's bar has no room, so its avatar keeps the count.
+        <>
+          {!phone && (
+            <InboxButton
+              account={account}
+              glyph={18}
+              leave={(url) => { saveAndLeave(useEditor.getState().project, url); }}
+              className="ui-iconbtn grid size-9 place-items-center rounded-full"
+            />
+          )}
+          <ProfileButton account={account} open={open} onToggle={toggle} buttonRef={button} size={phone ? 32 : 30} touch={phone} nameClass={phone ? 'sr-only' : 'max-lg:sr-only'} unreadBadge={phone} />
+        </>
       ) : (
         <button
           ref={button}

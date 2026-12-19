@@ -31,7 +31,8 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
   const me = 'owner';
   const threads = new Map<string, Stored[]>([
     ['c-team', [
-      { id: 't1', authorId: 'm1', body: 'Morning all. The spring sale designs are in Team designs for a look.', at: now - 180 * MIN },
+      // A shared design (D-208): a design link on the app's own address, drawn as an outlined card.
+      { id: 't1', authorId: 'm1', body: 'Morning all. The café menu board is ready for a look: {origin}/studio?design=m1.prj_menuboard', at: now - 180 * MIN },
       { id: 't2', authorId: 'owner', body: 'Thanks Ada. I will go through them after lunch.', at: now - 170 * MIN, edited: true },
       { id: 't3', authorId: 'm2', body: '', at: now - 120 * MIN, deleted: true },
       { id: 't4', authorId: 'm3', body: 'The brand colours are on https://brand.example.test/colours if anyone needs them.', at: now - 40 * MIN },
@@ -53,9 +54,11 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
   const byId = new Map(PEOPLE.map((p) => [p.id, p]));
   const label = (p: MessagePerson | undefined): string => (p === undefined ? 'someone' : p.name !== '' ? p.name : p.email);
 
+  // The app's own address, for the shared design's link: whatever port the tests run on.
+  let origin = '';
   const toMessage = (m: Stored): TeamMessage => ({
     id: m.id, authorId: m.authorId, authorName: label(byId.get(m.authorId)), authorImage: null,
-    body: m.deleted === true ? '' : m.body, createdAt: m.at, editedAt: m.edited === true ? m.at + MIN : null,
+    body: m.deleted === true ? '' : m.body.replaceAll('{origin}', origin), createdAt: m.at, editedAt: m.edited === true ? m.at + MIN : null,
     deleted: m.deleted === true, moderated: false, authorGone: false, mine: m.authorId === me, canDelete: m.deleted !== true,
   });
   const unreadIn = (id: string): number => (threads.get(id) ?? []).filter((m) => m.authorId !== me && m.deleted !== true && m.at > (read.get(id) ?? 0)).length;
@@ -79,6 +82,7 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
 
   await page.route('**/api/team/messages/**', async (route) => {
     const request = route.request();
+    origin = new URL(request.url()).origin;
     const path = new URL(request.url()).pathname.replace('/api/team/messages', '');
     const method = request.method();
     const body = (request.postDataJSON() ?? {}) as Record<string, unknown>;

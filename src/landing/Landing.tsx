@@ -11,8 +11,11 @@ import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 import { BRAND } from '@/brand';
-import { SiteAccountMenu } from '@/account/AccountMenu';
+import { SiteAccountMenu, useTeamRole } from '@/account/AccountMenu';
 import { homeLinkProps, markHomeWanted } from '@/account/home';
+import { useAccount, wasSignedIn } from '@/account/account';
+import { effectivePlan } from '@/entitlements/plan';
+import { siteNavItems, type NavViewer, type SiteNavItem, type SitePage } from './siteNav';
 
 /**
  * The landing page (D-175), in Soft editorial · Clay at full warmth (D-174).
@@ -136,16 +139,88 @@ export function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent
  * other pages (D-188: /pricing, /order), where the landing page's sections
  * are links back to it rather than to places on this page.
  */
-export type SitePage = 'home' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
+export type { SitePage } from './siteNav';
 
-function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
-  const home = page === 'home' ? '' : '/';
+/** Who is looking, for the bar's links (D-208): signed out, on the way, or signed in with a plan and perhaps a team role. */
+function useNavViewer(): NavViewer {
+  const state = useAccount();
+  const account = state.status === 'signed-in' ? state.account : null;
+  const role = useTeamRole(account);
+  if (state.status === 'checking') return wasSignedIn() ? { status: 'pending' } : { status: 'signed-out' };
+  if (account === null) return { status: 'signed-out' };
+  // The plan paid for, not a trial's Pro: someone on a trial is still offered the plans.
+  return { status: 'signed-in', plan: effectivePlan(account.plan, account.planEndsAt, Date.now()), teamRole: role };
+}
+
+/** A link in the bar or the phone's menu: a place on the home page remembers the home page was wanted (src/account/home.ts). */
+function NavLink({ item, onFollow }: { item: SiteNavItem; onFollow?: () => void }): React.JSX.Element {
   return (
-    <>
-      <li><a href={`${home}#designs`} onClick={home === '' ? undefined : markHomeWanted}>Templates</a></li>
-      <li><a href={`${home}#how`} onClick={home === '' ? undefined : markHomeWanted}>How it works</a></li>
-      <li><a href="/pricing" aria-current={page === 'pricing' ? 'page' : undefined}>Pricing</a></li>
-    </>
+    <a
+      href={item.href}
+      aria-current={item.current === true ? 'page' : undefined}
+      data-site-nav={item.id}
+      className={item.badge === true ? 'lp-plan-link' : undefined}
+      onClick={() => { if (item.toHome === true) markHomeWanted(); onFollow?.(); }}
+    >
+      {item.badge === true
+        ? <><span className="sr-only">{item.spoken}</span><span aria-hidden className="lp-plan-badge">{item.label}</span></>
+        : item.label}
+    </a>
+  );
+}
+
+/**
+ * The bar's links on a phone (D-208): the wide bar's links, which a phone has
+ * no room for, under one button. A disclosure: the button says whether it is
+ * open, Escape or a press elsewhere closes it, and focus goes back to the
+ * button. Following a link closes it.
+ */
+function PhoneMenu({ items }: { items: readonly SiteNavItem[] }): React.JSX.Element | null {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const away = (event: PointerEvent): void => {
+      const target = event.target as Node | null;
+      if (target && (panel.current?.contains(target) || button.current?.contains(target))) return;
+      setOpen(false);
+    };
+    const key = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape') return;
+      setOpen(false);
+      button.current?.focus();
+    };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', key);
+    };
+  }, [open]);
+  if (items.length === 0) return null;
+  return (
+    <div className="lp-phone-menu">
+      <button
+        ref={button}
+        type="button"
+        className="lp-iconbtn"
+        aria-expanded={open}
+        aria-controls="lp-phone-menu"
+        aria-label="Menu"
+        data-site-menu-button
+        onClick={() => { setOpen((o) => !o); }}
+      >
+        <svg aria-hidden width={20} height={20} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.75} strokeLinecap="round">
+          {open ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
+        </svg>
+      </button>
+      <div ref={panel} id="lp-phone-menu" className="lp-phone-panel" hidden={!open} data-site-menu>
+        <ul>
+          {items.map((item) => <li key={item.id}><NavLink item={item} onFollow={() => { setOpen(false); }} /></li>)}
+        </ul>
+      </div>
+    </div>
   );
 }
 
@@ -157,28 +232,37 @@ function SiteLinks({ page }: { page: SitePage }): React.JSX.Element {
  * the one account menu (src/account/AccountMenu.tsx), never Sign in; while
  * the account is being asked for in a browser that was signed in, a quiet
  * place for it.
+ *
+ * The links follow who is looking (D-208, src/landing/siteNav.ts): signed
+ * out, the shop window; signed in, the way into the app, with Messages as the
+ * inbox button beside the profile for someone on a team. Open Studio is the
+ * bar's Studio on a wide screen; on a phone the links are under Menu.
  */
 export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
   const brand = page === 'home'
     ? { href: '#main', label: `${BRAND.name}, top of the page` }
     : { ...homeLinkProps(), label: `${BRAND.name}, home` };
   const { label, ...link } = brand;
+  const viewer = useNavViewer();
+  const items = siteNavItems(viewer, page);
   return (
     <header className="lp-header">
-      <nav className="lp-nav glass" aria-label="Main">
+      <nav className="lp-nav glass" aria-label="Main" data-site-nav-viewer={viewer.status}>
         <a {...link} className="lp-brand" aria-label={label} data-site-brand>
           <Mark />
           <span>{BRAND.name}</span>
         </a>
         <ul className="lp-links">
-          <SiteLinks page={page} />
+          {/* Studio is Open Studio, at the end of the bar. */}
+          {items.filter((item) => item.id !== 'studio').map((item) => <li key={item.id}><NavLink item={item} /></li>)}
         </ul>
         <div className="lp-nav-end">
+          <PhoneMenu items={items} />
           <ThemeButton className="lp-hide-sm" />
           <OpenStudio tone="ink" />
-          {/* The account is the last thing in the bar (D-205), as in the studio's: the profile button, or Sign in. */}
+          {/* The account is the last thing in the bar (D-205), as in the studio's: Messages and the profile button, or Sign in. */}
           <SiteAccountMenu
-            current={page === 'home' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : 'other'}
+            current={page === 'home' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : page === 'inbox' ? 'inbox' : 'other'}
             signedOut={(
               <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
                 Sign in
