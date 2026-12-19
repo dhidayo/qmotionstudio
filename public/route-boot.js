@@ -41,10 +41,17 @@
 //
 // D-206: the Inbox, `/inbox`, opens the same way. D-202's Mentions lived in
 // the account menu; an old `/mentions` link becomes the Inbox's mentions.
+//
+// D-213 (D-216): Home, `/home`, opens the same way, signed in or not. A
+// signed-in visit to `/` now goes to Home, not the studio: the address
+// becomes `/home`. The editor's own links still open the studio. The
+// `ms.home` mark now means "the landing page on purpose": the site's links
+// to its sections (`/#how` from the footer) leave it, so a signed-in person
+// can still read them; opening Home or the studio clears it.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
-  var SITE_PAGES = ['/pricing', '/order', '/team', '/admin', '/account', '/inbox'];
+  var SITE_PAGES = ['/home', '/pricing', '/order', '/team', '/admin', '/account', '/inbox'];
   var SITE_SECTIONS = ['/team/'];
   var HOME_MARK = 'ms.home';
   var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
@@ -62,7 +69,7 @@
     var homeWanted = false;
     try {
       if (typeof sessionStorage !== 'undefined') {
-        if (path === '/studio') sessionStorage.removeItem(HOME_MARK);
+        if (path === '/studio' || path === '/home') sessionStorage.removeItem(HOME_MARK);
         homeWanted = sessionStorage.getItem(HOME_MARK) !== null;
       }
     } catch (error) { homeWanted = false; }
@@ -82,6 +89,10 @@
       route = 'landing';
     } else if (signedIn && homeWanted && !linked && (path === '/' || path === '/index.html')) {
       route = 'landing';
+    } else if (signedIn && !linked && (path === '/' || path === '/index.html')) {
+      // Signed in, `/` is Home (D-213), in a browser and in the installed app.
+      route = 'landing';
+      history.replaceState(history.state, '', '/home' + location.hash);
     } else if (linked || signedIn) {
       route = 'studio';
       history.replaceState(history.state, '', '/studio' + location.search + location.hash);

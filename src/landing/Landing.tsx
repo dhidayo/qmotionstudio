@@ -14,8 +14,10 @@ import { BRAND } from '@/brand';
 import { SiteAccountMenu } from '@/account/AccountMenu';
 import { homeLinkProps, markHomeWanted } from '@/account/home';
 import { useAccount, wasSignedIn } from '@/account/account';
+import { requestSignIn } from '@/account/signIn';
 import { effectivePlan } from '@/entitlements/plan';
 import { siteNavItems, type NavViewer, type SiteNavItem, type SitePage } from './siteNav';
+import { useDeviceHasDesigns } from '@/home/deviceHasDesigns';
 
 /**
  * The landing page (D-175), in Soft editorial · Clay at full warmth (D-174).
@@ -236,14 +238,23 @@ function PhoneMenu({ items }: { items: readonly SiteNavItem[] }): React.JSX.Elem
  * one link is Upgrade for someone on Free, small enough to stay in the bar on
  * a phone, so there is no Menu.
  */
-export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
-  const brand = page === 'home'
-    ? { href: '#main', label: `${BRAND.name}, top of the page` }
-    : { ...homeLinkProps(), label: `${BRAND.name}, home` };
-  const { label, ...link } = brand;
+export function Header({ page = 'home', create }: {
+  page?: SitePage;
+  /** Home's own Create button (D-213), in place of Open Studio. */
+  create?: ReactNode;
+}): React.JSX.Element {
   const viewer = useNavViewer();
-  const items = siteNavItems(viewer, page);
   const signedIn = viewer.status === 'signed-in';
+  // Signed in, the logo is Home (D-213); on the page the logo names, the top of it.
+  const brand = page === 'home' || (page === 'portal' && signedIn)
+    ? { href: '#main', label: `${BRAND.name}, top of the page` }
+    : signedIn
+      ? { href: '/home', label: `${BRAND.name}, Home` }
+      : { ...homeLinkProps(), label: `${BRAND.name}, home` };
+  const { label, ...link } = brand;
+  // Signed out, "Your designs" goes to Home when this browser keeps any (D-213 decision 3).
+  const hasDesigns = useDeviceHasDesigns(viewer.status === 'signed-out' && page !== 'portal');
+  const items = siteNavItems(viewer, page, { hasDesigns });
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main" data-site-nav-viewer={viewer.status}>
@@ -258,12 +269,16 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
           {/* Signed in, the one link (Upgrade) stays in the bar: no Menu. */}
           {!signedIn && <PhoneMenu items={items} />}
           <ThemeButton className="lp-hide-sm" />
-          <OpenStudio tone="ink" />
+          {create ?? <OpenStudio tone="ink" />}
           {/* The account is the last thing in the bar (D-205), as in the studio's: Messages and the profile button, or Sign in. */}
           <SiteAccountMenu
-            current={page === 'home' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : page === 'inbox' ? 'inbox' : 'other'}
+            current={page === 'portal' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : page === 'inbox' ? 'inbox' : 'other'}
             signedOut={(
-              <button type="button" data-sign-in onClick={() => { signInAndOpenStudio(); }} className="ui-btn ui-btn--quiet lp-signin">
+              <button type="button" data-sign-in onClick={() => {
+                // On Home, signing in stays on Home (D-213); elsewhere it opens the studio, as before.
+                if (page === 'portal') void requestSignIn({ returnTo: '/home' });
+                else signInAndOpenStudio();
+              }} className="ui-btn ui-btn--quiet lp-signin">
                 Sign in
               </button>
             )}

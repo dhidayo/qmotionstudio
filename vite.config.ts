@@ -10,7 +10,7 @@ import { PAGE_MODULES } from './deploy/routes';
 import { BRAND } from './src/brand';
 
 /** The account's pages (D-204), always fetched afresh: see `navigateFallbackDenylist` below. */
-const ACCOUNT_PAGES: readonly RegExp[] = [/^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/, /^\/inbox(\/|$)/, /^\/mentions(\/|$)/];
+const ACCOUNT_PAGES: readonly RegExp[] = [/^\/home(\/|$)/, /^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/, /^\/inbox(\/|$)/, /^\/mentions(\/|$)/];
 
 /**
  * The host configuration, from one definition (D-094).
@@ -194,8 +194,8 @@ export default defineConfig({
         background_color: '#f7f2ea',
         display: 'standalone',
         orientation: 'any',
-        // The installed app is the studio (D-175): it opens there, signed in on this device.
-        start_url: '/studio',
+        // The installed app opens Home (D-213 decision 1), as a signed-in visit to / does.
+        start_url: '/home',
         scope: '/',
         icons: [
           { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },

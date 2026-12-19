@@ -53,8 +53,24 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/')).toMatchObject({ route: 'landing', url: '/' });
   });
 
-  it('sends a signed-in visit to / straight on to the studio', () => {
-    expect(run('/', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio' });
+  it('sends a signed-in visit to / to Home, at /home (D-213)', () => {
+    expect(run('/', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/home' });
+    expect(run('/index.html', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/home' });
+  });
+
+  it('opens Home at /home with the site’s code, signed in or out (D-213)', () => {
+    expect(run('/home')).toMatchObject({ route: 'landing', url: '/home' });
+    expect(run('/home/')).toMatchObject({ route: 'landing', url: '/home/' });
+    expect(run('/home', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/home' });
+    expect(run('/home').stored.has(SESSION_KEY)).toBe(false);
+  });
+
+  it('keeps deep links in the studio when signed in: a design, a comment, a template', () => {
+    for (const url of ['/studio?project=prj_1', '/studio?design=m1.prj_2&comment=c1', '/studio?new=image', '/?template=pop-float']) {
+      const result = run(url, SIGNED_IN);
+      expect(result.route, url).toBe('studio');
+      expect(result.url, url).toBe(url.startsWith('/studio') ? url : `/studio${url.slice(1)}`);
+    }
   });
 
   it('opens the studio at /studio without signing in (D-177), signed in or not', () => {
@@ -95,7 +111,7 @@ describe('the address decides the page (D-175)', () => {
     expect(result.stored.has('ms.session')).toBe(false);
     // Alongside a real account's mark, only the old record goes.
     const both = run('/', { 'ms.session': '{"kind":"device","since":1}', ...SIGNED_IN });
-    expect(both.route).toBe('studio');
+    expect(both.url).toBe('/home');
     expect([...both.stored.keys()]).toEqual([SESSION_KEY]);
   });
 
@@ -151,17 +167,23 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/mentions/')).toMatchObject({ route: 'landing', url: '/inbox?view=mentions' });
   });
 
-  it('shows the home page signed in after the logo or Home was chosen in this tab (D-204)', () => {
+  it('shows the landing page signed in after one of its section links was followed in this tab (D-204, D-216)', () => {
     const home = { [HOME_MARK]: '1' };
     expect(run('/', SIGNED_IN, home)).toMatchObject({ route: 'landing', url: '/' });
-    // Without the choice, signed in still goes on to the studio (D-175).
-    expect(run('/', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio' });
+    // Without the mark, signed in goes to Home (D-213).
+    expect(run('/', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/home' });
     // An editor link still opens the editor.
     expect(run('/?template=pop-float', SIGNED_IN, home).route).toBe('studio');
-    // Opening the studio forgets the choice, so the next visit to / goes on to it again.
-    const studio = run('/studio', SIGNED_IN, home);
-    expect(studio.session.has(HOME_MARK)).toBe(false);
-    expect(run('/', SIGNED_IN, Object.fromEntries(studio.session)).route).toBe('studio');
+    // Opening the studio or Home forgets the mark, so the next visit to / goes to Home again.
+    for (const path of ['/studio', '/home']) {
+      const opened = run(path, SIGNED_IN, home);
+      expect(opened.session.has(HOME_MARK), path).toBe(false);
+      expect(run('/', SIGNED_IN, Object.fromEntries(opened.session)).url, path).toBe('/home');
+    }
+  });
+
+  it('keeps an unknown address as before: the landing page signed out, the studio signed in', () => {
+    expect(run('/nowhere', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio' });
   });
 
   it('knows the same home mark as the app (src/account/home.ts)', () => {
@@ -188,7 +210,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names every page: the studio, the landing site’s own pages, the team console and profile, and the legal pages (D-188, D-189, D-190, D-194, D-204)', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS]);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS]);
   });
 
   it('serves each legal page as the page itself, never cached', () => {
@@ -213,6 +235,11 @@ describe('every host serves the page at /studio (D-175)', () => {
       expect(headersFor(path)['Cache-Control'], path).toBe('no-cache');
       expect(cloudflareRedirects(), path).toContain(`${path} / 200`);
     }
+  });
+
+  it('serves Home as the page, never cached and never listed by search engines (D-213, D-216)', () => {
+    expect(cloudflareRedirects()).toContain('/home / 200');
+    expect(headersFor('/home')).toMatchObject({ 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex, nofollow' });
   });
 
   it('sends the page’s own headers for /studio, never cached', () => {

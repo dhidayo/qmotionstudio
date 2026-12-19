@@ -5025,3 +5025,31 @@ Rejected:
 - Keeping the studio as the signed-in landing page (D-204): the overview is easy to miss, and work waiting in the account or from teammates stays hidden.
 - Home in the browser and the studio in the installed app: two behaviours to explain, and app users would miss mentions.
 - Folders first: people find work again mostly by recognising it, and by when and who; Figma's and Clipchamp's later changes to how work was organised left people unable to find it.
+
+---
+
+## D-216 — Home itself: the page at /home, where each design is saved, and Back up now
+**Builds on D-213, D-195, D-202, D-206, D-208 and D-210. Revises D-175 and D-204.**
+
+D-213 accepted Home; this builds it. `/home` is drawn by the site's code (`src/home/`), works signed in and signed out, and never loads the editor, its stores or the renderer: every design opens in the studio by its address (`/studio?project=<id>`, `/studio?design=<owner>.<project>`, `/studio?new=image|video`). There are no charts, nothing to rearrange, nothing suggested, and nothing about the visit is counted or sent anywhere.
+
+**Getting there.** A signed-in visit to `/` now opens Home: `public/route-boot.js` rewrites the address to `/home`. The installed app's start address is `/home` too, and the service worker never serves it from its cache (`ACCOUNT_PAGES`). The hosts serve `/home` as the page, never cached, with `X-Robots-Tag: noindex` because it is each person's own. Editor links, `/studio`, unknown addresses and `/mentions` behave as before. Signed in, the logo goes to Home on every page of the site; the account menu's Home goes to `/home`. The `ms.home` tab mark is kept for one purpose only: the site's links to the landing page's sections (`/#how` from the footer) still show the landing page to someone signed in. The logo clears it, and opening Home or the studio clears it, so the logo always means Home. Signed out, the bar gains "Your designs", to Home, only when this browser keeps designs.
+
+**The page, top to bottom.** The bar, with Create (New image, New video, Open design file…) in place of Open Studio. The create row. One "Protect your work" notice when it is needed. Continue editing: the eight most recent of the person's own designs, this device's and the account's merged in true time order (the later of the two times for a design in both), each card one link named by the design, with its picture or a calm placeholder that says Image or Video and the shape, "edited 2 h ago" and where it is saved. The meta row leaves room for a short folder name in the second release. For you, on an active team: up to five unread mentions and comments, mentions first, newest first, each with Open and Mark as read. Shared with your team: up to eight, most recently updated first, By everyone or By me, with Invite people for the owner and admins. The storage line. Free and Pro accounts with no team see no team sections. With no designs at all, one "Create your first design".
+
+**Where each design is saved** (`src/home/where.ts`), in four phrases: "On this device only" (never sent from this device and not in the account's list, or signed out), "In your account", "Latest changes on this device only" (saved here after cloud save's last mark, `src/cloud/meta.ts`) and "Shared with your team" (an own design that is shared). The third wins over the fourth, because it is the one that could be lost.
+
+**Back up now.** `backUpDesigns` in `src/cloud/sync.ts` sends designs from IndexedDB through the studio's own `sendProject`, media first, the same way and with the same conflict handling, without the studio's stores; team copies of others' designs are never sent as the person's own. Progress and the result are said in a status region, and a full account says so plainly. The studio's cloud save is unchanged. Home reads cloud save's marks for its labels through `deviceCloudFacts`, which also keeps team copies off the person's own list while the account is still being asked for, or with no connection.
+
+**Open design file on Home.** The picker needs the press on this page, so the file is read here by the studio's own reader (`readProjectFile`, free of the editor), its media and fonts written to this device, and the design saved as a copy with a new id, as the studio's Open does; the studio then opens it by its address.
+
+**Seeing is not reading.** Home asks the Inbox for its mentions and comments and never calls `/inbox/read`. Mark as read uses D-214's `read-one` for that one item. For you asks again whenever the unread count moves, which is already asked once a minute (D-206): no new polling.
+
+**On this device.** Two new keys, both in `localStorage` and wrapped so a refusal changes nothing that matters: `ms.homeNotice` (when a notice was put away, for seven days) and `ms.homeShared` (By everyone or By me).
+
+Rejected:
+- Linking "See all designs" to the studio as if it opened the full list: it opens the last design. Home says the rest are in the studio's list of designs until the library arrives in the second release.
+- Sending the whole open-file flow to the studio: the browser only opens a file picker from a press on the page that shows it, so it would take two presses and a page load.
+- Keeping `ms.home` for the logo: Home is now where `/` goes for someone signed in, and a mark that turns the logo into the landing page would surprise them.
+- Asking the Inbox every few seconds for For you: the unread count already moves when something new arrives.
+- A separate copy of the cloud upload for Home: two paths that send designs would drift apart; Home uses the studio's.

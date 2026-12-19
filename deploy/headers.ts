@@ -32,17 +32,19 @@ export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
  * The addresses that are the page itself rather than a file (D-175), the
  * pricing and order pages too (D-188), the admin console (D-189), a team's
  * seats (D-190) and the legal pages (D-194); the team console's sections and
- * the profile (D-204); the Inbox, and `/mentions`, which it replaces (D-206).
+ * the profile (D-204); the Inbox, and `/mentions`, which it replaces (D-206);
+ * Home (D-213).
  */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS];
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS];
 
 /**
- * Pages search engines must not list (D-189): the admin console. Said by a
+ * Pages search engines must not list (D-189): the admin console, and Home
+ * (D-216), which is each person's own and has nothing to find. Said by a
  * header, which works before any code runs, and by the page's own
  * `<meta name="robots">` once it is drawn. Not in robots.txt, which would
  * only advertise the address.
  */
-export const NOINDEX_PATHS: readonly string[] = ['/admin'];
+export const NOINDEX_PATHS: readonly string[] = ['/admin', '/home'];
 export { NOINDEX };
 
 /** Sent with every response. */
@@ -107,6 +109,8 @@ export function cloudflareRedirects(): string {
     // To `/`, not `/index.html`: Workers' asset layer answers `/index.html` with a redirect to `/` (D-187).
     '/studio / 200',
     '/studio/* / 200',
+    // Home (D-213): recent designs, the team's and where each is saved; the same page again.
+    '/home / 200',
     // The pricing and order pages (D-188) are the same page, drawn by the landing page's code.
     '/pricing / 200',
     '/order / 200',
