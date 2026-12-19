@@ -4921,6 +4921,8 @@ Rejected:
 - A text "Messages" link as well as the inbox button: two ways to the same place side by side, with the count shown twice.
 - Leaving the unread count on the avatar too: the same number twice, read out twice.
 
+**Revised.** The owner found the signed-in links pointless: Team and a Team plan badge both led to the team page, none of them did anything, and every place was already in the profile menu. Signed in, the bar now carries actions only: the logo, the theme switch, Open Studio, the inbox button for someone on a team, and the profile button last. Studio, Team and the plan badge are gone. The one exception is someone on Free (a trial included), who keeps a small "Upgrade" link to /pricing; on a phone it stays in the bar, slightly smaller, since a free account has no inbox button and it fits at 390 pixels on one line. Signed in, there is no Menu button on a phone. Signed out, the bar and its phone Menu are unchanged.
+
 ## D-209 — past a lapsed security check by reloading, not by signing out
 **Builds on D-204 and D-205.**
 

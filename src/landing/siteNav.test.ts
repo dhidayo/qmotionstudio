@@ -17,46 +17,36 @@ describe('siteNavItems (D-208)', () => {
     expect(siteNavItems({ status: 'pending' }, 'home')).toEqual([]);
   });
 
-  it('gives someone signed in on Free the app and one Upgrade link, not the shop window', () => {
-    const items = siteNavItems({ status: 'signed-in', plan: 'free', teamRole: null }, 'home');
-    expect(items.map((i) => [i.id, i.label, i.href])).toEqual([['studio', 'Studio', '/studio'], ['upgrade', 'Upgrade', '/pricing']]);
-    expect(ids({ status: 'signed-in', plan: 'free', teamRole: null })).not.toContain('templates');
+  it('gives someone signed in on Free one Upgrade link and nothing else', () => {
+    const items = siteNavItems({ status: 'signed-in', plan: 'free' }, 'home');
+    expect(items.map((i) => [i.id, i.label, i.href])).toEqual([['upgrade', 'Upgrade', '/pricing']]);
+    expect(siteNavItems({ status: 'signed-in', plan: 'free' }, 'pricing')[0]?.current).toBe(true);
   });
 
-  it('gives someone paying for Pro their plan, and no Pricing or Upgrade', () => {
-    const items = siteNavItems({ status: 'signed-in', plan: 'pro', teamRole: null }, 'home');
-    expect(items.map((i) => i.id)).toEqual(['studio', 'plan']);
-    const plan = items[1];
-    expect(plan?.label).toBe('Pro');
-    expect(plan?.badge).toBe(true);
-    expect(plan?.spoken).toBe('Your plan: Pro');
-    expect(items.map((i) => i.label)).not.toContain('Pricing');
-    expect(items.map((i) => i.label)).not.toContain('Upgrade');
-  });
-
-  it('gives a team\'s owner and admins the Team and the team\'s plan', () => {
-    for (const role of ['owner', 'admin'] as const) {
-      const items = siteNavItems({ status: 'signed-in', plan: 'team', teamRole: role }, 'team');
-      expect(items.map((i) => [i.id, i.href])).toEqual([['studio', '/studio'], ['team', '/team'], ['plan', '/team/plan']]);
-      expect(items[1]?.current).toBe(true);
+  it('gives someone paying no links at all: the bar carries actions only (D-208, revised)', () => {
+    for (const plan of ['pro', 'team'] as const) {
+      for (const page of ['home', 'pricing', 'team', 'account', 'inbox'] as const) {
+        expect(siteNavItems({ status: 'signed-in', plan }, page)).toEqual([]);
+      }
     }
   });
 
-  it('gives a team member the Team once: their plan is the team page already in the bar', () => {
-    for (const role of ['editor', 'viewer', null] as const) {
-      expect(ids({ status: 'signed-in', plan: 'team', teamRole: role })).toEqual(['studio', 'team']);
+  it('never offers Studio, Team or the plan as links: the profile menu holds them', () => {
+    for (const plan of ['free', 'pro', 'team'] as const) {
+      for (const gone of ['studio', 'team', 'plan', 'templates', 'how', 'pricing']) expect(ids({ status: 'signed-in', plan })).not.toContain(gone);
     }
   });
 
-  it('offers Team only to someone on a team', () => {
-    expect(ids({ status: 'signed-in', plan: 'pro', teamRole: null })).not.toContain('team');
-    expect(isOnTeam({ status: 'signed-in', plan: 'team', teamRole: 'viewer' })).toBe(true);
-    expect(isOnTeam({ status: 'signed-in', plan: 'pro', teamRole: null })).toBe(false);
+  it('knows someone on a team', () => {
+    expect(isOnTeam({ status: 'signed-in', plan: 'team' })).toBe(true);
+    expect(isOnTeam({ status: 'signed-in', plan: 'pro' })).toBe(false);
     expect(isOnTeam({ status: 'signed-out' })).toBe(false);
   });
 
   it('never lists Messages as a link: it is the inbox button', () => {
-    expect(siteNavItems({ status: 'signed-in', plan: 'team', teamRole: 'owner' }, 'inbox').map((i) => i.label)).not.toContain('Messages');
+    for (const plan of ['free', 'pro', 'team'] as const) {
+      expect(siteNavItems({ status: 'signed-in', plan }, 'inbox').map((i) => i.label)).not.toContain('Messages');
+    }
   });
 });
 

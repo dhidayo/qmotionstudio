@@ -11,7 +11,7 @@ import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 import { BRAND } from '@/brand';
-import { SiteAccountMenu, useTeamRole } from '@/account/AccountMenu';
+import { SiteAccountMenu } from '@/account/AccountMenu';
 import { homeLinkProps, markHomeWanted } from '@/account/home';
 import { useAccount, wasSignedIn } from '@/account/account';
 import { effectivePlan } from '@/entitlements/plan';
@@ -141,15 +141,14 @@ export function OpenStudio({ tone = 'accent', className = '' }: { tone?: 'accent
  */
 export type { SitePage } from './siteNav';
 
-/** Who is looking, for the bar's links (D-208): signed out, on the way, or signed in with a plan and perhaps a team role. */
+/** Who is looking, for the bar's links (D-208): signed out, on the way, or signed in with a plan. */
 function useNavViewer(): NavViewer {
   const state = useAccount();
-  const account = state.status === 'signed-in' ? state.account : null;
-  const role = useTeamRole(account);
   if (state.status === 'checking') return wasSignedIn() ? { status: 'pending' } : { status: 'signed-out' };
-  if (account === null) return { status: 'signed-out' };
+  if (state.status !== 'signed-in') return { status: 'signed-out' };
+  const account = state.account;
   // The plan paid for, not a trial's Pro: someone on a trial is still offered the plans.
-  return { status: 'signed-in', plan: effectivePlan(account.plan, account.planEndsAt, Date.now()), teamRole: role };
+  return { status: 'signed-in', plan: effectivePlan(account.plan, account.planEndsAt, Date.now()) };
 }
 
 /** A link in the bar or the phone's menu: a place on the home page remembers the home page was wanted (src/account/home.ts). */
@@ -159,12 +158,9 @@ function NavLink({ item, onFollow }: { item: SiteNavItem; onFollow?: () => void 
       href={item.href}
       aria-current={item.current === true ? 'page' : undefined}
       data-site-nav={item.id}
-      className={item.badge === true ? 'lp-plan-link' : undefined}
       onClick={() => { if (item.toHome === true) markHomeWanted(); onFollow?.(); }}
     >
-      {item.badge === true
-        ? <><span className="sr-only">{item.spoken}</span><span aria-hidden className="lp-plan-badge">{item.label}</span></>
-        : item.label}
+      {item.label}
     </a>
   );
 }
@@ -234,9 +230,11 @@ function PhoneMenu({ items }: { items: readonly SiteNavItem[] }): React.JSX.Elem
  * place for it.
  *
  * The links follow who is looking (D-208, src/landing/siteNav.ts): signed
- * out, the shop window; signed in, the way into the app, with Messages as the
- * inbox button beside the profile for someone on a team. Open Studio is the
- * bar's Studio on a wide screen; on a phone the links are under Menu.
+ * out, the shop window, under Menu on a phone. Signed in, the bar carries
+ * actions only (D-208, revised): Open Studio, Messages as the inbox button
+ * for someone on a team, and the profile, whose menu holds every place; the
+ * one link is Upgrade for someone on Free, small enough to stay in the bar on
+ * a phone, so there is no Menu.
  */
 export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Element {
   const brand = page === 'home'
@@ -245,6 +243,7 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
   const { label, ...link } = brand;
   const viewer = useNavViewer();
   const items = siteNavItems(viewer, page);
+  const signedIn = viewer.status === 'signed-in';
   return (
     <header className="lp-header">
       <nav className="lp-nav glass" aria-label="Main" data-site-nav-viewer={viewer.status}>
@@ -252,12 +251,12 @@ export function Header({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
           <Mark />
           <span>{BRAND.name}</span>
         </a>
-        <ul className="lp-links">
-          {/* Studio is Open Studio, at the end of the bar. */}
-          {items.filter((item) => item.id !== 'studio').map((item) => <li key={item.id}><NavLink item={item} /></li>)}
+        <ul className={signedIn ? 'lp-links lp-links--signed-in' : 'lp-links'}>
+          {items.map((item) => <li key={item.id}><NavLink item={item} /></li>)}
         </ul>
         <div className="lp-nav-end">
-          <PhoneMenu items={items} />
+          {/* Signed in, the one link (Upgrade) stays in the bar: no Menu. */}
+          {!signedIn && <PhoneMenu items={items} />}
           <ThemeButton className="lp-hide-sm" />
           <OpenStudio tone="ink" />
           {/* The account is the last thing in the bar (D-205), as in the studio's: Messages and the profile button, or Sign in. */}
