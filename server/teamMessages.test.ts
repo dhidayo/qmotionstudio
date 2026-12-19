@@ -1,3 +1,4 @@
+import { readFileSync, readdirSync } from 'node:fs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { DAY_MS } from '../src/plans/trial';
 import { MESSAGE_MAX, MESSAGE_PAGE } from '../src/messages/rules';
@@ -510,5 +511,206 @@ describe('deleting an account (D-206)', () => {
     const editorSide = await (await page(t, t.editor, dm)).json() as Page;
     expect(editorSide.messages[0]).toMatchObject({ authorName: 'Deleted account', body: '' });
     expect(editorSide.conversation.canSend).toBe(false);
+  });
+});
+
+/* ── Groups (D-211) ─────────────────────────────────────────────────────── */
+
+type Group = { id: string; title: string; memberIds: string[]; member: boolean };
+type GroupMessage = Message & { event: string | null };
+
+const makeGroup = (t: Team, who: string, name: unknown, memberIds: unknown): Promise<Response> =>
+  call(t.env, `${API}/groups`, { cookie: who, json: { name, memberIds } });
+const changeGroup = (t: Team, who: string, id: string, json: unknown): Promise<Response> =>
+  call(t.env, `${API}/groups/${id}`, { method: 'PATCH', cookie: who, json });
+const groupsOf = async (t: Team, who: string): Promise<Response> => call(t.env, `${API}/groups`, { cookie: who });
+
+/** A group of the editor and the viewer, made by the owner, who is not in it. */
+async function designGroup(t: Team): Promise<string> {
+  const made = await makeGroup(t, t.owner, 'Design', [t.ids.editor, t.ids.viewer]);
+  expect(made.status, await made.clone().text()).toBe(201);
+  return (await made.json() as { id: string }).id;
+}
+
+const groupAudit = (t: Team): { action: string; actor_id: string; detail: string }[] =>
+  t.env.DB.sqlite.prepare("SELECT action, actor_id, detail FROM audit_log WHERE action LIKE 'team.group.%' ORDER BY at, rowid").all() as { action: string; actor_id: string; detail: string }[];
+
+describe('groups: who may make and manage them (D-211)', () => {
+  it('lets the owner and an admin make, rename, change and delete a group, each audited', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    expect((await changeGroup(t, t.admin, id, { name: '  Design   team ' })).status).toBe(200);
+    expect((await changeGroup(t, t.admin, id, { memberIds: [t.ids.editor] })).status).toBe(200);
+    const listed = await (await groupsOf(t, t.admin)).json() as { groups: Group[] };
+    expect(listed.groups).toEqual([expect.objectContaining({ id, title: 'Design team', memberIds: [t.ids.editor], member: false })]);
+    expect((await call(t.env, `${API}/groups/${id}`, { method: 'DELETE', cookie: t.owner })).status).toBe(200);
+    expect(((await (await groupsOf(t, t.owner)).json()) as { groups: Group[] }).groups).toEqual([]);
+    expect(groupAudit(t).map((a) => a.action)).toEqual(['team.group.created', 'team.group.renamed', 'team.group.members-changed', 'team.group.archived']);
+    expect(JSON.parse(groupAudit(t)[2]?.detail ?? '{}')).toMatchObject({ removed: t.ids.viewer, added: '' });
+    // Deleting takes its messages with it.
+    expect(t.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM team_message WHERE conversation_id = ?').get(id)).toEqual({ n: 0 });
+  });
+
+  it('puts its maker in it at creation with only the "created" line, not "added themselves", and no self-add audit', async () => {
+    const t = await team();
+    const made = await makeGroup(t, t.admin, 'Launch', [t.ids.admin, t.ids.editor]);
+    expect(made.status).toBe(201);
+    const id = (await made.json() as { id: string }).id;
+    const lines = (await (await page(t, t.admin, id)).json() as Page).messages as GroupMessage[];
+    expect(lines.map((m) => m.event)).toEqual(['created']);
+    expect((await conversations(t, t.admin)).conversations.some((c) => c.id === id)).toBe(true);
+    expect(groupAudit(t).map((a) => a.action)).toEqual(['team.group.created']);
+    // Leaving it and coming back later is the audited path again.
+    expect((await changeGroup(t, t.admin, id, { memberIds: [t.ids.editor] })).status).toBe(200);
+    expect((await changeGroup(t, t.admin, id, { memberIds: [t.ids.editor, t.ids.admin] })).status).toBe(200);
+    const after = (await (await page(t, t.editor, id)).json() as Page).messages as GroupMessage[];
+    expect(after.map((m) => m.event).slice(0, 2).sort()).toEqual(['left', 'self-added']);
+    expect(groupAudit(t).map((a) => a.action)).toContain('team.group.self-added');
+  });
+
+  it('refuses an editor, a viewer, someone on no team and another team’s owner', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    for (const who of [t.editor, t.viewer]) {
+      expect(await codeOf(await makeGroup(t, who, 'Mine', [t.ids.editor]))).toBe('FORBIDDEN');
+      expect((await changeGroup(t, who, id, { name: 'Taken' })).status).toBe(403);
+      expect((await call(t.env, `${API}/groups/${id}`, { method: 'DELETE', cookie: who })).status).toBe(403);
+      expect((await groupsOf(t, who)).status).toBe(403);
+    }
+    expect(await codeOf(await makeGroup(t, t.stranger, 'Mine', [t.ids.editor]))).toBe('NO_TEAM');
+    // Another team's owner manages their own team's groups only.
+    expect((await changeGroup(t, t.other, id, { name: 'Taken' })).status).toBe(404);
+    expect((await call(t.env, `${API}/groups/${id}`, { method: 'DELETE', cookie: t.other })).status).toBe(404);
+    expect(((await (await groupsOf(t, t.other)).json()) as { groups: Group[] }).groups).toEqual([]);
+  });
+
+  it('wants a name of 1 to 60 characters and people from the team', async () => {
+    const t = await team();
+    for (const name of ['', '   ', 'x'.repeat(61), 42, null]) expect((await makeGroup(t, t.owner, name, [t.ids.editor])).status, String(name)).toBe(400);
+    expect((await makeGroup(t, t.owner, 'x'.repeat(60), [t.ids.editor])).status).toBe(201);
+    for (const members of [[], 'everyone', [42], null]) expect((await makeGroup(t, t.owner, 'Ok', members)).status).toBe(400);
+    for (const outsider of [t.ids.other, t.ids.stranger]) expect(await codeOf(await makeGroup(t, t.owner, 'Ok', [t.ids.editor, outsider]))).toBe('NOT_ON_TEAM');
+  });
+
+  it('uses the team-change rate limit for managing groups', async () => {
+    const t = await team();
+    // The same allowance as the team's other changes: joining the team used some of the admin's already.
+    let made = 0;
+    let limited: Response | null = null;
+    for (let i = 0; i <= API_LIMITS.team.max && limited === null; i += 1) {
+      const response = await makeGroup(t, t.admin, `Group ${String(i)}`, [t.ids.editor]);
+      if (response.status === 429) limited = response; else { expect(response.status).toBe(201); made += 1; }
+    }
+    expect(limited?.headers.get('Retry-After')).not.toBeNull();
+    expect(made).toBeGreaterThan(API_LIMITS.team.max - 5);
+    expect(made).toBeLessThan(API_LIMITS.team.max + 1);
+    // Spent on groups, it is spent for inviting too.
+    expect((await call(t.env, '/api/team/invites', { cookie: t.admin, json: { email: 'late@studio.example.test', role: 'viewer' } })).status).toBe(429);
+  });
+});
+
+describe('groups: who may read and write them (D-211)', () => {
+  it('lets its people read, write, mention each other and count unread, like the team chat', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    const listed = await conversations(t, t.editor);
+    expect(listed.conversations.map((c) => c.kind)).toEqual(['team', 'group']);
+    expect(listed.conversations[1]).toMatchObject({ id, title: 'Design', unread: 0, preview: 'owner created the group' });
+    expect((await post(t, t.editor, id, `<@${t.ids.viewer}> new brief`)).status).toBe(201);
+    expect((await unread(t, t.viewer)).messages).toBe(1);
+    const read = await (await page(t, t.viewer, id)).json() as Page & { conversation: { members: string[] } };
+    expect(read.conversation.members.sort()).toEqual([t.ids.editor, t.ids.viewer].sort());
+    expect(read.messages.map((m) => (m as GroupMessage).event)).toEqual([null, 'created']);
+    expect((await call(t.env, `${API}/conversations/${id}/read`, { cookie: t.viewer, json: {} })).status).toBe(200);
+    expect((await unread(t, t.viewer)).messages).toBe(0);
+    // The mention reaches the Inbox, under the group's name, and its email names the group.
+    type Inbox = { items: { kind: string; conversationTitle?: string; conversationKind?: string }[] };
+    const inbox = await (await call(t.env, `${API}/inbox`, { cookie: t.viewer })).json() as Inbox;
+    expect(inbox.items[0]).toMatchObject({ kind: 'message-mention', conversationTitle: 'Design', conversationKind: 'group' });
+    expect((await mailTo(t.env, E.viewer)).some((m) => m.subject === 'editor mentioned you in the group “Design”')).toBe(true);
+    // Mentions only of the group's people: not the owner who made it, nor anyone else on the team.
+    for (const outside of [t.ids.owner, t.ids.admin, t.ids.other]) expect(await codeOf(await post(t, t.editor, id, `<@${outside}> look`))).toBe('NOT_IN_CONVERSATION');
+  });
+
+  it('is not found for anyone outside it: the owner and an admin who manage it, the team, another team, and no team', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    const { message } = await (await post(t, t.editor, id, 'Inside only')).json() as { message: Message };
+    for (const who of [t.owner, t.admin, t.other]) {
+      expect((await page(t, who, id)).status).toBe(404);
+      expect((await post(t, who, id, 'Reading along')).status).toBe(404);
+      expect((await call(t.env, `${API}/conversations/${id}/read`, { cookie: who, json: {} })).status).toBe(404);
+      expect((await call(t.env, `${API}/conversations/${id}/messages/${message.id}`, { method: 'PATCH', cookie: who, json: { body: 'x' } })).status).toBe(404);
+      expect((await call(t.env, `${API}/conversations/${id}/messages/${message.id}`, { method: 'DELETE', cookie: who })).status).toBe(404);
+      expect((await conversations(t, who)).conversations.some((c) => c.id === id)).toBe(false);
+      expect((await unread(t, who)).messages).toBe(0);
+    }
+    expect((await page(t, t.stranger, id)).status).toBe(403);
+    expect((await post(t, t.stranger, id, 'Let me in')).status).toBe(403);
+    // Being mentioned in it is refused, so no outsider's Inbox learns of it.
+    expect(await codeOf(await post(t, t.editor, id, `<@${t.ids.admin}> hi`))).toBe('NOT_IN_CONVERSATION');
+    const adminInbox = await (await call(t.env, `${API}/inbox`, { cookie: t.admin })).json() as { items: unknown[] };
+    expect(adminInbox.items).toEqual([]);
+  });
+
+  it('lets a manager read it only after adding themselves, which is audited and shown to its people', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    await post(t, t.editor, id, 'Before the admin came');
+    expect((await changeGroup(t, t.admin, id, { memberIds: [t.ids.editor, t.ids.viewer, t.ids.admin] })).status).toBe(200);
+    const seen = await (await page(t, t.viewer, id)).json() as Page;
+    const line = seen.messages[0] as GroupMessage;
+    expect(line).toMatchObject({ event: 'self-added', authorName: 'admin', canDelete: false });
+    // The admin reads it now, history included, without it all counting as unread.
+    const adminSide = await (await page(t, t.admin, id)).json() as Page;
+    expect(adminSide.messages.some((m) => m.body === 'Before the admin came')).toBe(true);
+    expect((await unread(t, t.admin)).messages).toBe(0);
+    const audit = groupAudit(t);
+    expect(audit.map((a) => a.action)).toEqual(['team.group.created', 'team.group.self-added']);
+    expect(audit[1]?.actor_id).toBe(t.ids.admin);
+    // Nobody can change or delete the line.
+    const lineId = line.id;
+    expect((await call(t.env, `${API}/conversations/${id}/messages/${lineId}`, { method: 'PATCH', cookie: t.admin, json: { body: 'Never mind' } })).status).toBe(403);
+    expect((await call(t.env, `${API}/conversations/${id}/messages/${lineId}`, { method: 'DELETE', cookie: t.admin })).status).toBe(403);
+  });
+
+  it('closes a group at once for someone taken out of it, and for everyone once it is deleted', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    expect((await changeGroup(t, t.owner, id, { memberIds: [t.ids.editor] })).status).toBe(200);
+    expect((await page(t, t.viewer, id)).status).toBe(404);
+    const lines = (await (await page(t, t.editor, id)).json() as Page).messages as GroupMessage[];
+    expect(lines[0]).toMatchObject({ event: 'removed', body: `<@${t.ids.viewer}>` });
+    expect((await call(t.env, `${API}/groups/${id}`, { method: 'DELETE', cookie: t.admin })).status).toBe(200);
+    expect((await page(t, t.editor, id)).status).toBe(404);
+    expect((await post(t, t.editor, id, 'Hello?')).status).toBe(404);
+    expect((await changeGroup(t, t.owner, id, { name: 'Back' })).status).toBe(404);
+  });
+
+  it('takes someone out of every group when they leave or are removed from the team, and keeps them out on rejoining', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    expect((await call(t.env, '/api/team/leave', { cookie: t.viewer, json: {} })).status).toBe(200);
+    const removed = await call(t.env, `/api/team/members/${t.ids.editor}/remove`, { cookie: t.owner, json: {} });
+    expect(removed.status, await removed.clone().text()).toBe(200);
+    expect(t.env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM team_conversation_member WHERE conversation_id = ?').get(id)).toEqual({ n: 0 });
+    const back = await join(t.env, t.owner, E.viewer, 'viewer');
+    expect((await page(t, back, id)).status).toBe(404);
+    expect(((await (await groupsOf(t, t.owner)).json()) as { groups: Group[] }).groups[0]?.memberIds).toEqual([]);
+  });
+});
+
+describe('the groups migration (D-211)', () => {
+  it('runs on a database that already holds conversations and messages, and leaves them as they were', () => {
+    const db = memoryD1();
+    const dir = new URL('./migrations/', import.meta.url);
+    const files = readdirSync(dir).filter((name) => name.endsWith('.sql')).sort();
+    expect(files[files.length - 1]).toBe('0900_team_groups.sql');
+    for (const file of files.slice(0, -1)) db.sqlite.exec(readFileSync(new URL(file, dir), 'utf8'));
+    db.sqlite.exec(`INSERT INTO team_conversation (id, team_owner_id, kind, created_by, created_at) VALUES ('c1', 'o1', 'team', 'o1', 1);
+                    INSERT INTO team_message (id, conversation_id, author_id, body, created_at) VALUES ('m1', 'c1', 'o1', 'Hello', 2);`);
+    db.sqlite.exec(readFileSync(new URL('0900_team_groups.sql', dir), 'utf8'));
+    expect(db.sqlite.prepare('SELECT kind, archived_at FROM team_conversation').all()).toEqual([{ kind: 'team', archived_at: null }]);
+    expect(db.sqlite.prepare('SELECT body, event FROM team_message').all()).toEqual([{ body: 'Hello', event: null }]);
   });
 });

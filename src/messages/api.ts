@@ -1,6 +1,6 @@
 import {
   MESSAGES_API,
-  type ConversationsAnswer, type InboxAnswer, type MessagesAnswer, type TeamMessage, type UnreadAnswer,
+  type ConversationsAnswer, type GroupsAnswer, type InboxAnswer, type MessagesAnswer, type TeamMessage, type UnreadAnswer,
 } from './rules';
 
 /**
@@ -59,4 +59,10 @@ export const messagesApi = {
   readInbox: (): Promise<MessagesOutcome<{ ok: true }>> => ask('/inbox/read', { method: 'POST', json: {} }),
   unread: (): Promise<MessagesOutcome<UnreadAnswer>> => ask('/unread'),
   setEmails: (emails: boolean): Promise<MessagesOutcome<{ emails: boolean }>> => ask('/settings', { method: 'PUT', json: { emails } }),
+  /** Groups (D-211): the owner and admins only. */
+  groups: (): Promise<MessagesOutcome<GroupsAnswer>> => ask('/groups'),
+  createGroup: (name: string, memberIds: readonly string[]): Promise<MessagesOutcome<{ id: string }>> => ask('/groups', { method: 'POST', json: { name, memberIds } }),
+  updateGroup: (id: string, change: { readonly name?: string; readonly memberIds?: readonly string[] }): Promise<MessagesOutcome<{ ok: true }>> =>
+    ask(`/groups/${encodeURIComponent(id)}`, { method: 'PATCH', json: change }),
+  deleteGroup: (id: string): Promise<MessagesOutcome<{ ok: true }>> => ask(`/groups/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 };

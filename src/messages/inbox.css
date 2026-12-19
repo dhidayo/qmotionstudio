@@ -397,10 +397,63 @@
 .ib-empty { max-width: 640px; margin-top: 20px; }
 .ib-empty p { margin: 10px 0 0; }
 
+/* Groups (D-211): the list's section, a group's own lines, and the New group and Edit group window. */
+.ib-list-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.ib-group-mark { color: var(--c-accent); background: var(--c-accent-soft); }
+.ib-pane-head .ib-manage { margin-left: auto; flex: none; }
+.ib-event {
+  margin: 10px auto;
+  max-width: 90%;
+  color: var(--c-ink-muted);
+  font-size: 12.5px;
+  text-align: center;
+}
+.ib-event > span:first-child { font-weight: 600; }
+.ib-dialog .ib-field-label { display: block; margin: 0 0 6px; padding: 0; font-size: 13.5px; font-weight: 700; color: var(--c-ink); }
+.ib-dialog .ib-field { width: 100%; min-height: 40px; padding: 0 12px; font-size: 15px; }
+.ib-fieldset { margin: 16px 0 0; padding: 0; border: 0; min-width: 0; }
+.ib-group-people {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-md);
+  list-style: none;
+}
+.ib-person-check { padding: 4px 8px; border-radius: var(--r-sm, 6px); font-weight: 500; cursor: pointer; }
+.ib-person-check:hover { background: var(--c-sunk); }
+.ib-person-check:has(input:focus-visible) { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.ib-note {
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--c-accent);
+  border-radius: var(--r-sm, 6px);
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+  font-size: 13px;
+}
+.ib-dialog-foot { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.ib-dialog-foot--start { justify-content: flex-start; margin-top: 8px; }
+.ib-danger-zone { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--c-edge); }
+.ib-group-admin { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.ib-group-admin-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-md);
+}
+.ib-group-admin-row .ib-row-preview { white-space: normal; }
+
 @media (max-width: 760px) {
   .ib-body { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
   .ib-side { position: static; }
   .ib-row, .ib-btn, .ib-check, .ib-person { min-height: 44px; }
+  .ib-dialog .ib-field { min-height: 44px; font-size: 16px; }
   .ib-pane { height: calc(100dvh - 150px); min-height: 420px; border-radius: var(--r-xl); }
   .ib-pane-head { padding: 10px 12px; }
   .ib-scroll { padding: 10px 12px; }

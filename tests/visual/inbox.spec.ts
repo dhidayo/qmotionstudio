@@ -147,6 +147,63 @@ test.describe('the Inbox on a computer', () => {
     await expect(empty.locator('[data-inbox-team-plan]')).toHaveAttribute('href', '/pricing#team');
     await shot(page, 'inbox-not-on-a-team');
   });
+
+  test('lists groups between the team chat and direct messages, and manages them in a window (D-211)', async ({ page }) => {
+    await asGrace(page);
+    await page.goto('/inbox');
+    const kinds = page.locator('[data-conversation-link]');
+    await expect(kinds.first()).toBeVisible({ timeout: 15_000 });
+    expect(await kinds.evaluateAll((links) => links.map((a) => a.getAttribute('data-conversation-kind')))).toEqual(['team', 'group', 'direct', 'direct']);
+    // Grace is not in Print suppliers, so it is not in her list.
+    await expect(page.locator('[data-conversation-link="c-print"]')).toHaveCount(0);
+    await page.locator('[data-conversation-link="c-launch"]').click();
+    const pane = page.locator('[data-conversation="c-launch"]');
+    await expect(pane.locator('[data-conversation-readers]')).toHaveText('Only Ada Example, alan@acme.example.test and you can read this.');
+    await expect(pane.locator('[data-message-event="created"]')).toContainText('Grace Example created the group');
+    // Mentions offer the group's people only.
+    const input = pane.locator('[data-message-input]');
+    await input.pressSequentially('@jo');
+    await expect(pane.locator('[data-mention-picker]')).toHaveCount(0);
+    await input.fill('');
+
+    // Edit group: name and people, labelled; Escape closes it and focus goes back.
+    const editButton = pane.locator('[data-manage-group]');
+    await editButton.click();
+    const edit = page.getByRole('dialog', { name: 'Edit group' });
+    await expect(edit.getByLabel('Name')).toHaveValue('Launch crew');
+    await expect(edit.getByRole('group', { name: 'People' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(edit).toHaveCount(0);
+    await expect(editButton).toBeFocused();
+
+    // New group: Grace, who makes it, is ticked to begin with, with no warning about adding herself.
+    await page.locator('[data-new-group]').click();
+    const fresh = page.getByRole('dialog', { name: 'New group' });
+    await expect(fresh.locator('[data-group-member="owner@acme.example.test"]')).toBeChecked();
+    await expect(fresh.locator('[data-group-member="ada@acme.example.test"]')).not.toBeChecked();
+    await expect(fresh.locator('[data-self-add-note]')).toHaveCount(0);
+    await fresh.getByLabel('Name').fill('Social media');
+    await fresh.locator('[data-group-member="ada@acme.example.test"]').check();
+    await fresh.locator('[data-save-group]').click();
+    await expect(fresh).toHaveCount(0);
+    const made = page.locator('[data-conversation-link][data-conversation-kind="group"]').filter({ hasText: 'Social media' });
+    await expect(made).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('[data-conversation] [data-message-event="created"]')).toBeVisible();
+    await expect(page.locator('[data-conversation] [data-message-event="self-added"]')).toHaveCount(0);
+
+    // Groups lists every group, Print suppliers too; adding herself is announced to her first.
+    await page.locator('[data-manage-groups]').click();
+    const manage = page.getByRole('dialog', { name: 'Groups' });
+    await expect(manage.locator('[data-group-admin="c-print"]')).toContainText('You are not in this group');
+    await manage.locator('[data-group-admin="c-print"] [data-edit-group]').click();
+    const form = page.getByRole('dialog', { name: 'Edit group' });
+    await expect(form.locator('[data-self-add-note]')).toHaveCount(0);
+    await form.locator('[data-group-member="owner@acme.example.test"]').check();
+    await expect(form.locator('[data-self-add-note]')).toBeVisible();
+    await form.locator('[data-save-group]').click();
+    await expect(form).toHaveCount(0);
+    await expect(page.locator('[data-conversation="c-print"] [data-message-event="self-added"]')).toContainText('Grace Example added themselves to the group');
+  });
 });
 
 test.describe('the Inbox on a phone', () => {

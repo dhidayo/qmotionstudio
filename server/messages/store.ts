@@ -2,9 +2,9 @@ import { MENTIONS_MAX, mentionIds, plainBody } from '../../src/cloud/teamDesigns
 import { lapseDay } from '../../src/orders/teamLapse';
 import type { TeamRole } from '../../src/orders/teamRoles';
 import {
-  MESSAGE_PAGE, MESSAGE_POLL_MS, canModerate, cleanMessage,
-  type ConversationKind, type ConversationSummary, type ConversationsAnswer, type InboxAnswer, type InboxItem, type MessagePerson,
-  type MessagesAnswer, type TeamMessage, type UnreadAnswer,
+  GROUP_MEMBERS_MAX, MESSAGE_PAGE, MESSAGE_POLL_MS, canManageGroups, canModerate, cleanGroupName, cleanMessage, eventWords, isMessageEvent,
+  type ConversationKind, type ConversationSummary, type ConversationsAnswer, type GroupsAnswer, type InboxAnswer, type InboxItem,
+  type MessageEvent, type MessagePerson, type MessagesAnswer, type TeamMessage, type UnreadAnswer,
 } from '../../src/messages/rules';
 import { MENTION_QUIET_MS, mentionsOf, teamPeople } from '../cloud/team';
 import type { D1Database } from '../env';
@@ -22,6 +22,12 @@ import { teamContextOf, type TeamContext } from '../orders/team';
  * removed or the team ending closes every conversation at once. Nobody else
  * reads a direct conversation: not the team's owner or admins, and not a
  * platform admin (there is no route for it).
+ *
+ * Groups (D-211) are reached the same way as a direct conversation: only by
+ * the people in them (`team_conversation_member`), never by an archived one.
+ * The owner and admins make and manage them and see every group's name and
+ * people, but read one only once they are in it, and putting themselves in
+ * writes a line the group's people see ("Ada added themselves to the group").
  */
 
 export type Refusal = { readonly status: number; readonly code: string; readonly message: string };
@@ -84,9 +90,12 @@ async function formerPeople(db: D1Database, ids: readonly string[], known: Reado
 
 /* ── Conversations ──────────────────────────────────────────────────────── */
 
-type ConversationRow = { id: string; team_owner_id: string; kind: ConversationKind; direct_key: string | null; created_at: number; last_message_at: number | null };
+type ConversationRow = {
+  id: string; team_owner_id: string; kind: ConversationKind; direct_key: string | null; title: string | null;
+  created_at: number; last_message_at: number | null; archived_at: number | null;
+};
 
-const COLUMNS = 'id, team_owner_id, kind, direct_key, created_at, last_message_at';
+const COLUMNS = 'id, team_owner_id, kind, direct_key, title, created_at, last_message_at, archived_at';
 
 /** The team's own conversation, made the first time anyone asks. */
 async function teamConversation(db: D1Database, teamOwnerId: string, actorId: string, now: number): Promise<ConversationRow> {
@@ -110,19 +119,19 @@ function otherIn(row: ConversationRow, actorId: string): string | null {
   return a === actorId ? b : a;
 }
 
-/** The scope of conversations the caller may reach on their team, as SQL: ?1 the caller, ?2 the team. */
+/** The scope of conversations the caller may reach on their team, as SQL: ?1 the caller, ?2 the team. Never an archived group. */
 const MINE = `SELECT c.id FROM team_conversation c
-               WHERE c.team_owner_id = ?2
+               WHERE c.team_owner_id = ?2 AND c.archived_at IS NULL
                  AND (c.kind = 'team' OR EXISTS (SELECT 1 FROM team_conversation_member cm WHERE cm.conversation_id = c.id AND cm.user_id = ?1))`;
 
-/** Unread messages in each conversation the caller may reach: by others, not deleted, after their read marker. */
+/** Unread messages in each conversation the caller may reach: by others, not deleted, not a group's own lines, after their read marker. */
 async function unreadByConversation(db: D1Database, actorId: string, context: TeamContext, baseline: number): Promise<Map<string, number>> {
   const { results } = await db.prepare(`
       SELECT m.conversation_id AS id, COUNT(*) AS n
         FROM team_message m
         LEFT JOIN team_conversation_read r ON r.conversation_id = m.conversation_id AND r.user_id = ?1
        WHERE m.conversation_id IN (${MINE})
-         AND m.author_id != ?1 AND m.deleted_at IS NULL AND m.created_at > COALESCE(r.last_read_at, ?3)
+         AND m.author_id != ?1 AND m.deleted_at IS NULL AND m.event IS NULL AND m.created_at > COALESCE(r.last_read_at, ?3)
        GROUP BY m.conversation_id`)
     .bind(actorId, context.ownerId, baseline).all<{ id: string; n: number }>();
   return new Map(results.map((r) => [r.id, r.n]));
@@ -133,7 +142,42 @@ function previewOf(body: string, nameOf: (id: string) => string, max = 120): str
   return text.length > max ? `${text.slice(0, max - 1)}…` : text;
 }
 
-/** The caller's conversations: the team chat first, then direct ones, most recent first. */
+/** Each group's people, by group, for the groups the caller is in (or, `all`, every group on the team). */
+async function groupMembers(db: D1Database, actorId: string, teamOwnerId: string, all = false): Promise<Map<string, string[]>> {
+  const { results } = await db.prepare(`SELECT cm.conversation_id AS id, cm.user_id FROM team_conversation_member cm
+                                          JOIN team_conversation c ON c.id = cm.conversation_id
+                                         WHERE c.team_owner_id = ?2 AND c.kind = 'group' AND c.archived_at IS NULL
+                                           AND (?3 = 1 OR EXISTS (SELECT 1 FROM team_conversation_member me WHERE me.conversation_id = c.id AND me.user_id = ?1))
+                                         ORDER BY cm.added_at, cm.user_id`)
+    .bind(actorId, teamOwnerId, all ? 1 : 0).all<{ id: string; user_id: string }>();
+  const out = new Map<string, string[]>();
+  for (const r of results) out.set(r.id, [...(out.get(r.id) ?? []), r.user_id]);
+  return out;
+}
+
+/** A conversation as the list shows it. */
+function summarise(row: ConversationRow, actorId: string, everyone: ReadonlyMap<string, MessagePerson>, onTeam: (id: string) => boolean, extra: {
+  readonly unread: number; readonly preview: string; readonly members: readonly string[] | null;
+}): ConversationSummary {
+  const otherId = otherIn(row, actorId);
+  const other = otherId === null ? null : everyone.get(otherId) ?? { id: otherId, name: '', email: '', image: null };
+  const title = row.kind === 'group' ? row.title ?? 'Group' : other === null ? 'Team chat' : label(other) || 'Deleted account';
+  return {
+    id: row.id,
+    kind: row.kind,
+    title,
+    with: other,
+    members: row.kind === 'group' ? (extra.members ?? []).filter(onTeam) : null,
+    canSend: otherId === null || onTeam(otherId),
+    unread: extra.unread,
+    lastMessageAt: row.last_message_at,
+    preview: extra.preview,
+  };
+}
+
+const byRecent = (a: ConversationSummary, b: ConversationSummary): number => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0) || a.title.localeCompare(b.title);
+
+/** The caller's conversations: the team chat first, then their groups, then direct ones, most recent first. */
 export async function listConversations(db: D1Database, actorId: string, now: number): Promise<ConversationsAnswer> {
   const emails = await emailsOn(db, actorId);
   const context = await teamContextOf(db, actorId, now);
@@ -146,36 +190,28 @@ export async function listConversations(db: D1Database, actorId: string, now: nu
     baselineOf(db, actorId, context),
     db.prepare(`SELECT ${COLUMNS.split(', ').map((c) => `c.${c}`).join(', ')} FROM team_conversation c
                   JOIN team_conversation_member m ON m.conversation_id = c.id AND m.user_id = ?1
-                 WHERE c.team_owner_id = ?2 AND c.kind = 'direct'`).bind(actorId, context.ownerId).all<ConversationRow>(),
+                 WHERE c.team_owner_id = ?2 AND c.kind IN ('direct', 'group') AND c.archived_at IS NULL`).bind(actorId, context.ownerId).all<ConversationRow>(),
   ]);
-  const [unread, { results: lasts }] = await Promise.all([
+  const [unread, members, { results: lasts }] = await Promise.all([
     unreadByConversation(db, actorId, context, baseline),
-    db.prepare(`SELECT conversation_id, body, deleted_at FROM (
-                  SELECT m.conversation_id, m.body, m.deleted_at,
+    groupMembers(db, actorId, context.ownerId),
+    db.prepare(`SELECT conversation_id, author_id, author_gone, body, deleted_at, event FROM (
+                  SELECT m.conversation_id, m.author_id, m.author_gone, m.body, m.deleted_at, m.event,
                          ROW_NUMBER() OVER (PARTITION BY m.conversation_id ORDER BY m.created_at DESC, m.id DESC) AS rn
                     FROM team_message m WHERE m.conversation_id IN (${MINE})) WHERE rn = 1`)
-      .bind(actorId, context.ownerId).all<{ conversation_id: string; body: string; deleted_at: number | null }>(),
+      .bind(actorId, context.ownerId).all<{ conversation_id: string; author_id: string; author_gone: number; body: string; deleted_at: number | null; event: string | null }>(),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
-  const everyone = await formerPeople(db, directs.map((d) => otherIn(d, actorId) ?? ''), byId);
+  const everyone = await formerPeople(db, [...directs.map((d) => otherIn(d, actorId) ?? ''), ...lasts.filter((l) => l.event !== null).map((l) => l.author_id)], byId);
   const nameOf = (id: string): string => { const p = everyone.get(id); return p === undefined ? 'someone' : label(p); };
-  const last = new Map(lasts.map((l) => [l.conversation_id, l.deleted_at === null ? previewOf(l.body, nameOf) : 'Message deleted']));
-  const summary = (row: ConversationRow): ConversationSummary => {
-    const otherId = otherIn(row, actorId);
-    const other = otherId === null ? null : everyone.get(otherId) ?? { id: otherId, name: '', email: '', image: null };
-    return {
-      id: row.id,
-      kind: row.kind,
-      title: other === null ? 'Team chat' : label(other) || 'Deleted account',
-      with: other,
-      canSend: otherId === null || byId.has(otherId),
-      unread: unread.get(row.id) ?? 0,
-      lastMessageAt: row.last_message_at,
-      preview: last.get(row.id) ?? '',
-    };
-  };
-  const direct = directs.map(summary).sort((a, b) => (b.lastMessageAt ?? 0) - (a.lastMessageAt ?? 0) || a.title.localeCompare(b.title));
-  return { team, conversations: [summary(own), ...direct], people, me: { id: actorId }, emails };
+  const last = new Map(lasts.map((l) => [l.conversation_id, isMessageEvent(l.event)
+    ? eventWords(l.event, l.author_gone === 1 ? 'Deleted account' : nameOf(l.author_id), l.body, nameOf)
+    : l.deleted_at === null ? previewOf(l.body, nameOf) : 'Message deleted']));
+  const summary = (row: ConversationRow): ConversationSummary =>
+    summarise(row, actorId, everyone, (id) => byId.has(id), { unread: unread.get(row.id) ?? 0, preview: last.get(row.id) ?? '', members: members.get(row.id) ?? null });
+  const groups = directs.filter((d) => d.kind === 'group').map(summary).sort(byRecent);
+  const direct = directs.filter((d) => d.kind === 'direct').map(summary).sort(byRecent);
+  return { team, conversations: [summary(own), ...groups, ...direct], people, me: { id: actorId }, emails };
 }
 
 /** A conversation the caller may reach now, with the team's people, or why not. */
@@ -184,15 +220,17 @@ type Reached = {
   readonly context: TeamContext;
   readonly row: ConversationRow;
   readonly people: MessagePerson[];
-  /** The other person in a direct conversation is still on the team (always true for the team chat). */
+  /** The other person in a direct conversation is still on the team (always true for the team chat and a group). */
   readonly canSend: boolean;
+  /** A group's people still on the team (D-211); null for the team chat and a direct conversation. */
+  readonly members: readonly string[] | null;
 };
 
 export async function reach(db: D1Database, actorId: string, conversationId: string, now: number): Promise<Reached | Failed> {
   const context = await activeTeam(db, actorId, now);
   if (isRefusal(context)) return { ok: false, ...context };
   const row = await db.prepare(`SELECT ${COLUMNS} FROM team_conversation WHERE id = ? AND team_owner_id = ?`).bind(conversationId, context.ownerId).first<ConversationRow>();
-  if (row === null) return { ok: false, ...NOT_FOUND };
+  if (row === null || row.archived_at !== null) return { ok: false, ...NOT_FOUND };
   if (row.kind !== 'team') {
     // One of its people, or nothing: the team's owner and admins included.
     const member = await db.prepare('SELECT 1 AS hit FROM team_conversation_member WHERE conversation_id = ? AND user_id = ?').bind(row.id, actorId).first<{ hit: number }>();
@@ -200,7 +238,14 @@ export async function reach(db: D1Database, actorId: string, conversationId: str
   }
   const people = await peopleOf(db, context.ownerId);
   const other = otherIn(row, actorId);
-  return { ok: true, context, row, people, canSend: other === null || people.some((p) => p.id === other) };
+  const onTeam = new Set(people.map((p) => p.id));
+  const members = row.kind === 'group' ? (await groupMembersOf(db, row.id)).filter((id) => onTeam.has(id)) : null;
+  return { ok: true, context, row, people, canSend: other === null || onTeam.has(other), members };
+}
+
+async function groupMembersOf(db: D1Database, conversationId: string): Promise<string[]> {
+  const { results } = await db.prepare('SELECT user_id FROM team_conversation_member WHERE conversation_id = ? ORDER BY added_at, user_id').bind(conversationId).all<{ user_id: string }>();
+  return results.map((r) => r.user_id);
 }
 
 /** Starts a direct conversation with someone on the caller's team, or finds the one there is. */
@@ -225,16 +270,17 @@ export async function startDirect(db: D1Database, actorId: string, otherId: unkn
 
 type MessageRow = {
   id: string; author_id: string; body: string; created_at: number; edited_at: number | null;
-  deleted_at: number | null; deleted_by: string | null; author_gone: number;
+  deleted_at: number | null; deleted_by: string | null; author_gone: number; event: string | null;
 };
 
-const MESSAGE_COLUMNS = 'id, author_id, body, created_at, edited_at, deleted_at, deleted_by, author_gone';
+const MESSAGE_COLUMNS = 'id, author_id, body, created_at, edited_at, deleted_at, deleted_by, author_gone, event';
 
 function toMessage(r: MessageRow, actorId: string, role: TeamRole, kind: ConversationKind, people: ReadonlyMap<string, MessagePerson>): TeamMessage {
   const author = people.get(r.author_id);
   const gone = r.author_gone === 1;
   const deleted = r.deleted_at !== null;
   const mine = r.author_id === actorId && !gone;
+  const event = isMessageEvent(r.event) ? r.event : null;
   return {
     id: r.id,
     authorId: r.author_id,
@@ -247,23 +293,15 @@ function toMessage(r: MessageRow, actorId: string, role: TeamRole, kind: Convers
     moderated: deleted && r.deleted_by !== null && r.deleted_by !== r.author_id,
     authorGone: gone,
     mine,
-    canDelete: !deleted && (mine || canModerate(role, kind)),
+    // A group's own lines are the app's record of who joined and left: nobody changes or deletes them.
+    canDelete: event === null && !deleted && (mine || canModerate(role, kind)),
+    event,
   };
 }
 
 function summaryOf(reached: Reached, actorId: string, people: ReadonlyMap<string, MessagePerson>, unread: number): ConversationSummary {
-  const otherId = otherIn(reached.row, actorId);
-  const other = otherId === null ? null : people.get(otherId) ?? { id: otherId, name: '', email: '', image: null };
-  return {
-    id: reached.row.id,
-    kind: reached.row.kind,
-    title: other === null ? 'Team chat' : label(other) || 'Deleted account',
-    with: other,
-    canSend: reached.canSend,
-    unread,
-    lastMessageAt: reached.row.last_message_at,
-    preview: '',
-  };
+  const onTeam = new Set(reached.people.map((p) => p.id));
+  return summarise(reached.row, actorId, people, (id) => onTeam.has(id), { unread, preview: '', members: reached.members });
 }
 
 /** A page of a conversation, newest first, before the cursor (a time, and the id at that time). */
@@ -292,17 +330,27 @@ export async function listMessages(db: D1Database, actorId: string, conversation
 }
 
 /** Someone to email about a message. */
-export type MessageNotify = { readonly userId: string; readonly email: string; readonly name: string; readonly why: 'direct' | 'mention' };
+export type MessageNotify = { readonly userId: string; readonly email: string; readonly name: string; readonly why: 'direct' | 'mention' | 'group' };
 
-type Sent = { readonly ok: true; readonly message: TeamMessage; readonly notify: readonly MessageNotify[]; readonly people: readonly MessagePerson[]; readonly kind: ConversationKind } | Failed;
+type Sent = {
+  readonly ok: true; readonly message: TeamMessage; readonly notify: readonly MessageNotify[]; readonly people: readonly MessagePerson[];
+  readonly kind: ConversationKind;
+  /** A group's name, for its emails; null otherwise. */
+  readonly title: string | null;
+} | Failed;
 
-/** Mentions only of people who can read the conversation: anyone on the team in the team chat, the other person in a direct one. */
+/**
+ * Mentions only of people who can read the conversation: anyone on the team
+ * in the team chat, the other person in a direct one, the group's people in a
+ * group (D-211), so a mention never tells anyone else a group exists.
+ */
 function checkMentions(body: string, reached: Reached, actorId: string): string[] | Refusal {
   const ids = mentionIds(body);
   if (ids.length > MENTIONS_MAX) return { status: 400, code: 'BAD_REQUEST', message: `A message can mention up to ${String(MENTIONS_MAX)} people.` };
   const other = otherIn(reached.row, actorId);
-  const allowed = new Set(other === null ? reached.people.map((p) => p.id) : [actorId, other]);
+  const allowed = new Set(reached.members ?? (other === null ? reached.people.map((p) => p.id) : [actorId, other]));
   if (ids.some((id) => !allowed.has(id))) {
+    if (reached.members !== null) return { status: 400, code: 'NOT_IN_CONVERSATION', message: 'You can only mention people in this group.' };
     return other === null
       ? { status: 400, code: 'NOT_ON_TEAM', message: 'You can only mention people on your team.' }
       : { status: 400, code: 'NOT_IN_CONVERSATION', message: 'You can only mention the person you are writing to here.' };
@@ -332,8 +380,8 @@ export async function sendMessage(db: D1Database, actorId: string, conversationI
   await markConversationRead(db, actorId, conversationId, now, now);
   const notify = await whoToEmail(db, reached, actorId, ids, now);
   const byId = new Map(reached.people.map((p) => [p.id, p]));
-  const row: MessageRow = { id, author_id: actorId, body: cleaned.body, created_at: now, edited_at: null, deleted_at: null, deleted_by: null, author_gone: 0 };
-  return { ok: true, message: toMessage(row, actorId, reached.context.role, reached.row.kind, byId), notify, people: reached.people, kind: reached.row.kind };
+  const row: MessageRow = { id, author_id: actorId, body: cleaned.body, created_at: now, edited_at: null, deleted_at: null, deleted_by: null, author_gone: 0, event: null };
+  return { ok: true, message: toMessage(row, actorId, reached.context.role, reached.row.kind, byId), notify, people: reached.people, kind: reached.row.kind, title: reached.row.title };
 }
 
 async function messageRow(db: D1Database, conversationId: string, messageId: string): Promise<MessageRow | null> {
@@ -348,6 +396,7 @@ export async function editMessage(db: D1Database, actorId: string, conversationI
   if (!reached.ok) return reached;
   const row = await messageRow(db, conversationId, messageId);
   if (row === null || row.deleted_at !== null) return { ok: false, ...GONE };
+  if (row.event !== null) return refusal(403, 'FORBIDDEN', 'A group’s own lines cannot be changed.');
   if (row.author_id !== actorId) return refusal(403, 'FORBIDDEN', 'Only the person who wrote a message can change it.');
   if (!reached.canSend) return closed();
   const cleaned = cleanMessage(input.body);
@@ -366,6 +415,7 @@ export async function editMessage(db: D1Database, actorId: string, conversationI
     notify: [],
     people: reached.people,
     kind: reached.row.kind,
+    title: reached.row.title,
   };
 }
 
@@ -376,6 +426,7 @@ export async function deleteMessage(db: D1Database, actorId: string, conversatio
   if (!reached.ok) return reached;
   const row = await messageRow(db, conversationId, messageId);
   if (row === null || row.deleted_at !== null) return { ok: false, ...GONE };
+  if (row.event !== null) return refusal(403, 'FORBIDDEN', 'A group’s own lines cannot be deleted.');
   const mine = row.author_id === actorId;
   if (!mine && !canModerate(reached.context.role, reached.row.kind)) {
     return refusal(403, 'FORBIDDEN', 'Only the person who wrote it, the team owner and admins can delete a message in the team chat.');
@@ -416,7 +467,7 @@ export async function setEmails(db: D1Database, userId: string, on: unknown): Pr
 
 /**
  * Who to email about a new message, D-202's way: the other person in a
- * direct conversation, and people mentioned in the team chat. Never the
+ * direct conversation, and people mentioned in the team chat or a group. Never the
  * writer; never someone who turned these emails off; never someone reading
  * the conversation now (they marked it read in the last half minute);
  * and at most one email a person a conversation in the quiet period
@@ -424,9 +475,10 @@ export async function setEmails(db: D1Database, userId: string, on: unknown): Pr
  */
 async function whoToEmail(db: D1Database, reached: Reached, actorId: string, mentioned: readonly string[], now: number): Promise<MessageNotify[]> {
   const other = otherIn(reached.row, actorId);
-  const wanted: { id: string; why: 'direct' | 'mention' }[] = other !== null
+  const mentionWhy = reached.row.kind === 'group' ? 'group' as const : 'mention' as const;
+  const wanted: { id: string; why: MessageNotify['why'] }[] = other !== null
     ? [{ id: other, why: 'direct' }]
-    : mentioned.filter((id) => id !== actorId).map((id) => ({ id, why: 'mention' as const }));
+    : mentioned.filter((id) => id !== actorId).map((id) => ({ id, why: mentionWhy }));
   const byId = new Map(reached.people.map((p) => [p.id, p]));
   const out: MessageNotify[] = [];
   for (const { id, why } of wanted) {
@@ -480,7 +532,7 @@ export async function inboxOf(db: D1Database, actorId: string, now: number): Pro
     feedReadAt(db, actorId, now), baselineOf(db, actorId, context), peopleOf(db, context.ownerId), mentionsOf(db, actorId, now),
   ]);
   const [{ results: inMessages }, { results: onYours }] = await Promise.all([
-    db.prepare(`SELECT mm.message_id, m.conversation_id, m.author_id, m.author_gone, m.body, m.created_at, c.kind, c.direct_key, r.last_read_at
+    db.prepare(`SELECT mm.message_id, m.conversation_id, m.author_id, m.author_gone, m.body, m.created_at, c.kind, c.direct_key, c.title, r.last_read_at
                   FROM team_message_mention mm
                   JOIN team_message m ON m.id = mm.message_id AND m.deleted_at IS NULL
                   JOIN team_conversation c ON c.id = m.conversation_id
@@ -488,7 +540,7 @@ export async function inboxOf(db: D1Database, actorId: string, now: number): Pro
                  WHERE mm.user_id = ?1 AND m.conversation_id IN (${MINE})
                  ORDER BY m.created_at DESC LIMIT 30`)
       .bind(actorId, context.ownerId)
-      .all<{ message_id: string; conversation_id: string; author_id: string; author_gone: number; body: string; created_at: number; kind: ConversationKind; direct_key: string | null; last_read_at: number | null }>(),
+      .all<{ message_id: string; conversation_id: string; author_id: string; author_gone: number; body: string; created_at: number; kind: ConversationKind; direct_key: string | null; title: string | null; last_read_at: number | null }>(),
     db.prepare(`SELECT c.id, c.body, c.created_at, c.author_id, c.project_owner_id, c.project_id, p.name ${ON_YOURS} ORDER BY c.created_at DESC LIMIT 20`)
       .bind(actorId, context.ownerId)
       .all<{ id: string; body: string; created_at: number; author_id: string; project_owner_id: string; project_id: string; name: string }>(),
@@ -498,12 +550,15 @@ export async function inboxOf(db: D1Database, actorId: string, now: number): Pro
   const nameOf = (id: string): string => { const p = everyone.get(id); return p === undefined ? 'someone' : label(p); };
   const items: InboxItem[] = [
     ...inMessages.map((m): InboxItem => {
-      const other = m.kind === 'direct' ? otherIn({ id: m.conversation_id, team_owner_id: context.ownerId, kind: m.kind, direct_key: m.direct_key, created_at: 0, last_message_at: null }, actorId) : null;
+      const other = m.kind === 'direct'
+        ? otherIn({ id: m.conversation_id, team_owner_id: context.ownerId, kind: m.kind, direct_key: m.direct_key, title: null, created_at: 0, last_message_at: null, archived_at: null }, actorId)
+        : null;
       return {
         kind: 'message-mention',
         id: m.message_id,
         conversationId: m.conversation_id,
-        conversationTitle: other === null ? 'Team chat' : nameOf(other),
+        conversationKind: m.kind,
+        conversationTitle: m.kind === 'group' ? m.title ?? 'Group' : other === null ? 'Team chat' : nameOf(other),
         authorName: m.author_gone === 1 ? 'Deleted account' : nameOf(m.author_id),
         excerpt: previewOf(m.body, nameOf, 140),
         createdAt: m.created_at,
@@ -558,6 +613,163 @@ export async function unreadOf(db: D1Database, actorId: string, now: number): Pr
   return { total: messages + mentions, messages, mentions };
 }
 
+/* ── Groups (D-211) ─────────────────────────────────────────────────────── */
+
+const NOT_MANAGER: Refusal = { status: 403, code: 'FORBIDDEN', message: 'Only the team’s owner and admins can manage groups.' };
+const NO_GROUP: Refusal = { status: 404, code: 'NOT_FOUND', message: 'That group is not on your team.' };
+
+/** The caller on an active team, allowed to manage its groups, or why not. */
+async function manager(db: D1Database, actorId: string, now: number): Promise<TeamContext | Refusal> {
+  const context = await activeTeam(db, actorId, now);
+  if (isRefusal(context)) return context;
+  return canManageGroups(context.role) ? context : NOT_MANAGER;
+}
+
+/** A group's chosen people: ids of people on the team now, no repeats, one at least. */
+async function cleanMembers(db: D1Database, teamOwnerId: string, value: unknown): Promise<{ readonly ok: true; readonly ids: string[] } | Failed> {
+  if (!Array.isArray(value) || value.some((id) => typeof id !== 'string')) return refusal(400, 'BAD_REQUEST', 'Choose the group’s people from your team.');
+  const ids = [...new Set(value as string[])];
+  if (ids.length === 0) return refusal(400, 'BAD_REQUEST', 'Choose at least one person for the group.');
+  if (ids.length > GROUP_MEMBERS_MAX) return refusal(400, 'BAD_REQUEST', `A group can have up to ${String(GROUP_MEMBERS_MAX)} people.`);
+  const onTeam = new Set((await peopleOf(db, teamOwnerId)).map((p) => p.id));
+  if (ids.some((id) => !onTeam.has(id))) return refusal(400, 'NOT_ON_TEAM', 'You can only add people on your team to a group.');
+  return { ok: true, ids };
+}
+
+async function groupRow(db: D1Database, teamOwnerId: string, groupId: string): Promise<ConversationRow | null> {
+  const row = await db.prepare(`SELECT ${COLUMNS} FROM team_conversation WHERE id = ? AND team_owner_id = ? AND kind = 'group' AND archived_at IS NULL`)
+    .bind(groupId, teamOwnerId).first<ConversationRow>();
+  return row;
+}
+
+/** A line the app writes in a group (see `MessageEvent`). */
+async function writeEvent(db: D1Database, conversationId: string, actorId: string, event: MessageEvent, detail: string, now: number): Promise<void> {
+  await db.prepare('INSERT INTO team_message (id, conversation_id, author_id, body, created_at, event) VALUES (?, ?, ?, ?, ?, ?)')
+    .bind(crypto.randomUUID(), conversationId, actorId, detail, now, event).run();
+  await db.prepare('UPDATE team_conversation SET last_message_at = ? WHERE id = ?').bind(now, conversationId).run();
+}
+
+/** Puts people in a group. What came before counts as read for them: they can read it, but it is not news. */
+async function addMembers(db: D1Database, conversationId: string, ids: readonly string[], now: number): Promise<void> {
+  for (const id of ids) {
+    await db.prepare('INSERT OR IGNORE INTO team_conversation_member (conversation_id, user_id, added_at) VALUES (?, ?, ?)').bind(conversationId, id, now).run();
+    await db.prepare(`INSERT INTO team_conversation_read (conversation_id, user_id, last_read_at) VALUES (?, ?, ?)
+                      ON CONFLICT (conversation_id, user_id) DO UPDATE SET last_read_at = MAX(last_read_at, excluded.last_read_at)`).bind(conversationId, id, now).run();
+  }
+}
+
+const tokens = (ids: readonly string[]): string => ids.map((id) => `<@${id}>`).join(' ');
+
+/** Every group on the caller's team, with its people: for the owner and admins only, and never its messages. */
+export async function listGroups(db: D1Database, actorId: string, now: number): Promise<({ readonly ok: true } & GroupsAnswer) | Failed> {
+  const context = await manager(db, actorId, now);
+  if (isRefusal(context)) return { ok: false, ...context };
+  const [{ results }, members, people] = await Promise.all([
+    db.prepare(`SELECT ${COLUMNS} FROM team_conversation WHERE team_owner_id = ? AND kind = 'group' AND archived_at IS NULL ORDER BY created_at`)
+      .bind(context.ownerId).all<ConversationRow>(),
+    groupMembers(db, actorId, context.ownerId, true),
+    peopleOf(db, context.ownerId),
+  ]);
+  const onTeam = new Set(people.map((p) => p.id));
+  return {
+    ok: true,
+    groups: results.map((row) => {
+      const ids = (members.get(row.id) ?? []).filter((id) => onTeam.has(id));
+      return { id: row.id, title: row.title ?? 'Group', memberIds: ids, member: ids.includes(actorId), createdAt: row.created_at };
+    }).sort((a, b) => a.title.localeCompare(b.title, 'en-GB')),
+  };
+}
+
+/** The owner or an admin makes a named group of people on the team. */
+export async function createGroup(db: D1Database, actorId: string, input: { readonly name?: unknown; readonly memberIds?: unknown }, now: number):
+  Promise<{ readonly ok: true; readonly id: string; readonly teamOwnerId: string; readonly memberIds: readonly string[] } | Failed> {
+  const context = await manager(db, actorId, now);
+  if (isRefusal(context)) return { ok: false, ...context };
+  const name = cleanGroupName(input.name);
+  if (!name.ok) return refusal(400, 'BAD_REQUEST', name.message);
+  const members = await cleanMembers(db, context.ownerId, input.memberIds);
+  if (!members.ok) return members;
+  const id = crypto.randomUUID();
+  await db.prepare(`INSERT INTO team_conversation (id, team_owner_id, kind, title, created_by, created_at) VALUES (?, ?, 'group', ?, ?, ?)`)
+    .bind(id, context.ownerId, name.name, actorId, now).run();
+  await addMembers(db, id, members.ids, now);
+  await writeEvent(db, id, actorId, 'created', '', now);
+  return { ok: true, id, teamOwnerId: context.ownerId, memberIds: members.ids };
+}
+
+export type GroupChange = {
+  readonly ok: true;
+  readonly teamOwnerId: string;
+  readonly renamed: boolean;
+  readonly added: readonly string[];
+  readonly removed: readonly string[];
+  /** The caller put themselves in a group they could not read before: audited, and shown to its people. */
+  readonly selfAdded: boolean;
+};
+
+/**
+ * The owner or an admin renames a group or changes its people. Each change
+ * is written in the group as a line its people see; putting oneself in is
+ * its own line ("Ada added themselves to the group").
+ */
+export async function updateGroup(db: D1Database, actorId: string, groupId: string, input: { readonly name?: unknown; readonly memberIds?: unknown }, now: number):
+  Promise<GroupChange | Failed> {
+  const context = await manager(db, actorId, now);
+  if (isRefusal(context)) return { ok: false, ...context };
+  const row = await groupRow(db, context.ownerId, groupId);
+  if (row === null) return { ok: false, ...NO_GROUP };
+  let name: string | null = null;
+  if (input.name !== undefined) {
+    const cleaned = cleanGroupName(input.name);
+    if (!cleaned.ok) return refusal(400, 'BAD_REQUEST', cleaned.message);
+    if (cleaned.name !== row.title) name = cleaned.name;
+  }
+  let added: string[] = [];
+  let removed: string[] = [];
+  if (input.memberIds !== undefined) {
+    const members = await cleanMembers(db, context.ownerId, input.memberIds);
+    if (!members.ok) return members;
+    const current = await groupMembersOf(db, groupId);
+    added = members.ids.filter((id) => !current.includes(id));
+    removed = current.filter((id) => !members.ids.includes(id));
+  }
+  if (name !== null) {
+    await db.prepare('UPDATE team_conversation SET title = ? WHERE id = ?').bind(name, groupId).run();
+    await writeEvent(db, groupId, actorId, 'renamed', name, now);
+  }
+  const selfAdded = added.includes(actorId);
+  const othersAdded = added.filter((id) => id !== actorId);
+  if (added.length > 0) await addMembers(db, groupId, added, now);
+  if (selfAdded) await writeEvent(db, groupId, actorId, 'self-added', '', now);
+  if (othersAdded.length > 0) await writeEvent(db, groupId, actorId, 'added', tokens(othersAdded), now);
+  if (removed.length > 0) {
+    const marks = removed.map(() => '?').join(', ');
+    await db.prepare(`DELETE FROM team_conversation_member WHERE conversation_id = ? AND user_id IN (${marks})`).bind(groupId, ...removed).run();
+    const othersRemoved = removed.filter((id) => id !== actorId);
+    if (othersRemoved.length > 0) await writeEvent(db, groupId, actorId, 'removed', tokens(othersRemoved), now);
+    if (removed.includes(actorId)) await writeEvent(db, groupId, actorId, 'left', '', now);
+  }
+  return { ok: true, teamOwnerId: context.ownerId, renamed: name !== null, added, removed, selfAdded };
+}
+
+/**
+ * The owner or an admin deletes a group. Its messages, mentions, read markers
+ * and people go at once; only the archived row stays, so the audit log's
+ * entries still point at something. Nobody can open it again.
+ */
+export async function archiveGroup(db: D1Database, actorId: string, groupId: string, now: number): Promise<{ readonly ok: true; readonly teamOwnerId: string } | Failed> {
+  const context = await manager(db, actorId, now);
+  if (isRefusal(context)) return { ok: false, ...context };
+  const row = await groupRow(db, context.ownerId, groupId);
+  if (row === null) return { ok: false, ...NO_GROUP };
+  await db.prepare('UPDATE team_conversation SET archived_at = ? WHERE id = ? AND archived_at IS NULL').bind(now, groupId).run();
+  await db.prepare('DELETE FROM team_message_mention WHERE message_id IN (SELECT id FROM team_message WHERE conversation_id = ?)').bind(groupId).run();
+  await db.prepare('DELETE FROM team_message WHERE conversation_id = ?').bind(groupId).run();
+  await db.prepare('DELETE FROM team_conversation_read WHERE conversation_id = ?').bind(groupId).run();
+  await db.prepare('DELETE FROM team_conversation_member WHERE conversation_id = ?').bind(groupId).run();
+  return { ok: true, teamOwnerId: context.ownerId };
+}
+
 /* ── Account deletion ───────────────────────────────────────────────────── */
 
 /**
@@ -567,6 +779,7 @@ export async function unreadOf(db: D1Database, actorId: string, now: number): Pr
  */
 export async function forgetMessagesOf(db: D1Database, userId: string, now: number): Promise<{ readonly messages: number }> {
   await db.prepare('DELETE FROM team_conversation_read WHERE user_id = ?').bind(userId).run();
+  await db.prepare("DELETE FROM team_conversation_member WHERE user_id = ? AND conversation_id IN (SELECT id FROM team_conversation WHERE kind = 'group')").bind(userId).run();
   await db.prepare('DELETE FROM team_message_setting WHERE user_id = ?').bind(userId).run();
   await db.prepare('DELETE FROM team_message_mention WHERE user_id = ? OR message_id IN (SELECT id FROM team_message WHERE author_id = ?)').bind(userId, userId).run();
   const done = await db.prepare(`UPDATE team_message SET body = '', author_gone = 1, edited_at = NULL, deleted_at = COALESCE(deleted_at, ?), deleted_by = COALESCE(deleted_by, author_id)

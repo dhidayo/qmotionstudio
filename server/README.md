@@ -138,7 +138,8 @@ others' designs and stops sharing the person's own.
 `messages/routes.ts` and `messages/store.ts`, mounted before `orders/` (which
 owns the rest of `/api/team`). A team has one team chat and a direct
 conversation for each pair of people on it, kept in `team_conversation`
-(`kind` `team` or `direct`; `group` is allowed by the table for later).
+(`kind` `team` or `direct`), and named groups (`group`, D-211) that the
+owner and admins make for some of the team.
 Every route takes the user from the session and asks afresh, on every call,
 whether they are on an active team (`teamContextOf`), so leaving, removal or
 the licence ending closes everything at once. A direct conversation is
@@ -146,7 +147,10 @@ reachable by its two members only: the owner, admins and platform admins
 get the same 404 as a stranger. Changes need one of our origins and a JSON
 body; bodies are capped at 32 KB (413). Sending is limited to 60 in ten
 minutes (`API_LIMITS.message`), reads and other changes by
-`messageRead` and `messageWrite`. Migration `0800_team_messages.sql`.
+`messageRead` and `messageWrite`; managing groups by the team-change limit
+(`API_LIMITS.team`). Migrations `0800_team_messages.sql` and
+`0900_team_groups.sql` (a group's `archived_at`, and `event` for a group's
+own lines such as "Ada added themselves to the group").
 
 | Route | Who | What |
 | --- | --- | --- |
@@ -161,9 +165,19 @@ minutes (`API_LIMITS.message`), reads and other changes by
 | `POST …/inbox/read` | on an active team | marks them read |
 | `GET /api/team/messages/unread` | signed in | `{ total, messages, mentions }` for the badge; zeros off a team |
 | `PUT /api/team/messages/settings` | signed in | `{ emails }`: unread-message emails on or off |
+| `GET /api/team/messages/groups` | the owner and admins | every group on the team with its name and people (`member` says whether the caller is in it); never its messages |
+| `POST …/groups` | the owner and admins | `{ name, memberIds }`: a name of 1 to 60 characters and at least one person on the team; audited `team.group.created` |
+| `PATCH …/groups/:id` | the owner and admins | `{ name?, memberIds? }`: rename or change its people, each change written in the group as a line; audited `team.group.renamed`, `team.group.members-changed`, and `team.group.self-added` when the caller adds themselves |
+| `DELETE …/groups/:id` | the owner and admins | deletes the group with its messages, mentions and read markers; audited `team.group.archived` |
+
+A group is read and written through `/conversations/:id/…` like any other,
+by its people only: everyone else, the owner and admins who manage it
+included, gets 404 for every read, write, read marker and poll, and cannot
+be mentioned in it. Leaving or being removed from the team takes someone out
+of every group (`leaveTeam`).
 
 Emails go out when a message is sent: to the other person in a direct
-conversation, and to the people mentioned in the team chat. None to someone
+conversation, and to the people mentioned in the team chat or a group. None to someone
 who has turned them off, who read the conversation in the last 30 seconds,
 or who was emailed about the same conversation in the last ten minutes
 (`notified_at`). Deleting an account removes the person's read markers,

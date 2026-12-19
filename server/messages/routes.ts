@@ -7,8 +7,8 @@ import type { Email } from '../plans/emails';
 import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { readCapped } from '../cloud/routes';
 import {
-  deleteMessage, editMessage, emailPreview, inboxOf, listConversations, listMessages, readConversation, readInbox, sendMessage,
-  setEmails, startDirect, unreadOf,
+  archiveGroup, createGroup, deleteMessage, editMessage, emailPreview, inboxOf, listConversations, listGroups, listMessages, readConversation,
+  readInbox, sendMessage, setEmails, startDirect, unreadOf, updateGroup,
 } from './store';
 
 /**
@@ -25,6 +25,13 @@ import {
  *   POST   /inbox/read                             mark them read
  *   GET    /unread                                 the badge's count
  *   PUT    /settings                               { emails }: email alerts on or off
+ *   GET    /groups                                 every group on the team, its name and people (owner and admins; D-211)
+ *   POST   /groups                                 { name, memberIds }: make a group (owner and admins, audited)
+ *   PATCH  /groups/:id                             { name?, memberIds? }: rename it or change its people (audited)
+ *   DELETE /groups/:id                             delete it and its messages (audited)
+ *
+ * Groups are read and written through /conversations like any other: only
+ * by their people. Managing them uses the team-change rate limit (D-190).
  *
  * Every route takes the user from the server's session; every call asks
  * afresh who is on the team (server/messages/store.ts). Changes need one of
@@ -55,6 +62,8 @@ type Route = { readonly method: string; readonly pattern: RegExp; readonly limit
 /** The largest message is 4,000 characters; as JSON, escaped, well under this. */
 const MESSAGE_BYTES = 32 * 1024;
 const SMALL_BYTES = 4 * 1024;
+/** A group's name and up to 200 people's ids. */
+const GROUP_BYTES = 24 * 1024;
 
 const ID = '([A-Za-z0-9-]{1,64})';
 
@@ -88,7 +97,9 @@ const send: Handler = async (call) => {
     const preview = emailPreview(result.message.body, result.people);
     const link = `${call.deps.config.appUrl.replace(/\/+$/, '')}/inbox?c=${encodeURIComponent(conversationId)}`;
     for (const person of result.notify) {
-      call.deps.send(person.email, teamMessageEmail({ authorName: author === undefined ? '' : author.name !== '' ? author.name : author.email, why: person.why, preview, link }));
+      call.deps.send(person.email, teamMessageEmail({
+        authorName: author === undefined ? '' : author.name !== '' ? author.name : author.email, why: person.why, preview, link, groupName: result.title ?? '',
+      }));
     }
   }
   return json({ ok: true, message: result.message }, 201);
@@ -132,6 +143,43 @@ const settings: Handler = async (call) => {
   return result.ok ? json({ ok: true, emails: result.emails }) : refuse(result.status, result.code, result.message);
 };
 
+const groups: Handler = async (call) => {
+  const result = await listGroups(call.deps.db, call.userId, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  return json({ groups: result.groups });
+};
+
+/** Who changed which group, how: never a message's words. */
+async function auditGroup(call: Call, action: string, groupId: string, detail: Readonly<Record<string, string | number | boolean | null>>): Promise<void> {
+  await recordAudit(call.deps.db, { action, actorId: call.userId, targetType: 'team_group', targetId: groupId, detail, ip: call.deps.ip }, call.deps.now);
+}
+
+const groupCreate: Handler = async (call) => {
+  const result = await createGroup(call.deps.db, call.userId, call.body, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  await auditGroup(call, 'team.group.created', result.id, { team: result.teamOwnerId, members: result.memberIds.join(',') });
+  return json({ ok: true, id: result.id }, 201);
+};
+
+const groupUpdate: Handler = async (call) => {
+  const groupId = call.params[0] ?? '';
+  const result = await updateGroup(call.deps.db, call.userId, groupId, call.body, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  if (result.renamed) await auditGroup(call, 'team.group.renamed', groupId, { team: result.teamOwnerId });
+  if (result.selfAdded) await auditGroup(call, 'team.group.self-added', groupId, { team: result.teamOwnerId });
+  const added = result.added.filter((id) => id !== call.userId);
+  if (added.length > 0 || result.removed.length > 0) await auditGroup(call, 'team.group.members-changed', groupId, { team: result.teamOwnerId, added: added.join(','), removed: result.removed.join(',') });
+  return json({ ok: true });
+};
+
+const groupArchive: Handler = async (call) => {
+  const groupId = call.params[0] ?? '';
+  const result = await archiveGroup(call.deps.db, call.userId, groupId, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  await auditGroup(call, 'team.group.archived', groupId, { team: result.teamOwnerId });
+  return json({ ok: true });
+};
+
 const CONVERSATION = `^/conversations/${ID}`;
 
 const ROUTES: readonly Route[] = [
@@ -146,6 +194,10 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', pattern: /^\/inbox\/read$/, limit: API_LIMITS.messageWrite, handler: inboxRead, body: SMALL_BYTES },
   { method: 'GET', pattern: /^\/unread$/, limit: API_LIMITS.messageRead, handler: unread },
   { method: 'PUT', pattern: /^\/settings$/, limit: API_LIMITS.messageWrite, handler: settings, body: SMALL_BYTES },
+  { method: 'GET', pattern: /^\/groups$/, limit: API_LIMITS.messageRead, handler: groups },
+  { method: 'POST', pattern: /^\/groups$/, limit: API_LIMITS.team, handler: groupCreate, body: GROUP_BYTES },
+  { method: 'PATCH', pattern: new RegExp(`^/groups/${ID}$`), limit: API_LIMITS.team, handler: groupUpdate, body: GROUP_BYTES },
+  { method: 'DELETE', pattern: new RegExp(`^/groups/${ID}$`), limit: API_LIMITS.team, handler: groupArchive },
 ];
 
 /** A change from one of our own pages: its Origin, and JSON where it carries a body. */

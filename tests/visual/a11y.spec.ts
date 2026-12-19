@@ -1002,6 +1002,14 @@ for (const theme of ['light', 'dark'] as const) {
         await page.locator('[data-new-message]').click();
         await expect(page.locator('[data-new-message-to]').first()).toBeVisible();
         all.push(...await audit(page, `inbox new message ${where} ${theme}`, { phone }));
+        await page.keyboard.press('Escape');
+        // A group (D-211), and its Edit group window.
+        await page.locator('[data-conversation-link="c-launch"]').click();
+        await expect(page.locator('[data-conversation="c-launch"] [data-message-event]').first()).toBeVisible();
+        all.push(...await audit(page, `inbox group ${where} ${theme}`, { phone }));
+        await page.locator('[data-manage-group]').click();
+        await expect(page.getByRole('dialog', { name: 'Edit group' })).toBeVisible();
+        all.push(...await audit(page, `inbox edit group ${where} ${theme}`, { phone }), ...await trapFindings(page, 'Edit group'));
         expectClean(all);
       });
 

@@ -41,9 +41,62 @@ export function cleanMessage(value: unknown): { readonly ok: true; readonly body
   return { ok: true, body };
 }
 
-/** Deleting someone else's message: the owner and admins, in the team chat only. Nobody moderates a direct conversation. */
+/** Deleting someone else's message: the owner and admins, in the team chat only. Nobody moderates a direct conversation or a group. */
 export function canModerate(role: TeamRole, kind: ConversationKind): boolean {
   return kind === 'team' && (role === 'owner' || role === 'admin');
+}
+
+/* ── Groups (D-211) ─────────────────────────────────────────────────────── */
+
+/** The longest group name, in characters. */
+export const GROUP_NAME_MAX = 60;
+
+/** The most people in one group: more than any team's seats. */
+export const GROUP_MEMBERS_MAX = 200;
+
+/** Making, renaming, changing and archiving groups: the team's owner and admins. */
+export function canManageGroups(role: TeamRole): boolean {
+  return role === 'owner' || role === 'admin';
+}
+
+/** A group's name as typed: one line, spaces collapsed, trimmed; an error if empty or too long. */
+export function cleanGroupName(value: unknown): { readonly ok: true; readonly name: string } | { readonly ok: false; readonly message: string } {
+  if (typeof value !== 'string') return { ok: false, message: 'Give the group a name.' };
+  // eslint-disable-next-line no-control-regex
+  const name = value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ').replace(/\s+/g, ' ').trim();
+  if (name.length === 0) return { ok: false, message: 'Give the group a name.' };
+  if (name.length > GROUP_NAME_MAX) return { ok: false, message: `A group name can be up to ${String(GROUP_NAME_MAX)} characters.` };
+  return { ok: true, name };
+}
+
+/** A line the app writes in a group rather than a person (see server/migrations/0900_team_groups.sql). */
+export type MessageEvent = 'created' | 'renamed' | 'added' | 'removed' | 'self-added' | 'left';
+
+export const MESSAGE_EVENTS: readonly MessageEvent[] = ['created', 'renamed', 'added', 'removed', 'self-added', 'left'];
+
+export const isMessageEvent = (value: unknown): value is MessageEvent => typeof value === 'string' && (MESSAGE_EVENTS as readonly string[]).includes(value);
+
+/** Names in a list: "Grace", "Grace and Alan", "Grace, Alan and Ada". */
+export function nameList(names: readonly string[]): string {
+  if (names.length <= 1) return names[0] ?? 'nobody';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1] ?? ''}`;
+}
+
+/**
+ * A group's line in words: "Ada created the group", "Ada added Grace and
+ * Alan", "Ada added themselves to the group". `detail` is the line's stored
+ * body: the people as <@id>, or the new name.
+ */
+export function eventWords(event: MessageEvent, actor: string, detail: string, nameOf: (id: string) => string): string {
+  const people = [...detail.matchAll(/<@([A-Za-z0-9_-]{1,64})>/g)].map((m) => nameOf(m[1] ?? ''));
+  switch (event) {
+    case 'created': return `${actor} created the group`;
+    case 'renamed': return `${actor} renamed the group to “${detail}”`;
+    case 'added': return `${actor} added ${nameList(people)}`;
+    case 'removed': return `${actor} removed ${nameList(people)}`;
+    case 'self-added': return `${actor} added themselves to the group`;
+    case 'left': return `${actor} left the group`;
+  }
 }
 
 /** A conversation's id or a message's, as the server makes them. */
@@ -87,10 +140,12 @@ export type MessagePerson = {
 export type ConversationSummary = {
   readonly id: string;
   readonly kind: ConversationKind;
-  /** "Team chat", or the other person's name. */
+  /** "Team chat", the other person's name, or the group's name. */
   readonly title: string;
-  /** A direct conversation's other person; null for the team chat. */
+  /** A direct conversation's other person; null for the team chat and a group. */
   readonly with: MessagePerson | null;
+  /** A group's people (D-211), by id; null for the team chat and a direct conversation. */
+  readonly members: readonly string[] | null;
   /** The other person is still on the team (always true for the team chat). */
   readonly canSend: boolean;
   readonly unread: number;
@@ -116,6 +171,8 @@ export type TeamMessage = {
   readonly mine: boolean;
   /** The caller may delete it: their own, or moderation in the team chat. */
   readonly canDelete: boolean;
+  /** A line the app wrote in a group (D-211), drawn as words between the messages; null for a message. */
+  readonly event: MessageEvent | null;
 };
 
 export type MessagesAnswer = {
@@ -138,11 +195,24 @@ export type ConversationsAnswer = {
   readonly emails: boolean;
 };
 
+/** A group as the owner and admins manage it (D-211): its name and people, never its messages. */
+export type GroupSummary = {
+  readonly id: string;
+  readonly title: string;
+  readonly memberIds: readonly string[];
+  /** The caller is in it, so can read it. */
+  readonly member: boolean;
+  readonly createdAt: number;
+};
+
+export type GroupsAnswer = { readonly groups: readonly GroupSummary[] };
+
 export type InboxItem =
   | {
     readonly kind: 'message-mention';
     readonly id: string;
     readonly conversationId: string;
+    readonly conversationKind: ConversationKind;
     readonly conversationTitle: string;
     readonly authorName: string;
     readonly excerpt: string;

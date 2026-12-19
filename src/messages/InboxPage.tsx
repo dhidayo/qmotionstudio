@@ -13,11 +13,13 @@ import '@/landing/pricing/order.css';
 import './inbox.css';
 import { messagesApi } from './api';
 import { Composer } from './Composer';
+import { GroupDialog, type GroupDialogMode } from './GroupDialog';
 import { labelOf } from './mentionText';
 import {
-  MESSAGE_POLL_HIDDEN_MS, MESSAGE_POLL_MS, badgeFigure, unreadWords,
+  MESSAGE_POLL_HIDDEN_MS, MESSAGE_POLL_MS, badgeFigure, canManageGroups, eventWords, unreadWords,
   type ConversationSummary, type ConversationsAnswer, type InboxAnswer, type InboxItem, type MessagePerson, type TeamMessage,
 } from './rules';
+import type { TeamRole } from '@/orders/teamRoles';
 import { refreshUnread } from './unread';
 import { sharedDesignWords, splitSharedDesigns, type SharedDesignRef } from './sharedDesign';
 
@@ -27,7 +29,8 @@ import { sharedDesignWords, splitSharedDesigns, type SharedDesignRef } from './s
  * (D-202), and `/mentions` comes here.
  *
  * On a computer the conversations are on the left (Team chat first, then
- * direct ones, each with its picture and unread count) and the chosen one on
+ * the caller's groups (D-211), then direct ones, each with its picture and
+ * unread count) and the chosen one on
  * the right. On a phone the list fills the screen, and a conversation opens
  * over it with a Back button. The chosen conversation is in the address
  * (`?c=`; `?view=mentions` for mentions), so a link from an email opens it.
@@ -133,6 +136,7 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
   const [place, setPlace] = useState<Place>(readPlace);
   const narrow = useNarrow();
   const listRef = useRef<HTMLDivElement>(null);
+  const [groupDialog, setGroupDialog] = useState<GroupDialogMode | null>(null);
 
   const load = useCallback(async () => {
     const [result, feed] = await Promise.all([messagesApi.conversations(), messagesApi.unread()]);
@@ -184,7 +188,7 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
   return (
     <DesignNames.Provider value={designs}>
     <div className="ib" data-inbox data-inbox-showing={shown.kind}>
-      <p className="lp-lede ib-lede">Your team’s chat, your direct messages, and where people mentioned you or commented on your designs.</p>
+      <p className="lp-lede ib-lede">Your team’s chat, your groups, your direct messages, and where people mentioned you or commented on your designs.</p>
       <div className="ib-body">
         <div className="ib-side" ref={listRef} hidden={narrow && shown.kind !== 'list'}>
           <ConversationList
@@ -194,6 +198,7 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
             feedUnread={feedUnread}
             onOpen={go}
             onStarted={async (id) => { await load(); go({ kind: 'conversation', id }); }}
+            onGroups={setGroupDialog}
           />
           <EmailSetting emails={answer.emails} onChange={(emails) => { setAnswer({ ...answer, emails }); }} />
         </div>
@@ -208,19 +213,37 @@ function Inbox({ account }: { readonly account: Account }): React.JSX.Element {
               people={answer.people}
               meId={account.id}
               narrow={narrow}
+              role={answer.team.role}
               onBack={backToList}
               onRead={() => { void load(); void refreshUnread(); }}
+              onManage={() => {
+                setGroupDialog({ kind: 'edit', group: { id: open.id, title: open.title, memberIds: open.members ?? [], member: true, createdAt: 0 } });
+              }}
             />
           )}
           {shown.kind === 'conversation' && open === null && (
             <div className="ib-pane ib-empty-pane" data-conversation-missing>
               <h2 className="ib-h2" tabIndex={-1}>Not found</h2>
-              <p className="of-note">That conversation is not one of yours, or the person is no longer on your team.</p>
+              <p className="of-note">That conversation is not one of yours, the person is no longer on your team, or the group was deleted.</p>
               {narrow && <button type="button" className="ui-btn ui-btn--secondary ib-btn" onClick={backToList}>Back to the list</button>}
             </div>
           )}
         </div>
       </div>
+      {groupDialog !== null && (
+        <GroupDialog
+          mode={groupDialog}
+          people={answer.people}
+          meId={account.id}
+          onClose={() => { setGroupDialog(null); }}
+          onChanged={(next) => {
+            void load().then(() => {
+              if (next !== null) go({ kind: 'conversation', id: next });
+              else if (groupDialog.kind === 'edit' && shown.kind === 'conversation' && shown.id === groupDialog.group.id) go({ kind: 'list' });
+            });
+          }}
+        />
+      )}
     </div>
     </DesignNames.Provider>
   );
@@ -264,21 +287,38 @@ function Count({ n }: { readonly n: number }): React.JSX.Element | null {
 
 const TEAM_PERSON = { id: 'team-chat', name: 'Team chat', email: '', image: null };
 
-function ConversationList({ account, answer, current, feedUnread, onOpen, onStarted }: {
+/** A group's mark in the list and its heading: two people. */
+function GroupMark(): React.JSX.Element {
+  return (
+    <span className="ib-team-mark ib-group-mark" aria-hidden>
+      <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="9" cy="8.5" r="3.2" />
+        <path d="M3.5 19c.6-3 2.8-4.8 5.5-4.8s4.9 1.8 5.5 4.8" />
+        <circle cx="16.5" cy="9.5" r="2.6" />
+        <path d="M15.8 14.3c2.3.1 4.1 1.7 4.7 4.2" />
+      </svg>
+    </span>
+  );
+}
+
+function ConversationList({ account, answer, current, feedUnread, onOpen, onStarted, onGroups }: {
   readonly account: Account;
   readonly answer: ConversationsAnswer;
   readonly current: Place;
   readonly feedUnread: number;
   readonly onOpen: (place: Place) => void;
   readonly onStarted: (id: string) => Promise<void>;
+  readonly onGroups: (mode: GroupDialogMode) => void;
 }): React.JSX.Element {
+  const manages = answer.team !== null && canManageGroups(answer.team.role);
   const link = (place: Place) => (event: React.MouseEvent<HTMLAnchorElement>): void => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
     event.preventDefault();
     onOpen(place);
   };
   const team = answer.conversations.filter((c) => c.kind === 'team');
-  const direct = answer.conversations.filter((c) => c.kind !== 'team');
+  const groups = answer.conversations.filter((c) => c.kind === 'group');
+  const direct = answer.conversations.filter((c) => c.kind === 'direct');
   const row = (c: ConversationSummary): React.JSX.Element => {
     const here = current.kind === 'conversation' && current.id === c.id;
     return (
@@ -293,7 +333,7 @@ function ConversationList({ account, answer, current, feedUnread, onOpen, onStar
         >
           {c.kind === 'team'
             ? <span className="ib-team-mark" aria-hidden>#</span>
-            : <Avatar person={c.with ?? TEAM_PERSON} size={32} />}
+            : c.kind === 'group' ? <GroupMark /> : <Avatar person={c.with ?? TEAM_PERSON} size={32} />}
           <span className="ib-row-words">
             <span className="ib-row-title">{c.title}</span>
             <span className="ib-row-preview">{c.preview === '' ? (c.kind === 'team' ? 'Everyone on your team' : 'No messages yet') : c.preview}</span>
@@ -325,6 +365,22 @@ function ConversationList({ account, answer, current, feedUnread, onOpen, onStar
           </a>
         </li>
       </ul>
+      <div className="ib-list-head">
+        <h2 className="ib-h3" id="ib-groups">Groups</h2>
+        {manages && (
+          <span className="ib-list-actions">
+            <button type="button" className="ui-btn ui-btn--quiet ui-btn--sm ib-btn" onClick={() => { onGroups({ kind: 'manage' }); }} data-manage-groups>
+              Manage
+            </button>
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm ib-btn" onClick={() => { onGroups({ kind: 'new' }); }} data-new-group>
+              New group
+            </button>
+          </span>
+        )}
+      </div>
+      {groups.length === 0
+        ? <p className="ib-quiet" data-no-groups>{manages ? 'No groups yet. Choose New group to make one for some of your team.' : 'You are not in any groups yet. Your team owner or an admin can add you to one.'}</p>
+        : <ul aria-labelledby="ib-groups" data-group-list>{groups.map(row)}</ul>}
       <div className="ib-list-head">
         <h2 className="ib-h3" id="ib-direct">Direct messages</h2>
         <NewMessage account={account} people={answer.people} onStarted={onStarted} />
@@ -451,13 +507,15 @@ function merge(known: readonly TeamMessage[], fresh: readonly TeamMessage[]): Te
   return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt || (b.id < a.id ? -1 : 1));
 }
 
-function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
+function ConversationView({ summary, people, meId, narrow, role, onBack, onRead, onManage }: {
   readonly summary: ConversationSummary;
   readonly people: readonly MessagePerson[];
   readonly meId: string;
   readonly narrow: boolean;
+  readonly role: TeamRole;
   readonly onBack: () => void;
   readonly onRead: () => void;
+  readonly onManage: () => void;
 }): React.JSX.Element {
   const [messages, setMessages] = useState<TeamMessage[] | null>(null);
   const [more, setMore] = useState(false);
@@ -529,7 +587,12 @@ function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
   };
 
   const byId = useMemo(() => new Map(people.map((p) => [p.id, p])), [people]);
-  const readers = summary.kind === 'team' ? people : people.filter((p) => p.id === meId || p.id === summary.with?.id);
+  const readers = summary.kind === 'team' ? people
+    : summary.kind === 'group' ? people.filter((p) => summary.members?.includes(p.id) === true)
+      : people.filter((p) => p.id === meId || p.id === summary.with?.id);
+  const who = summary.kind === 'team' ? 'Everyone on your team can read this.'
+    : summary.kind === 'group' ? groupReaders(readers, meId)
+      : 'Only the two of you can read this.';
   const ordered = messages === null ? [] : [...messages].reverse();
 
   return (
@@ -540,11 +603,17 @@ function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
             <span aria-hidden>‹</span> Back
           </button>
         )}
-        {summary.kind === 'team' ? <span className="ib-team-mark" aria-hidden>#</span> : <Avatar person={summary.with ?? TEAM_PERSON} size={32} />}
+        {summary.kind === 'team' ? <span className="ib-team-mark" aria-hidden>#</span>
+          : summary.kind === 'group' ? <GroupMark /> : <Avatar person={summary.with ?? TEAM_PERSON} size={32} />}
         <div className="ib-pane-words">
           <h2 id={`ib-title-${summary.id}`} className="ib-h2" tabIndex={-1} ref={heading} data-conversation-title>{summary.title}</h2>
-          <p className="ib-quiet">{summary.kind === 'team' ? 'Everyone on your team can read this.' : 'Only the two of you can read this.'}</p>
+          <p className="ib-quiet" data-conversation-readers>{who}</p>
         </div>
+        {summary.kind === 'group' && canManageGroups(role) && (
+          <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm ib-btn ib-manage" onClick={onManage} data-manage-group aria-label={`Edit group ${summary.title}`}>
+            Edit group
+          </button>
+        )}
       </header>
       <p className="sr-only" role="status" aria-live="polite" data-message-announce>{said}</p>
       <div
@@ -568,7 +637,13 @@ function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
           <p className="ib-quiet ib-first" data-no-messages>{summary.kind === 'team' ? 'No messages yet. Say hello to your team.' : `No messages yet. Write the first to ${summary.title}.`}</p>
         )}
         <ol className="ib-messages" data-messages>
-          {ordered.map((m) => (
+          {ordered.map((m) => m.event !== null ? (
+            <li key={m.id} className="ib-event" data-message-id={m.id} data-message-event={m.event}>
+              <span>{eventWords(m.event, m.authorName, m.body, (id) => { const p = byId.get(id); return p === undefined ? 'someone who left the team' : labelOf(p); })}</span>
+              {' '}
+              <time dateTime={new Date(m.createdAt).toISOString()} title={fullTime.format(m.createdAt)} className="ib-time">{when(m.createdAt)}</time>
+            </li>
+          ) : (
             <MessageItem
               key={m.id}
               message={m}
@@ -601,6 +676,14 @@ function ConversationView({ summary, people, meId, narrow, onBack, onRead }: {
       </div>
     </section>
   );
+}
+
+/** "Only Ada, Alan and you can read this." for a group's heading. */
+function groupReaders(readers: readonly MessagePerson[], meId: string): string {
+  const others = readers.filter((p) => p.id !== meId).map(labelOf);
+  if (others.length === 0) return 'Only you are in this group.';
+  if (others.length > 4) return `Only the ${String(others.length + 1)} people in this group can read this.`;
+  return `Only ${[...others, 'you'].slice(0, -1).join(', ')} and you can read this.`;
 }
 
 /** The team's shared designs by `<owner>.<project>`, to name a design shared in a message (D-208). */
@@ -754,7 +837,8 @@ function MessageItem({ message: m, people, readers, meId, conversationId, onChan
 
 function itemWords(item: InboxItem): string {
   switch (item.kind) {
-    case 'message-mention': return `${item.authorName} mentioned you in ${item.conversationTitle === 'Team chat' ? 'the team chat' : 'your messages'}`;
+    case 'message-mention': return `${item.authorName} mentioned you in ${
+      item.conversationKind === 'group' ? `the group “${item.conversationTitle}”` : item.conversationKind === 'team' ? 'the team chat' : 'your messages'}`;
     case 'comment-mention': return `${item.authorName} mentioned you on “${item.designName}”`;
     case 'comment-on-yours': return `${item.authorName} commented on your design “${item.designName}”`;
   }
