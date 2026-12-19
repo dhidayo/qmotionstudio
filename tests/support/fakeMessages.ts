@@ -1,11 +1,12 @@
 import type { Page, Route } from '@playwright/test';
-import type { ConversationSummary, ConversationsAnswer, InboxItem, MessagePerson, TeamMessage } from '../../src/messages/rules';
+import type { ConversationSummary, ConversationsAnswer, GroupSummary, InboxItem, MessageEvent, MessagePerson, TeamMessage } from '../../src/messages/rules';
 
 /**
  * A stand-in for team messages (D-206), for the specs that run against Vite
  * alone: the accessibility audit and the review pictures. Grace, the team's
  * owner (tests/support/fakeTeam.ts), with the team chat, direct
- * conversations with Ada and Joan, and an Inbox of mentions and comments. It
+ * conversations with Ada and Joan, the group "Launch crew" with Ada and Alan
+ * (D-211), and an Inbox of mentions and comments. It
  * keeps what is sent, so the composer can be tried. The real API is tested
  * in server/teamMessages.test.ts and tests/accounts/teamMessages.spec.ts.
  * Every address is an example.test one.
@@ -24,7 +25,7 @@ const PEOPLE: MessagePerson[] = [
   { id: 'm3', name: 'Joan Example', email: 'joan@freelance.example.test', image: null },
 ];
 
-type Stored = { id: string; authorId: string; body: string; at: number; edited?: boolean; deleted?: boolean };
+type Stored = { id: string; authorId: string; body: string; at: number; edited?: boolean; deleted?: boolean; event?: MessageEvent };
 
 export async function fakeMessages(page: Page, { unread = true }: { readonly unread?: boolean } = {}): Promise<void> {
   const now = Date.now();
@@ -43,12 +44,22 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
       { id: 'a2', authorId: 'm1', body: 'Yes. I trimmed the opening to two seconds.\nIt reads much better on a phone now.', at: now - 12 * MIN },
       { id: 'a3', authorId: 'm1', body: 'Shall I share it with the team?', at: now - 11 * MIN },
     ]],
+    ['c-launch', [
+      { id: 'g0', authorId: 'owner', body: '', at: now - 3 * 24 * 60 * MIN, event: 'created' },
+      { id: 'g1', authorId: 'm1', body: 'The teaser goes out on Thursday. <@m2> can you have the captions ready by Wednesday?', at: now - 90 * MIN },
+      { id: 'g2', authorId: 'm2', body: 'Yes, drafts by Tuesday evening.', at: now - 75 * MIN },
+      { id: 'g3', authorId: 'm1', body: 'Lovely. I will share the final cut here first.', at: now - 8 * MIN },
+    ]],
     ['c-joan', [
       { id: 'j1', authorId: 'm3', body: 'Thanks for adding me to the team.', at: now - 2 * 24 * 60 * MIN },
       { id: 'j2', authorId: 'owner', body: 'Welcome aboard, Joan.', at: now - 2 * 24 * 60 * MIN + 5 * MIN },
     ]],
   ]);
-  const read = new Map<string, number>([['c-team', unread ? now - 30 * MIN : now], ['c-ada', unread ? now - 20 * MIN : now], ['c-joan', now]]);
+  const read = new Map<string, number>([['c-team', unread ? now - 30 * MIN : now], ['c-ada', unread ? now - 20 * MIN : now], ['c-launch', now], ['c-joan', now]]);
+  const groups = new Map<string, { title: string; members: string[] }>([
+    ['c-launch', { title: 'Launch crew', members: ['owner', 'm1', 'm2'] }],
+    ['c-print', { title: 'Print suppliers', members: ['m3'] }],
+  ]);
   let feedRead = unread ? now - 60 * MIN : now;
   let emails = true;
   const byId = new Map(PEOPLE.map((p) => [p.id, p]));
@@ -59,21 +70,25 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
   const toMessage = (m: Stored): TeamMessage => ({
     id: m.id, authorId: m.authorId, authorName: label(byId.get(m.authorId)), authorImage: null,
     body: m.deleted === true ? '' : m.body.replaceAll('{origin}', origin), createdAt: m.at, editedAt: m.edited === true ? m.at + MIN : null,
-    deleted: m.deleted === true, moderated: false, authorGone: false, mine: m.authorId === me, canDelete: m.deleted !== true,
+    deleted: m.deleted === true, moderated: false, authorGone: false, mine: m.authorId === me, canDelete: m.deleted !== true && m.event === undefined,
+    event: m.event ?? null,
   });
-  const unreadIn = (id: string): number => (threads.get(id) ?? []).filter((m) => m.authorId !== me && m.deleted !== true && m.at > (read.get(id) ?? 0)).length;
+  const unreadIn = (id: string): number => (threads.get(id) ?? []).filter((m) => m.authorId !== me && m.deleted !== true && m.event === undefined && m.at > (read.get(id) ?? 0)).length;
   const summary = (id: string): ConversationSummary => {
     const list = threads.get(id) ?? [];
     const last = list[list.length - 1];
     const other = id === 'c-ada' ? byId.get('m1') ?? null : id === 'c-joan' ? byId.get('m3') ?? null : null;
+    const group = groups.get(id);
     return {
-      id, kind: other === null ? 'team' : 'direct', title: other === null ? 'Team chat' : label(other), with: other, canSend: true,
+      id, kind: group !== undefined ? 'group' : other === null ? 'team' : 'direct', title: group?.title ?? (other === null ? 'Team chat' : label(other)), with: other,
+      members: group?.members ?? null, canSend: true,
       unread: unreadIn(id), lastMessageAt: last?.at ?? null,
       preview: last === undefined ? '' : last.deleted === true ? 'Message deleted' : last.body.replace(/<@owner>/g, '@Grace Example').replace(/\s+/g, ' ').slice(0, 120),
     };
   };
+  const listed = (): string[] => ['c-team', ...[...groups].filter(([, g]) => g.members.includes(me)).map(([id]) => id), 'c-ada', 'c-joan'];
   const feed = (): InboxItem[] => [
-    { kind: 'message-mention', id: 't5', conversationId: 'c-team', conversationTitle: 'Team chat', authorName: 'Ada Example', excerpt: '@Grace Example could you sign off the café menu board before Friday?', createdAt: now - 6 * MIN, unread: unreadIn('c-team') > 0 },
+    { kind: 'message-mention', id: 't5', conversationId: 'c-team', conversationKind: 'team', conversationTitle: 'Team chat', authorName: 'Ada Example', excerpt: '@Grace Example could you sign off the café menu board before Friday?', createdAt: now - 6 * MIN, unread: unreadIn('c-team') > 0 },
     { kind: 'comment-mention', id: 'c1r', ownerId: 'm1', projectId: 'prj_menuboard', designName: 'Café menu board', authorName: 'Ada Example', excerpt: '@Grace Example is the price big enough here?', createdAt: now - 25 * MIN, unread: now - 25 * MIN > feedRead },
     { kind: 'comment-on-yours', id: 'c7', ownerId: 'owner', projectId: 'prj_springsale', designName: 'Spring sale', authorName: 'Joan Example', excerpt: 'The last scene could hold a moment longer.', createdAt: now - 50 * MIN, unread: now - 50 * MIN > feedRead },
     { kind: 'comment-on-yours', id: 'c6', ownerId: 'owner', projectId: 'prj_springsale', designName: 'Spring sale', authorName: 'alan@acme.example.test', excerpt: 'Love the new photo.', createdAt: now - 26 * 60 * MIN, unread: false },
@@ -89,19 +104,45 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
     if (path === '/conversations' && method === 'GET') {
       const answer: ConversationsAnswer = {
         team: { ownerId: 'owner', role: 'owner', active: true, endsAt: now + 30 * 24 * 60 * MIN },
-        conversations: ['c-team', 'c-ada', 'c-joan'].map(summary), people: PEOPLE, me: { id: me }, emails,
+        conversations: listed().map(summary), people: PEOPLE, me: { id: me }, emails,
       };
       return json(route, 200, answer);
     }
     if (path === '/unread') {
-      const messages = ['c-team', 'c-ada', 'c-joan'].reduce((sum, id) => sum + unreadIn(id), 0);
+      const messages = listed().reduce((sum, id) => sum + unreadIn(id), 0);
       return json(route, 200, { total: messages + feedUnread(), messages, mentions: feedUnread() });
     }
     if (path === '/inbox' && method === 'GET') return json(route, 200, { items: feed(), unread: feedUnread() + (unreadIn('c-team') > 0 ? 1 : 0) });
     if (path === '/inbox/read') { feedRead = Date.now(); return json(route, 200, { ok: true }); }
     if (path === '/settings') { emails = body['emails'] === true; return json(route, 200, { ok: true, emails }); }
     if (path === '/conversations/direct') return json(route, 200, { ok: true, id: body['userId'] === 'm3' ? 'c-joan' : 'c-ada' });
-    const match = /^\/conversations\/([a-z-]+)\/(messages|read)(?:\/([a-z0-9-]+))?$/.exec(path);
+    if (path === '/groups' && method === 'GET') {
+      const answer: GroupSummary[] = [...groups].map(([id, g]) => ({ id, title: g.title, memberIds: g.members, member: g.members.includes(me), createdAt: now - 3 * 24 * 60 * MIN }));
+      return json(route, 200, { groups: answer });
+    }
+    if (path === '/groups' && method === 'POST') {
+      const id = `c-group${String(groups.size + 1)}`;
+      groups.set(id, { title: String(body['name']), members: (body['memberIds'] as string[] | undefined) ?? [] });
+      threads.set(id, [{ id: `${id}-0`, authorId: me, body: '', at: Date.now(), event: 'created' }]);
+      return json(route, 201, { ok: true, id });
+    }
+    const groupMatch = /^\/groups\/([a-z0-9-]+)$/.exec(path);
+    const group = groups.get(groupMatch?.[1] ?? '');
+    if (groupMatch !== null && group !== undefined) {
+      if (method === 'DELETE') { groups.delete(groupMatch[1] ?? ''); return json(route, 200, { ok: true }); }
+      if (typeof body['name'] === 'string') group.title = body['name'];
+      if (Array.isArray(body['memberIds'])) {
+        const next = body['memberIds'] as string[];
+        if (!group.members.includes(me) && next.includes(me)) {
+          const list = threads.get(groupMatch[1] ?? '') ?? [];
+          list.push({ id: `${groupMatch[1] ?? ''}-self`, authorId: me, body: '', at: Date.now(), event: 'self-added' });
+          threads.set(groupMatch[1] ?? '', list);
+        }
+        group.members = next;
+      }
+      return json(route, 200, { ok: true });
+    }
+    const match = /^\/conversations\/([a-z0-9-]+)\/(messages|read)(?:\/([a-z0-9-]+))?$/.exec(path);
     const id = match?.[1] ?? '';
     const list = threads.get(id);
     if (match === null || list === undefined) return json(route, 404, { code: 'NOT_FOUND', message: 'That conversation is not one of yours.' });

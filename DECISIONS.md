@@ -4941,3 +4941,26 @@ Rejected:
 - Reloading every time: a check that does not clear after a reload would loop.
 - Asking the Worker whether the session is still good some other way: the check stands in front of every request to it, so no request can get past it without a page load.
 - Opening the sheet again by itself after the reload: the reload usually signs the person in, and the sheet's caller (export, order form) is not known after a reload.
+
+---
+
+## D-211 — team groups: named conversations the owner and admins set up
+**Builds on D-206.**
+
+The owner asked earlier: "maybe the admin can create groups that should be visible to each other". D-206 left room for them (`kind` `group` in `team_conversation`); this builds them.
+
+**Who does what.** The team's owner and admins make a group with a name (1 to 60 characters, one line) and choose its people from the team; they can rename it, change its people and delete it. Its people see it in the Inbox under **Groups**, between Team chat and Direct messages, and use it exactly like the team chat: write, edit and delete their own messages, mention each other, unread counts, polling and emails for mentions ("Ada mentioned you in the group “Launch crew”"). Editors and viewers cannot make or change groups. Managing groups uses the team-change rate limit (`API_LIMITS.team`, 30 in ten minutes, shared with invitations and role changes).
+
+**Who can read a group.** Only its people. Everyone else gets "not found" for every read and write, read markers and polling included, and cannot be mentioned in it, so a mention never tells anyone outside that a group exists. That includes the owner and admins who manage it: the Groups window shows them every group's name and people, never its messages. To read one they add themselves; the group then shows "Ada added themselves to the group" to everyone in it (worded without assuming anyone's pronoun), and it is written to the audit log (`team.group.self-added`). Moderation stays as D-206: the owner and admins can delete others' messages in the team chat only, never in a group or a direct conversation.
+
+**The group's own lines.** Making, renaming and changing a group's people are written in it as short lines ("Ada created the group", "Ada added Grace and Alan", "Ada removed Alan", "Ada renamed the group to “Launch”"), stored as messages with an `event` and drawn as words between the messages. Nobody can change or delete them, and they do not count as unread. Someone added to a group can read what came before, but it is not counted as unread for them.
+
+**Leaving.** Leaving or being removed from the team takes someone out of every group on it (`leaveTeam`), and joining again does not put them back. Deleting a group deletes its messages, mentions and read markers at once; the empty row stays, marked `archived_at`, so the audit log still points at something. Every change is audited: `team.group.created`, `renamed`, `members-changed`, `self-added`, `archived`, with people's ids and never a message's words.
+
+**Server.** Migration `0900_team_groups.sql` adds `team_conversation.archived_at` and `team_message.event` (both nullable, so existing rows read as before) and an index. Routes `GET`/`POST /api/team/messages/groups` and `PATCH`/`DELETE …/groups/:id` (server/README.md). The window is `src/messages/GroupDialog.tsx`: labelled fields, focus kept inside, Escape closes it and focus goes back to the button that opened it.
+
+Rejected:
+- Letting the owner and admins read every group, as they can the team chat: a group would then be no more private than the team chat, and people would not use it for anything they would not say in front of their managers.
+- Hiding a group from the owner and admins entirely: they made it and answer for the team, so they need to see who is in which group. Its name and people are enough for that.
+- Adding themselves quietly: the group's people should know who can read what they write. The line and the audit entry make it visible.
+- Keeping a deleted group's messages: nobody could ever read them again, so keeping them would only hold personal data for no purpose.

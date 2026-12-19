@@ -315,12 +315,17 @@ export function designMentionEmail(input: { readonly authorName: string; readonl
  * (never the whole message) and a link to the Inbox. At most one a
  * conversation in the quiet period, and only while it is unread.
  */
-export function teamMessageEmail(input: { readonly authorName: string; readonly why: 'direct' | 'mention'; readonly preview: string; readonly link: string }): Email {
+export function teamMessageEmail(input: {
+  readonly authorName: string; readonly why: 'direct' | 'mention' | 'group'; readonly preview: string; readonly link: string;
+  /** The group's name, for a mention in a group (D-211). */
+  readonly groupName?: string;
+}): Email {
   const who = input.authorName === '' ? 'Someone on your team' : input.authorName;
-  const subject = input.why === 'direct' ? `${who} sent you a message` : `${who} mentioned you in your team chat`;
+  const place = input.why === 'group' ? (input.groupName === undefined || input.groupName === '' ? 'a team group' : `the group “${input.groupName}”`) : 'your team chat';
+  const subject = input.why === 'direct' ? `${who} sent you a message` : `${who} mentioned you in ${place}`;
   return render(subject, [
     'Hello,',
-    input.why === 'direct' ? `${who} sent you a direct message on ${PRODUCT}:` : `${who} mentioned you in your team chat on ${PRODUCT}:`,
+    input.why === 'direct' ? `${who} sent you a direct message on ${PRODUCT}:` : `${who} mentioned you in ${place} on ${PRODUCT}:`,
     input.preview,
     { label: 'Read it in your Inbox', link: input.link },
     'You get at most one email a conversation every ten minutes, and none while you are reading it. You can turn these emails off in your Inbox.',

@@ -104,11 +104,12 @@ export function privacyDoc(company: Company): LegalDoc {
                 with a problem.
               </li>
               <li>
-                <strong>Team messages</strong>: on the Team plan, what you write in your team chat and in direct messages
-                to people on your team, who wrote it and when, who you mentioned, and how far you have read each
-                conversation. Only the people in a conversation can read it: everyone on the team for the team chat,
-                and only the two of you for a direct message. Team owners and admins cannot read direct messages, and
-                neither do we, except where the law requires it. We email you about unread messages unless you turn
+                <strong>Team messages</strong>: on the Team plan, what you write in your team chat, in groups and in
+                direct messages to people on your team, who wrote it and when, who you mentioned, and how far you have
+                read each conversation. Only the people in a conversation can read it: everyone on the team for the team
+                chat, the group’s people for a group, and only the two of you for a direct message. Team owners and admins
+                cannot read direct messages, and can read a group only if they add themselves to it, which the group’s
+                people are shown. Neither do we, except where the law requires it. We email you about unread messages unless you turn
                 that off in your Inbox.
               </li>
               <li><strong>Messages you send us</strong>, such as a refund request or a report of an accessibility barrier.</li>
@@ -161,7 +162,7 @@ export function privacyDoc(company: Company): LegalDoc {
               ['Technical details in our host’s logs', 'A short time, normally no more than 30 days, unless needed to look into an attack.'],
               ['Account details', 'While your account is open. We delete them within 30 days after you close it.'],
               ['Sign-in records', 'Up to 12 months.'],
-              ['Team messages', 'While the team exists. A message you delete is removed straight away and shows as “Message deleted”. If you leave the team, what you wrote stays for the others, under your name. If you delete your account, the words of your messages are removed and they show as from “Deleted account”, and we delete your read markers and email settings.'],
+              ['Team messages', 'While the team exists. A message you delete is removed straight away and shows as “Message deleted”. When a group is deleted, its messages are deleted with it. If you leave the team, what you wrote stays for the others, under your name. If you delete your account, the words of your messages are removed and they show as from “Deleted account”, and we delete your read markers and email settings.'],
               ['Files stored online after a trial ends', 'Kept for 30 days after the trial lapses, then deleted. We warn you by email 7 days and 1 day before.'],
               ['Orders and payment records', '6 years after the order, because tax law requires it.'],
               ['Messages to us', 'Up to 2 years after we last reply, unless the law needs us to keep them longer.'],

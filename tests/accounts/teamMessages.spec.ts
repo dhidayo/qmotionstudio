@@ -153,3 +153,67 @@ test('the team chat, a direct message each way, and a design mention in the Inbo
 
   await Promise.all([boss.context.close(), member.context.close()]);
 });
+
+test('groups: the owner makes one, its member writes in it, and the owner reads it only after adding themselves (D-211)', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const ownerEmail = uniqueEmail('groupowner');
+  const memberEmail = uniqueEmail('groupmember');
+  const boss = await person(browser, ownerEmail);
+  const plan = await boss.page.request.post('/api/dev/team-plan?seats=5', { headers: { Origin: ORIGIN } });
+  expect(plan.status(), await plan.text()).toBe(200);
+  const member = await person(browser, memberEmail);
+  const sent = await boss.page.request.post('/api/team/invites', { headers: { Origin: ORIGIN }, data: { email: memberEmail, role: 'viewer' } });
+  expect(sent.status(), await sent.text()).toBe(201);
+  const invite = await mailTo(boss.page.request, memberEmail, 'You are invited to a team');
+  const token = /invite=([A-Za-z0-9_-]+)/.exec(invite.text)?.[1] ?? '';
+  const accepted = await member.page.request.post('/api/team/accept', { headers: { Origin: ORIGIN }, data: { token } });
+  expect(accepted.status(), await accepted.text()).toBe(200);
+
+  // New group: a window with a name and the team's people; Escape closes it and gives focus back.
+  await boss.page.goto('/inbox');
+  const newGroup = boss.page.locator('[data-new-group]');
+  await expect(newGroup).toBeVisible({ timeout: 20_000 });
+  await newGroup.click();
+  const dialog = boss.page.getByRole('dialog', { name: 'New group' });
+  await expect(dialog).toBeVisible();
+  await boss.page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(newGroup).toBeFocused();
+  await newGroup.click();
+  await dialog.getByLabel('Name').fill('Launch crew');
+  await dialog.locator(`[data-group-member="${memberEmail}"]`).check();
+  await dialog.locator('[data-save-group]').click();
+  await expect(dialog).toHaveCount(0);
+  // The owner is not in it, so it is not in their list.
+  await expect(boss.page.locator('[data-conversation-kind="group"]')).toHaveCount(0);
+
+  // The member sees it between Team chat and Direct messages, and writes in it.
+  await member.page.goto('/inbox');
+  const groupLink = member.page.locator('[data-conversation-link][data-conversation-kind="group"]');
+  await expect(groupLink).toContainText('Launch crew', { timeout: 20_000 });
+  await groupLink.click();
+  await expect(member.page.locator('[data-conversation] [data-conversation-title]')).toHaveText('Launch crew');
+  await expect(member.page.locator('[data-conversation] [data-message-event="created"]')).toContainText('created the group');
+  await write(member.page, 'Captions are in the shared folder.');
+  const groupId = (await groupLink.getAttribute('data-conversation-link')) ?? '';
+  expect((await boss.page.request.get(`/api/team/messages/conversations/${groupId}/messages`)).status()).toBe(404);
+
+  // Groups lists it for the owner with its people, not its messages; adding themselves is shown to the group.
+  await boss.page.locator('[data-manage-groups]').click();
+  const manage = boss.page.getByRole('dialog', { name: 'Groups' });
+  await expect(manage.locator(`[data-group-admin="${groupId}"]`)).toContainText('You are not in this group');
+  await manage.locator(`[data-group-admin="${groupId}"] [data-edit-group]`).click();
+  const edit = boss.page.getByRole('dialog', { name: 'Edit group' });
+  await edit.locator(`[data-group-member="${ownerEmail}"]`).check();
+  await expect(edit.locator('[data-self-add-note]')).toContainText('added themselves to the group');
+  await edit.locator('[data-save-group]').click();
+  await expect(edit).toHaveCount(0);
+  const pane = boss.page.locator(`[data-conversation="${groupId}"]`);
+  await expect(pane.locator('[data-conversation-title]')).toHaveText('Launch crew', { timeout: 20_000 });
+  await expect(pane.locator('[data-message-id]').filter({ hasText: 'Captions are in the shared folder.' })).toHaveCount(1);
+  await expect(pane.locator('[data-message-event="self-added"]')).toContainText('added themselves to the group');
+  await member.page.reload();
+  await expect(member.page.locator('[data-conversation] [data-message-event="self-added"]')).toContainText('added themselves to the group', { timeout: 20_000 });
+
+  await Promise.all([boss.context.close(), member.context.close()]);
+});
