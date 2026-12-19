@@ -54,6 +54,8 @@ const PATHS = {
   // Share with the team (D-205): two people; shared, with a tick beside them.
   team: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.8-3 3-4.6 6-4.6s5.2 1.6 6 4.6M16 5.4a3 3 0 0 1 0 5.4M18 14.6c1.5.6 2.5 2 3 4.4',
   teamShared: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 19c.8-3 3-4.6 6-4.6s5.2 1.6 6 4.6M15.5 9.5l2 2 4-4.5',
+  // A private note (D-210): only you can see it.
+  lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3',
 } as const;
 
 export type IconName = keyof typeof PATHS;

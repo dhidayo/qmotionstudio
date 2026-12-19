@@ -129,7 +129,7 @@ export function TopBar(): React.JSX.Element {
             ?
           </button>
         )}
-        {/* Share with the team (D-205), then Comments on a shared design (D-202), beside Export. */}
+        {/* Share with the team (D-205), then Comments (D-202), beside Export: private notes on a design not shared (D-210). */}
         <ShareButton />
         <CommentsButton />
         <ExportButton />

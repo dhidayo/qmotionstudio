@@ -3,8 +3,9 @@ import { fakeTeamDesigns } from '../support/fakeTeamDesigns';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 /**
- * Commenting can be found (D-205). Comments live only on a design shared with
- * the team, and "Share with team" was two menus deep. Now the studio's top
+ * Commenting can be found (D-205). Team comments live only on a design shared
+ * with the team (any other design's Comments holds private notes, D-210), and
+ * "Share with team" was two menus deep. Now the studio's top
  * bar has Share, on a computer and on a phone, for anyone on a team who may
  * share; once shared it says Shared and offers Stop sharing, and Comments is
  * beside it with the unread count. The API is the stand-in in
@@ -33,7 +34,8 @@ for (const [where, viewport] of [['a computer', DESKTOP], ['a phone', PHONE]] as
     await expect(share).toHaveAttribute('data-share-button', 'share', { timeout: 20_000 });
     await expect(share).toHaveAccessibleName('Share with your team');
     await expect(share).toBeInViewport();
-    await expect(page.locator('header [data-comments-button]')).toHaveCount(0);
+    // Comments is on every design (D-210): before sharing, it holds private notes.
+    await expect(page.locator('header [data-comments-button]')).toHaveAttribute('data-comments-button', 'notes');
     if (viewport === DESKTOP) await expect(share).toHaveText('Share');
 
     await share.click();
@@ -41,7 +43,7 @@ for (const [where, viewport] of [['a computer', DESKTOP], ['a phone', PHONE]] as
     await expect(share).toHaveAccessibleName('Shared with your team. Options');
     await expect(page.locator('[data-toast]')).toContainText('is shared with your team');
     const comments = page.locator('header [data-comments-button]');
-    await expect(comments).toBeVisible();
+    await expect(comments).toHaveAttribute('data-comments-button', 'team');
     await expect(comments).toBeInViewport();
     // The unread count, in the accent; said in words too.
     await expect(comments.locator('[data-comments-unread]')).toHaveText('1', { timeout: 20_000 });
@@ -52,7 +54,7 @@ for (const [where, viewport] of [['a computer', DESKTOP], ['a phone', PHONE]] as
     await share.click();
     await page.getByRole('menuitem', { name: /Stop sharing/ }).click();
     await expect(share).toHaveAttribute('data-share-button', 'share', { timeout: 20_000 });
-    await expect(comments).toHaveCount(0);
+    await expect(comments).toHaveAttribute('data-comments-button', 'notes');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
