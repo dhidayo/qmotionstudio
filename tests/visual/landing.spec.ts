@@ -175,7 +175,7 @@ test.describe('signed out', () => {
 test.describe('the production build', () => {
   test.skip(process.env['PW_PROD'] !== '1', 'The service worker and the manifest exist only in the production build.');
 
-  test('the installed app opens the studio, and /studio opens offline', async ({ page, context, request }) => {
+  test('the installed app opens Home, and /studio and Home open offline', async ({ page, context, request }) => {
     test.setTimeout(120_000);
     const manifest = await (await request.get('/manifest.webmanifest')).json() as { start_url: string };
     // The installed app opens Home (D-213).
@@ -195,9 +195,12 @@ test.describe('the production build', () => {
     await context.setOffline(true);
     await page.goto('/studio');
     await studioOpen(page);
-    // Signed in, `/` is the studio offline too.
+    // Signed in, `/` is Home offline too (D-213, D-216), and so is /home.
     await page.goto('/');
-    await studioOpen(page);
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 15_000 });
+    await page.goto('/home');
+    await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 15_000 });
     // And signed out, the landing page, from the same cache.
     await page.evaluate(() => { localStorage.removeItem('ms.account'); });
     await page.goto('/');

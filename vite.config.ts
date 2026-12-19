@@ -10,7 +10,7 @@ import { PAGE_MODULES } from './deploy/routes';
 import { BRAND } from './src/brand';
 
 /** The account's pages (D-204), always fetched afresh: see `navigateFallbackDenylist` below. */
-const ACCOUNT_PAGES: readonly RegExp[] = [/^\/home(\/|$)/, /^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/, /^\/inbox(\/|$)/, /^\/mentions(\/|$)/];
+const ACCOUNT_PAGES: readonly RegExp[] = [/^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/, /^\/inbox(\/|$)/, /^\/mentions(\/|$)/];
 
 /**
  * The host configuration, from one definition (D-094).
@@ -217,7 +217,7 @@ export default defineConfig({
          */
         globPatterns: ['**/*.{js,css,html,svg,png,woff2,wasm}'],
         /*
-         * Every address that is the page itself — `/` and `/studio` (D-175) —
+         * Every address that is the page itself — `/`, `/studio` (D-175) and `/home` —
          * is the precached index.html offline, which `route-boot.js` then
          * opens as the right page. Files with an extension are not pages.
          */
@@ -230,6 +230,9 @@ export default defineConfig({
          * where the precache does not have them. Offline they say so, as a
          * page that needs the account must. The studio keeps working
          * offline, with its own "a new version is ready" notice (D-171).
+         * So does Home (D-213, D-216): it is where the installed app opens,
+         * so it must open offline too. It shows the designs on this device
+         * and says the account's parts wait for a connection.
          *
          * Nor is anything under /api (D-187): the account server's answers,
          * and Google's return to /api/auth/callback/google, which must reach

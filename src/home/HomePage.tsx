@@ -504,7 +504,7 @@ function TeamCard({ design, now, mine, viewer, summary }: {
   readonly summary: DesignSummary | null;
 }): React.JSX.Element {
   const meta = useId();
-  const unread = (design as TeamDesignSummary & { readonly unread?: number }).unread ?? 0;
+  const unread = design.unread;
   return (
     <li>
       <a href={teamDesignHref(design.ownerId, design.projectId)} className="hm-card" aria-label={design.name} aria-describedby={meta} data-home-team-design={`${design.ownerId}.${design.projectId}`}>
