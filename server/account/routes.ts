@@ -1,5 +1,5 @@
 import {
-  ACCOUNT_API, AVATAR_EXTENSIONS, AVATAR_MAX_BYTES, AVATAR_URL_PATTERN, avatarKey, checkName, isAvatarType, sniffImage,
+  ACCOUNT_API, AVATAR_EXTENSIONS, AVATAR_MAX_BYTES, AVATAR_URL_PATTERN, avatarKey, checkName, isAvatarType, sniffImage, type AvatarType,
 } from '../../src/account/profileRules';
 import { isAdmin, type SessionUser } from '../admin';
 import { recordAudit } from '../audit';
@@ -13,6 +13,7 @@ import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 /**
  * The profile (D-204): the person's display name and picture.
  *
+ *   GET    /api/account/profile                 where the picture came from ({ picture: 'upload' | 'google' | null })
  *   PATCH  /api/account/profile                 change the display name ({ name }), 1 to 80 characters
  *   PUT    /api/account/avatar                  a new picture: WebP, PNG or JPEG bytes, at most 512 KB
  *   DELETE /api/account/avatar                  remove it: back to the default avatar
@@ -30,6 +31,12 @@ import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
  * the account deletes it too (server/auth.ts). The Google account picture a
  * Google sign-in leaves in `image` is never shown (the site loads no images
  * from other companies) and is replaced by the first upload.
+ *
+ * At a Google sign-in, someone with no picture of their own yet gets a copy
+ * of their Google picture, fetched once by the Worker (D-212,
+ * server/account/googlePicture.ts) and kept here by `storeAvatar`, the same
+ * path as an upload. `avatar_source` remembers what the person chose: once
+ * they upload or remove a picture, the Google one is never copied again.
  *
  * A picture is served only to someone signed in who is that person, shares a
  * team with them, or is an admin; and only while it is their current one.
@@ -98,6 +105,54 @@ export async function deleteAvatarObject(bucket: R2Bucket | undefined, image: un
   return true;
 }
 
+export type AvatarSource = 'upload' | 'google';
+
+/** Records what the person chose for their picture (D-212): an upload, or removing it. */
+async function recordChoice(db: D1Database, userId: string, source: 'upload' | 'removed', now: number): Promise<void> {
+  await db.prepare('INSERT INTO avatar_source (user_id, source, updated_at) VALUES (?1, ?2, ?3) ON CONFLICT(user_id) DO UPDATE SET source = ?2, updated_at = ?3')
+    .bind(userId, source, now).run();
+}
+
+/** Forgets the account's choice when the account is deleted (server/auth.ts). */
+export async function forgetAvatarSource(db: D1Database, userId: string): Promise<void> {
+  await db.prepare('DELETE FROM avatar_source WHERE user_id = ?').bind(userId).run();
+}
+
+/**
+ * Keeps a checked picture as the account's own: in R2 under `avatars/<user id>/`,
+ * its address in `image`, the old one deleted. An upload and a copied Google
+ * picture both come this way. A Google picture is kept only if nothing has been
+ * decided yet (no `avatar_source` row) and no picture of ours is in place, both
+ * checked in the same statements that set it, so an upload or removal made
+ * meanwhile wins; null then, with nothing left behind.
+ */
+export async function storeAvatar(
+  db: D1Database, bucket: R2Bucket, userId: string, bytes: Uint8Array, type: AvatarType, now: number, source: AvatarSource,
+): Promise<{ readonly image: string; readonly replaced: boolean } | null> {
+  const file = `${randomName()}.${AVATAR_EXTENSIONS[type]}`;
+  const key = `avatars/${userId}/${file}`;
+  const image = `${ACCOUNT_API}/avatar/${userId}/${file}`;
+  await bucket.put(key, bytes, { httpMetadata: { contentType: type } });
+  const before = await currentImage(db, userId);
+  if (source === 'google') {
+    const claimed = await db.prepare("INSERT INTO avatar_source (user_id, source, updated_at) VALUES (?1, 'google', ?2) ON CONFLICT(user_id) DO NOTHING")
+      .bind(userId, now).run();
+    const set = claimed.meta.changes === 1
+      ? await db.prepare('UPDATE "user" SET image = ?1, updatedAt = ?2 WHERE id = ?3 AND (image IS NULL OR image NOT LIKE ?4)')
+        .bind(image, new Date(now).toISOString(), userId, `${ACCOUNT_API}/avatar/%`).run()
+      : null;
+    if (set === null || set.meta.changes !== 1) {
+      await bucket.delete(key);
+      return null;
+    }
+  } else {
+    await setImage(db, userId, image, now);
+    await recordChoice(db, userId, 'upload', now);
+  }
+  const replaced = await deleteAvatarObject(bucket, before, userId);
+  return { image, replaced };
+}
+
 function randomName(): string {
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   return [...bytes].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -128,23 +183,31 @@ const putAvatar = async (call: Call): Promise<Response> => {
   if (bytes === null) return refuse(413, 'TOO_LARGE', 'That picture is too large. Choose one under 512 KB.');
   const sniffed = sniffImage(bytes);
   if (sniffed === null || sniffed !== type) return refuse(400, 'NOT_AN_IMAGE', 'That file is not the picture it says it is. Choose another.');
-  const file = `${randomName()}.${AVATAR_EXTENSIONS[sniffed]}`;
-  const image = `${ACCOUNT_API}/avatar/${call.me.id}/${file}`;
-  await bucket.put(`avatars/${call.me.id}/${file}`, bytes, { httpMetadata: { contentType: sniffed } });
-  const before = await currentImage(call.deps.db, call.me.id);
-  await setImage(call.deps.db, call.me.id, image, call.deps.now);
-  const replaced = await deleteAvatarObject(bucket, before, call.me.id);
+  const stored = await storeAvatar(call.deps.db, bucket, call.me.id, bytes, sniffed, call.deps.now, 'upload');
+  if (stored === null) return refuse(409, 'CONFLICT', 'Your picture could not be saved. Try again.');
+  const { image, replaced } = stored;
   await recordAudit(call.deps.db, { action: 'account.avatar.set', actorId: call.me.id, targetType: 'user', targetId: call.me.id, detail: { replaced, bytes: bytes.byteLength }, ip: call.deps.ip }, call.deps.now);
   return json({ ok: true, image }, 201);
 };
 
 const deleteAvatar = async (call: Call): Promise<Response> => {
   const before = await currentImage(call.deps.db, call.me.id);
+  // Removing is a choice too (D-212): the Google picture is not copied again at the next sign-in.
+  await recordChoice(call.deps.db, call.me.id, 'removed', call.deps.now);
   if (before === null) return json({ ok: true, image: null });
   await setImage(call.deps.db, call.me.id, null, call.deps.now);
   const removed = await deleteAvatarObject(call.deps.bucket, before, call.me.id);
   await recordAudit(call.deps.db, { action: 'account.avatar.removed', actorId: call.me.id, targetType: 'user', targetId: call.me.id, detail: { removed }, ip: call.deps.ip }, call.deps.now);
   return json({ ok: true, image: null });
+};
+
+/** Where the current picture came from (D-212): the profile page says when it is the Google one. */
+const getProfile = async (call: Call): Promise<Response> => {
+  const row = await call.deps.db
+    .prepare('SELECT u.image AS image, s.source AS source FROM "user" u LEFT JOIN avatar_source s ON s.user_id = u.id WHERE u.id = ?')
+    .bind(call.me.id).first<{ image: string | null; source: string | null }>();
+  const ours = avatarKey(row?.image ?? null) !== null;
+  return json({ ok: true, picture: !ours ? null : row?.source === 'google' ? 'google' : 'upload' });
 };
 
 const getAvatar = async (call: Call): Promise<Response> => {
@@ -172,6 +235,7 @@ const getAvatar = async (call: Call): Promise<Response> => {
 };
 
 const ROUTES: readonly Route[] = [
+  { method: 'GET', pattern: /^\/profile$/, limit: API_LIMITS.avatarRead, body: 'none', handler: getProfile },
   { method: 'PATCH', pattern: /^\/profile$/, limit: API_LIMITS.profile, body: 'json', handler: updateProfile },
   { method: 'PUT', pattern: /^\/avatar$/, limit: API_LIMITS.profile, body: 'bytes', handler: putAvatar },
   { method: 'DELETE', pattern: /^\/avatar$/, limit: API_LIMITS.profile, body: 'none', handler: deleteAvatar },

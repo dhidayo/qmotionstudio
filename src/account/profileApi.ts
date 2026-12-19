@@ -35,6 +35,11 @@ async function send<T>(path: string, init: RequestInit): Promise<Outcome<T>> {
   return { ok: true, data: body as T };
 }
 
+/** Where the current picture came from (D-212): uploaded here, copied from the Google account, or none. */
+export function pictureSource(): Promise<Outcome<{ ok: true; picture: 'upload' | 'google' | null }>> {
+  return send(PROFILE_PATH, { method: 'GET' });
+}
+
 export function saveName(name: string): Promise<Outcome<{ ok: true; name: string }>> {
   return send(PROFILE_PATH, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
 }

@@ -9,7 +9,7 @@ import './profile.css';
 import { updateAccount, useAccount, type Account } from './account';
 import { Avatar } from './Avatar';
 import { requestSignIn } from './signIn';
-import { avatarFromFile, removeAvatar, saveName, uploadAvatar } from './profileApi';
+import { avatarFromFile, pictureSource, removeAvatar, saveName, uploadAvatar } from './profileApi';
 import { AVATAR_URL_PATTERN, NAME_MAX, checkName } from './profileRules';
 
 /**
@@ -22,6 +22,10 @@ import { AVATAR_URL_PATTERN, NAME_MAX, checkName } from './profileRules';
  * calm colour of their own (src/account/identity.ts). The browser cuts the
  * chosen picture to a 256 by 256 square before sending it, so the upload is
  * small whatever the camera made.
+ *
+ * Someone who signed in with Google and had no picture of their own gets a
+ * copy of their Google picture, kept on this site (D-212); the page says so
+ * under it, and it is replaced or removed like any other.
  *
  * The email address is shown but cannot be changed: it is how the person
  * signs in and how their team invites them, and the page says so.
@@ -77,6 +81,14 @@ function PictureCard({ account }: { readonly account: Account }): React.JSX.Elem
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said>(null);
   const uploaded = account.image !== null && AVATAR_URL_PATTERN.test(account.image);
+  const [fromGoogle, setFromGoogle] = useState(false);
+
+  useEffect(() => {
+    if (!uploaded) { setFromGoogle(false); return; }
+    let live = true;
+    void pictureSource().then((result) => { if (live) setFromGoogle(result.ok && result.data.picture === 'google'); });
+    return () => { live = false; };
+  }, [uploaded, account.image]);
 
   const choose = async (file: File): Promise<void> => {
     setSaid(null);
@@ -113,10 +125,14 @@ function PictureCard({ account }: { readonly account: Account }): React.JSX.Elem
       <div className="pf-picture-row">
         <Avatar person={account} size={96} />
         <p className="of-hint" id={`${id}-hint`}>
-          {uploaded ? 'This is the picture you uploaded.' : 'Until you upload a picture, your initials show on a colour of your own.'}
+          {fromGoogle ? 'This is your picture.'
+            : uploaded ? 'This is the picture you uploaded.' : 'Until you upload a picture, your initials show on a colour of your own.'}
           {' '}Any photo works: it is cut to a square and made small before it is sent.
         </p>
       </div>
+      {fromGoogle && (
+        <p className="of-hint mt-2" data-profile-picture-source>From your Google account. Upload your own or remove it at any time.</p>
+      )}
       <input
         ref={input}
         id={`${id}-file`}

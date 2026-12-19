@@ -11,7 +11,8 @@ import { recordAudit } from './audit';
 import type { AppConfig } from './config';
 import { deleteEverything } from './cloud/store';
 import { forgetMessagesOf } from './messages/store';
-import { deleteAvatarObject } from './account/routes';
+import { deleteAvatarObject, forgetAvatarSource } from './account/routes';
+import { importGooglePicture, type PictureFetch } from './account/googlePicture';
 import type { D1Database, R2Bucket } from './env';
 import type { EmailSender } from './email/send';
 import { signInCodeEmail } from './email/templates';
@@ -91,7 +92,26 @@ export type AuthDeps = {
   readonly sender: EmailSender;
   readonly waitUntil: (promise: Promise<unknown>) => void;
   readonly log: (line: string) => void;
+  /** The Worker's own fetch, for copying a Google picture (D-212); the global one when left out. */
+  readonly fetch?: PictureFetch;
 };
+
+/**
+ * After a Google sign-in, copies the Google picture as the person's own if
+ * they have none yet (D-212). In the background, so signing in is not slowed;
+ * a failure is logged as a plain reason only, never with an address.
+ */
+export function copyGooglePictureLater(deps: AuthDeps, userId: string, path: string | null | undefined): void {
+  if (signInMethodFor(path) !== 'google') return;
+  const fetcher: PictureFetch = deps.fetch ?? ((input, init) => fetch(input, init));
+  deps.waitUntil(importGooglePicture({ db: deps.db, bucket: deps.media, fetch: fetcher, now: Date.now() }, userId).then((outcome) => {
+    if (outcome !== 'imported' && outcome !== 'chosen' && outcome !== 'has-picture' && outcome !== 'no-picture') {
+      deps.log(`Could not copy a Google picture: ${outcome}`);
+    }
+  }).catch(() => {
+    deps.log('Could not copy a Google picture: unexpected error');
+  }));
+}
 
 /** The headers Better Auth reads the person's IP address from, for its limits. */
 export function ipHeaders(dev: boolean): string[] {
@@ -232,6 +252,7 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
           after: async (user) => {
             // The profile picture (D-204), if one was uploaded.
             await deleteAvatarObject(deps.media, (user as { image?: unknown }).image, user.id);
+            await forgetAvatarSource(deps.db, user.id);
             const gone = await deleteEverything(deps.db, deps.media, user.id);
             // Team messages (D-206): read markers and settings go; their messages keep their place as "Deleted account".
             await forgetMessagesOf(deps.db, user.id, Date.now());
@@ -253,8 +274,10 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
             return { data: { ...session, signInMethod: signInMethodFor(context?.path) } };
           },
           // After, not before: a sign-in the admin plugin refuses (a suspended account) is not a sign-in (D-189).
-          after: async (session) => {
+          after: async (session, context) => {
             await recordSignIn(deps.db, session.userId);
+            // A Google sign-in, and no picture of their own yet: copy the Google one, once (D-212).
+            copyGooglePictureLater(deps, session.userId, context?.path);
           },
         },
       },

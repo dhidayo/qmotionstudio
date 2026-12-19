@@ -140,7 +140,7 @@ async function jsonBody(request: Request, max: number): Promise<Record<string, u
 }
 
 /** The body, read as it streams in and given up the moment it passes `max`, whatever Content-Length said. */
-export async function readCapped(request: Request, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
+export async function readCapped(request: Pick<Request, 'headers' | 'body'>, max: number): Promise<Uint8Array<ArrayBuffer> | null> {
   const declared = Number(request.headers.get('Content-Length') ?? NaN);
   if (Number.isFinite(declared) && declared > max) return null;
   if (request.body === null) return new Uint8Array(0);

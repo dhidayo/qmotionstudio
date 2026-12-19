@@ -90,7 +90,11 @@ export function privacyDoc(company: Company): LegalDoc {
             </p>
             <ul>
               <li><strong>Your email address</strong>, to sign you in with a one-time code and to send messages about your account.</li>
-              <li><strong>Your name and picture</strong>, if you give them or if you sign in with Google.</li>
+              <li>
+                <strong>Your name and picture</strong>, if you give them or if you sign in with Google. When you sign in
+                with Google and have no picture, we copy your Google profile picture to our servers once to use as your
+                picture; you can change or remove it on your profile page.
+              </li>
               <li><strong>Passkeys</strong>: a passkey lets you sign in with your fingerprint, face or device PIN. We keep only a public key, never your fingerprint or face.</li>
               <li><strong>Sign-in records</strong>: when you signed in, from which IP address and which browser, so we can keep your account safe.</li>
               <li><strong>Plan and trial details</strong>: your plan, when it ends, and whether you have used your free trial.</li>

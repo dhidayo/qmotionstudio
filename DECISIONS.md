@@ -4963,3 +4963,17 @@ Rejected:
 - Notes in the project document: they would travel with the design to the account and to the team once shared.
 - Syncing notes to the account: "on this device" is the promise the notice makes, and it stays simple to keep.
 - A separate folded "Your private notes" section on shared designs: once Only me exists there, notes belong in the one list, marked.
+
+## D-212 — the Google account picture, copied once to our own storage
+**Builds on D-204.**
+
+Someone who signs in with Google now starts with their Google picture instead of initials, without any page loading an image from Google. After a Google sign-in (the session hook, `signInMethodFor` says 'google'), and only if the person has no picture of their own and has decided nothing about it yet, the Worker fetches the picture once in the background (`waitUntil`, so signing in is not slowed) and keeps it through `storeAvatar` (server/account/routes.ts), the upload's own path: R2 under `avatars/<user id>/`, its address in `image`. The browser only ever loads it from this site, so the cookie policy's promise and the CSP's `img-src 'self'` stand. The privacy policy says so in one sentence.
+
+**The fetch** (`server/account/googlePicture.ts`): HTTPS, host exactly `lh3.googleusercontent.com` (no port, no user name, no look-alike or subdomain), redirects followed by hand only to that host and at most twice, a JPEG, PNG or WebP whose first bytes match its Content-Type, at most the upload's 512 KB, and five seconds in all. The address comes from the `picture` claim of the ID token Google just gave, or the one Better Auth left in `image` at sign-up; `=s96-c` becomes `=s256-c` to match the avatar's size. A failure is logged as a plain reason, never with an address or an email.
+
+**Choices stand** (`avatar_source`, migration `0910_avatar_source.sql`): 'upload', 'removed' or 'google', one row an account. An upload or a removal records it; a row is never cleared while the account lasts, so a removed picture is not copied again at the next sign-in. The Google copy claims the row and sets `image` only if no row and no picture of ours are there, in the same statements, so an upload made meanwhile wins and the copy is deleted. The migration marks existing uploads, and Google accounts with no picture or with a removal in the audit log, as chosen. The profile page asks `GET /api/account/profile` and, for a copied picture, says "From your Google account. Upload your own or remove it at any time."
+
+Rejected:
+- Showing the picture from Google's address: the site promises no images from other companies.
+- Copying it at every Google sign-in: it would bring back a picture the person removed.
+- Other googleusercontent.com hosts: Google's profile photos come from `lh3`; others can be added to `GOOGLE_PICTURE_HOSTS` when Google documents them.
