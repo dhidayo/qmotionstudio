@@ -705,8 +705,9 @@ describe('the groups migration (D-211)', () => {
     const db = memoryD1();
     const dir = new URL('./migrations/', import.meta.url);
     const files = readdirSync(dir).filter((name) => name.endsWith('.sql')).sort();
-    expect(files[files.length - 1]).toBe('0900_team_groups.sql');
-    for (const file of files.slice(0, -1)) db.sqlite.exec(readFileSync(new URL(file, dir), 'utf8'));
+    // Every migration before this one, whatever comes after it.
+    expect(files).toContain('0900_team_groups.sql');
+    for (const file of files.filter((name) => name < '0900_team_groups.sql')) db.sqlite.exec(readFileSync(new URL(file, dir), 'utf8'));
     db.sqlite.exec(`INSERT INTO team_conversation (id, team_owner_id, kind, created_by, created_at) VALUES ('c1', 'o1', 'team', 'o1', 1);
                     INSERT INTO team_message (id, conversation_id, author_id, body, created_at) VALUES ('m1', 'c1', 'o1', 'Hello', 2);`);
     db.sqlite.exec(readFileSync(new URL('0900_team_groups.sql', dir), 'utf8'));
