@@ -1,6 +1,7 @@
 import { createStore, del, get, keys, set } from 'idb-keyval';
 import type { Project } from '@/document/types';
 import type { MediaKind } from '@/media/store';
+import { deleteNotes } from './notes';
 
 /**
  * §13's persistence. IndexedDB, never localStorage (§16).
@@ -77,6 +78,8 @@ export async function writeProject(entry: Omit<StoredProject, 'savedAt'>): Promi
 
 export async function deleteProject(id: string): Promise<void> {
   await del(id, projectStore);
+  // Its private notes on this device go with it (D-210); never throws.
+  await deleteNotes(id);
 }
 
 export async function listProjects(): Promise<readonly StoredProject[]> {

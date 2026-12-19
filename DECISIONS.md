@@ -4941,3 +4941,23 @@ Rejected:
 - Reloading every time: a check that does not clear after a reload would loop.
 - Asking the Worker whether the session is still good some other way: the check stands in front of every request to it, so no request can get past it without a page load.
 - Opening the sheet again by itself after the reload: the reload usually signs the person in, and the sheet's caller (export, order form) is not known after a reload.
+
+## D-210 — Comments on every design: private notes kept on this device
+**Builds on D-202 and D-205.**
+
+The owner: "I cannot add a comment to a design that is not shared. Enable comments on all designs in case I need to add comments to track something." Then: private notes on shared designs too, with team comments the default.
+
+**The button.** Comments now shows on every design in the studio, on a computer and a phone, signed in or not. On a design that is not shared (or no longer shared with this person) its panel is "Private notes" and its count is the open notes; on a shared design the count is the open team threads plus the open private notes.
+
+**Private notes.** Written, pinned to the scene and moment on screen, edited, resolved, reopened and deleted as comments are; no replies and no @mentions. At the top of an unshared design's panel: "Only you can see these notes, on this device. Share this design with your team to tag members and work on it together." with Share, which shares at once where the top bar's Share would; signed out it opens the sign-in sheet; on no team, an ended licence or a role that cannot share it goes to the team page (`planPlace`), which says which and what to do. Typing @ in a note shows that line instead of a picker.
+
+**On a shared design** the box asks "Who can see this": Team (chosen every time the panel opens) posts a team comment with @mentions as before; Only me keeps a private note, and typing @ says "Switch to Team to tag someone." Notes are listed among the team's threads by time, marked with a lock and "Only you" on a muted background. Notes written before a design was shared simply appear there.
+
+**Storage.** IndexedDB, a database of its own (`motion-studio-notes`, D-068), keyed by project id (`src/persist/notes.ts`). Never inside the project document and never uploaded, so sharing a design or saving it to the account reveals nothing. Deleting a project deletes its notes (`deleteProject`). Every call is wrapped: where the browser keeps nothing, notes last until the page closes and the panel says so. Listed in the cookie and storage policy as strictly necessary (D-194).
+
+The writing box, time words and pin jumps that comments and notes share moved to `src/ui/comments/commentParts.tsx`. After posting, focus stays in the box (the button pressed is then disabled), so Escape still closes the panel.
+
+Rejected:
+- Notes in the project document: they would travel with the design to the account and to the team once shared.
+- Syncing notes to the account: "on this device" is the promise the notice makes, and it stays simple to keep.
+- A separate folded "Your private notes" section on shared designs: once Only me exists there, notes belong in the one list, marked.

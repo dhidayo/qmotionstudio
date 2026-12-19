@@ -91,7 +91,7 @@ export function PhoneTopBar(): React.JSX.Element {
         </span>
       </button>
 
-      {/* Share with the team (D-205), and Comments on a shared design (D-202). */}
+      {/* Share with the team (D-205), and Comments (D-202): private notes on a design not shared (D-210). */}
       <ShareButton phone />
       <CommentsButton phone />
       <button

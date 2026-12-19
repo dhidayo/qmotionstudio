@@ -125,6 +125,7 @@ export function cookiesDoc(company: Company): LegalDoc {
                 ['motion-studio-projects', 'Your projects: the designs, words and settings.', 'Until you delete the project or clear site data'],
                 ['motion-studio-media', 'The photos, videos and sounds you added.', 'Until you remove them or clear site data'],
                 ['motion-studio-fonts', 'Fonts you uploaded.', 'Until you remove them or clear site data'],
+                ['motion-studio-notes', 'Private notes you add to a design. Only on this device: never sent to us or to your team, even when the design is shared.', 'Until you delete the note or the project, or clear site data'],
                 ['motion-studio-meta', 'Which project you had open last, so it reopens.', 'Until you clear site data'],
                 ['motion-studio-cloud', 'Only when you are signed in: which version of each project this device last saved to your account, and a fingerprint (SHA-256) of each file so it is uploaded once. Never your files themselves.', 'Until you delete your account or clear site data'],
               ]}

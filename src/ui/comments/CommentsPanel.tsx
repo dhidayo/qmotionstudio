@@ -1,17 +1,17 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
-  COMMENT_MAX, COMMENT_POLL_MS, bodyParts, canDeleteComment, canResolve, pinWords,
-  type CommentsAnswer, type DesignComment, type TeamPerson,
+  COMMENT_POLL_MS, bodyParts, canDeleteComment, canResolve, pinWords,
+  type CommentsAnswer, type DesignComment,
 } from '@/cloud/teamDesigns';
-import { useTeamLink } from '@/cloud/teamLinks';
-import { DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID } from '@/document/defaults';
+import { useTeamLink, type TeamLink } from '@/cloud/teamLinks';
 import { useEditor } from '@/state/store';
-import { peekTemplate } from '@/templates/registry';
 import { BottomSheet } from '@/ui/mobile/BottomSheet';
 import { Icon } from '@/ui/mobile/Icon';
-import { usePreviewClock } from '@/ui/shell/ClockProvider';
 import { useLayout } from '@/ui/shell/useLayout';
+import { Composer, ago, labelOf, usePins, type Pin } from './commentParts';
 import { openThreadCount, useComments } from './commentsState';
+import { NOT_KEPT, openNoteCount, useNotes } from './notesState';
+import { Audience, NoteItem, NotesBody, type Who } from './PrivateNotes';
 
 /**
  * Comments on a team design (D-202).
@@ -23,35 +23,35 @@ import { openThreadCount, useComments } from './commentsState';
  * to the scene and the moment on screen when it is posted; a thread's
  * "Scene 2 · 0:04" takes the playhead there. Typing @ lists the team.
  *
+ * On a design that is not shared, the same button and panel hold private
+ * notes kept on this device only (D-210, ./PrivateNotes).
+ *
  * Plain text throughout: what people type is drawn as text, never as HTML.
  */
 
-/** "Grace Example", or the address when there is no name. */
-const labelOf = (person: TeamPerson): string => (person.name !== '' ? person.name : person.email);
-
-function ago(at: number): string {
-  const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
-  if (seconds < 60) return 'just now';
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${String(minutes)} min ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${String(hours)} h ago`;
-  return new Date(at).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-}
+/** A design shared with the team now: its comments are the team's. Any other design has private notes. */
+export const isShared = (link: TeamLink | null): boolean => link !== null && link.lost !== true;
 
 /* ── The button ─────────────────────────────────────────────────────────── */
 
-/** Beside Export, on a team design only, with the number of open threads. */
-export function CommentsButton({ phone = false }: { phone?: boolean }): React.JSX.Element | null {
+/**
+ * Beside Export, on every design (D-210): on a team design with the number
+ * of open threads, on any other with the number of open private notes.
+ */
+export function CommentsButton({ phone = false }: { phone?: boolean }): React.JSX.Element {
   const projectId = useEditor((s) => s.project.id);
-  const link = useTeamLink(projectId);
+  const shared = isShared(useTeamLink(projectId));
   const open = useComments((s) => s.open);
   const setOpen = useComments((s) => s.setOpen);
-  const count = useComments((s) => openThreadCount(s.data));
+  const threadCount = useComments((s) => openThreadCount(s.data));
+  const noteCount = useNotes((s) => openNoteCount(s.notes));
   // Comments that mention this person and they have not read yet (D-205): shown in the accent, so they are seen.
-  const unread = useComments((s) => s.data?.comments.filter((c) => c.unread).length ?? 0);
-  if (link === null || link.lost === true) return null;
-  const threads = `${unread === 0 ? '' : `, ${String(unread)} unread`}${count === 0 ? '' : `, ${String(count)} open ${count === 1 ? 'thread' : 'threads'}`}`;
+  const teamUnread = useComments((s) => s.data?.comments.filter((c) => c.unread).length ?? 0);
+  // A shared design's private notes (D-210) are open items too: counted with the team's threads.
+  const count = shared ? threadCount + noteCount : noteCount;
+  const unread = shared ? teamUnread : 0;
+  const things = shared ? (count === 1 ? 'item' : 'items') : (count === 1 ? 'note' : 'notes');
+  const threads = `${unread === 0 ? '' : `, ${String(unread)} unread`}${count === 0 ? '' : `, ${String(count)} open ${things}`}`;
   // Named by what it shows (WCAG 2.5.3): "Comments", then the count, said in words.
   return (
     <button
@@ -59,7 +59,7 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
       onClick={() => { setOpen(!open); }}
       aria-expanded={open}
       title={`Comments${threads}`}
-      data-comments-button
+      data-comments-button={shared ? 'team' : 'notes'}
       className={phone
         ? 'relative grid size-11 shrink-0 place-items-center rounded-full text-ink'
         : 'ui-btn ui-btn--secondary relative gap-1.5'}
@@ -94,7 +94,7 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
 
 /* ── The host: what is open, asking again, and the panel ────────────────── */
 
-/** Keeps the comments in step with the open design, and draws the panel or sheet. */
+/** Keeps the comments and private notes in step with the open design, and draws the panel or sheet. */
 export function CommentsHost(): React.JSX.Element | null {
   const projectId = useEditor((s) => s.project.id);
   const link = useTeamLink(projectId);
@@ -102,12 +102,15 @@ export function CommentsHost(): React.JSX.Element | null {
   const setOpen = useComments((s) => s.setOpen);
   const setTarget = useComments((s) => s.setTarget);
   const load = useComments((s) => s.load);
+  const loadNotes = useNotes((s) => s.load);
   const phone = useLayout() === 'phone';
 
-  const ownerId = link !== null && link.lost !== true ? link.ownerId : null;
+  const ownerId = link !== null && isShared(link) ? link.ownerId : null;
   useEffect(() => {
     setTarget(ownerId === null ? null : { ownerId, projectId });
   }, [ownerId, projectId, setTarget]);
+  // The open design's private notes, read as it opens so the button can count them (D-210).
+  useEffect(() => { void loadNotes(projectId); }, [projectId, loadNotes]);
 
   // While the panel is open and the tab is visible: every 25 seconds, and on coming back to the tab.
   useEffect(() => {
@@ -125,15 +128,17 @@ export function CommentsHost(): React.JSX.Element | null {
     setOpen(false);
     requestAnimationFrame(() => { document.querySelector<HTMLElement>('[data-comments-button]')?.focus(); });
   }, [setOpen]);
-  if (!open || ownerId === null) return null;
+  if (!open) return null;
+  const title = ownerId === null ? 'Private notes' : 'Comments';
+  const body = ownerId === null ? <NotesBody /> : <CommentsBody />;
   if (phone) {
     return (
-      <BottomSheet title="Comments" tall onClose={closeSheet} closeLabel="Close comments">
-        <CommentsBody />
+      <BottomSheet title={title} tall onClose={closeSheet} closeLabel={`Close ${title.toLowerCase()}`}>
+        {body}
       </BottomSheet>
     );
   }
-  return <SidePanel onClose={close} />;
+  return <SidePanel title={title} onClose={close}>{body}</SidePanel>;
 }
 
 /**
@@ -142,7 +147,7 @@ export function CommentsHost(): React.JSX.Element | null {
  * goes in when it opens, Escape closes it, and focus goes back to the
  * Comments button.
  */
-function SidePanel({ onClose }: { onClose: () => void }): React.JSX.Element {
+function SidePanel({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }): React.JSX.Element {
   const box = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
@@ -166,38 +171,19 @@ function SidePanel({ onClose }: { onClose: () => void }): React.JSX.Element {
       style={{ top: 'calc(var(--h-topbar) + env(safe-area-inset-top, 0px) + 8px)', bottom: 12 }}
     >
       <div className="ui-dialog-head">
-        <h2 id={titleId} ref={heading} tabIndex={-1} className="ui-dialog-title min-w-0 flex-1 outline-none">Comments</h2>
-        <button type="button" onClick={onClose} aria-label="Close comments" className="ui-iconbtn size-9 shrink-0 rounded-full bg-sunk">
+        <h2 id={titleId} ref={heading} tabIndex={-1} className="ui-dialog-title min-w-0 flex-1 outline-none">{title}</h2>
+        <button type="button" onClick={onClose} aria-label={`Close ${title.toLowerCase()}`} className="ui-iconbtn size-9 shrink-0 rounded-full bg-sunk">
           <Icon name="close" size={18} />
         </button>
       </div>
       <div className="ui-dialog-body min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <CommentsBody />
+        {children}
       </div>
     </aside>
   );
 }
 
 /* ── The comments ───────────────────────────────────────────────────────── */
-
-/**
- * Runs `then` once the open design's templates have arrived, two frames
- * after: a design just opened plays once from the start the frame its
- * template arrives (usePlayOnce), and a mention's pinned moment has to win.
- */
-function whenDrawn(then: () => void): void {
-  let tries = 0;
-  const check = (): void => {
-    const ready = useEditor.getState().project.scenes.every(({ templateId: id }) =>
-      id === '' || id === DEMO_TEMPLATE_ID || id === PLACEHOLDER_TEMPLATE_ID || peekTemplate(id) !== null);
-    // Ten seconds at most: a template that never comes does not hold the jump for ever.
-    if (!ready && tries < 600) { tries += 1; requestAnimationFrame(check); return; }
-    requestAnimationFrame(() => { requestAnimationFrame(then); });
-  };
-  check();
-}
-
-type Pin = { readonly sceneIndex: number | null; readonly timeMs: number | null };
 
 function CommentsBody(): React.JSX.Element {
   const data = useComments((s) => s.data);
@@ -207,28 +193,14 @@ function CommentsBody(): React.JSX.Element {
   const focusId = useComments((s) => s.focusId);
   const markRead = useComments((s) => s.markRead);
   const add = useComments((s) => s.add);
-  const clock = usePreviewClock();
-  const selectScene = useEditor((s) => s.selectScene);
+  const notes = useNotes((s) => s.notes);
+  const addNote = useNotes((s) => s.add);
+  // Who a new comment is for (D-210): the team, every time the panel opens; or only this person, on this device.
+  const [chosen, setChosen] = useState<Who>('team');
   const [said, setSaid] = useState('');
   const toggleId = useId();
-
-  /** Where the playhead is now: the comment's pin. */
-  const here = useCallback((): Pin => ({
-    sceneIndex: useEditor.getState().selectedScene,
-    timeMs: clock === null ? null : Math.max(0, Math.round(clock.timeMs)),
-  }), [clock]);
-
-  /** Takes the picture to a comment's moment: its scene selected, the playhead stopped there. */
-  const jump = useCallback((comment: Pick<DesignComment, 'sceneIndex' | 'timeMs'>): void => {
-    clock?.pause();
-    if (comment.sceneIndex !== null) selectScene(comment.sceneIndex);
-    const at = comment.timeMs;
-    if (at !== null && clock !== null) {
-      // After the scene change has settled, which may move the playhead itself.
-      whenDrawn(() => { clock.pause(); clock.seek(at); });
-    }
-    setSaid(`Moved to ${pinWords(comment.sceneIndex, comment.timeMs)}.`);
-  }, [clock, selectScene]);
+  /** Where the playhead is now (a new comment's pin), and the way to a comment's moment. */
+  const { here, jump } = usePins(setSaid);
 
   const threads = useMemo(() => {
     if (data === null) return [];
@@ -243,12 +215,19 @@ function CommentsBody(): React.JSX.Element {
       // Newest threads first; a thread's replies read in order under it.
       .reverse();
   }, [data]);
-  const resolvedCount = threads.filter((t) => t.head.resolvedAt !== null).length;
+  const allNotes = notes ?? [];
+  const openThreads = threads.filter((t) => t.head.resolvedAt === null).length;
+  const openNotes = allNotes.filter((n) => n.resolvedAt === null).length;
+  const resolvedCount = threads.length - openThreads + allNotes.length - openNotes;
   const shown = threads.filter((t) => showResolved || t.head.resolvedAt === null);
+  /** The team's threads and this person's private notes, newest first. */
+  const items = [
+    ...shown.map((t) => ({ kind: 'thread' as const, at: t.head.createdAt, thread: t })),
+    ...allNotes.filter((n) => showResolved || n.resolvedAt === null).map((n) => ({ kind: 'note' as const, at: n.createdAt, note: n })),
+  ].sort((a, b) => b.at - a.at);
 
   // Reading a thread marks its mentions of you read.
-  const unreadShown = useMemo(() => shown.flatMap((t) => [t.head, ...t.replies]).filter((c) => c.unread).map((c) => c.id), [shown]);
-  const unreadKey = unreadShown.join(',');
+  const unreadKey = shown.flatMap((t) => [t.head, ...t.replies]).filter((c) => c.unread).map((c) => c.id).join(',');
   useEffect(() => {
     if (unreadKey === '') return;
     void markRead(unreadKey.split(','));
@@ -281,13 +260,20 @@ function CommentsBody(): React.JSX.Element {
   if (data === null) {
     return <p className="ui-empty" role="status">{problem ?? 'Reading the comments…'}</p>;
   }
+  // Someone who may not comment any more can still keep a note.
+  const who: Who = data.me.canComment ? chosen : 'me';
 
   return (
     <div className="flex flex-col gap-3" data-comments>
       {problem !== null && <p role="alert" className="m-0 text-[12px] text-danger">{problem}</p>}
       <p className="sr-only" role="status" aria-live="polite">{said}</p>
-      {data.me.canComment ? (
+      {!data.me.canComment && (
+        <p className="m-0 text-[12px] text-ink-muted" data-comments-closed>Comments are read-only on this design now. You can still add a note only you can see.</p>
+      )}
+      <Audience who={who} teamAllowed={data.me.canComment} onChange={setChosen} />
+      {who === 'team' ? (
         <Composer
+          key="team"
           people={data.people}
           meId={data.me.id}
           label={(pin) => `New comment at ${pinWords(pin.sceneIndex, pin.timeMs)}`}
@@ -296,12 +282,24 @@ function CommentsBody(): React.JSX.Element {
           onSubmit={async (body, pin) => add({ body, sceneIndex: pin.sceneIndex, timeMs: pin.timeMs })}
         />
       ) : (
-        <p className="m-0 text-[12px] text-ink-muted" data-comments-closed>Comments are read-only on this design now.</p>
+        <Composer
+          key="me"
+          people={[]}
+          meId=""
+          mentions={false}
+          mentionHint="Switch to Team to tag someone."
+          label={(pin) => `New private note at ${pinWords(pin.sceneIndex, pin.timeMs)}`}
+          here={here}
+          submitLabel="Add note"
+          // Kept on this device only: never sent anywhere (D-210).
+          onSubmit={async (body, pin) => { const failed = await addNote(body, pin); return failed === NOT_KEPT ? null : failed; }}
+        />
       )}
 
       <div className="flex items-center justify-between gap-2">
         <p className="tabular m-0 text-[12px] text-ink-muted" data-open-threads>
-          {threads.length - resolvedCount === 0 ? 'No open threads' : `${String(threads.length - resolvedCount)} open ${threads.length - resolvedCount === 1 ? 'thread' : 'threads'}`}
+          {openThreads === 0 ? 'No open threads' : `${String(openThreads)} open ${openThreads === 1 ? 'thread' : 'threads'}`}
+          {openNotes > 0 && `, ${String(openNotes)} private ${openNotes === 1 ? 'note' : 'notes'}`}
         </p>
         <label htmlFor={toggleId} className="flex min-h-11 cursor-pointer items-center gap-2 text-[12px] sm:min-h-0">
           <input id={toggleId} type="checkbox" checked={showResolved} onChange={(e) => { setShowResolved(e.target.checked); }} className="size-6 sm:size-4" data-show-resolved />
@@ -309,15 +307,16 @@ function CommentsBody(): React.JSX.Element {
         </label>
       </div>
 
-      {shown.length === 0 && (
+      {items.length === 0 && (
         <p className="ui-empty" data-comments-empty>
-          {threads.length === 0 ? 'No comments yet. Each comment is pinned to the scene and the moment on screen when you post it.' : 'Every thread is resolved.'}
+          {threads.length + allNotes.length === 0 ? 'No comments yet. Each comment is pinned to the scene and the moment on screen when you post it.' : 'Every thread is resolved.'}
         </p>
       )}
       <ol className="m-0 flex list-none flex-col gap-2 p-0">
-        {shown.map(({ head, replies }) => (
-          <Thread key={head.id} head={head} replies={replies} data={data} onJump={jump} here={here} />
-        ))}
+        {items.map((item) => (item.kind === 'thread'
+          ? <Thread key={item.thread.head.id} head={item.thread.head} replies={item.thread.replies} data={data} onJump={jump} here={here} />
+          // A private note among the team's comments: marked Only you, on a muted background (D-210).
+          : <NoteItem key={item.note.id} note={item.note} onJump={jump} marked />))}
       </ol>
     </div>
   );
@@ -482,188 +481,5 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
         </div>
       )}
     </article>
-  );
-}
-
-/* ── Writing, with @ for the team ───────────────────────────────────────── */
-
-/** The text before the caret ends in "@query": the start of the @ and the words after it. */
-function mentionQuery(text: string, caret: number): { start: number; query: string } | null {
-  const match = /(^|\s)@([^\s@<>]{0,40})$/.exec(text.slice(0, caret));
-  if (match === null) return null;
-  return { start: caret - (match[2]?.length ?? 0) - 1, query: match[2] ?? '' };
-}
-
-/** "@Grace Example" in the box becomes `<@id>` in what is sent, for each person picked from the list. */
-function encode(text: string, picked: ReadonlyMap<string, TeamPerson>): string {
-  let out = text;
-  for (const [label, person] of [...picked].sort((a, b) => b[0].length - a[0].length)) {
-    out = out.split(`@${label}`).join(`<@${person.id}>`);
-  }
-  return out;
-}
-
-/** A stored body as the box shows it: each mention as "@Name". */
-function decode(body: string, people: readonly TeamPerson[]): { text: string; picked: Map<string, TeamPerson> } {
-  const byId = new Map(people.map((p) => [p.id, p]));
-  const picked = new Map<string, TeamPerson>();
-  const text = bodyParts(body).map((part) => {
-    if (part.kind === 'text') return part.text;
-    const person = byId.get(part.id);
-    if (person === undefined) return '@someone';
-    picked.set(labelOf(person), person);
-    return `@${labelOf(person)}`;
-  }).join('');
-  return { text, picked };
-}
-
-function Composer({ people, meId, initial = '', label, here, submitLabel, onSubmit, onCancel, autoFocus = false }: {
-  people: readonly TeamPerson[];
-  meId: string;
-  initial?: string;
-  label: (pin: Pin) => string;
-  here: () => Pin;
-  submitLabel: string;
-  onSubmit: (body: string, pin: Pin) => Promise<string | null>;
-  onCancel?: () => void;
-  autoFocus?: boolean;
-}): React.JSX.Element {
-  const start = useMemo(() => decode(initial, people), [initial, people]);
-  const [text, setText] = useState(start.text);
-  const [picked, setPicked] = useState(start.picked);
-  const [query, setQuery] = useState<{ start: number; query: string } | null>(null);
-  const [active, setActive] = useState(0);
-  const [pin, setPin] = useState<Pin>(here);
-  const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<string | null>(null);
-  const box = useRef<HTMLTextAreaElement>(null);
-  const id = useId();
-
-  useEffect(() => { if (autoFocus) box.current?.focus(); }, [autoFocus]);
-
-  const matches = useMemo(() => {
-    if (query === null) return [];
-    const q = query.query.toLowerCase();
-    return people.filter((p) => p.id !== meId && `${p.name} ${p.email}`.toLowerCase().includes(q)).slice(0, 6);
-  }, [query, people, meId]);
-  const listOpen = query !== null && matches.length > 0;
-
-  const look = (value: string, caret: number): void => {
-    setQuery(mentionQuery(value, caret));
-    setActive(0);
-  };
-
-  const pick = (person: TeamPerson): void => {
-    const el = box.current;
-    if (el === null || query === null) return;
-    const caret = el.selectionStart;
-    const tag = `@${labelOf(person)} `;
-    const next = `${text.slice(0, query.start)}${tag}${text.slice(caret)}`;
-    setText(next);
-    setPicked(new Map(picked).set(labelOf(person), person));
-    setQuery(null);
-    requestAnimationFrame(() => {
-      el.focus();
-      const at = query.start + tag.length;
-      el.setSelectionRange(at, at);
-    });
-  };
-
-  const length = encode(text, picked).length;
-  const over = length > COMMENT_MAX;
-
-  const submit = async (): Promise<void> => {
-    const body = encode(text.trim(), picked);
-    if (body.length === 0) { setProblem('Write a comment first.'); return; }
-    if (over) { setProblem(`A comment can be up to ${COMMENT_MAX.toLocaleString('en-GB')} characters.`); return; }
-    setBusy(true);
-    setProblem(null);
-    const where = here();
-    const failed = await onSubmit(body, where);
-    setBusy(false);
-    if (failed !== null) { setProblem(failed); return; }
-    setText('');
-    setPicked(new Map());
-  };
-
-  return (
-    <form
-      className="flex flex-col gap-1.5"
-      data-comment-composer
-      onSubmit={(event) => { event.preventDefault(); void submit(); }}
-    >
-      <label htmlFor={`${id}-text`} className="text-[12px] font-semibold text-ink" data-comment-pin-label>{label(pin)}</label>
-      <div className="relative">
-        <textarea
-          ref={box}
-          id={`${id}-text`}
-          value={text}
-          rows={3}
-          maxLength={COMMENT_MAX + 200}
-          placeholder="Write a comment. Type @ to mention someone on your team."
-          aria-describedby={`${id}-hint`}
-          aria-autocomplete="list"
-          aria-controls={listOpen ? `${id}-people` : undefined}
-          aria-activedescendant={listOpen ? `${id}-person-${String(active)}` : undefined}
-          aria-invalid={over || undefined}
-          className="ui-field w-full resize-y px-2.5 py-2 text-[13px] leading-snug"
-          data-comment-input
-          onFocus={() => { setPin(here()); }}
-          onChange={(event) => { setText(event.target.value); look(event.target.value, event.target.selectionStart); setProblem(null); }}
-          onClick={(event) => { look(text, event.currentTarget.selectionStart); }}
-          onKeyDown={(event) => {
-            if (listOpen) {
-              if (event.key === 'ArrowDown') { event.preventDefault(); setActive((active + 1) % matches.length); return; }
-              if (event.key === 'ArrowUp') { event.preventDefault(); setActive((active - 1 + matches.length) % matches.length); return; }
-              if (event.key === 'Enter' || event.key === 'Tab') {
-                const person = matches[active];
-                if (person !== undefined) { event.preventDefault(); pick(person); }
-                return;
-              }
-              if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setQuery(null); return; }
-            }
-            if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); void submit(); }
-            if (event.key === 'Escape' && onCancel !== undefined) { event.preventDefault(); event.stopPropagation(); onCancel(); }
-          }}
-        />
-        {listOpen && (
-          <ul
-            id={`${id}-people`}
-            role="listbox"
-            aria-label="People on your team"
-            data-mention-picker
-            className="ui-menu absolute inset-x-0 top-full z-10 m-0 mt-1 flex list-none flex-col bg-panel p-1 shadow-lg"
-          >
-            {matches.map((person, i) => (
-              <li
-                key={person.id}
-                id={`${id}-person-${String(i)}`}
-                role="option"
-                aria-selected={i === active}
-                data-mention-option={person.email}
-                onPointerDown={(event) => { event.preventDefault(); pick(person); }}
-                className={`ui-menu-item flex min-h-11 cursor-pointer flex-col justify-center rounded-md px-2 py-1 ${i === active ? 'bg-sunk' : ''}`}
-              >
-                <span className="text-[13px] font-semibold text-ink">{labelOf(person)}</span>
-                {person.name !== '' && <span className="text-[11px] text-ink-muted">{person.email}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-      <p id={`${id}-hint`} className="tabular m-0 flex justify-between gap-2 text-[11px] text-ink-muted">
-        <span>{listOpen ? `${String(matches.length)} ${matches.length === 1 ? 'person matches' : 'people match'}. Use the arrow keys and Enter to choose.` : 'Plain text. Ctrl+Enter or ⌘+Enter posts.'}</span>
-        <span className={over ? 'text-danger' : ''}>{length.toLocaleString('en-GB')} / {COMMENT_MAX.toLocaleString('en-GB')}</span>
-      </p>
-      {problem !== null && <p role="alert" className="m-0 text-[12px] text-danger">{problem}</p>}
-      <div className="flex justify-end gap-1.5">
-        {onCancel !== undefined && (
-          <button type="button" onClick={onCancel} className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11">Cancel</button>
-        )}
-        <button type="submit" disabled={busy || text.trim() === ''} className="ui-btn ui-btn--primary ui-btn--sm pointer-coarse:min-h-11" data-post-comment>
-          {busy ? 'Posting…' : submitLabel}
-        </button>
-      </div>
-    </form>
   );
 }

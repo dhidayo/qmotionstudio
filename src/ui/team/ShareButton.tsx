@@ -10,8 +10,9 @@ import { shareOpenProject, unshareOpenProject } from './TeamDesignsHost';
 /**
  * Share, in the studio's top bar (D-205), for anyone on a team who may share.
  *
- * Comments exist only on a design shared with the team (D-202), and sharing
- * was two menus deep, so nobody found commenting. Now the bar says it: Share
+ * Team comments exist only on a design shared with the team (D-202; any
+ * other design's Comments holds private notes, D-210), and sharing was two
+ * menus deep, so nobody found commenting. Now the bar says it: Share
  * shares the open design at once; once it is shared, the button says
  * "Shared", and pressing it offers Stop sharing. Comments then appears
  * beside it.
