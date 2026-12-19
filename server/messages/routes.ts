@@ -8,7 +8,7 @@ import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { readCapped } from '../cloud/routes';
 import {
   archiveGroup, createGroup, deleteMessage, editMessage, emailPreview, inboxOf, listConversations, listGroups, listMessages, readConversation,
-  readInbox, sendMessage, setEmails, startDirect, unreadOf, updateGroup,
+  readInbox, readInboxItem, sendMessage, setEmails, startDirect, unreadOf, updateGroup,
 } from './store';
 
 /**
@@ -23,6 +23,7 @@ import {
  *   POST   /conversations/:id/read                 { upTo }: read up to that time
  *   GET    /inbox                                  mentions and comments on the caller's designs
  *   POST   /inbox/read                             mark them read
+ *   POST   /inbox/read-one                         { kind, id }: mark one of them read (D-214)
  *   GET    /unread                                 the badge's count
  *   PUT    /settings                               { emails }: email alerts on or off
  *   GET    /groups                                 every group on the team, its name and people (owner and admins; D-211)
@@ -136,6 +137,11 @@ const inboxRead: Handler = async (call) => {
   return result.ok ? json({ ok: true }) : refuse(result.status, result.code, result.message);
 };
 
+const inboxReadOne: Handler = async (call) => {
+  const result = await readInboxItem(call.deps.db, call.userId, call.body['kind'], call.body['id'], call.deps.now);
+  return result.ok ? json({ ok: true }) : refuse(result.status, result.code, result.message);
+};
+
 const unread: Handler = async (call) => json(await unreadOf(call.deps.db, call.userId, call.deps.now));
 
 const settings: Handler = async (call) => {
@@ -192,6 +198,7 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', pattern: new RegExp(`${CONVERSATION}/read$`), limit: API_LIMITS.messageWrite, handler: read, body: SMALL_BYTES },
   { method: 'GET', pattern: /^\/inbox$/, limit: API_LIMITS.messageRead, handler: inbox },
   { method: 'POST', pattern: /^\/inbox\/read$/, limit: API_LIMITS.messageWrite, handler: inboxRead, body: SMALL_BYTES },
+  { method: 'POST', pattern: /^\/inbox\/read-one$/, limit: API_LIMITS.messageWrite, handler: inboxReadOne, body: SMALL_BYTES },
   { method: 'GET', pattern: /^\/unread$/, limit: API_LIMITS.messageRead, handler: unread },
   { method: 'PUT', pattern: /^\/settings$/, limit: API_LIMITS.messageWrite, handler: settings, body: SMALL_BYTES },
   { method: 'GET', pattern: /^\/groups$/, limit: API_LIMITS.messageRead, handler: groups },

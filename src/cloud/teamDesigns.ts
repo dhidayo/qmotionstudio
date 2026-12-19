@@ -119,6 +119,11 @@ export type TeamDesignSummary = {
   readonly sharedAt: number;
   /** Threads not resolved. */
   readonly openThreads: number;
+  /**
+   * The caller's unread Inbox items on it (D-214): unread mentions of them in
+   * its comments, plus, when they shared it, unread comments by others.
+   */
+  readonly unread: number;
 };
 
 export type TeamDesignsAnswer = {

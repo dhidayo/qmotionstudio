@@ -2,6 +2,7 @@ import { createStore, del, get, keys, set } from 'idb-keyval';
 import type { Project } from '@/document/types';
 import type { MediaKind } from '@/media/store';
 import { deleteNotes } from './notes';
+import { deleteSummary, writeSummary } from './summaries';
 
 /**
  * §13's persistence. IndexedDB, never localStorage (§16).
@@ -74,12 +75,25 @@ export async function readProject(id: string): Promise<StoredProject | null> {
 export async function writeProject(entry: Omit<StoredProject, 'savedAt'>): Promise<void> {
   const stored: StoredProject = { ...entry, savedAt: Date.now() };
   await set(entry.project.id, stored, projectStore);
+  // Its summary for the list of designs (D-214), picture kept; never throws.
+  await writeSummary(entry.project, stored.savedAt);
 }
 
 export async function deleteProject(id: string): Promise<void> {
   await del(id, projectStore);
-  // Its private notes on this device go with it (D-210); never throws.
+  // Its private notes on this device go with it (D-210), and its summary and picture (D-214); neither throws.
   await deleteNotes(id);
+  await deleteSummary(id);
+}
+
+/** When the browser was last asked to keep this site's storage (D-095, D-214); null if never. */
+export async function readStorageAskedAt(): Promise<number | null> {
+  const at = await get<unknown>('storageAskedAt', metaStore);
+  return typeof at === 'number' && Number.isFinite(at) ? at : null;
+}
+
+export async function writeStorageAskedAt(at: number): Promise<void> {
+  await set('storageAskedAt', at, metaStore);
 }
 
 export async function listProjects(): Promise<readonly StoredProject[]> {

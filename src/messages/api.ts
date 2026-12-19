@@ -1,6 +1,6 @@
 import {
   MESSAGES_API,
-  type ConversationsAnswer, type GroupsAnswer, type InboxAnswer, type MessagesAnswer, type TeamMessage, type UnreadAnswer,
+  type ConversationsAnswer, type GroupsAnswer, type InboxAnswer, type InboxItem, type MessagesAnswer, type TeamMessage, type UnreadAnswer,
 } from './rules';
 
 /**
@@ -57,6 +57,8 @@ export const messagesApi = {
   read: (id: string, upTo: number): Promise<MessagesOutcome<{ ok: true }>> => ask(`${conversation(id)}/read`, { method: 'POST', json: { upTo } }),
   inbox: (): Promise<MessagesOutcome<InboxAnswer>> => ask('/inbox'),
   readInbox: (): Promise<MessagesOutcome<{ ok: true }>> => ask('/inbox/read', { method: 'POST', json: {} }),
+  /** Marks one Inbox item read (D-214). */
+  readOne: (kind: InboxItem['kind'], id: string): Promise<MessagesOutcome<{ readonly ok: true }>> => ask('/inbox/read-one', { method: 'POST', json: { kind, id } }),
   unread: (): Promise<MessagesOutcome<UnreadAnswer>> => ask('/unread'),
   setEmails: (emails: boolean): Promise<MessagesOutcome<{ emails: boolean }>> => ask('/settings', { method: 'PUT', json: { emails } }),
   /** Groups (D-211): the owner and admins only. */

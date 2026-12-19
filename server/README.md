@@ -117,7 +117,7 @@ Migration `0700_team_designs.sql`.
 | --- | --- | --- |
 | `POST /api/cloud/projects/:id/share` | the project's owner, if they may edit team designs | share it with their team |
 | `DELETE /api/cloud/projects/:id/share` (or under `/team/:owner/:id`) | the sharer, the team owner, admins | stop sharing; the sharer keeps it |
-| `GET /api/cloud/team` | signed in | `{ team, designs }`: the caller's role and the designs shared with their team, each with its open threads |
+| `GET /api/cloud/team` | signed in | `{ team, designs }`: the caller's role and the designs shared with their team, each with its open threads and `unread`: the caller's unread mentions on it, plus unread comments by others when the caller shared it (D-214) |
 | `GET /api/cloud/mentions` | signed in | the latest mentions of the caller, and how many are unread |
 | `GET, PUT /api/cloud/team/:owner/:id` | the team; saving: owner, admin, editor | read a team design (`?version=n`), save it with the version last seen |
 | `GET …/versions`, `POST …/versions/:v/restore` | the team; restoring: owner, admin, editor | its versions, with who saved each |
@@ -150,7 +150,9 @@ minutes (`API_LIMITS.message`), reads and other changes by
 `messageRead` and `messageWrite`; managing groups by the team-change limit
 (`API_LIMITS.team`). Migrations `0800_team_messages.sql` and
 `0900_team_groups.sql` (a group's `archived_at`, and `event` for a group's
-own lines such as "Ada added themselves to the group").
+own lines such as "Ada added themselves to the group"), and
+`0920_inbox_item_read.sql` (`design_comment_read`, a comment on the caller's
+design marked read on its own, D-214).
 
 | Route | Who | What |
 | --- | --- | --- |
@@ -163,6 +165,7 @@ own lines such as "Ada added themselves to the group").
 | `POST …/conversations/:id/read` | its members | `{ upTo }`: read up to that time |
 | `GET /api/team/messages/inbox` | on an active team | mentions of the caller in messages and design comments, and comments on designs they shared |
 | `POST …/inbox/read` | on an active team | marks them read |
+| `POST …/inbox/read-one` | on an active team | `{ kind, id }`: marks one of them read (D-214); "not found" for an item that is not the caller's |
 | `GET /api/team/messages/unread` | signed in | `{ total, messages, mentions }` for the badge; zeros off a team |
 | `PUT /api/team/messages/settings` | signed in | `{ emails }`: unread-message emails on or off |
 | `GET /api/team/messages/groups` | the owner and admins | every group on the team with its name and people (`member` says whether the caller is in it); never its messages |

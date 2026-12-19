@@ -30,9 +30,9 @@ const PEOPLE: TeamPerson[] = [
 
 export function fakeDesigns(now: number, role: 'owner' | 'viewer' = 'viewer'): TeamDesignsAnswer {
   const designs: TeamDesignSummary[] = [
-    { ownerId: 'owner', ownerName: 'Grace Example', projectId: FAKE_DESIGN_ID, name: FAKE_DESIGN_NAME, updatedAt: now - 3_600_000, currentVersion: 4, sharedAt: now - 2 * DAY, openThreads: 1 },
-    { ownerId: 'm1', ownerName: 'Ada Example', projectId: 'prj_menuboard', name: 'Café menu board', updatedAt: now - DAY, currentVersion: 2, sharedAt: now - 3 * DAY, openThreads: 0 },
-    { ownerId: 'm2', ownerName: 'alan@acme.example.test', projectId: 'prj_launch', name: 'Launch teaser', updatedAt: now - 4 * DAY, currentVersion: 7, sharedAt: now - 5 * DAY, openThreads: 3 },
+    { ownerId: 'owner', ownerName: 'Grace Example', projectId: FAKE_DESIGN_ID, name: FAKE_DESIGN_NAME, updatedAt: now - 3_600_000, currentVersion: 4, sharedAt: now - 2 * DAY, openThreads: 1, unread: 0 },
+    { ownerId: 'm1', ownerName: 'Ada Example', projectId: 'prj_menuboard', name: 'Café menu board', updatedAt: now - DAY, currentVersion: 2, sharedAt: now - 3 * DAY, openThreads: 0, unread: 0 },
+    { ownerId: 'm2', ownerName: 'alan@acme.example.test', projectId: 'prj_launch', name: 'Launch teaser', updatedAt: now - 4 * DAY, currentVersion: 7, sharedAt: now - 5 * DAY, openThreads: 3, unread: 0 },
   ];
   return { team: { ownerId: 'owner', role, active: true, endsAt: now + 30 * DAY }, designs };
 }
@@ -82,7 +82,7 @@ export async function fakeTeamDesigns(page: Page, { role = 'viewer' }: { role?: 
     const method = request.method();
     if (path === '/team') {
       const answer = fakeDesigns(now);
-      const own: TeamDesignSummary[] = ownShared === null ? [] : [{ ownerId: 'm3', ownerName: 'Joan Example', projectId: ownShared.id, name: ownShared.name, updatedAt: now, currentVersion: 1, sharedAt: now, openThreads: 1 }];
+      const own: TeamDesignSummary[] = ownShared === null ? [] : [{ ownerId: 'm3', ownerName: 'Joan Example', projectId: ownShared.id, name: ownShared.name, updatedAt: now, currentVersion: 1, sharedAt: now, openThreads: 1, unread: 0 }];
       return json(route, 200, answer.team === null ? answer : { designs: [...own, ...answer.designs], team: { ...answer.team, role } });
     }
     // Sharing Joan's own design, and stopping (D-205).
