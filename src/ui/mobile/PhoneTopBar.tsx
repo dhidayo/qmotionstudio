@@ -60,6 +60,9 @@ export function PhoneTopBar(): React.JSX.Element {
         * The logo is the way back to Home (D-213, D-215), saved first. At 320
         * pixels the name was squeezed to its first letter, "U" (D-193), so
         * under 380 the logo gives its room to the name; Home is in the menu too.
+        * A team member's bar also holds Share and Comments: there, under 440
+        * pixels, the logo gives way too, or the bar ran 8 pixels off a 390
+        * pixel phone and the name had 4 pixels at 414.
         */}
       <a
         {...homeLinkProps()}
@@ -67,7 +70,7 @@ export function PhoneTopBar(): React.JSX.Element {
         title="Home"
         data-studio-brand
         // Only as wide as the logo, so the name keeps the room it had (D-193); 44 pixels tall for a finger.
-        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg max-[379px]:hidden"
+        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg max-[379px]:hidden max-[439px]:[header:has([data-share-button])_&]:hidden"
       >
         <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] rounded-md" />
       </a>
