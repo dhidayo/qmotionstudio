@@ -5014,8 +5014,8 @@ The owner asked for "the signed-in home page; like a Dashboard" with recent desi
 4. **The Bin keeps deleted designs for 30 days**, counted towards storage (second release).
 5. **Delete moves a design to the Bin**; "Remove from this device" frees space and keeps the account copy (second release).
 6. **Design pictures are stored in the account** (second release), privately, with one added sentence in the privacy policy. The first release keeps them on the device only.
-7. **Stars and search come before folders**; folders only if people still need them.
-8. **No tracking.** Success is measured through short usability sessions, totals the server already holds and support messages, so the cookie and privacy policies' promise of "no analytics, advertising or tracking" stands.
+7. **Folders come in the second release, with the full library**, because marketing teams will sort many kinds of designs. One level to start; My folders (private) and Team folders (Team plan, shared designs; owners, admins and editors manage them, viewers browse). A folder never hides a design: Recent and All designs always show every design, with its folder's name. Deleting a folder returns its designs to "No folder". Folders live in the account, on every plan with no limit. Filters cover Image or Video and shape; a purpose filter waits until designs record their purpose (D-149 is per device today).
+8. **No tracking.** Success is measured through short usability sessions, totals the server already holds and support messages, so the cookie and privacy policies' promise of "no analytics, advertising or tracking" stands. The owner: "Keep the promise as long as there is not big tradeoff". A measure that needs tracking comes back to the owner as a decision with its trade-off; tracking is never added quietly.
 9. **The owner nominates about five people per usability round.**
 10. **The first release is Phases 0 and 1 together**: design pictures and summaries on the device, an address for each design, marking one Inbox item read, and Home itself.
 
@@ -5024,4 +5024,5 @@ Home is a portal, not a chart dashboard: no charts, no layout people rearrange, 
 Rejected:
 - Keeping the studio as the signed-in landing page (D-204): the overview is easy to miss, and work waiting in the account or from teammates stays hidden.
 - Home in the browser and the studio in the installed app: two behaviours to explain, and app users would miss mentions.
-- Folders first: people find work again mostly by recognising it, and by when and who; Figma's and Clipchamp's later changes to how work was organised left people unable to find it.
+- Folders in the first release: Home and the foundations come first; folders are built with the library so they arrive once, in their final form. Figma's and Clipchamp's later changes to how work was organised left people unable to find it.
+- Folders "later, if needed" (the plan's first recommendation): the owner expects marketing teams to need them.
