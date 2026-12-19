@@ -133,7 +133,7 @@ test.describe('your work carries on (D-098, D-166)', () => {
 
 test.describe('the project, named at the top (D-099)', () => {
   test('click the name to rename it; it saves and says so', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
 
@@ -152,7 +152,7 @@ test.describe('the project, named at the top (D-099)', () => {
   });
 
   test('Escape abandons a rename', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
     await page.getByLabel('Rename project').fill('Not this');
@@ -161,7 +161,7 @@ test.describe('the project, named at the top (D-099)', () => {
   });
 
   test('Save as opens a renamed copy and leaves the original alone', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
     await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
@@ -184,7 +184,7 @@ test.describe('the project, named at the top (D-099)', () => {
   });
 
   test('Make a copy saves one and keeps you where you are', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
     await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
@@ -199,7 +199,7 @@ test.describe('the project, named at the top (D-099)', () => {
   });
 
   test('a blank canvas opens in Motion Ads with one blank scene', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1_500);
 

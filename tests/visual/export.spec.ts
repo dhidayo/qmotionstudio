@@ -84,7 +84,7 @@ test.describe('offline export', () => {
   });
 
   test('a 10s 1080p MP4 exports and decodes to the right shape', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1200);
 
@@ -121,7 +121,7 @@ test.describe('offline export', () => {
   });
 
   test('effects are in the export, exactly as in the preview (D-100)', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1200);
 
@@ -168,7 +168,7 @@ test.describe('offline export', () => {
   });
 
   test('WebM exports a valid EBML container', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1200);
 
@@ -294,7 +294,7 @@ test.describe('offline export', () => {
   });
 
   test('cancel stops the export and leaves nothing behind', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1200);
 
@@ -317,7 +317,7 @@ test.describe('offline export', () => {
   });
 
   test('exporting does not disturb the live preview (D-001)', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1200);
 
@@ -366,7 +366,7 @@ test.describe('realtime fallback (§11.9)', () => {
   });
 
   test('records in real time and produces a playable WebM', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(1200);
 

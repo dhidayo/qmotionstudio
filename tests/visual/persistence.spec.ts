@@ -17,7 +17,7 @@ test.use({ viewport: { width: 1500, height: 940 } });
 const MARKER = 'PERSISTENCE CHECK 42';
 
 async function openEditor(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   await page.waitForTimeout(2_500);
 }

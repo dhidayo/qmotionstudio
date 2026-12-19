@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
 test.use({ viewport: { width: 1500, height: 1003 } });
 
 test('a category folds, stays folded after a reload, and a search still finds what it holds', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   const library = page.getByRole('complementary', { name: 'Template library' });
   const header = library.getByRole('button', { name: /^Headlines & hooks/ });
@@ -29,7 +29,7 @@ test('a category folds, stays folded after a reload, and a search still finds wh
 });
 
 test('collapse all, then expand all', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   const library = page.getByRole('complementary', { name: 'Template library' });
   await library.getByRole('button', { name: 'Collapse all' }).click();
@@ -39,7 +39,7 @@ test('collapse all, then expand all', async ({ page }) => {
 });
 
 test('a card is the colour of the design it opens', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   // Typewriter opens on cream, Mask Wipe on navy (D-121).
   const ground = (id: string) => page.locator(`[data-design-card="${id}"] > span`).first().evaluate((el) => getComputedStyle(el).backgroundColor);
@@ -76,7 +76,7 @@ test('in Video, the library says a template replaces the scenes, and the toast h
 });
 
 test('in Design, no note: a design changes the selected scene only', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   await expect(page.locator('[data-library-note]')).toHaveCount(0);
 });

@@ -142,7 +142,7 @@ test('photos kept only in Your photos are still there after a reload', async ({ 
   await expect.poll(() => distinctOwn(page)).toBe(1);
   await page.waitForTimeout(2_500);
 
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   await page.waitForTimeout(1_500);
   await openPhotos(page);

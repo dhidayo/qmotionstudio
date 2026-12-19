@@ -139,7 +139,7 @@ test.describe('scene sequencing', () => {
   });
 
   test('Showcase keeps its slider and Motion Ads gets the track timeline (§1.1, §1.2)', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     // Exact: the library has designs called "Timeline Arc" and so on.
     await expect(page.getByLabel('Timeline', { exact: true })).toBeHidden();
@@ -425,7 +425,7 @@ test.describe('the sequence is editable', () => {
   });
 
   test('the library lists ads in Motion Ads and scene templates in Showcase (D-013)', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
 
     // "All" shows Parallax Depth twice in Image: in its group, and in Start here (D-182).

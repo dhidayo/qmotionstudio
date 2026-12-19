@@ -384,7 +384,7 @@ for (const theme of ['light', 'dark'] as const) {
       await expect(page.locator('[data-save-state]')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 });
       const again = await context.newPage();
       await again.emulateMedia({ colorScheme: theme });
-      await again.goto('/');
+      await again.goto('/studio');
       const dialog = again.getByRole('dialog', { name: 'Welcome back' });
       await expect(dialog).toBeVisible({ timeout: 10_000 });
       expectClean([...await audit(again, `desktop ${theme} welcome`), ...await trapFindings(again, 'Welcome back')]);
@@ -509,7 +509,7 @@ for (const theme of ['light', 'dark'] as const) {
       await page.waitForTimeout(2_000);
       const again = await context.newPage();
       await again.emulateMedia({ colorScheme: theme });
-      await again.goto('/');
+      await again.goto('/studio');
       await expect(again.getByRole('dialog', { name: 'Welcome back' })).toBeVisible({ timeout: 10_000 });
       all.push(...await audit(again, `phone ${theme} welcome`, { phone: true }));
       expectClean(all);

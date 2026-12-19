@@ -473,7 +473,7 @@ test.describe('second round (D-111 to D-115)', () => {
 
   test('a photo added and reloaded straight away is still there', async ({ page }) => {
     test.skip(process.env['PW_PROD'] === '1', DEV_ONLY);
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('[data-phone-toolbar="main"]');
     await page.waitForTimeout(1_500);
     // From Photos, where a phone adds them (D-162).

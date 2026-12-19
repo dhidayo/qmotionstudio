@@ -90,7 +90,7 @@ async function dragSelection(page: Page, dx: number, dy: number): Promise<void> 
 
 test.describe('the logo lives in Look (D-105)', () => {
   test('in both Lifestyle and Corporate Ads, and the Logo tab is gone', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     await page.waitForSelector('canvas');
     await expect(page.getByRole('tab', { name: 'Logo' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Style' }).click();
@@ -102,7 +102,7 @@ test.describe('the logo lives in Look (D-105)', () => {
   });
 
   test('the product and its modes go by their new names', async ({ page }) => {
-    await page.goto('/');
+    await page.goto('/studio');
     // The studio's own title (D-194), with the product's name in it.
     await expect(page).toHaveTitle(`Studio | ${BRAND.name}`);
     // Image and Video, named for what each makes (D-155).

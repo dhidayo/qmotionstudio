@@ -79,7 +79,7 @@ test('a project saved as a file opens on another device with its photos', async 
     storageState: seededState(SEEDED_STORAGE, new URL(page.url()).origin),
   });
   const there = await other.newPage();
-  await there.goto('/');
+  await there.goto('/studio');
   await there.waitForSelector('canvas');
   await there.getByRole('tab', { name: 'Photos' }).click();
   await expect(there.locator('[data-media-id]:not([data-media-id^="sample:"])')).toHaveCount(0);
@@ -94,7 +94,7 @@ test('a project saved as a file opens on another device with its photos', async 
 });
 
 test('a file that is not a project is refused, and the open project stays', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   const choosing = page.waitForEvent('filechooser');
   await menu(page, /^Open project file/);

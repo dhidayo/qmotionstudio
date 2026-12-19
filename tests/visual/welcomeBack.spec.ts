@@ -19,7 +19,7 @@ const project = (page: Page) => page.evaluate(() => {
 });
 
 async function openEditor(page: Page): Promise<void> {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   await page.waitForTimeout(1_500);
 }
@@ -35,7 +35,7 @@ async function makeWork(page: Page): Promise<void> {
 
 async function openAgain(context: BrowserContext): Promise<Page> {
   const page = await context.newPage();
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   return page;
 }

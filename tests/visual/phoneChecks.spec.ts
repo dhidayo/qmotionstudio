@@ -75,7 +75,7 @@ test.describe('no page scrolls sideways on a phone', () => {
     for (const viewport of PHONES) {
       test(`${viewport.width}×${viewport.height}`, async ({ page }) => {
         await page.setViewportSize(viewport);
-        await page.goto('/');
+        await page.goto('/studio');
         await page.locator('h1').first().waitFor();
         expect(await sidewaysOverflow(page, viewport.width)).toBeLessThanOrEqual(1);
       });
@@ -174,7 +174,7 @@ test.describe('the studio on a small phone', () => {
 
     test('the sign-in sheet\'s Close is at least 44 by 44 pixels too (D-192)', async ({ page }) => {
       await page.setViewportSize({ width: 320, height: 568 });
-      await page.goto('/');
+      await page.goto('/studio');
       await page.getByRole('navigation', { name: 'Main' }).getByRole('button', { name: 'Sign in' }).click();
       const close = page.locator('[data-sign-in-sheet] button[aria-label="Close"]');
       await expect(close).toBeVisible();

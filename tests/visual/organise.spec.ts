@@ -52,7 +52,7 @@ test('a short press on a scene is still a click, not a drag', async ({ page }) =
 });
 
 test('a section folds under its header band and stays folded after a reload', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
   await page.getByRole('tab', { name: 'Style' }).click();
   const bar = page.getByRole('button', { name: 'Looks', exact: true });

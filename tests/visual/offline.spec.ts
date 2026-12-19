@@ -22,7 +22,7 @@ test('opens and works with no network once it has been visited', async ({ page, 
    * while video exports saturate the CPU. Alone it takes a second or two.
    */
   test.setTimeout(120_000);
-  await page.goto('/');
+  await page.goto('/studio');
   await page.waitForSelector('canvas');
 
   // Wait until the service worker controls the page and has finished
