@@ -9,6 +9,7 @@ import { SECURITY_CHECK, sendCode, signInWithCode, startGoogle } from './api';
 import { suggestEmail } from './emailTypos';
 import { NameForm } from './NameStep';
 import { passkeysSupported, signInWithPasskey } from './passkeys';
+import { forgetKeptEmail, keepEmail, keptEmail, reloadKeepingEmail } from './securityReload';
 import { turnstileToken } from './turnstile';
 
 /**
@@ -64,16 +65,25 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
   const captchaHost = useRef<HTMLDivElement>(null);
 
   const [step, setStep] = useState<Step>('start');
-  const [email, setEmail] = useState(options.email ?? '');
+  // An address typed before the page reloaded past a security check (D-209), filled in again.
+  const [email, setEmail] = useState(() => options.email ?? (confirm ? '' : keptEmail() ?? ''));
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState<null | 'code' | 'verify' | 'google' | 'passkey'>(null);
   const [error, setErrorText] = useState<string | null>(null);
   /** The error is a security check in front of the service (D-204): a reload is the way past it. */
   const [reloadable, setReloadable] = useState(false);
   const setError = (message: string | null): void => { setErrorText(message); setReloadable(false); };
-  const fail = (outcome: { readonly code: string; readonly message: string }): void => {
+  /** `typed`: the address the action used, when it is not yet the field's (a suggestion just taken). */
+  const fail = (outcome: { readonly code: string; readonly message: string }, typed: string = email): void => {
     setErrorText(outcome.message);
     setReloadable(outcome.code === SECURITY_CHECK);
+    // Only an address typed so far (D-209): the page reloads itself past the check, once, and the address is kept.
+    if (outcome.code === SECURITY_CHECK && step === 'start' && !confirm) reloadKeepingEmail(typed);
+  };
+  /** The Reload button: the address typed so far comes back with the page (D-209). */
+  const reloadPage = (): void => {
+    if (step === 'start' && !confirm) keepEmail(email.trim());
+    location.reload();
   };
   const [notice, setNotice] = useState<string | null>(null);
   const [online, setOnline] = useState(navigator.onLine);
@@ -101,6 +111,9 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     if (busy === null || busy === 'code') onDone(false);
   };
   useDialogFocus(box, { onEscape: cancel });
+
+  // The kept address is used once (D-209): taken here, after the first draw, so a second draw in development still finds it.
+  useEffect(() => { forgetKeptEmail(); }, []);
 
   useEffect(() => {
     const on = (): void => { setOnline(true); };
@@ -159,7 +172,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
     }
     const sent = await sendCode(address, token);
     setBusy(null);
-    if (!sent.ok) { fail(sent); return; }
+    if (!sent.ok) { fail(sent, address); return; }
     setCode('');
     setStep('code');
     if (again) setNotice(`A new code is on its way to ${address}.`);
@@ -266,7 +279,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
               </p>
               {reloadable && (
                 // The site's security check answered instead of the account service (D-204): a fresh page passes it again.
-                <button type="button" data-sign-in-reload onClick={() => { location.reload(); }} className={`ui-btn ui-btn--secondary w-full ${button}`}>
+                <button type="button" data-sign-in-reload onClick={reloadPage} className={`ui-btn ui-btn--secondary w-full ${button}`}>
                   Reload the page
                 </button>
               )}

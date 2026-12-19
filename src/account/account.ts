@@ -3,6 +3,8 @@ import { effectivePlan, parsePlan, tierForPlan, type Plan, type Tier } from '@/e
 import { planWithTrial } from '@/plans/trial';
 import { getTrialStatus, refreshTrialStatus, setTrialStatus } from '@/plans/trialNotice';
 import { avatarSource } from './profileRules';
+import { SECURITY_CHECK, answerProblem, thrownProblem } from './securityCheck';
+import { clearReloadNotice, onSecurityCheck } from './securityReload';
 
 /**
  * The signed-in account, as the app knows it (D-187).
@@ -172,8 +174,49 @@ function devAccount(): Account | null {
 let asking: Promise<AccountState> | null = null;
 
 /**
+ * What the session check heard (D-209): the account service's own answer
+ * (someone, or nobody, signed in); a security check in front of it
+ * (./securityCheck.ts), which says nothing about the session; or no answer
+ * at all (offline, or no service in development).
+ */
+export type SessionAnswer =
+  | { readonly kind: 'answer'; readonly account: Account | null }
+  | { readonly kind: 'security-check' }
+  | { readonly kind: 'unavailable' };
+
+export async function askSession(): Promise<SessionAnswer> {
+  if (!navigator.onLine) return { kind: 'unavailable' };
+  let response: Response;
+  try {
+    response = await fetch(SESSION_URL, { credentials: 'same-origin', headers: { Accept: 'application/json' } });
+  } catch {
+    return thrownProblem(navigator.onLine).code === SECURITY_CHECK ? { kind: 'security-check' } : { kind: 'unavailable' };
+  }
+  const problem = answerProblem({
+    ok: response.ok,
+    status: response.status,
+    contentType: response.headers.get('Content-Type') ?? '',
+    redirected: response.redirected,
+    url: response.url,
+  }, location.origin, import.meta.env.DEV);
+  if (problem !== null) return problem.code === SECURITY_CHECK ? { kind: 'security-check' } : { kind: 'unavailable' };
+  if (!response.ok) return { kind: 'unavailable' };
+  try {
+    const body = await response.json() as { user?: unknown } | null;
+    return { kind: 'answer', account: toAccount(body?.user) };
+  } catch {
+    return { kind: 'unavailable' };
+  }
+}
+
+/**
  * Asks the server who is signed in. Offline, or with no server (plain
  * `npm run dev`), the answer is kept as it was; on a first ask, signed out.
+ *
+ * Met by a security check (D-209), nothing is known: the state stays as it
+ * was, still "checking" on a first ask, never signed out on the check's
+ * word. The page reloads itself past the check, or asks to be reloaded
+ * (./securityReload.ts).
  */
 export function refreshAccount(): Promise<AccountState> {
   const dev = devAccount();
@@ -181,13 +224,16 @@ export function refreshAccount(): Promise<AccountState> {
     set({ status: 'signed-in', account: dev });
     return Promise.resolve(state);
   }
-  asking ??= fetch(SESSION_URL, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
-    .then(async (response) => {
-      const type = response.headers.get('Content-Type') ?? '';
-      if (!response.ok || !type.includes('application/json')) throw new Error(`No account service (${response.status}).`);
-      const body = await response.json() as { user?: unknown } | null;
-      const account = toAccount(body?.user);
-      set(account === null ? { status: 'signed-out', account: null } : { status: 'signed-in', account });
+  asking ??= askSession()
+    .then((heard) => {
+      if (heard.kind === 'answer') {
+        clearReloadNotice();
+        set(heard.account === null ? { status: 'signed-out', account: null } : { status: 'signed-in', account: heard.account });
+      } else if (heard.kind === 'security-check') {
+        onSecurityCheck();
+      } else if (state.status === 'checking') {
+        set({ status: 'signed-out', account: null }, false);
+      }
       return state;
     })
     .catch(() => {

@@ -45,6 +45,17 @@ export function setUpdateHooks(next: UpdateHooks): void {
   hooks = next;
 }
 
+/**
+ * Whether the page could reload now without losing anything, by the same
+ * facts a new version goes by: in the studio, a saved project and nothing
+ * being typed, dragged, exported or open over the editor; on the site's
+ * pages, no unsent typing. Also asked before a reload past a security check
+ * (D-209, src/account/securityReload.ts).
+ */
+export function nothingToLose(): boolean {
+  return decideOnUpdate(hooks.facts()) === 'reload';
+}
+
 let reloading = false;
 
 /** Reloads into the version now in charge, after whatever must be kept is kept. */
