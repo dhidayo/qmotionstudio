@@ -4901,3 +4901,26 @@ D-009 said that every operation some browsers cannot perform would go through a 
 Rejected:
 - Keeping `src/capabilities/` "for later": 124 lines that nothing called, and a decision that pointed readers at them as if they were in use.
 - Routing export through the registry now: export's own checks already pick the right path, and wrapping them would add a layer without changing what any browser can do.
+
+---
+
+## D-209 — past a lapsed security check by reloading, not by signing out
+**Builds on D-204 and D-205.**
+
+The test version sits behind Cloudflare Access, whose session lasts 24 hours, and Cloudflare's browser check can step in on the live site. When either does, the app's background calls to `/api/auth` are answered by the check, not the account service. The session check read that as "signed out", and the Sign in sheet then said the security check needed refreshing. After a manual reload the owner was signed in straight away: the app's own session was still good.
+
+**The session check.** `refreshAccount` (src/account/account.ts) now tells three answers apart: the account service's own, a security check (D-204's rules, moved to `src/account/securityCheck.ts` so the check that runs on every page does not load the sign-in code), and no answer (offline, or no service in development). A security check says nothing about the session, so the state stays as it was: still "checking" on a first ask, and a signed-in person stays signed in.
+
+**Reloading past it** (`src/account/securityReload.ts`). A top-level page load passes the check again, so the page reloads itself, once:
+- at most one automatic reload in two minutes, noted in `sessionStorage` (`ms.securityReloadAt`); with nowhere to note it there is no automatic reload, because a second one could not be told from a loop;
+- never while something would be lost: D-205's facts say whether it is safe (in the studio, a saved project with nothing typed, dragged, exported or open over the editor; on the site's pages, no unsent typing), and also not while the sign-in sheet is open, a text field has focus, or a window has typing in it;
+- otherwise a small notice says "Your connection to the site needs refreshing. Reload the page to carry on." with Reload. It goes as soon as the service answers again.
+
+**The Sign in sheet.** It keeps its message and Reload button. When only the email field has been used (the first step, not "Confirm it is you"), it also reloads itself under the same guard and keeps the typed address in `sessionStorage` (`ms.signInEmail`, for ten minutes, used once), so the next sheet fills it in. Reload by hand keeps it too.
+
+Both keys are strictly necessary, hold no more than they say, and are listed in the cookie and storage policy (`src/legal/content/cookies.tsx`, D-194).
+
+Rejected:
+- Reloading every time: a check that does not clear after a reload would loop.
+- Asking the Worker whether the session is still good some other way: the check stands in front of every request to it, so no request can get past it without a page load.
+- Opening the sheet again by itself after the reload: the reload usually signs the person in, and the sheet's caller (export, order form) is not known after a reload.
