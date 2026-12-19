@@ -1,13 +1,22 @@
 import { useEffect, useState } from 'react';
 import { migrate } from '@/document/migrate';
 import { referencedMedia } from '@/document/select/media';
+import { SCHEMA_VERSION, type Project } from '@/document/types';
 import type { MediaStore } from '@/media/store';
-import { readLastOpened, readProject } from '@/persist/db';
+import { readLastOpened, readProject, writeLastOpened, writeProject } from '@/persist/db';
 import { restoreMedia } from '@/persist/media';
 import { renderParams } from '@/dev/renderParams';
 import { useEditor } from '@/state/store';
-import { hasWork } from '@/state/starter';
+import { emptyVideo, hasWork, starterProject } from '@/state/starter';
+import { readWorkspace } from '@/state/workspace';
+import { getAccountState, subscribeAccount } from '@/account/account';
+import { cloudApi, isOffline } from '@/cloud/api';
+import { readTeamLinks } from '@/cloud/meta';
+import { accountIsNewer, cloudAccount, pullProject } from '@/cloud/sync';
+import { isTeamCopy, useTeamRevision } from '@/cloud/teamLinks';
+import { MODE_COPY } from '@/ui/shell/modeLabels';
 import { offerWelcomeBack } from './welcomeBack';
+import { addressFor, findLinkedDesign, studioLinkOf, type StudioLink } from './studioLink';
 
 /**
  * Reopening the last project on load (§13).
@@ -18,7 +27,39 @@ import { offerWelcomeBack } from './welcomeBack';
  * reopens what was last worked on. That also matches what a link is *for*:
  * sending someone a template and having it open their own half-finished ad
  * instead would be worse than useless.
+ *
+ * Each design has an address too (D-214, src/ui/persist/studioLink.ts):
+ * `?project=<id>` opens that design of the person's own, from this device or
+ * their account, and `?new=image` or `?new=video` starts one as the menu's
+ * New image and New video do. Afterwards the address names the open design
+ * and keeps up with it, so a reload reopens it and never starts another.
  */
+
+/** How long a link waits to learn who is signed in before treating the person as signed out. */
+const ACCOUNT_WAIT_MS = 4_000;
+
+/** Who is signed in to the account, once the server has said (or after a short wait); null signed out. */
+function decidedAccount(): Promise<string | null> {
+  if (getAccountState().status !== 'checking') return Promise.resolve(cloudAccount());
+  return new Promise((resolve) => {
+    const done = (): void => { clearTimeout(timer); stop(); resolve(cloudAccount()); };
+    const timer = setTimeout(done, ACCOUNT_WAIT_MS);
+    const stop = subscribeAccount(() => { if (getAccountState().status !== 'checking') done(); });
+  });
+}
+
+const NOT_FOUND = 'We couldn’t find that design.';
+
+/** Says which photos could not be reopened (§16: never silently). */
+function tellMissing(missing: readonly string[]): void {
+  if (missing.length === 0) return;
+  console.error(`Could not reopen ${missing.length} saved file(s).`, missing);
+  useEditor.getState().showToast(
+    missing.length === 1
+      ? 'One photo from last time could not be reopened in this browser. Select its frame and choose Replace to add it again.'
+      : `${missing.length} photos from last time could not be reopened in this browser. Select their frames and choose Replace to add them again.`,
+  );
+}
 
 export type RestoreState =
   | { readonly phase: 'starting' }
@@ -54,51 +95,129 @@ export function useRestore(media: MediaStore): RestoreState {
     const alive = { current: true };
     const stillWanted = (): boolean => alive.current;
 
-    void (async () => {
-      try {
-        const id = await readLastOpened();
-        const stored = id === null ? null : await readProject(id);
-        if (!stillWanted()) return;
+    /** The last design worked on, as a plain visit opens it (§13). */
+    const restoreLast = async (): Promise<void> => {
+      const id = await readLastOpened();
+      const stored = id === null ? null : await readProject(id);
+      if (!stillWanted()) return;
 
-        if (!stored) {
-          setState({ phase: 'ready', missing: [] });
-          return;
-        }
+      if (!stored) {
+        setState({ phase: 'ready', missing: [] });
+        return;
+      }
 
-        const result = migrate({ ...stored.project, schemaVersion: stored.schemaVersion });
+      const result = migrate({ ...stored.project, schemaVersion: stored.schemaVersion });
+      if (!result.ok) {
+        // §16: say so rather than opening something half-understood.
+        console.error(`Could not open the last project: ${result.reason}`);
+        setState({ phase: 'ready', missing: [] });
+        return;
+      }
+
+      /*
+       * Media first, then the document.
+       *
+       * The other way round paints one frame of a project whose photographs
+       * have not arrived, which reads as the save having lost them.
+       */
+      const { missing } = await restoreMedia(media, referencedMedia(result.project));
+      if (!stillWanted()) return;
+
+      openProject(result.project);
+      setState({ phase: 'ready', missing });
+      // Coming back to work asks whether to carry on or start anew (D-168).
+      offerWelcomeBack(stored.savedAt, hasWork(result.project));
+      /*
+       * §16: never silently. A photo that could not be reopened leaves an
+       * empty frame, and an empty frame with no explanation reads as the app
+       * having thrown the picture away.
+       */
+      tellMissing(missing);
+    };
+
+    /** Opens a ready document as any open does: media first, then the document, remembered for next time. */
+    const openReady = async (project: Project): Promise<readonly string[]> => {
+      const { missing } = await restoreMedia(media, referencedMedia(project));
+      await writeLastOpened(project.id);
+      return missing;
+    };
+
+    /** `?project=<id>`: the person's own design, or a plain start with a word why not. */
+    const openLinked = async (id: string): Promise<void> => {
+      const found = await findLinkedDesign(id, {
+        readProject,
+        account: decidedAccount,
+        teamOwnerOf: async (account, projectId) => (await readTeamLinks(account)).get(projectId)?.ownerId ?? null,
+        accountDesigns: async () => {
+          const listed = await cloudApi.projects();
+          if (listed.ok) return listed.data.projects;
+          return isOffline(listed) ? 'offline' : [];
+        },
+        accountIsNewer,
+      });
+      if (!stillWanted()) return;
+      const { showToast } = useEditor.getState();
+      if (found.where === 'device') {
+        const result = migrate({ ...found.stored.project, schemaVersion: found.stored.schemaVersion });
         if (!result.ok) {
-          // §16: say so rather than opening something half-understood.
-          console.error(`Could not open the last project: ${result.reason}`);
-          setState({ phase: 'ready', missing: [] });
+          console.error(`Could not open the linked design: ${result.reason}`);
+          showToast(NOT_FOUND);
+          await restoreLast();
           return;
         }
-
-        /*
-         * Media first, then the document.
-         *
-         * The other way round paints one frame of a project whose photographs
-         * have not arrived, which reads as the save having lost them.
-         */
-        const { missing } = await restoreMedia(media, referencedMedia(result.project));
+        const missing = await openReady(result.project);
         if (!stillWanted()) return;
-
         openProject(result.project);
         setState({ phase: 'ready', missing });
-        // Coming back to work asks whether to carry on or start anew (D-168).
-        offerWelcomeBack(stored.savedAt, hasWork(result.project));
-        /*
-         * §16: never silently. A photo that could not be reopened leaves an
-         * empty frame, and an empty frame with no explanation reads as the app
-         * having thrown the picture away.
-         */
-        if (missing.length > 0) {
-          console.error(`Could not reopen ${missing.length} saved file(s).`, missing);
-          useEditor.getState().showToast(
-            missing.length === 1
-              ? 'One photo from last time could not be reopened in this browser. Select its frame and choose Replace to add it again.'
-              : `${missing.length} photos from last time could not be reopened in this browser. Select their frames and choose Replace to add them again.`,
-          );
+        tellMissing(missing);
+        return;
+      }
+      if (found.where === 'account') {
+        // Down to this device first, as the Switch project dialog brings one (D-195).
+        const pulled = await pullProject(found.summary.id);
+        if (!stillWanted()) return;
+        if (typeof pulled === 'string') {
+          showToast(pulled, { sticky: true });
+          await restoreLast();
+          return;
         }
+        const missing = await openReady(pulled.project);
+        if (!stillWanted()) return;
+        openProject(pulled.project);
+        setState({ phase: 'ready', missing: [] });
+        showToast(pulled.missing > 0 || missing.length > 0
+          ? `Opened “${pulled.project.name}”. ${String(pulled.missing + missing.length)} file${pulled.missing + missing.length === 1 ? '' : 's'} could not be downloaded.`
+          : `Opened “${pulled.project.name}” from your account.`);
+        return;
+      }
+      showToast(found.where === 'offline' ? 'You’re offline. Designs in your account open once you’re back online.' : NOT_FOUND);
+      await restoreLast();
+    };
+
+    /** `?new=image` or `?new=video`: exactly as the menu's New image and New video (useProjectActions). */
+    const startNew = async (mode: 'showcase' | 'motionAd'): Promise<void> => {
+      // In the frame last worked in, as the menu starts one in the frame in use.
+      const lastId = await readLastOpened();
+      const last = lastId === null ? null : await readProject(lastId);
+      const aspect = last?.project.aspect ?? useEditor.getState().project.aspect;
+      // Checked before writing: a second start of this effect (React's development check) must not make a second design.
+      if (!stillWanted()) return;
+      const project = mode === 'motionAd' ? emptyVideo(aspect) : starterProject(readWorkspace(), { aspect });
+      await writeProject({ schemaVersion: SCHEMA_VERSION, project });
+      await writeLastOpened(project.id);
+      if (!stillWanted()) return;
+      openProject(project);
+      setState({ phase: 'ready', missing: [] });
+      useEditor.getState().showToast(MODE_COPY[mode].started);
+    };
+
+    const link: StudioLink = studioLinkOf(location.search);
+
+    void (async () => {
+      try {
+        if (link?.kind === 'project') await openLinked(link.id);
+        else if (link?.kind === 'new') await startNew(link.mode);
+        else await restoreLast();
       } catch (error) {
         if (!stillWanted()) return;
         console.error('Could not read saved work.', error);
@@ -108,6 +227,25 @@ export function useRestore(media: MediaStore): RestoreState {
 
     return () => { alive.current = false; };
   }, [media, openProject]);
+
+  /*
+   * The address keeps up with the open design (D-214): `?project=<id>` for
+   * the person's own, nothing for a team design someone else shared, and
+   * never `new=`. Replaced, not pushed: Back leaves the studio as before.
+   * Again when the team's links change, as they say which designs are
+   * someone else's.
+   */
+  const teamRevision = useTeamRevision();
+  const ready = state.phase === 'ready';
+  useEffect(() => {
+    if (!ready || deepLinked()) return;
+    const keep = (id: string): void => {
+      const next = addressFor(location, isTeamCopy(id) ? null : id);
+      if (next !== null) history.replaceState(history.state, '', next);
+    };
+    keep(useEditor.getState().project.id);
+    return useEditor.subscribe((now, before) => { if (now.project.id !== before.project.id) keep(now.project.id); });
+  }, [ready, teamRevision]);
 
   return state;
 }

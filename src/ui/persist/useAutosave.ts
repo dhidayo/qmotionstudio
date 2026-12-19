@@ -4,7 +4,9 @@ import { referencedMedia } from '@/document/select/media';
 import type { MediaStore } from '@/media/store';
 import { persistMedia } from '@/persist/media';
 import { isBundledMediaId } from '@/media/sounds';
-import { writeLastOpened, writeProject } from '@/persist/db';
+import { readStorageAskedAt, writeLastOpened, writeProject, writeStorageAskedAt } from '@/persist/db';
+import { keepStorage } from '@/persist/keepStorage';
+import { studioPictures, type PictureScheduler } from '@/persist/picture';
 import { useEditor } from '@/state/store';
 import type { SaveState } from './saveState';
 import { mediaSaveFailureMessage, saveFailureMessage } from '@/ui/shell/failures';
@@ -42,6 +44,13 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
   const latest = useRef({ project, media });
   useEffect(() => { latest.current = { project, media }; }, [project, media]);
 
+  /** The design's picture for the list of designs (D-214), drawn after saves, throttled. */
+  const pictures = useRef<{ media: MediaStore; scheduler: PictureScheduler } | null>(null);
+  const picturesFor = (store: MediaStore): PictureScheduler => {
+    if (pictures.current?.media !== store) pictures.current = { media: store, scheduler: studioPictures(store) };
+    return pictures.current.scheduler;
+  };
+
   useEffect(() => {
     if (!enabled) return;
 
@@ -50,9 +59,10 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
       setState('saving');
       void queued(() => save(latest.current.project, latest.current.media, known.current))
         .then(() => {
-          void askToKeep();
+          askToKeep();
           if (!cancelled) setState('saved');
           saved();
+          picturesFor(latest.current.media).saved(latest.current.project);
           // Signed in, the account gets it next (D-195); signed out, nothing happens.
           cloudAfterSave(latest.current.project, latest.current.media);
         })
@@ -95,7 +105,13 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
         timer = null;
         setState('saving');
         void queued(() => save(useEditor.getState().project, media, known.current))
-          .then(() => { setState('saved'); saved(); cloudAfterSave(useEditor.getState().project, media); })
+          .then(() => {
+            setState('saved');
+            saved();
+            askToKeep();
+            picturesFor(media).saved(useEditor.getState().project);
+            cloudAfterSave(useEditor.getState().project, media);
+          })
           .catch((error: unknown) => {
             console.error('Could not save a new photograph.', error);
             setState('failed');
@@ -125,9 +141,17 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
 
     const flush = (): void => {
       const { media: store } = latest.current;
-      void save(useEditor.getState().project, store, known.current).catch((error: unknown) => {
-        console.error('Could not save the project as the page went away.', error);
-      });
+      const open = useEditor.getState().project;
+      void save(open, store, known.current)
+        .then(() => {
+          // The picture waiting is drawn now, while the page can still run it (D-214).
+          const scheduler = picturesFor(store);
+          scheduler.saved(open);
+          scheduler.now();
+        })
+        .catch((error: unknown) => {
+          console.error('Could not save the project as the page went away.', error);
+        });
     };
 
     const onVisibility = (): void => {
@@ -204,32 +228,29 @@ export function reachableMedia(projects: readonly Project[]): ReadonlySet<string
   return reachable;
 }
 
-let askedToKeep = false;
-
 /**
  * Asks the browser to keep this site's storage rather than clearing it under
- * pressure (D-095).
+ * pressure (D-095, D-214).
  *
  * Projects and photographs live only on this device. Without this request a
  * browser short of disk space may clear the site's data — and Safari clears
  * that of sites not visited for a week — which would delete every project
  * without warning: the worst thing this app can do.
  *
- * Asked once, after the first save actually succeeds, so it is tied to there
- * being something worth keeping. Most browsers decide silently from how the
- * site is used (an installed app is usually granted it); Firefox asks the
- * person. Refusal is not an error, so it is logged and nothing more.
+ * After a save actually succeeds, so it is tied to there being something
+ * worth keeping, the request is made at the person's next press or key, in
+ * that gesture (`keepStorage`): Firefox asks the person and only answers a
+ * request made while they are doing something. Refused, it is asked again at
+ * most once a day. Refusal is not an error, so it is logged and nothing more.
  */
-async function askToKeep(): Promise<void> {
-  if (askedToKeep) return;
-  askedToKeep = true;
-  try {
-    if (typeof navigator === 'undefined' || !('storage' in navigator)) return;
-    if (await navigator.storage.persisted()) return;
-    const granted = await navigator.storage.persist();
-    if (!granted) console.info('Storage may be cleared by the browser under pressure; projects are not guaranteed to persist.');
-  } catch (error: unknown) {
-    console.warn('Could not ask the browser to keep storage.', error);
-  }
-}
+const storageRequest = keepStorage({
+  storage: typeof navigator !== 'undefined' && 'storage' in navigator ? navigator.storage : null,
+  target: typeof window !== 'undefined' ? window : null,
+  now: () => Date.now(),
+  readAskedAt: readStorageAskedAt,
+  writeAskedAt: writeStorageAskedAt,
+});
 
+function askToKeep(): void {
+  storageRequest.afterSave();
+}

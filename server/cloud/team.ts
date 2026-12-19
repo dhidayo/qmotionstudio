@@ -144,22 +144,40 @@ export async function teamRoster(db: D1Database, teamOwnerId: string): Promise<R
     .sort((a, b) => order[a.role] - order[b.role] || (a.name || a.email).localeCompare(b.name || b.email));
 }
 
-/** The caller's team and the designs shared with it, most recently changed first. */
+/**
+ * The caller's team and the designs shared with it, most recently changed
+ * first. Each says how many of its Inbox items are unread for the caller
+ * (D-214), by the Inbox's own rules (server/messages/store.ts): their
+ * unread mentions in its comments, and, on a design they shared, comments
+ * by others newer than when they last read the Inbox's comments and not
+ * marked read one by one. Counted in the same query, so 200 designs are one
+ * read. None on an ended team, whose Inbox is empty.
+ */
 export async function teamDesigns(db: D1Database, actorId: string, now: number): Promise<TeamDesignsAnswer> {
   const context = await teamContextOf(db, actorId, now);
   if (context === null) return { team: null, designs: [] };
   const { results } = await db.prepare(`
       SELECT d.project_owner_id, d.project_id, d.shared_at, p.name, p.updated_at, p.current_version, u.name AS owner_name, u.email AS owner_email,
              (SELECT COUNT(*) FROM design_comment c WHERE c.project_owner_id = d.project_owner_id AND c.project_id = d.project_id
-                AND c.parent_id IS NULL AND c.deleted_at IS NULL AND c.resolved_at IS NULL) AS open_threads
+                AND c.parent_id IS NULL AND c.deleted_at IS NULL AND c.resolved_at IS NULL) AS open_threads,
+             (SELECT COUNT(*) FROM design_comment_mention m
+                JOIN design_comment c ON c.id = m.comment_id AND c.deleted_at IS NULL
+               WHERE c.project_owner_id = d.project_owner_id AND c.project_id = d.project_id AND m.user_id = ?2 AND m.read_at IS NULL)
+             + CASE WHEN d.project_owner_id = ?2 THEN
+               (SELECT COUNT(*) FROM design_comment c
+                 WHERE c.project_owner_id = d.project_owner_id AND c.project_id = d.project_id AND c.author_id != ?2 AND c.deleted_at IS NULL
+                   AND NOT EXISTS (SELECT 1 FROM design_comment_mention dm WHERE dm.comment_id = c.id AND dm.user_id = ?2)
+                   AND c.created_at > COALESCE((SELECT s.feed_read_at FROM team_message_setting s WHERE s.user_id = ?2), ?3)
+                   AND NOT EXISTS (SELECT 1 FROM design_comment_read cr WHERE cr.user_id = ?2 AND cr.comment_id = c.id))
+               ELSE 0 END AS unread
         FROM team_design d
         JOIN cloud_project p ON p.owner_id = d.project_owner_id AND p.id = d.project_id
         LEFT JOIN "user" u ON u.id = d.project_owner_id
        WHERE d.team_owner_id = ?1
          AND (d.project_owner_id = ?1 OR EXISTS (SELECT 1 FROM team_member m WHERE m.user_id = d.project_owner_id AND m.owner_id = ?1))
        ORDER BY p.updated_at DESC LIMIT 200`)
-    .bind(context.ownerId)
-    .all<{ project_owner_id: string; project_id: string; shared_at: number; name: string; updated_at: number; current_version: number; owner_name: string | null; owner_email: string | null; open_threads: number }>();
+    .bind(context.ownerId, actorId, now)
+    .all<{ project_owner_id: string; project_id: string; shared_at: number; name: string; updated_at: number; current_version: number; owner_name: string | null; owner_email: string | null; open_threads: number; unread: number }>();
   const designs: TeamDesignSummary[] = results.map((r) => ({
     ownerId: r.project_owner_id,
     ownerName: r.owner_name !== null && r.owner_name !== '' ? r.owner_name : r.owner_email ?? '',
@@ -169,6 +187,7 @@ export async function teamDesigns(db: D1Database, actorId: string, now: number):
     currentVersion: r.current_version,
     sharedAt: r.shared_at,
     openThreads: r.open_threads,
+    unread: context.active ? r.unread : 0,
   }));
   return { team: { ownerId: context.ownerId, role: context.role, active: context.active, endsAt: context.endsAt }, designs };
 }

@@ -489,6 +489,180 @@ describe('the Inbox (D-206)', () => {
   });
 });
 
+type InboxRow = { kind: string; id: string; unread: boolean; excerpt: string };
+type InboxList = { items: InboxRow[]; unread: number };
+
+const inboxOf = async (t: Team, who: string): Promise<InboxList> => await (await call(t.env, `${API}/inbox`, { cookie: who })).json() as InboxList;
+const readOne = (t: Team, who: string, json: unknown, init: Init = {}): Promise<Response> =>
+  call(t.env, `${API}/inbox/read-one`, { cookie: who, json, ...init });
+const teamUnread = async (t: Team, who: string): Promise<Record<string, number>> => {
+  const answer = await (await call(t.env, '/api/cloud/team', { cookie: who })).json() as { designs: { projectId: string; unread: number }[] };
+  return Object.fromEntries(answer.designs.map((d) => [d.projectId, d.unread]));
+};
+
+/**
+ * The editor's design, shared, with a comment by the viewer, another by the
+ * owner, and one by the admin that mentions the editor; and in the team chat
+ * a mention of the editor followed by a plain message. The editor has seen
+ * the Inbox before any of it.
+ */
+async function busyInbox(t: Team): Promise<{ chat: string; items: InboxRow[] }> {
+  const chat = await teamChatId(t, t.owner);
+  // On the team for a while, so a message moved a moment back is still after they joined.
+  t.env.DB.sqlite.prepare('UPDATE team_member SET joined_at = joined_at - 60000 WHERE user_id = ?').run(t.ids.editor);
+  const saved = await call(t.env, '/api/cloud/projects/design-1', { method: 'PUT', cookie: t.editor, json: { baseVersion: null, schemaVersion: 7, project: { id: 'design-1', name: 'Spring launch' }, media: [] } });
+  expect(saved.status, await saved.clone().text()).toBe(200);
+  await call(t.env, `${API}/inbox`, { cookie: t.editor });
+  t.env.DB.sqlite.prepare('UPDATE team_message_setting SET feed_read_at = feed_read_at - 1000 WHERE user_id = ?').run(t.ids.editor);
+  expect((await call(t.env, '/api/cloud/projects/design-1/share', { cookie: t.editor, json: {} })).status).toBe(200);
+  const base = `/api/cloud/team/${t.ids.editor}/design-1/comments`;
+  expect((await call(t.env, base, { cookie: t.viewer, json: { body: 'Lovely colours', sceneIndex: 0, timeMs: 0 } })).status).toBe(201);
+  expect((await call(t.env, base, { cookie: t.owner, json: { body: 'Bigger logo', sceneIndex: 0, timeMs: 0 } })).status).toBe(201);
+  expect((await call(t.env, base, { cookie: t.admin, json: { body: `<@${t.ids.editor}> the end`, sceneIndex: 0, timeMs: 0 } })).status).toBe(201);
+  await post(t, t.owner, chat, `<@${t.ids.editor}> stand-up at ten`);
+  // A moment later, so it is plainly after the mention.
+  t.env.DB.sqlite.prepare('UPDATE team_message SET created_at = created_at - 5000 WHERE conversation_id = ?').run(chat);
+  await post(t, t.owner, chat, 'Coffee is here');
+  return { chat, items: (await inboxOf(t, t.editor)).items };
+}
+
+const itemOf = (items: readonly InboxRow[], kind: string, excerpt: string): InboxRow => {
+  const found = items.find((i) => i.kind === kind && i.excerpt === excerpt);
+  expect(found, `${kind} ${excerpt}`).toBeDefined();
+  return found as InboxRow;
+};
+
+describe('marking one Inbox item read (D-214)', () => {
+  it('reads a message mention up to that message only, and never moves the marker back', async () => {
+    const t = await team();
+    const { items } = await busyInbox(t);
+    expect(await unread(t, t.editor)).toEqual({ total: 5, messages: 2, mentions: 3 });
+    const mention = itemOf(items, 'message-mention', '@editor stand-up at ten');
+    // Seeing the list marks nothing read.
+    expect((await inboxOf(t, t.editor)).unread).toBe(4);
+    expect((await readOne(t, t.editor, { kind: 'message-mention', id: mention.id })).status).toBe(200);
+    expect(itemOf((await inboxOf(t, t.editor)).items, 'message-mention', '@editor stand-up at ten').unread).toBe(false);
+    // The message after it is still unread.
+    expect(await unread(t, t.editor)).toEqual({ total: 4, messages: 1, mentions: 3 });
+    // Read the whole conversation, then the older mention again: the marker stays where it is.
+    const chat = await teamChatId(t, t.editor);
+    expect((await call(t.env, `${API}/conversations/${chat}/read`, { cookie: t.editor, json: {} })).status).toBe(200);
+    const marker = t.env.DB.sqlite.prepare('SELECT last_read_at FROM team_conversation_read WHERE conversation_id = ? AND user_id = ?').get(chat, t.ids.editor);
+    expect((await readOne(t, t.editor, { kind: 'message-mention', id: mention.id })).status).toBe(200);
+    expect(t.env.DB.sqlite.prepare('SELECT last_read_at FROM team_conversation_read WHERE conversation_id = ? AND user_id = ?').get(chat, t.ids.editor)).toEqual(marker);
+    expect((await unread(t, t.editor)).messages).toBe(0);
+  });
+
+  it('reads one comment mention, for the caller only', async () => {
+    const t = await team();
+    const { items } = await busyInbox(t);
+    const mention = itemOf(items, 'comment-mention', '@editor the end');
+    // The owner is mentioned in the same comment too.
+    t.env.DB.sqlite.prepare('INSERT INTO design_comment_mention (comment_id, user_id) VALUES (?, ?)').run(mention.id, t.ids.owner);
+    expect((await readOne(t, t.editor, { kind: 'comment-mention', id: mention.id })).status).toBe(200);
+    const after = await inboxOf(t, t.editor);
+    expect(itemOf(after.items, 'comment-mention', '@editor the end').unread).toBe(false);
+    expect(after.items.filter((i) => i.kind === 'comment-on-yours').every((i) => i.unread)).toBe(true);
+    expect(after.unread).toBe(3);
+    const reads = t.env.DB.sqlite.prepare('SELECT user_id, read_at FROM design_comment_mention WHERE comment_id = ? ORDER BY user_id').all(mention.id) as { user_id: string; read_at: number | null }[];
+    expect(reads.find((r) => r.user_id === t.ids.owner)?.read_at).toBeNull();
+    expect(reads.find((r) => r.user_id === t.ids.editor)?.read_at).not.toBeNull();
+  });
+
+  it('reads one comment on a design you shared, leaving the others unread, in the Inbox, the badge and the team designs', async () => {
+    const t = await team();
+    const { items } = await busyInbox(t);
+    expect(await teamUnread(t, t.editor)).toEqual({ 'design-1': 3 });
+    // Not shared by them and not mentioned: nothing unread for the admin.
+    expect(await teamUnread(t, t.admin)).toEqual({ 'design-1': 0 });
+    const lovely = itemOf(items, 'comment-on-yours', 'Lovely colours');
+    expect((await readOne(t, t.editor, { kind: 'comment-on-yours', id: lovely.id })).status).toBe(200);
+    // Twice is fine.
+    expect((await readOne(t, t.editor, { kind: 'comment-on-yours', id: lovely.id })).status).toBe(200);
+    const after = await inboxOf(t, t.editor);
+    expect(itemOf(after.items, 'comment-on-yours', 'Lovely colours').unread).toBe(false);
+    expect(itemOf(after.items, 'comment-on-yours', 'Bigger logo').unread).toBe(true);
+    expect(after.unread).toBe(3);
+    expect(await unread(t, t.editor)).toEqual({ total: 4, messages: 2, mentions: 2 });
+    expect(await teamUnread(t, t.editor)).toEqual({ 'design-1': 2 });
+    // The mention, read, counts no more either.
+    await readOne(t, t.editor, { kind: 'comment-mention', id: itemOf(items, 'comment-mention', '@editor the end').id });
+    expect(await teamUnread(t, t.editor)).toEqual({ 'design-1': 1 });
+    // Marking everything read still works.
+    expect((await call(t.env, `${API}/inbox/read`, { cookie: t.editor, json: {} })).status).toBe(200);
+    expect(await teamUnread(t, t.editor)).toEqual({ 'design-1': 0 });
+    expect((await unread(t, t.editor)).mentions).toBe(0);
+  });
+
+  it('answers "not found" for an item that is not the caller’s, or not there, and refuses a bad kind', async () => {
+    const t = await team();
+    const { items } = await busyInbox(t);
+    for (const item of items) {
+      // The viewer is on the same team, but none of these is theirs.
+      const refused = await readOne(t, t.viewer, { kind: item.kind, id: item.id });
+      expect(refused.status, item.kind).toBe(404);
+      expect(await codeOf(refused)).toBe('NOT_FOUND');
+      // Another team's owner cannot either.
+      expect((await readOne(t, t.other, { kind: item.kind, id: item.id })).status).toBe(404);
+    }
+    // The right id under the wrong kind is not found.
+    expect((await readOne(t, t.editor, { kind: 'comment-on-yours', id: itemOf(items, 'comment-mention', '@editor the end').id })).status).toBe(404);
+    expect((await readOne(t, t.editor, { kind: 'comment-mention', id: 'no-such-comment' })).status).toBe(404);
+    expect((await readOne(t, t.editor, { kind: 'message-mention', id: '../../etc' })).status).toBe(404);
+    for (const json of [{ kind: 'everything', id: 'x' }, { kind: 'comment-mention' }, { kind: 'comment-mention', id: 7 }, {}]) {
+      expect((await readOne(t, t.editor, json)).status, JSON.stringify(json)).toBe(400);
+    }
+    // Nothing was marked read by any of it.
+    expect((await inboxOf(t, t.editor)).unread).toBe(4);
+    // Someone on no team, and signed out.
+    expect(await codeOf(await readOne(t, t.stranger, { kind: 'comment-mention', id: 'x' }))).toBe('NO_TEAM');
+    expect((await call(t.env, `${API}/inbox/read-one`, { json: { kind: 'comment-mention', id: 'x' } })).status).toBe(401);
+  });
+
+  it('is closed with the team’s conversations when its plan ends, and the team designs count nothing', async () => {
+    const t = await team();
+    const { items } = await busyInbox(t);
+    setPlanOf(t.env, E.owner, 'team', 10, Date.now() - DAY_MS);
+    const refused = await readOne(t, t.editor, { kind: 'comment-on-yours', id: itemOf(items, 'comment-on-yours', 'Lovely colours').id });
+    expect(refused.status).toBe(403);
+    expect(await codeOf(refused)).toBe('TEAM_ENDED');
+    expect(await teamUnread(t, t.editor)).toEqual({ 'design-1': 0 });
+  });
+
+  it('wants JSON from our own origin, caps the body, and has a rate limit', async () => {
+    const t = await team();
+    const json = { kind: 'comment-mention', id: 'x' };
+    expect((await readOne(t, t.editor, json, { origin: 'https://evil.example.test' })).status).toBe(403);
+    expect((await readOne(t, t.editor, json, { origin: null })).status).toBe(403);
+    expect((await call(t.env, `${API}/inbox/read-one`, { cookie: t.editor, raw: JSON.stringify(json), type: 'text/plain' })).status).toBe(403);
+    expect((await call(t.env, `${API}/inbox/read-one`, { cookie: t.editor, raw: JSON.stringify({ ...json, pad: 'x'.repeat(8_000) }) })).status).toBe(413);
+    expect((await call(t.env, `${API}/inbox/read-one`, { cookie: t.editor, raw: 'not json' })).status).toBe(400);
+    expect((await call(t.env, `${API}/inbox/read-one`, { cookie: t.editor })).status).toBe(405);
+    let limited: Response | null = null;
+    for (let i = 0; i <= API_LIMITS.messageWrite.max && limited === null; i += 1) {
+      const response = await readOne(t, t.editor, json);
+      if (response.status === 429) limited = response; else expect(response.status).toBe(404);
+    }
+    expect(limited?.status).toBe(429);
+  });
+});
+
+describe('the Inbox read migration (D-214)', () => {
+  it('runs on a database already in use and changes no comment', () => {
+    const db = memoryD1();
+    const dir = new URL('./migrations/', import.meta.url);
+    const files = readdirSync(dir).filter((name) => name.endsWith('.sql')).sort();
+    expect(files).toContain('0920_inbox_item_read.sql');
+    for (const file of files.filter((name) => name < '0920_inbox_item_read.sql')) db.sqlite.exec(readFileSync(new URL(file, dir), 'utf8'));
+    db.sqlite.exec(`INSERT INTO design_comment (id, project_owner_id, project_id, author_id, body, created_at) VALUES ('k1', 'o1', 'p1', 'a1', 'Hello', 2);`);
+    db.sqlite.exec(readFileSync(new URL('0920_inbox_item_read.sql', dir), 'utf8'));
+    // Twice, as a re-run would.
+    db.sqlite.exec(readFileSync(new URL('0920_inbox_item_read.sql', dir), 'utf8'));
+    expect(db.sqlite.prepare('SELECT id, body FROM design_comment').all()).toEqual([{ id: 'k1', body: 'Hello' }]);
+    expect(db.sqlite.prepare('SELECT COUNT(*) AS n FROM design_comment_read').get()).toEqual({ n: 0 });
+  });
+});
+
 describe('deleting an account (D-206)', () => {
   it('removes its read markers and settings, and leaves its messages as "Deleted account" without words', async () => {
     const t = await team();

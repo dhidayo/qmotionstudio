@@ -520,6 +520,9 @@ const ON_YOURS = `FROM design_comment c
                    WHERE c.project_owner_id = ?1 AND c.author_id != ?1 AND c.deleted_at IS NULL
                      AND NOT EXISTS (SELECT 1 FROM design_comment_mention dm WHERE dm.comment_id = c.id AND dm.user_id = ?1)`;
 
+/** One of those comments the caller marked read on its own (D-214), whatever `feed_read_at` says. */
+const READ_ONE = 'EXISTS (SELECT 1 FROM design_comment_read cr WHERE cr.user_id = ?1 AND cr.comment_id = c.id)';
+
 /**
  * The Inbox's "Mentions and comments": mentions of the caller in messages
  * and in design comments, and comments on the designs they shared, newest
@@ -541,9 +544,9 @@ export async function inboxOf(db: D1Database, actorId: string, now: number): Pro
                  ORDER BY m.created_at DESC LIMIT 30`)
       .bind(actorId, context.ownerId)
       .all<{ message_id: string; conversation_id: string; author_id: string; author_gone: number; body: string; created_at: number; kind: ConversationKind; direct_key: string | null; title: string | null; last_read_at: number | null }>(),
-    db.prepare(`SELECT c.id, c.body, c.created_at, c.author_id, c.project_owner_id, c.project_id, p.name ${ON_YOURS} ORDER BY c.created_at DESC LIMIT 20`)
+    db.prepare(`SELECT c.id, c.body, c.created_at, c.author_id, c.project_owner_id, c.project_id, p.name, ${READ_ONE} AS read_one ${ON_YOURS} ORDER BY c.created_at DESC LIMIT 20`)
       .bind(actorId, context.ownerId)
-      .all<{ id: string; body: string; created_at: number; author_id: string; project_owner_id: string; project_id: string; name: string }>(),
+      .all<{ id: string; body: string; created_at: number; author_id: string; project_owner_id: string; project_id: string; name: string; read_one: number }>(),
   ]);
   const byId = new Map(people.map((p) => [p.id, p]));
   const everyone = await formerPeople(db, [...inMessages.map((m) => m.author_id), ...onYours.map((c) => c.author_id)], byId);
@@ -571,7 +574,7 @@ export async function inboxOf(db: D1Database, actorId: string, now: number): Pro
     })),
     ...onYours.map((c): InboxItem => ({
       kind: 'comment-on-yours', id: c.id, ownerId: c.project_owner_id, projectId: c.project_id, designName: c.name,
-      authorName: nameOf(c.author_id), excerpt: previewOf(c.body, nameOf, 140), createdAt: c.created_at, unread: c.created_at > seen,
+      authorName: nameOf(c.author_id), excerpt: previewOf(c.body, nameOf, 140), createdAt: c.created_at, unread: c.created_at > seen && c.read_one !== 1,
     })),
   ].sort((a, b) => b.createdAt - a.createdAt).slice(0, 50);
   const counted = await feedUnread(db, actorId, context, seen);
@@ -585,7 +588,7 @@ async function feedUnread(db: D1Database, actorId: string, context: TeamContext,
                   JOIN design_comment c ON c.id = m.comment_id AND c.deleted_at IS NULL
                   JOIN team_design d ON d.project_owner_id = c.project_owner_id AND d.project_id = c.project_id AND d.team_owner_id = ?2
                  WHERE m.user_id = ?1 AND m.read_at IS NULL`).bind(actorId, context.ownerId).first<{ n: number }>(),
-    db.prepare(`SELECT COUNT(*) AS n ${ON_YOURS} AND c.created_at > ?3`).bind(actorId, context.ownerId, seen).first<{ n: number }>(),
+    db.prepare(`SELECT COUNT(*) AS n ${ON_YOURS} AND c.created_at > ?3 AND NOT ${READ_ONE}`).bind(actorId, context.ownerId, seen).first<{ n: number }>(),
   ]);
   return (mentions?.n ?? 0) + (onYours?.n ?? 0);
 }
@@ -597,6 +600,64 @@ export async function readInbox(db: D1Database, actorId: string, now: number): P
   await feedReadAt(db, actorId, now);
   await db.prepare('UPDATE team_message_setting SET feed_read_at = ? WHERE user_id = ?').bind(now, actorId).run();
   await db.prepare('UPDATE design_comment_mention SET read_at = ? WHERE user_id = ? AND read_at IS NULL').bind(now, actorId).run();
+  return { ok: true };
+}
+
+const NO_ITEM: Refusal = { status: 404, code: 'NOT_FOUND', message: 'That is not in your Inbox.' };
+const INBOX_KINDS: readonly InboxItem['kind'][] = ['message-mention', 'comment-mention', 'comment-on-yours'];
+const ITEM_ID = /^[A-Za-z0-9-]{1,64}$/;
+
+/**
+ * The caller has read one Inbox item (D-214), from Home or the Inbox:
+ *
+ * - a mention in a message: its conversation is read up to that message,
+ *   never further and never back from where it was;
+ * - a mention in a design comment: that mention is read, for the caller only;
+ * - someone's comment on a design the caller shared: that comment is read
+ *   (`design_comment_read`), leaving the others as they were.
+ *
+ * An item that does not exist, or is not in the caller's own Inbox, is
+ * "not found" either way, so the answer never says that it exists.
+ */
+export async function readInboxItem(db: D1Database, actorId: string, kind: unknown, id: unknown, now: number): Promise<{ readonly ok: true } | Failed> {
+  if (typeof kind !== 'string' || !(INBOX_KINDS as readonly string[]).includes(kind) || typeof id !== 'string') {
+    return refusal(400, 'BAD_REQUEST', 'Say which Inbox item to mark read.');
+  }
+  const context = await activeTeam(db, actorId, now);
+  if (isRefusal(context)) return { ok: false, ...context };
+  if (!ITEM_ID.test(id)) return { ok: false, ...NO_ITEM };
+  if (kind === 'message-mention') {
+    const found = await db.prepare(`SELECT m.conversation_id, m.created_at, r.last_read_at
+                                      FROM team_message_mention mm
+                                      JOIN team_message m ON m.id = mm.message_id AND m.deleted_at IS NULL
+                                      LEFT JOIN team_conversation_read r ON r.conversation_id = m.conversation_id AND r.user_id = ?1
+                                     WHERE mm.user_id = ?1 AND mm.message_id = ?3 AND m.conversation_id IN (${MINE})`)
+      .bind(actorId, context.ownerId, id).first<{ conversation_id: string; created_at: number; last_read_at: number | null }>();
+    if (found === null) return { ok: false, ...NO_ITEM };
+    // Read already (by its marker, or by joining after it): nothing moves.
+    const from = found.last_read_at ?? await baselineOf(db, actorId, context);
+    if (found.created_at > from) {
+      // Not `seen_at`: marking an item read is not having the conversation open, so its emails are unchanged.
+      await db.prepare(`INSERT INTO team_conversation_read (conversation_id, user_id, last_read_at) VALUES (?, ?, ?)
+                        ON CONFLICT (conversation_id, user_id) DO UPDATE SET last_read_at = MAX(last_read_at, excluded.last_read_at)`)
+        .bind(found.conversation_id, actorId, found.created_at).run();
+    }
+    return { ok: true };
+  }
+  if (kind === 'comment-mention') {
+    const found = await db.prepare(`SELECT m.read_at FROM design_comment_mention m
+                                      JOIN design_comment c ON c.id = m.comment_id AND c.deleted_at IS NULL
+                                      JOIN team_design d ON d.project_owner_id = c.project_owner_id AND d.project_id = c.project_id AND d.team_owner_id = ?2
+                                      JOIN cloud_project p ON p.owner_id = c.project_owner_id AND p.id = c.project_id
+                                     WHERE m.user_id = ?1 AND m.comment_id = ?3`)
+      .bind(actorId, context.ownerId, id).first<{ read_at: number | null }>();
+    if (found === null) return { ok: false, ...NO_ITEM };
+    await db.prepare('UPDATE design_comment_mention SET read_at = ? WHERE user_id = ? AND comment_id = ? AND read_at IS NULL').bind(now, actorId, id).run();
+    return { ok: true };
+  }
+  const found = await db.prepare(`SELECT c.id ${ON_YOURS} AND c.id = ?3`).bind(actorId, context.ownerId, id).first<{ id: string }>();
+  if (found === null) return { ok: false, ...NO_ITEM };
+  await db.prepare('INSERT OR IGNORE INTO design_comment_read (user_id, comment_id, read_at) VALUES (?, ?, ?)').bind(actorId, id, now).run();
   return { ok: true };
 }
 
@@ -781,6 +842,7 @@ export async function forgetMessagesOf(db: D1Database, userId: string, now: numb
   await db.prepare('DELETE FROM team_conversation_read WHERE user_id = ?').bind(userId).run();
   await db.prepare("DELETE FROM team_conversation_member WHERE user_id = ? AND conversation_id IN (SELECT id FROM team_conversation WHERE kind = 'group')").bind(userId).run();
   await db.prepare('DELETE FROM team_message_setting WHERE user_id = ?').bind(userId).run();
+  await db.prepare('DELETE FROM design_comment_read WHERE user_id = ?').bind(userId).run();
   await db.prepare('DELETE FROM team_message_mention WHERE user_id = ? OR message_id IN (SELECT id FROM team_message WHERE author_id = ?)').bind(userId, userId).run();
   const done = await db.prepare(`UPDATE team_message SET body = '', author_gone = 1, edited_at = NULL, deleted_at = COALESCE(deleted_at, ?), deleted_by = COALESCE(deleted_by, author_id)
                                   WHERE author_id = ?`).bind(now, userId).run();
