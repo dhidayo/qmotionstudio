@@ -6,6 +6,7 @@ import { drawStill } from '@/export/stills';
 import { restMomentMs } from '@/templates/restMoment';
 import { sceneLengthMs } from '@/document/select/timeline';
 import { sceneStillProject, stillMomentMs } from '@/ui/timeline/sceneStills';
+import { overlayMediaId } from '@/document/select/overlay';
 import { writePicture, type DesignPicture } from './summaries';
 
 /**
@@ -58,10 +59,56 @@ async function encode(canvas: HTMLCanvasElement): Promise<Blob | null> {
   return jpeg ?? webp;
 }
 
+/** How long a picture waits for the photos it shows before it is drawn without them. */
+export const MEDIA_WAIT_MS = 10_000;
+
+/**
+ * What a picture shows from the media store: the photos in the design's
+ * spots, its logos, backgrounds and overlaid photos and clips. Not its sound,
+ * nor the photos it only keeps (D-147). Empty spots are no media at all.
+ */
+export function shownMedia(project: Project): ReadonlySet<string> {
+  const ids = new Set<string>();
+  for (const scene of project.scenes) {
+    for (const photo of scene.inputs.photos) ids.add(photo.mediaId);
+    if (scene.inputs.logo.mediaId !== null) ids.add(scene.inputs.logo.mediaId);
+    const backdrop = scene.inputs.look.backgroundMediaId;
+    if (backdrop !== undefined) ids.add(backdrop);
+  }
+  for (const overlay of project.overlays) {
+    const id = overlayMediaId(overlay.content);
+    if (id !== null) ids.add(id);
+  }
+  if (project.brand.logo) ids.add(project.brand.logo.mediaId);
+  for (const id of ids) if (id.startsWith('__')) ids.delete(id);
+  return ids;
+}
+
+type MediaArrivals = Pick<MediaStore, 'has' | 'subscribe'>;
+
+/**
+ * Resolves once the store holds every photo the design shows, or after `ms`.
+ * A design saved the moment it opens is saved before its photos have been
+ * fetched and decoded, and a picture drawn then showed an empty frame until
+ * the next edit came 30 seconds later. A photo that never comes (deleted
+ * from the device) does not hold the picture back for long.
+ */
+export function mediaArrived(project: Project, media: MediaArrivals, ms = MEDIA_WAIT_MS): Promise<void> {
+  const wanted = [...shownMedia(project)];
+  const all = (): boolean => wanted.every((id) => media.has(id));
+  if (all()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = (): void => { clearTimeout(timer); stop(); resolve(); };
+    const stop = media.subscribe(() => { if (all()) done(); });
+    const timer = setTimeout(done, ms);
+  });
+}
+
 /** Draws the design's picture. Null when there is nothing to draw or it could not be drawn. */
 export async function drawPicture(project: Project, media: MediaStore): Promise<DesignPicture | null> {
   const frame = pictureFrame(project);
   if (frame === null || typeof document === 'undefined') return null;
+  await mediaArrived(project, media);
   const size = pictureSize(project.aspect);
   const canvas = document.createElement('canvas');
   canvas.width = size.w;

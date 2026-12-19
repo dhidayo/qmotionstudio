@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Project } from '@/document/types';
 import { sceneLengthMs } from '@/document/select/timeline';
 import { starterProject } from '@/state/starter';
 import { WORKSPACE_IDS } from '@/templates/workspaces';
-import { PICTURE_EVERY_MS, pictureFrame, pictureScheduler, pictureSize, type PictureDeps } from './picture';
+import { MEDIA_WAIT_MS, PICTURE_EVERY_MS, mediaArrived, pictureFrame, pictureScheduler, pictureSize, shownMedia, type PictureDeps } from './picture';
 
 /* The design's picture for the list of designs (D-214): what is drawn, and how often. */
 
@@ -92,5 +92,49 @@ describe('drawing design pictures (D-214)', () => {
     // An image is drawn where it rests.
     expect(pictureFrame(starter)?.project).toBe(starter);
     expect(pictureFrame(project('e', { mode: 'motionAd', scenes: [] }))).toBeNull();
+  });
+
+  it('waits for the photos it shows, not its sound, kept photos or empty spots', () => {
+    const withMedia = project('m', {
+      scenes: [{ id: 's1', templateId: '__none', durationMs: 4000, speed: 1, transitionIn: null, inputs: {
+        photos: [{ mediaId: 'sample:cafe' }, { mediaId: '__empty_1' }], logo: { mediaId: 'logo:1' }, look: { backgroundMediaId: 'bg:1' },
+      } }] as unknown as Project['scenes'],
+      overlays: [{ content: { kind: 'photo', mediaId: 'upload:2' } }, { content: { kind: 'text' } }] as unknown as Project['overlays'],
+      audio: [{ mediaId: 'sound:1' }] as unknown as Project['audio'],
+      brand: { logo: { mediaId: 'brand:1' } } as unknown as Project['brand'],
+      photoLibrary: ['upload:kept'],
+    });
+    expect([...shownMedia(withMedia)].sort()).toEqual(['bg:1', 'brand:1', 'logo:1', 'sample:cafe', 'upload:2']);
+  });
+
+  it('draws once the photos have arrived, or after a while without them', async () => {
+    vi.useFakeTimers();
+    try {
+      const withPhoto = project('p', {
+        scenes: [{ id: 's1', templateId: '__none', durationMs: 4000, speed: 1, transitionIn: null, inputs: { photos: [{ mediaId: 'sample:cafe' }], logo: { mediaId: null }, look: {} } }] as unknown as Project['scenes'],
+      });
+      const held = new Set<string>();
+      const listeners = new Set<() => void>();
+      const store = {
+        has: (id: string) => held.has(id),
+        subscribe: (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; },
+      };
+      let arrived = false;
+      void mediaArrived(withPhoto, store).then(() => { arrived = true; });
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(arrived).toBe(false);
+      held.add('sample:cafe');
+      for (const listener of listeners) listener();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(arrived).toBe(true);
+      expect(listeners.size).toBe(0);
+      // A photo that never comes holds the picture back for a while, not for ever.
+      let gaveUp = false;
+      void mediaArrived(project('q', { scenes: [{ id: 's1', templateId: '__none', durationMs: 4000, speed: 1, transitionIn: null, inputs: { photos: [{ mediaId: 'upload:gone' }], logo: { mediaId: null }, look: {} } }] as unknown as Project['scenes'] }), store).then(() => { gaveUp = true; });
+      await vi.advanceTimersByTimeAsync(MEDIA_WAIT_MS);
+      expect(gaveUp).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
