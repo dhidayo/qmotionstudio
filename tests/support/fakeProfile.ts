@@ -33,6 +33,10 @@ export async function fakeProfile(page: Page, userId: string, start: { name?: st
       name = next;
       return json(route, 200, { ok: true, name });
     }
+    if (path === '/api/account/profile' && request.method() === 'GET') {
+      // Where the picture came from (D-212): only ever an upload in these specs.
+      return json(route, 200, { ok: true, picture: image === null ? null : 'upload' });
+    }
     if (path === '/api/account/avatar' && request.method() === 'PUT') {
       uploads += 1;
       image = `/api/account/avatar/${userId}/${String(uploads).padStart(32, '0')}.png`;

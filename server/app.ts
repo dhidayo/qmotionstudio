@@ -50,7 +50,7 @@ function setup(env: Env, runtime: Runtime): Setup {
   if (known) return known;
   const config = readConfig(env, runtime.dev);
   const sender = senderFor(env, runtime, config);
-  const auth = createAuth(config, { db: env.DB, media: env.MEDIA, sender, waitUntil: runtime.waitUntil, log });
+  const auth = createAuth(config, { db: env.DB, media: env.MEDIA, sender, waitUntil: runtime.waitUntil, log, fetch: (input, init) => fetch(input, init) });
   const made = { config, auth, sender, waitUntil: runtime.waitUntil };
   setups.set(env, made);
   return made;

@@ -259,6 +259,37 @@ describe('the picture (D-204)', () => {
     expect(userOf(env, 'ada@example.test').image).toMatch(/^\/api\/account\/avatar\//);
   });
 
+  it('says where it came from, and remembers an upload or a removal so the Google one is not copied after it (D-212)', async () => {
+    const env = devEnv();
+    const fetches = vi.fn(() => Promise.reject(new TypeError('offline in tests')));
+    vi.stubGlobal('fetch', fetches);
+    const cookie = await signIn(env, 'ada@example.test');
+    const source = async (): Promise<unknown> => (await (await call(env, '/api/account/profile', { cookie })).json() as { picture: unknown }).picture;
+    const chosen = (): unknown => env.DB.sqlite.prepare('SELECT source FROM avatar_source WHERE user_id = ?').get(userOf(env, 'ada@example.test').id);
+    expect((await call(env, '/api/account/profile')).status).toBe(401);
+    // A Google picture left in `image` is not ours: none. And signing in with a code never copies it.
+    env.DB.sqlite.prepare('UPDATE "user" SET image = ? WHERE email = ?').run('https://lh3.googleusercontent.com/a/example', 'ada@example.test');
+    await signIn(env, 'ada@example.test');
+    expect(fetches).not.toHaveBeenCalled();
+    expect(await source()).toBeNull();
+    await upload(env, cookie);
+    expect(await source()).toBe('upload');
+    expect(chosen()).toEqual({ source: 'upload' });
+    expect((await call(env, '/api/account/avatar', { method: 'DELETE', cookie })).status).toBe(200);
+    expect(await source()).toBeNull();
+    expect(chosen()).toEqual({ source: 'removed' });
+    // A picture copied from Google says so.
+    env.DB.sqlite.prepare('DELETE FROM avatar_source').run();
+    const image = await upload(env, cookie);
+    env.DB.sqlite.prepare("UPDATE avatar_source SET source = 'google'").run();
+    expect(await source()).toBe('google');
+    expect(userOf(env, 'ada@example.test').image).toBe(image);
+    // The account's choice goes with the account.
+    expect((await call(env, `${AUTH_BASE_PATH}/delete-user`, { cookie, json: {} })).status).toBe(200);
+    expect(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM avatar_source').get()).toEqual({ n: 0 });
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline in tests')));
+  });
+
   it('is shown to the team and admins, and to nobody else', async () => {
     const env = devEnv();
     const { grace, ada } = await team(env);

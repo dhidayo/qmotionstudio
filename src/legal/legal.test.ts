@@ -111,6 +111,12 @@ describe('the legal pages and the business details (D-194)', () => {
     expect(render('refunds', COMPANY)).toContain('This policy applies when paid plans are offered.');
   });
 
+  it('says the Google picture is copied once, and keeps the promise of no images from other companies (D-212)', () => {
+    const html = render('privacy', COMPANY);
+    expect(html.replace(/\s+/g, ' ')).toContain('When you sign in with Google and have no picture, we copy your Google profile picture to our servers once to use as your picture; you can change or remove it on your profile page.');
+    expect(html.replace(/\s+/g, ' ')).toContain('The site loads no fonts, scripts or images from other companies');
+  });
+
   it('does not claim full compliance in the accessibility statement', () => {
     const html = render('accessibility', COMPANY);
     expect(html).toContain('partly conformant');
