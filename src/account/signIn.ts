@@ -56,7 +56,7 @@ function mount(options: SheetOptions): Promise<boolean> {
   return open;
 }
 
-const NOTE = 'Use Google, a code sent to your email, or a passkey. Your projects stay on this device either way.';
+const NOTE = 'Use Google, a code sent to your email, or a passkey. Your designs stay on this device either way.';
 
 export function requestSignIn(request: SignInRequest = {}): Promise<boolean> {
   const leave = request.leave ?? ((url: string) => { location.assign(url); });

@@ -72,15 +72,15 @@ function offline(): boolean {
 /** Said when an autosave fails (beside the top bar's "Not saved"). */
 export function saveFailureMessage(error: unknown): string {
   if (isQuotaError(error)) {
-    return 'This device is out of storage, so your latest changes are not saved. Delete projects you no longer need, or save a project file from the menu.';
+    return 'This device is out of storage, so your latest changes are not saved. Delete designs you no longer need, or save a design file from the menu.';
   }
-  return 'Your latest changes could not be saved. They are still here — keep this tab open, or save a project file from the menu.';
+  return 'Your latest changes could not be saved. They are still here. Keep this tab open, or save a design file from the menu.';
 }
 
 /** Said when a photograph or other file could not be kept on the device. */
 export function mediaSaveFailureMessage(error: unknown): string {
   if (isQuotaError(error)) {
-    return 'This device is out of storage, so your new photos are not saved. Delete projects you no longer need, then add them again.';
+    return 'This device is out of storage, so your new photos are not saved. Delete designs you no longer need, then add them again.';
   }
   return saveFailureMessage(error);
 }

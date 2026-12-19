@@ -137,36 +137,36 @@ test.describe('the project, named at the top (D-099)', () => {
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
 
-    await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
-    const field = page.getByLabel('Rename project');
+    await page.getByRole('button', { name: /^Design: .*Click to rename/ }).click();
+    const field = page.getByLabel('Rename design');
     await field.fill('Autumn launch');
     await field.press('Enter');
 
-    await expect(page.getByRole('button', { name: /^Project: Autumn launch/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Design: Autumn launch/ })).toBeVisible();
     await expect(toast(page)).toContainText('“Autumn launch” saved');
 
     // Saved, not merely displayed: it survives a reload.
     await page.reload();
     await page.waitForSelector('canvas');
-    await expect(page.getByRole('button', { name: /^Project: Autumn launch/ })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole('button', { name: /^Design: Autumn launch/ })).toBeVisible({ timeout: 10_000 });
   });
 
   test('Escape abandons a rename', async ({ page }) => {
     await page.goto('/');
     await page.waitForSelector('canvas');
-    await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
-    await page.getByLabel('Rename project').fill('Not this');
-    await page.getByLabel('Rename project').press('Escape');
-    await expect(page.getByRole('button', { name: /^Project: Untitled project/ })).toBeVisible();
+    await page.getByRole('button', { name: /^Design: .*Click to rename/ }).click();
+    await page.getByLabel('Rename design').fill('Not this');
+    await page.getByLabel('Rename design').press('Escape');
+    await expect(page.getByRole('button', { name: /^Design: Untitled image/ })).toBeVisible();
   });
 
   test('Save as opens a renamed copy and leaves the original alone', async ({ page }) => {
     await page.goto('/');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
-    await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
-    await page.getByLabel('Rename project').fill('Original');
-    await page.getByLabel('Rename project').press('Enter');
+    await page.getByRole('button', { name: /^Design: .*Click to rename/ }).click();
+    await page.getByLabel('Rename design').fill('Original');
+    await page.getByLabel('Rename design').press('Enter');
 
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: /^Save as/ }).click();
@@ -174,11 +174,12 @@ test.describe('the project, named at the top (D-099)', () => {
     await dialog.getByLabel('Name').fill('Version two');
     await dialog.getByRole('button', { name: 'Save as' }).click();
 
-    await expect(page.getByRole('button', { name: /^Project: Version two/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Design: Version two/ })).toBeVisible();
     await expect(toast(page)).toContainText('Saved as “Version two”');
 
-    await page.getByRole('button', { name: 'Switch project' }).click();
-    const list = page.getByRole('dialog', { name: 'Switch project' });
+    await page.locator('[data-app-menu]').click();
+    await page.getByRole('menuitem', { name: 'All designs' }).click();
+    const list = page.getByRole('dialog', { name: 'All designs' });
     await expect(list.locator('[data-project]')).toHaveCount(2);
     await expect(list).toContainText('Original');
   });
@@ -187,15 +188,15 @@ test.describe('the project, named at the top (D-099)', () => {
     await page.goto('/');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
-    await page.getByRole('button', { name: /^Project: .*Click to rename/ }).click();
-    await page.getByLabel('Rename project').fill('Keeper');
-    await page.getByLabel('Rename project').press('Enter');
+    await page.getByRole('button', { name: /^Design: .*Click to rename/ }).click();
+    await page.getByLabel('Rename design').fill('Keeper');
+    await page.getByLabel('Rename design').press('Enter');
 
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: /^Make a copy/ }).click();
 
     await expect(toast(page)).toContainText('Copy saved as “Keeper copy”');
-    await expect(page.getByRole('button', { name: /^Project: Keeper\. Click/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Design: Keeper\. Click/ })).toBeVisible();
   });
 
   test('a blank canvas opens in Motion Ads with one blank scene', async ({ page }) => {
@@ -206,7 +207,7 @@ test.describe('the project, named at the top (D-099)', () => {
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: /^New video/ }).click();
 
-    await expect(page.getByRole('button', { name: /^Project: Untitled video/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Design: Untitled video/ })).toBeVisible();
     await expect(sceneClips(page)).toHaveCount(1);
     await expect(sceneClips(page).first()).toHaveText(/1\. Blank/);
     // And the tools for building on it are right there.

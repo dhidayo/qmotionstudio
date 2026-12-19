@@ -32,6 +32,7 @@ import { Icon } from './Icon';
 import { useCloudAccount } from '@/cloud/sync';
 import { openVersionHistory } from '@/ui/cloud/VersionHistory';
 import { BRAND } from '@/brand';
+import { goHome } from '@/ui/shell/goHome';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
 
@@ -260,9 +261,11 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
       <div className="mt-4 border-y border-edge py-1">
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
-        {row('Open…', () => { onClose(); setProjectsOpen(true); }, 'Your projects')}
-        {row('Save project file', () => { file.save(); }, BRAND.projectFile.extension)}
-        {row('Open project file…', () => { file.open(); })}
+        {row('All designs', () => { onClose(); setProjectsOpen(true); })}
+        {/* Home (D-213, D-215): also the logo in the bar, which gives its room to the name on a small phone. */}
+        {row('Home', () => { onClose(); goHome(); })}
+        {row('Save design file', () => { file.save(); }, BRAND.projectFile.extension)}
+        {row('Open design file…', () => { file.open(); })}
         {row('Save as a copy and keep working on it', () => { void saveAs(`${name} copy`); onClose(); })}
         {row('Make a copy', () => { void makeCopy(); onClose(); })}
         {/* Signed in, the account keeps versions of the project (D-195). */}
@@ -282,8 +285,8 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
       {file.input}
       <p className="mt-3 text-[13px] text-ink-faint">
         {cloud === null
-          ? 'Your photos stay on your device. Nothing is uploaded. Save a project file to keep a copy anywhere.'
-          : 'Your projects and photos are saved on this device and to your account, so they open on your other devices.'}
+          ? 'Your photos stay on your device. Nothing is uploaded. Save a design file to keep a copy anywhere.'
+          : 'Your designs and photos are saved on this device and to your account, so they open on your other devices.'}
       </p>
     </BottomSheet>
   );

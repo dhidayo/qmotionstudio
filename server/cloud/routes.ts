@@ -233,7 +233,7 @@ function parseSave(id: string, body: Record<string, unknown>): ParsedSave | stri
     if (typeof m['type'] !== 'string' || m['type'].length > 100) return 'A media entry has no type.';
     media.push({ id: m['id'], hash: m['hash'], kind: m['kind'], name: typeof m['name'] === 'string' ? m['name'].slice(0, 256) : '', type: m['type'] });
   }
-  return { baseVersion: base === undefined ? null : base as number | null, name: rawName === '' ? 'Untitled project' : rawName, schemaVersion: schema as number, project: p, media };
+  return { baseVersion: base === undefined ? null : base as number | null, name: rawName === '' ? 'Untitled design' : rawName, schemaVersion: schema as number, project: p, media };
 }
 
 const putProject: Handler = async (call) => {

@@ -153,11 +153,11 @@ test.describe('set up for everything', () => {
   test('switching never touches a project someone has worked on', async ({ page }) => {
     await open(page);
     await page.locator('[data-project-title]').click();
-    await page.getByLabel('Rename project').fill('Our launch');
+    await page.getByLabel('Rename design').fill('Our launch');
     await page.keyboard.press('Enter');
     await choosePurpose(page, 'business');
     await expect(firstGroup(page)).toHaveAttribute('data-library-category', 'Business posts');
-    await expect(page.locator('[data-toast]')).toContainText('Your project has not changed.');
+    await expect(page.locator('[data-toast]')).toContainText('Your design has not changed.');
     await expect(page.locator('[data-project-title]')).toHaveText('Our launch');
   });
 

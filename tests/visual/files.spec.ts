@@ -68,7 +68,7 @@ test('a project saved as a file opens on another device with its photos', async 
   await uploadOwnPhoto(page);
 
   const downloading = page.waitForEvent('download');
-  await menu(page, /^Save project file/);
+  await menu(page, /^Save design file/);
   const download = await downloading;
   expect(download.suggestedFilename().endsWith(BRAND.projectFile.extension)).toBe(true);
   const path = await download.path();
@@ -85,7 +85,7 @@ test('a project saved as a file opens on another device with its photos', async 
   await expect(there.locator('[data-media-id]:not([data-media-id^="sample:"])')).toHaveCount(0);
 
   const choosing = there.waitForEvent('filechooser');
-  await menu(there, /^Open project file/);
+  await menu(there, /^Open design file/);
   await (await choosing).setFiles(path);
   await expect(toast(there)).toContainText('Opened');
   await there.getByRole('tab', { name: 'Photos' }).click();
@@ -97,7 +97,7 @@ test('a file that is not a project is refused, and the open project stays', asyn
   await page.goto('/');
   await page.waitForSelector('canvas');
   const choosing = page.waitForEvent('filechooser');
-  await menu(page, /^Open project file/);
+  await menu(page, /^Open design file/);
   await (await choosing).setFiles({ name: `notes${BRAND.projectFile.extension}`, mimeType: 'application/octet-stream', buffer: Buffer.from('not a zip') });
   await expect(toast(page)).toContainText(new RegExp(`not a ${BRAND.name} project|damaged`));
   await expect(page.locator('canvas')).toBeVisible();

@@ -8,10 +8,11 @@ import { MAX_NAME, useProjectActions } from './useProjectActions';
  * The open project's name, at the top of the editor, and everything you can do
  * with the project itself (D-099).
  *
- * Asked for as: the name shown at the top, "Switch project" beside it, a click
- * on the name to rename it — saved automatically, with a notice that fades —
- * and Save as. Renaming used to live only inside the project list, which you
- * had to open to find out what the project was even called.
+ * Asked for as: the name shown at the top, a click on the name to rename it
+ * (saved automatically, with a notice that fades) and Save as. Renaming used
+ * to live only inside the project list, which you had to open to find out
+ * what the project was even called. The "Switch project" button that sat
+ * beside the name went in D-215: the list is "All designs", in the menu.
  *
  * The name is the control because that is where people already click to
  * rename a document in every editor they use. Enter or clicking away saves;
@@ -19,7 +20,6 @@ import { MAX_NAME, useProjectActions } from './useProjectActions';
  */
 export function ProjectTitle(): React.JSX.Element {
   const name = useEditor((s) => s.project.name);
-  const setProjectsOpen = useEditor((s) => s.setProjectsOpen);
   const { rename } = useProjectActions();
 
   const [editing, setEditing] = useState(false);
@@ -58,7 +58,7 @@ export function ProjectTitle(): React.JSX.Element {
       {editing ? (
         <input
           ref={input}
-          aria-label="Rename project"
+          aria-label="Rename design"
           value={draft}
           maxLength={MAX_NAME}
           onChange={(event) => { setDraft(event.target.value); }}
@@ -76,20 +76,12 @@ export function ProjectTitle(): React.JSX.Element {
           data-project-title
           onClick={beginRename}
           title="Click to rename"
-          aria-label={`Project: ${name}. Click to rename.`}
+          aria-label={`Design: ${name}. Click to rename.`}
           className="max-w-[200px] truncate rounded-md px-2 py-1 text-[12px] font-semibold hover:bg-panel-alt"
         >
           {name}
         </button>
       )}
-
-      <button
-        type="button"
-        onClick={() => { setProjectsOpen(true); }}
-        className="shrink-0 rounded-md border border-edge px-2 py-1 text-[12px] hover:bg-panel-alt"
-      >
-        Switch project
-      </button>
 
       {savingAs && <SaveAsDialog onClose={() => { setSavingAs(false); }} />}
     </div>

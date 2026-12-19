@@ -101,16 +101,14 @@ test.describe('the logo goes home, still signed in', () => {
     await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
     await page.waitForSelector('canvas', { timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Account: Grace' })).toBeVisible({ timeout: 15_000 });
-    await page.locator('[data-studio-brand]').click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('.lp-hero')).toBeVisible({ timeout: 15_000 });
-    await expectSignedIn(page, 'Grace');
-    // Open Studio from the menu goes back, and / goes on to the studio again after that.
-    const menu = await openMenu(page);
-    await menu.locator('[data-account-place="studio"]').click();
-    await expect(page).toHaveURL(/\/studio/);
-    await page.goto('/');
-    await expect(page).toHaveURL(/\/studio/);
+    // The studio's logo is the way back to Home at /home (D-213, D-215), named for Home.
+    const logo = page.locator('[data-studio-brand]');
+    await expect(logo).toHaveAccessibleName(/Home$/);
+    await expect(logo).toHaveAttribute('href', '/home');
+    // The navigation itself, not where /home then goes: Home is built on its own branch (D-213).
+    const going = page.waitForURL(/\/home$/, { waitUntil: 'commit' });
+    await logo.click();
+    await going;
   });
 });
 

@@ -5025,3 +5025,24 @@ Rejected:
 - Keeping the studio as the signed-in landing page (D-204): the overview is easy to miss, and work waiting in the account or from teammates stays hidden.
 - Home in the browser and the studio in the installed app: two behaviours to explain, and app users would miss mentions.
 - Folders first: people find work again mostly by recognising it, and by when and who; Figma's and Clipchamp's later changes to how work was organised left people unable to find it.
+
+---
+
+## D-215 — the studio says "designs", and its logo goes Home
+**Builds on D-099, D-141, D-168, D-195 and D-213 (decisions 1 to 3).**
+
+The studio called the same list three things: "Switch project" beside the name, "Your projects" as the window's title and "Open…" in the menu, and its toasts sent people to "Switch project". D-213 chose one word, "designs", and one name for the list. The list is now **All designs** everywhere: the window's title, the computer's menu item and the phone menu's row. Toasts say where to look in the same words: "Find it in All designs, in the menu". The "Switch project" button beside the name is gone; the name stays a button that renames in place. The window itself stays until Home replaces it in a later release.
+
+**Where a design is** (D-195) now reads "On this device only" for a design not in the account, and "In your account" for one that is, whether or not this device has it too ("This device and your account" said more than people need to choose). Team designs still say who shared them. The icons and the `data-where` values are unchanged.
+
+**Names.** A new image starts as "Untitled image"; a new video stays "Untitled video". An empty name falls back to "Untitled design", in `cleanName()` and on the server. Stored designs keep the names they have. The backup file is the "design file": "Save design file" and "Open design file…" in both menus, and the reader's own error words ("That project file is damaged") are shown as "design file", since `src/persist` keeps its words. The `.stovida` extension, its MIME type and the format do not change. Other words people read in the studio follow ("Your designs stay on this device", "Delete designs you no longer need"); database and store names, code identifiers and URL parameters keep "project" (D-197, D-198). A unit test (`src/ui/projects/wording.test.ts`) fails if "Switch project", "Your projects", "project file" or "Untitled project" comes back outside comments in the studio's folders.
+
+**The logo goes Home.** On a computer and on a phone the Stovida logo is a link to `/home`, named Home ("Stovida, Home" on a computer, where the word Stovida shows beside it), for everyone, signed in or not. A plain click first writes the open design to this device and sends whatever is waiting to the account (`flushCloud`), as switching designs does, then goes; a click that opens a new tab leaves this tab as it is. A failed save is logged and the person still goes, since the design is kept on the device either way. On a phone narrower than 380 pixels the logo gives its room to the name (D-193), so the phone menu has a Home row as well. It replaces D-204's link to `/` with its tab mark, which the studio no longer needs.
+
+**Welcome back** (D-168) is never shown when the studio opens on something named: `?project=`, `?new=`, `?design=`, `?template=` or `?scene=`, the ways Home, a shared design and a template open it. Otherwise it is asked as before, and points to "All designs, in the menu" (on a phone, "in the menu at the top left").
+
+Rejected:
+- Keeping "Open…" as the menu item with "All designs" as its hint: two names for one place again.
+- Renaming the stored data and code to "design": a migration for words nobody reads (D-197).
+- Keeping the "Switch project" button with a new name: the menu already has the list, and Home takes over finding work.
+- Changing every "your projects" in the privacy and cookie policies now: those pages change with their own review and date; only the sentence that names the old window was changed.

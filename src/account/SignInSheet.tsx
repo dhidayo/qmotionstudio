@@ -269,7 +269,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
         <div className="ui-dialog-body flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain">
           {offline && (
             <p role="status" data-offline className="m-0 rounded-md bg-sunk px-3 py-2.5 text-[13px] text-ink">
-              You&apos;re offline. Signing in needs a connection. Everything else in the studio works offline, and your projects stay on this device.
+              You&apos;re offline. Signing in needs a connection. Everything else in the studio works offline, and your designs stay on this device.
             </p>
           )}
           {error !== null && (
@@ -390,7 +390,7 @@ export function SignInSheet({ options, onDone }: { readonly options: SheetOption
               <p className="m-0 text-[12px] text-ink-muted">
                 {confirm
                   ? 'This checks it is you before a change that cannot be undone.'
-                  : 'No passwords. Your projects stay on this device whether or not you sign in.'}
+                  : 'No passwords. Your designs stay on this device whether or not you sign in.'}
               </p>
               {!confirm && <SignInNotice className="m-0 text-[12px] text-ink-muted" />}
             </>
@@ -487,7 +487,7 @@ export class SignInBoundary extends Component<{ readonly children?: ReactNode; r
             <div className="min-w-0 flex-1">
               <h2 id="sign-in-failed-title" className="ui-dialog-title text-[17px]">Signing in stopped</h2>
               <p id="sign-in-failed-note" className="ui-dialog-note m-0 text-[13px]">
-                Something went wrong in the sign-in window. Reload the page to try again. Your projects stay on this device.
+                Something went wrong in the sign-in window. Reload the page to try again. Your designs stay on this device.
               </p>
             </div>
           </div>

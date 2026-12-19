@@ -97,8 +97,9 @@ test('Start a new design opens a new one and keeps the old in the project list',
   expect((await project(again)).layers).toBe(0);
   await expect(again.locator('[data-toast]')).toContainText('New video');
 
-  await again.getByRole('button', { name: 'Switch project' }).click();
-  await expect(again.getByRole('dialog', { name: 'Switch project' })).toContainText(before.name);
+  await again.locator('[data-app-menu]').click();
+  await again.getByRole('menuitem', { name: 'All designs' }).click();
+  await expect(again.getByRole('dialog', { name: 'All designs' })).toContainText(before.name);
 });
 
 test('not on a first visit, an untouched design, or a deep link', async ({ page, context }) => {
@@ -118,6 +119,13 @@ test('not on a first visit, an untouched design, or a deep link', async ({ page,
   await linked.waitForSelector('canvas');
   await linked.waitForTimeout(2_000);
   await expect(welcome(linked)).toHaveCount(0);
+
+  // A design named in the address, as Home opens one (D-215): never asked either.
+  const named = await context.newPage();
+  await named.goto('/?project=prj_from_home');
+  await named.waitForSelector('canvas');
+  await named.waitForTimeout(2_000);
+  await expect(welcome(named)).toHaveCount(0);
 });
 
 test.describe('on a phone', () => {
@@ -135,7 +143,7 @@ test.describe('on a phone', () => {
     const again = await openAgain(context);
     const dialog = welcome(again);
     await expect(dialog).toBeVisible({ timeout: 10_000 });
-    await expect(dialog).toContainText('Open them any time from Open… in the menu.');
+    await expect(dialog).toContainText('Open them any time from All designs, in the menu at the top left.');
     for (const name of ['Continue editing', 'Start a new design']) {
       const box = await dialog.getByRole('button', { name }).boundingBox();
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);

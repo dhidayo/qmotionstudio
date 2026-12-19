@@ -148,7 +148,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       onClose();
     } catch (caught) {
       console.error('Could not open that project from the account.', caught);
-      setError('Could not open that project from your account.');
+      setError('Could not open that design from your account.');
     } finally {
       setBusy(null);
     }
@@ -183,7 +183,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       onClose();
     } catch (caught) {
       console.error('Could not open that project.', caught);
-      setError('Could not open that project.');
+      setError('Could not open that design.');
     } finally {
       setBusy(null);
     }
@@ -227,7 +227,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       await refresh();
     } catch (caught) {
       console.error('Could not delete that project.', caught);
-      setError('Could not delete that project.');
+      setError('Could not delete that design.');
     } finally {
       setBusy(null);
     }
@@ -237,7 +237,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
     setBusy(summary.id);
     try {
       const gone = await cloudApi.remove(summary.id);
-      if (!gone.ok && gone.status !== 404) { setError('Could not delete that project from your account.'); return; }
+      if (!gone.ok && gone.status !== 404) { setError('Could not delete that design from your account.'); return; }
       showToast(`Deleted “${summary.name}” from your account.`);
       setConfirming(null);
       await refresh();
@@ -255,7 +255,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       ref={dialogBox}
       role="dialog"
       aria-modal="true"
-      aria-label="Switch project"
+      aria-label="All designs"
       className="scrim fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6"
       onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}
     >
@@ -268,7 +268,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       <div className="glass ui-dialog flex max-h-full w-[580px] max-w-full flex-col">
         <div className="ui-dialog-head">
           <div className="min-w-0 flex-1">
-            <h2 className="ui-dialog-title">Your projects</h2>
+            <h2 className="ui-dialog-title">All designs</h2>
             <p className="ui-dialog-note">
               {account === null
                 ? 'Saved on this device as you work. Open one, copy it or delete it.'
@@ -278,7 +278,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close projects"
+            aria-label="Close All designs"
             className="ui-btn ui-btn--secondary pointer-coarse:ui-close"
           >
             Done
@@ -296,9 +296,9 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
 
         {/* Your own projects, or the designs shared with your team (D-202). */}
         {showTeam && (
-          <div className="ui-seg mb-3" role="group" aria-label="Which projects">
+          <div className="ui-seg mb-3" role="group" aria-label="Which designs">
             <button type="button" aria-pressed={tab === 'mine'} onClick={() => { setTab('mine'); }} className="ui-seg-opt px-3 py-1 text-[12px] pointer-coarse:min-h-11" data-projects-tab="mine">
-              Your projects
+              Your designs
             </button>
             <button type="button" aria-pressed={tab === 'team'} onClick={() => { setTab('team'); }} className="ui-seg-opt px-3 py-1 text-[12px] pointer-coarse:min-h-11" data-projects-tab="team">
               Team designs{teamDesigns.length > 0 ? ` (${String(teamDesigns.length)})` : ''}
@@ -354,7 +354,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                 <div className="min-w-[160px] flex-1">
                   {isCurrent ? (
                     <input
-                      aria-label="Project name"
+                      aria-label="Design name"
                       value={current.name}
                       onChange={(event) => { dispatch(actions.renameProject(event.target.value)); }}
                       onBlur={() => { void refresh(); }}
@@ -556,7 +556,7 @@ function TeamDesignList({ designs, asked, account, role, active, busy, currentId
       </p>
       {designs.length === 0 && (
         <p className="ui-empty" data-team-designs-empty>
-          No team designs yet. {role !== null && canEditTeamDesign(role, false) ? 'Share one of your projects from Your projects, and everyone on your team can open it.' : 'When someone on your team shares a design, it appears here.'}
+          No team designs yet. {role !== null && canEditTeamDesign(role, false) ? 'Share one of your designs from Your designs, and everyone on your team can open it.' : 'When someone on your team shares a design, it appears here.'}
         </p>
       )}
       <ul className="flex flex-col gap-2" data-team-designs>
@@ -610,11 +610,12 @@ function TeamDesignList({ designs, asked, account, role, active, busy, currentId
 }
 
 /**
- * Where a project is (D-195): on this device, in the account, or both. Words
- * first, with a small mark beside them; colour never carries it alone.
+ * Where a design is (D-195, D-215): "On this device only", or "In your
+ * account" whether or not this device has it too. Words first, with a small
+ * mark beside them; colour never carries it alone.
  */
 function Where({ cloud, device }: { cloud: boolean; device: boolean }): React.JSX.Element {
-  const words = cloud && device ? 'This device and your account' : cloud ? 'In your account' : 'On this device';
+  const words = cloud ? 'In your account' : 'On this device only';
   return (
     <span data-where={cloud && device ? 'both' : cloud ? 'cloud' : 'device'} className="inline-flex items-center gap-1 align-middle">
       <svg aria-hidden width={12} height={12} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">

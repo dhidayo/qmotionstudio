@@ -366,8 +366,8 @@ function AccountWindow({ anchor, top, phone, onClose }: {
         </div>
         <p className="m-0 rounded-md bg-sunk px-2.5 py-2 text-[12px] text-ink-muted">
           {cloud === null
-            ? 'Your projects are kept in this browser, on this device, signed in or not.'
-            : `Your projects are kept on this device and saved to your account, so they open on your other devices. The newest ${cloud === 'unavailable' ? 'few' : String(cloud.versionsKept)} versions of each are kept.`}
+            ? 'Your designs are kept in this browser, on this device, signed in or not.'
+            : `Your designs are kept on this device and saved to your account, so they open on your other devices. The newest ${cloud === 'unavailable' ? 'few' : String(cloud.versionsKept)} versions of each are kept.`}
         </p>
       </Section>
 
@@ -469,7 +469,7 @@ function AccountWindow({ anchor, top, phone, onClose }: {
             This deletes the account <strong className="text-ink">{account.email}</strong> for good: how you sign in, your
             passkeys, your plan, and the projects, photos, videos and versions saved to your account. It cannot be undone.
           </p>
-          <p>Projects on this device stay on this device. You can keep working on them signed out.</p>
+          <p>Designs on this device stay on this device. You can keep working on them signed out.</p>
           <p>We delete your account details within 30 days. Order records are kept for 6 years because tax law requires it.</p>
           <p>Next, confirm it is you with a code or your passkey.</p>
         </ConfirmDialog>

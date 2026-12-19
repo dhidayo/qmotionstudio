@@ -6,7 +6,7 @@ import { ORIGIN, asNewVisitor, openStudio, signInByApi, uniqueEmail } from './he
  * Cloud save (D-195), the owner's gate: "a project made on a phone opens on a
  * laptop". One account, two browsers that share nothing but the account: a
  * phone makes a project with a photo of its own, and a computer opens it from
- * Your projects, photo and all.
+ * All designs, photo and all.
  */
 
 const DESIGN = '/studio?template=pop-float&aspect=1:1&frozen=1500';
@@ -99,8 +99,9 @@ test('a project made on a phone opens on a laptop, with the same photo', async (
   await signInByApi(laptop, email);
   await openStudio(laptop, '/studio?template=pop-float&aspect=1:1&frozen=1500');
   expect(await pinkPixels(laptop)).toBeLessThan(100);
-  await laptop.getByRole('button', { name: 'Switch project' }).click();
-  const dialog = laptop.getByRole('dialog', { name: 'Switch project' });
+  await laptop.locator('[data-app-menu]').click();
+  await laptop.getByRole('menuitem', { name: 'All designs' }).click();
+  const dialog = laptop.getByRole('dialog', { name: 'All designs' });
   const row = dialog.locator('li[data-cloud-only]', { hasText: name });
   await expect(row).toBeVisible({ timeout: 20_000 });
   await expect(row.locator('[data-where="cloud"]')).toHaveText(/In your account/);
@@ -113,11 +114,12 @@ test('a project made on a phone opens on a laptop, with the same photo', async (
   await shot(laptop, 'gate-laptop-opened');
 
   // Now on both: the laptop's list says so.
-  await laptop.getByRole('button', { name: 'Switch project' }).click();
+  await laptop.locator('[data-app-menu]').click();
+  await laptop.getByRole('menuitem', { name: 'All designs' }).click();
   const both = dialog.locator('li').filter({ has: laptop.locator('[data-where="both"]') });
   await expect(both).toHaveCount(1, { timeout: 20_000 });
-  await expect(both.getByLabel('Project name')).toHaveValue(name);
-  await dialog.getByRole('button', { name: 'Close projects' }).click();
+  await expect(both.getByLabel('Design name')).toHaveValue(name);
+  await dialog.getByRole('button', { name: 'Close All designs' }).click();
 
   await phoneContext.close();
   await laptopContext.close();
@@ -128,7 +130,7 @@ test('signed out, the studio shows no account status and sends nothing', async (
   const calls: string[] = [];
   page.on('request', (request) => { if (request.url().includes('/api/cloud')) calls.push(request.url()); });
   await openStudio(page, DESIGN);
-  await page.getByRole('button', { name: 'Rename project' }).or(page.locator('[data-project-title]')).first().click();
+  await page.getByRole('button', { name: 'Rename design' }).or(page.locator('[data-project-title]')).first().click();
   await page.keyboard.type(' edited');
   await page.keyboard.press('Enter');
   await page.waitForTimeout(3500);

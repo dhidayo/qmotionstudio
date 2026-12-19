@@ -12,7 +12,7 @@ import { adoptFonts } from '@/fonts/userFonts';
 import { isAppleTouch } from '@/ui/shell/platform';
 
 /**
- * Save project file / Open project file (D-141), for the menu on a computer
+ * Save design file / Open design file (D-141; "design" since D-215), for the menu on a computer
  * and on a phone. The file input it needs is returned as `input`, to be
  * rendered once by whoever uses it.
  */
@@ -34,12 +34,12 @@ export function useProjectFile(): { save: () => void; open: () => void; busy: bo
         downloadBlob(blob, name);
         showToast(missing.length > 0
           ? `Saved ${name}, without ${missing.length} file(s) this browser no longer has.`
-          : `Saved ${name} — open it on any device with Menu → Open project file.`);
+          : `Saved ${name}. Open it on any device with Menu, then Open design file.`);
       })
       .catch((error: unknown) => {
         // §16: said, never swallowed.
         console.error('Could not save the project file.', error);
-        showToast('Could not save the project file. Your device may be out of space.');
+        showToast('Could not save the design file. Your device may be out of space.');
       })
       .finally(() => { setBusy(false); });
   }, [media, showToast]);
@@ -63,7 +63,8 @@ export function useProjectFile(): { save: () => void; open: () => void; busy: bo
         showToast(missing.length > 0 ? `Opened “${opened.name}”, but ${missing.length} file(s) in it could not be read here.` : `Opened “${opened.name}”.`);
       } catch (error: unknown) {
         console.error('Could not open the project file.', error);
-        showToast(error instanceof Error ? error.message : 'Could not open that file.');
+        // The reader's words say "project file" (src/persist keeps its old words, D-197); people read "design file" (D-215).
+        showToast(error instanceof Error ? error.message.replace(/project file/g, 'design file') : 'Could not open that file.');
       } finally {
         setBusy(false);
       }
@@ -82,7 +83,7 @@ export function useProjectFile(): { save: () => void; open: () => void; busy: bo
         // so there every file can be picked; the reader refuses anything else.
         accept={isAppleTouch() ? undefined : `${PROJECT_FILE_EXTENSIONS.join(',')},application/zip`}
         hidden
-        aria-label="Open project file"
+        aria-label="Open design file"
         onChange={(e) => {
           const file = e.target.files?.[0];
           if (file) openFile(file);

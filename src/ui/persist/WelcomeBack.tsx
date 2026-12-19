@@ -13,8 +13,8 @@ import { closeWelcomeBack, useWelcomeBack } from './welcomeBack';
  *
  * Continue editing is first and is what Escape does. Start a new design is
  * the menu's own New image or New video, in the mode of the design left, so
- * the design stays in Projects, saved — nothing is deleted here. There is no
- * "discard": deleting a project cannot be undone, and this window is the one
+ * the design stays in All designs, saved; nothing is deleted here. There is no
+ * "discard": deleting a design cannot be undone, and this window is the one
  * place someone might press it without having meant to.
  */
 
@@ -79,8 +79,8 @@ export function WelcomeBackDialog(): React.JSX.Element | null {
       <p>
         <span className="font-semibold text-ink">{name}</span> was last changed {whenChanged(offer.savedAt)}.
       </p>
-      {/* Where the project list is found on this device: "Switch project" at the top, or the phone menu's Open…. */}
-      <p>Your designs save automatically on this device. Open them any time from {phone ? 'Open… in the menu' : 'Switch project, at the top'}.</p>
+      {/* Where the list of designs is found (D-215): All designs, in the menu, on a computer and on a phone. */}
+      <p>Your designs save automatically on this device. Open them any time from All designs, in the {phone ? 'menu at the top left' : 'menu'}.</p>
     </ConfirmDialog>
   );
 }

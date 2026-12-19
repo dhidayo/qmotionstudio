@@ -38,7 +38,7 @@ function useShareAction(): (() => void) | null {
   const leave = useCallback((url: string) => { saveAndLeave(useEditor.getState().project, url); }, []);
   if (account === null) {
     return () => {
-      void requestSignIn({ leave, title: 'Sign in to share', note: 'Sign in, then share this design with your team. Your projects stay on this device either way.' });
+      void requestSignIn({ leave, title: 'Sign in to share', note: 'Sign in, then share this design with your team. Your designs stay on this device either way.' });
     };
   }
   // A design someone else shared that is no longer shared with this person: not theirs to share.
