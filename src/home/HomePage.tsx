@@ -346,7 +346,9 @@ function ProtectNotice({ data, say }: { readonly data: HomeData; readonly say: (
         <h2 id="hm-notice-title" className="hm-notice-title">Protect your work</h2>
         {pending.length > 0 && (
           <p data-home-backup-count={pending.length}>
-            {pending.length === 1 ? '1 design is only on this device.' : `${String(pending.length)} designs are only on this device.`} Back them up to your account so they open on your other devices too.
+            {pending.length === 1
+              ? '1 design is only on this device. Back it up to your account so it opens on your other devices too.'
+              : `${String(pending.length)} designs are only on this device. Back them up to your account so they open on your other devices too.`}
           </p>
         )}
         {persistLine}

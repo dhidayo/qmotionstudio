@@ -273,6 +273,7 @@
   }
 }
 .hm-thumb {
+  position: relative;
   display: grid;
   place-items: center;
   aspect-ratio: 4 / 3;
@@ -280,10 +281,19 @@
   border-radius: var(--r-lg);
   background: var(--c-sunk);
 }
+/*
+ * The whole design, in its own shape, inside the box. Placed over the box
+ * rather than sized by the grid: a percentage height in a grid row sized by
+ * its content does not resolve, so a tall design showed only its top.
+ */
 .hm-thumb img {
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  inset: 8px;
+  width: calc(100% - 16px);
+  height: calc(100% - 16px);
   object-fit: contain;
+  /* Follows the picture, not the box: a pale design stays apart from the box behind it. */
+  filter: drop-shadow(0 1px 3px rgb(40 25 10 / 0.18));
 }
 .hm-placeholder {
   display: flex;
