@@ -44,14 +44,14 @@ describe('telling the causes apart (D-171)', () => {
 
 describe('what saving says', () => {
   it('says the device is full only when it is, and what to do', () => {
-    expect(saveFailureMessage(quota())).toMatch(/out of storage.*Delete projects you no longer need/);
+    expect(saveFailureMessage(quota())).toMatch(/out of storage.*Delete designs you no longer need/);
     expect(mediaSaveFailureMessage(quota())).toMatch(/new photos are not saved/);
   });
 
   it('otherwise says the changes are still here, and how to keep them', () => {
     const said = saveFailureMessage(new Error('Transaction aborted'));
     expect(said).not.toMatch(/storage/);
-    expect(said).toMatch(/still here.*project file/);
+    expect(said).toMatch(/still here.*design file/);
     expect(mediaSaveFailureMessage(new Error('x'))).toBe(said);
   });
 });

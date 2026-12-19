@@ -22,7 +22,7 @@ describe('starter projects (D-149)', () => {
     expect(plain.scenes[0]?.templateId).toBe('depth-parallax');
     expect(plain.aspect).toBe('9:16');
     expect(plain.mode).toBe('showcase');
-    expect(plain.name).toBe('Untitled project');
+    expect(plain.name).toBe('Untitled image');
     // Parallax Depth's own three planes (D-185), not a blanket four.
     expect(plain.scenes[0]?.inputs.photos).toHaveLength(3);
   });

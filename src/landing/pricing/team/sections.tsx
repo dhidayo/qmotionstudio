@@ -305,7 +305,7 @@ export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }
                 </li>
               ))}
             </ul>
-            {designs.length > shown.length && <p className="of-hint mt-3">{designs.length - shown.length} more under Team designs in the studio’s Your projects.</p>}
+            {designs.length > shown.length && <p className="of-hint mt-3">{designs.length - shown.length} more under Team designs in the studio’s All designs.</p>}
           </>
         )}
     </section>

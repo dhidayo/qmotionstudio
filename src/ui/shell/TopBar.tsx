@@ -15,8 +15,7 @@ import { useProjectActions } from '@/ui/projects/useProjectActions';
 import { useProjectFile } from '@/ui/projects/useProjectFile';
 import { showQuickStart } from '@/ui/onboarding/quickStartState';
 import { BRAND } from '@/brand';
-import { homeLinkProps } from '@/account/home';
-import { saveAndLeave } from './reload';
+import { homeLinkProps } from './goHome';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
 import { ShareButton } from '@/ui/team/ShareButton';
 import { canEditTeamDesign } from '@/cloud/teamDesigns';
@@ -48,13 +47,14 @@ export function TopBar(): React.JSX.Element {
     >
       <AppMenu />
       {/*
-        * The mark (brand/s-mark.svg), cut by `npm run brand`: a link to the
-        * home page (D-204), still signed in. The project is saved first; it
-        * stays on this device either way.
+        * The mark (brand/s-mark.svg), cut by `npm run brand`: the way back to
+        * Home at /home (D-213, D-215), signed in or not. The design is saved
+        * first, to this device and the account, as switching designs does.
         */}
       <a
-        {...homeLinkProps((url) => { saveAndLeave(useEditor.getState().project, url); })}
-        aria-label={`${BRAND.name}, home`}
+        {...homeLinkProps()}
+        // Says "Home", and starts with the word shown beside the mark on a wide screen (WCAG 2.5.3).
+        aria-label={`${BRAND.name}, Home`}
         title="Home"
         data-studio-brand
         className="flex min-h-9 shrink-0 items-center gap-2 rounded-md pr-1 text-ink no-underline"
@@ -103,7 +103,7 @@ export function TopBar(): React.JSX.Element {
         <UndoRedo />
       </div>
 
-      {/* The open project's name, its menu, and "Switch project" (D-099). */}
+      {/* The open design's name, renamed in place (D-099); the list of designs is "All designs", in the menu (D-215). */}
       <ProjectTitle />
 
       <div className="ml-auto flex items-center gap-2">
@@ -330,7 +330,7 @@ function AppMenu(): React.JSX.Element {
     const link = teamLinkOf(projectId);
     const team = currentTeam();
     const sharing = account === null ? [] : link !== null && link.ownerId === account
-      ? [{ label: 'Stop sharing with team', hint: 'It stays in your projects', onSelect: () => { void unshareOpenProject(account); } }]
+      ? [{ label: 'Stop sharing with team', hint: 'It stays in All designs', onSelect: () => { void unshareOpenProject(account); } }]
       : link === null && team !== null && team.active && canEditTeamDesign(team.role, false)
         ? [{ label: 'Share with team', hint: 'Everyone on your team can open it and comment', onSelect: () => { void shareOpenProject(); } }]
         : [];
@@ -341,10 +341,10 @@ function AppMenu(): React.JSX.Element {
       items: [
         { label: MODE_COPY.showcase.newProject, hint: MODE_COPY.showcase.newHint, onSelect: () => { void startNew('template'); } },
         { label: MODE_COPY.motionAd.newProject, hint: MODE_COPY.motionAd.newHint, onSelect: () => { void startNew('blank'); } },
-        { label: 'Open…', hint: 'Your projects', onSelect: () => { setProjectsOpen(true); } },
+        { label: 'All designs', hint: 'Open, copy or delete', onSelect: () => { setProjectsOpen(true); } },
         { kind: 'separator' },
-        { label: 'Save project file', hint: `${BRAND.projectFile.extension} — keep or share`, onSelect: file.save },
-        { label: 'Open project file…', onSelect: file.open },
+        { label: 'Save design file', hint: `${BRAND.projectFile.extension}, to keep or share`, onSelect: file.save },
+        { label: 'Open design file…', onSelect: file.open },
         { kind: 'separator' },
         { label: 'Rename…', onSelect: () => { useOverlays.getState().askRename(); } },
         { label: 'Save as…', hint: 'A new copy you keep working on', onSelect: () => { useOverlays.getState().setSaveAsOpen(true); } },
@@ -370,7 +370,7 @@ function AppMenu(): React.JSX.Element {
         onClick={open}
         aria-label="Menu"
         // Says what is in it (D-172): New image and New video are how to start afresh.
-        title="Menu: New image, New video, Open, Save"
+        title="Menu: New image, New video, All designs, Save"
         data-app-menu
         className="ui-iconbtn size-9 shrink-0 text-ink"
       >

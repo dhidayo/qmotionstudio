@@ -5,6 +5,7 @@ import { AccountButton } from '@/ui/shell/AccountMenu';
 import { CloudBadge } from '@/ui/cloud/CloudStatus';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
 import { ShareButton } from '@/ui/team/ShareButton';
+import { homeLinkProps } from '@/ui/shell/goHome';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 
 /**
@@ -12,7 +13,7 @@ import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
  *
  * The desktop bar is twice a phone's width and scrolled sideways, which hid
  * the Export button — "who would know there are some hidden elements on the
- * top-right?" Here there are three things: the project (and its menu), the
+ * top-right?" Here there are three things: the design (and its menu), the
  * frame shape, and Export. Everything else moved into the project menu.
  * And since D-175 the account's circle at the end, as on a computer.
  */
@@ -55,20 +56,30 @@ export function PhoneTopBar(): React.JSX.Element {
       >
         <Icon name="menu" size={24} />
       </button>
+      {/*
+        * The logo is the way back to Home (D-213, D-215), saved first. At 320
+        * pixels the name was squeezed to its first letter, "U" (D-193), so
+        * under 380 the logo gives its room to the name; Home is in the menu too.
+        */}
+      <a
+        {...homeLinkProps()}
+        aria-label="Home"
+        title="Home"
+        data-studio-brand
+        // Only as wide as the logo, so the name keeps the room it had (D-193); 44 pixels tall for a finger.
+        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg max-[379px]:hidden"
+      >
+        <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] rounded-md" />
+      </a>
       <button
         type="button"
         onClick={() => { open('project'); }}
-        // Named by its words, the account's state under the name among them (WCAG 2.5.3), with "Project:" and "Menu" said around them.
+        // Named by its words, the account's state under the name among them (WCAG 2.5.3), with "Design:" and "Menu" said around them.
         data-phone-project
         className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg pr-1 text-left"
       >
-        {/*
-          * At 320 pixels the name was squeezed to its first letter, "U" (D-193).
-          * Under 380 the logo, which only decorates, gives its room to the
-          * name, and the name ends in an ellipsis after several letters.
-          */}
-        <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] shrink-0 rounded-md max-[379px]:hidden" />
-        <span className="sr-only">Project: </span>
+        {/* The name ends in an ellipsis after several letters (D-193). */}
+        <span className="sr-only">Design: </span>
         <span className="flex min-w-0 flex-col">
           <span className="min-w-0 truncate text-[14px] font-semibold" data-phone-title>{name}</span>
           {/* Cloud save's state under the name (D-195): only while signed in, so the bar is unchanged signed out. */}

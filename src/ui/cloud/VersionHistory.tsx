@@ -76,8 +76,8 @@ function VersionHistory({ onClose }: { onClose: () => void }): React.JSX.Element
       if (listed.ok) { setVersions(listed.data.versions); setKept(listed.data.versionsKept); return; }
       setVersions([]);
       setNote(listed.status === 404
-        ? 'This project has no versions in your account yet. They appear once it has been saved there.'
-        : isOffline(listed) ? 'You’re offline. Version history needs a connection.' : 'Could not read this project’s versions.');
+        ? 'This design has no versions in your account yet. They appear once it has been saved there.'
+        : isOffline(listed) ? 'You’re offline. Version history needs a connection.' : 'Could not read this design’s versions.');
     })();
     return () => { life.alive = false; };
     // `api` is made from these; listing again for a new object each render would loop.

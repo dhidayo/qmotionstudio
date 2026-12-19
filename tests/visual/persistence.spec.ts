@@ -161,11 +161,12 @@ test.describe('undo has a floor', () => {
 });
 
 test.describe('the project list (§13)', () => {
-  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Switch project' });
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'All designs' });
   const rows = (page: Page) => page.locator('[data-project]');
 
   async function openList(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Switch project', exact: true }).click();
+    await page.locator('[data-app-menu]').click();
+    await page.getByRole('menuitem', { name: 'All designs' }).click();
     await expect(dialog(page)).toBeVisible();
   }
 
@@ -177,17 +178,17 @@ test.describe('the project list (§13)', () => {
     await expect(rows(page)).toHaveCount(1);
     await expect(dialog(page)).toContainText('Open now');
 
-    await page.getByLabel('Project name').fill('Autumn campaign');
-    await expect(page.getByLabel('Project name')).toHaveValue('Autumn campaign');
+    await page.getByLabel('Design name').fill('Autumn campaign');
+    await expect(page.getByLabel('Design name')).toHaveValue('Autumn campaign');
 
     // The name is document state, so it survives a reload like anything else.
-    await page.getByRole('button', { name: 'Close projects' }).click();
+    await page.getByRole('button', { name: 'Close All designs' }).click();
     await settled(page);
     await page.reload();
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_500);
     await openList(page);
-    await expect(page.getByLabel('Project name')).toHaveValue('Autumn campaign');
+    await expect(page.getByLabel('Design name')).toHaveValue('Autumn campaign');
   });
 
   test('a new project starts clean and leaves the old one alone', async ({ page }) => {
@@ -215,12 +216,12 @@ test.describe('the project list (§13)', () => {
     await settled(page);
     await openList(page);
 
-    await page.getByLabel('Project name').fill('Original');
+    await page.getByLabel('Design name').fill('Original');
     // A copy is saved alongside; you stay in the original (D-099). "Save as"
     // in the project menu is the one that opens the copy.
     await page.getByRole('button', { name: 'Make a copy of Original', exact: true }).click();
     await expect(rows(page)).toHaveCount(2);
-    await expect(page.getByLabel('Project name')).toHaveValue('Original');
+    await expect(page.getByLabel('Design name')).toHaveValue('Original');
 
     // Delete asks first: one click on Delete is not a deletion.
     await page.getByRole('button', { name: 'Delete Original copy', exact: true }).click();
@@ -232,6 +233,6 @@ test.describe('the project list (§13)', () => {
     await page.getByRole('button', { name: 'Delete Original copy', exact: true }).click();
     await page.getByRole('button', { name: 'Yes, delete Original copy', exact: true }).click();
     await expect(rows(page)).toHaveCount(1);
-    await expect(page.getByLabel('Project name')).toHaveValue('Original');
+    await expect(page.getByLabel('Design name')).toHaveValue('Original');
   });
 });

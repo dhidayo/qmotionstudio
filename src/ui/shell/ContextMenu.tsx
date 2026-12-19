@@ -119,7 +119,7 @@ export function ContextMenu(): React.JSX.Element | null {
             className="ui-menu-item flex w-full items-baseline justify-between gap-3 px-2.5 py-1.5 text-left text-[12.5px] focus-visible:-outline-offset-2 disabled:opacity-40"
             data-danger={item.danger === true ? '' : undefined}
           >
-            {/* The label whole, the hint shortened if one must give (D-172): "Save project file", not "Save projec…". */}
+            {/* The label whole, the hint shortened if one must give (D-172): "Save design file", not "Save desig…". */}
             <span className="shrink-0">{item.label}</span>
             {hint !== undefined && <span className="ui-menu-hint min-w-0 truncate text-[10px]">{hint}</span>}
           </button>

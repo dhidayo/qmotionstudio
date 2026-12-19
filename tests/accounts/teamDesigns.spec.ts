@@ -61,10 +61,11 @@ async function join(owner: Page, member: Page, email: string, role: 'editor' | '
   await expect(member.locator('[data-invite-accepted]')).toBeVisible();
 }
 
-/** Opens a team design from Switch project → Team designs. */
+/** Opens a team design from All designs, then Team designs. */
 async function openTeamDesign(page: Page, name: string, sharedBy: string): Promise<void> {
-  await page.getByRole('button', { name: 'Switch project' }).click();
-  const dialog = page.getByRole('dialog', { name: 'Switch project' });
+  await page.locator('[data-app-menu]').click();
+  await page.getByRole('menuitem', { name: 'All designs' }).click();
+  const dialog = page.getByRole('dialog', { name: 'All designs' });
   await dialog.locator('[data-projects-tab="team"]').click();
   const row = dialog.locator(`[data-team-design="${name}"]`);
   await expect(row).toBeVisible({ timeout: 20_000 });
@@ -100,10 +101,10 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   const ownerId = (await sessionOf(boss.page.request))?.user.id ?? '';
   const editorId = (await sessionOf(editor.page.request))?.user.id ?? '';
 
-  // The owner names a design and shares it from Switch project.
+  // The owner names a design and shares it from All designs.
   await openStudio(boss.page, DESIGN);
   await boss.page.locator('[data-project-title]').click();
-  await boss.page.getByRole('textbox', { name: 'Rename project' }).fill(name);
+  await boss.page.getByRole('textbox', { name: 'Rename design' }).fill(name);
   await boss.page.keyboard.press('Enter');
   let projectId = '';
   await expect.poll(async () => {
@@ -111,16 +112,17 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
     projectId = listed.projects.find((p) => p.name === name)?.id ?? '';
     return projectId;
   }, { timeout: 40_000 }).not.toBe('');
-  // Share, in the top bar (D-205): Shared, then Comments beside it; Your projects says so too.
+  // Share, in the top bar (D-205): Shared, then Comments beside it; All designs says so too.
   const share = boss.page.locator('header [data-share-button]');
   await expect(share).toHaveAttribute('data-share-button', 'share', { timeout: 20_000 });
   await share.click();
   await expect(share).toHaveAttribute('data-share-button', 'shared', { timeout: 30_000 });
   await expect(boss.page.locator('header [data-comments-button]')).toBeVisible();
-  await boss.page.getByRole('button', { name: 'Switch project' }).click();
-  const projects = boss.page.getByRole('dialog', { name: 'Switch project' });
+  await boss.page.locator('[data-app-menu]').click();
+  await boss.page.getByRole('menuitem', { name: 'All designs' }).click();
+  const projects = boss.page.getByRole('dialog', { name: 'All designs' });
   await expect(projects.locator(`[data-project="${projectId}"] [data-shared-with-team]`)).toBeVisible({ timeout: 20_000 });
-  await projects.getByRole('button', { name: 'Close projects' }).click();
+  await projects.getByRole('button', { name: 'Close All designs' }).click();
 
   // The editor opens it from Team designs, changes it, and it is saved to the owner's account under the editor's name.
   await openStudio(editor.page, DESIGN);
@@ -129,7 +131,7 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   // An editor's studio is untouched (D-203).
   await expect(editor.page.locator('[data-inspector-inert]')).toHaveCount(0);
   await editor.page.locator('[data-project-title]').click();
-  await editor.page.getByRole('textbox', { name: 'Rename project' }).fill(`${name} v2`);
+  await editor.page.getByRole('textbox', { name: 'Rename design' }).fill(`${name} v2`);
   await editor.page.keyboard.press('Enter');
   const teamPath = `/api/cloud/team/${ownerId}/${projectId}`;
   await expect.poll(async () => {

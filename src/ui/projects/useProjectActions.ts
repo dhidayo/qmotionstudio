@@ -29,7 +29,7 @@ import { isQuotaError } from '@/ui/shell/failures';
 export const MAX_NAME = 80;
 
 /** Trimmed, bounded, and never empty — a nameless project cannot be found again. */
-export function cleanName(name: string, fallback = 'Untitled project'): string {
+export function cleanName(name: string, fallback = 'Untitled design'): string {
   const trimmed = name.trim().slice(0, MAX_NAME);
   return trimmed.length > 0 ? trimmed : fallback;
 }
@@ -61,8 +61,8 @@ export function useProjectActions(): {
     setSaveState('failed');
     // Out of space only when the browser says so (D-171): a guess sends people deleting projects for nothing.
     showToast(isQuotaError(error)
-      ? `Could not ${what}: this device is out of storage. Delete projects you no longer need, then try again.`
-      : `Could not ${what}. Try again, or save a project file from the menu.`, { sticky: true, urgent: true });
+      ? `Could not ${what}: this device is out of storage. Delete designs you no longer need, then try again.`
+      : `Could not ${what}. Try again, or save a design file from the menu.`, { sticky: true, urgent: true });
   }, [setSaveState, showToast]);
 
   const rename = useCallback(async (name: string): Promise<void> => {
@@ -98,7 +98,7 @@ export function useProjectActions(): {
     const copy = actions.duplicateProject(original);
     try {
       await write(copy);
-      showToast(`Copy saved as “${copy.name}”. Open it from Switch project.`);
+      showToast(`Copy saved as “${copy.name}”. Find it in All designs, in the menu.`);
       return copy;
     } catch (error: unknown) {
       fail('make a copy', error);
@@ -121,7 +121,7 @@ export function useProjectActions(): {
       openProject(project);
       showToast(MODE_COPY[kind === 'blank' ? 'motionAd' : 'showcase'].started);
     } catch (error: unknown) {
-      fail('start a new project', error);
+      fail('start a new design', error);
     }
   }, [flush, write, openProject, showToast, fail]);
 

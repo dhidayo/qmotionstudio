@@ -355,9 +355,9 @@ export async function storePulled(account: string, document: CloudDocument, asVe
 /** A project from the account, its current version. */
 export async function pullProject(id: string): Promise<Pulled | string> {
   const account = cloudAccount();
-  if (account === null) return 'Sign in to open projects from your account.';
+  if (account === null) return 'Sign in to open designs from your account.';
   const response = await cloudApi.project(id);
-  if (!response.ok) return isOffline(response) ? 'You’re offline. Projects in your account open once you’re back online.' : 'Could not open that project from your account.';
+  if (!response.ok) return isOffline(response) ? 'You’re offline. Designs in your account open once you’re back online.' : 'Could not open that design from your account.';
   return storePulled(account, response.data.document, response.data.currentVersion);
 }
 

@@ -95,5 +95,5 @@ export async function unshareOpenProject(ownerId: string): Promise<void> {
   if (!result.ok) { showToast(result.message || 'Could not stop sharing. Try again.', { sticky: true }); return; }
   const answer = await teamApi.designs();
   if (answer.ok) await applyTeamAnswer(answer.data);
-  showToast(`“${project.name}” is no longer shared with your team. It stays in your projects.`);
+  showToast(`“${project.name}” is no longer shared with your team. It stays in All designs.`);
 }

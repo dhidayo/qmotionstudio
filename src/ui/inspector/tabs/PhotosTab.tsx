@@ -124,7 +124,7 @@ function DesignPhotos({ slots }: { slots: PhotoSlots }): React.JSX.Element {
 
   const toSample = (index: number): void => {
     dispatch(actions.sampleAt(index));
-    showToast(`Photo ${index + 1} shows a sample again. Your photo is still in this project, under Photo spots.`);
+    showToast(`Photo ${index + 1} shows a sample again. Your photo is still in this design, under Photo spots.`);
   };
 
   const addButton = 'flex min-w-[7.5rem] flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-[12px] font-semibold disabled:opacity-60';
@@ -223,7 +223,7 @@ function DesignPhotos({ slots }: { slots: PhotoSlots }): React.JSX.Element {
             <Button
               onClick={() => {
                 dispatch(actions.restoreSamples());
-                showToast(`Samples are back in every spot. Your photos are still in this project, under Photo spots. ${undoHint()}`);
+                showToast(`Samples are back in every spot. Your photos are still in this design, under Photo spots. ${undoHint()}`);
               }}
             >
               Use samples again
@@ -322,7 +322,7 @@ function SpotTile({
           onClick={onToSample}
           data-spot-out
           aria-label={`Take your photo out of spot ${number}`}
-          title="Take your photo out of this spot. A sample goes back; your photo stays in this project, under Photo spots."
+          title="Take your photo out of this spot. A sample goes back; your photo stays in this design, under Photo spots."
           className="absolute right-0.5 top-0.5 grid size-6 place-items-center rounded-full text-[13px] leading-none sm:size-5 sm:text-[12px]"
           style={{ background: 'var(--c-panel)', color: 'var(--c-ink)', border: '1px solid var(--c-edge-strong)' }}
         >
@@ -574,8 +574,8 @@ function WaitingPhotos({ maxPhotos }: { maxPhotos: number }): React.JSX.Element 
               <button
                 type="button"
                 onClick={() => { remove(id); }}
-                aria-label="Delete this photo from the project"
-                title="Delete from the project"
+                aria-label="Delete this photo from the design"
+                title="Delete from the design"
                 className="absolute -right-1 -top-1 grid size-5 place-items-center rounded-full text-[12px] leading-none"
                 style={{ background: 'var(--c-panel)', color: 'var(--c-danger)', border: '1px solid var(--c-edge-strong)' }}
               >

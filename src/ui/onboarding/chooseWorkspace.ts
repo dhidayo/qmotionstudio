@@ -46,5 +46,5 @@ export function chooseWorkspace(next: WorkspaceId): void {
 
   setWorkspace(next);
   openTopGroups(next);
-  editor.showToast(`${WORKSPACES[next].toast} ${swapped ? 'A matching design is now open.' : 'Your project has not changed.'}`);
+  editor.showToast(`${WORKSPACES[next].toast} ${swapped ? 'A matching design is now open.' : 'Your design has not changed.'}`);
 }

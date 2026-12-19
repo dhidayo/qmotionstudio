@@ -102,12 +102,15 @@ test.describe('the logo goes to Home, still signed in', () => {
     await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
     await page.waitForSelector('canvas', { timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Account: Grace' })).toBeVisible({ timeout: 15_000 });
-    await page.locator('[data-studio-brand]').click();
-    // Signed in, `/` is Home (D-213, D-216).
+    // The studio's logo is the way back to Home at /home (D-213, D-215), named for Home.
+    const logo = page.locator('[data-studio-brand]');
+    await expect(logo).toHaveAccessibleName(/Home$/);
+    await expect(logo).toHaveAttribute('href', '/home');
+    await logo.click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 15_000 });
     await expectSignedIn(page, 'Grace');
-    // Open Studio from the menu goes back, and / goes to Home again after that.
+    // Open Studio from the menu goes back, and / goes to Home again after that (D-216).
     const menu = await openMenu(page);
     await menu.locator('[data-account-place="studio"]').click();
     await expect(page).toHaveURL(/\/studio/);

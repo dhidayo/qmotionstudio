@@ -254,7 +254,7 @@ export function createProject(options?: {
   return {
     schemaVersion: SCHEMA_VERSION,
     id: id('prj'),
-    name: options?.name ?? 'Untitled project',
+    name: options?.name ?? 'Untitled image',
     mode: options?.mode ?? 'showcase',
     aspect: options?.aspect ?? '9:16',
     scenes: [look === undefined ? scene : { ...scene, inputs: { ...scene.inputs, look } }],
