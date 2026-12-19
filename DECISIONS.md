@@ -5000,3 +5000,28 @@ Rejected:
 - Hiding a group from the owner and admins entirely: they made it and answer for the team, so they need to see who is in which group. Its name and people are enough for that.
 - Adding themselves quietly: the group's people should know who can read what they write. The line and the audit entry make it visible.
 - Keeping a deleted group's messages: nobody could ever read them again, so keeping them would only hold personal data for no purpose.
+
+---
+
+## D-213 — a signed-in Home page: the owner's ten decisions
+**Revises D-175 and D-204. Builds on D-195, D-202, D-206, D-208 and D-210.**
+
+The owner asked for "the signed-in home page; like a Dashboard" with recent designs, designs shared with the team and unread mentions, and for an answer to how people manage many projects "without having to give them extensive trainings". The research and plan (Claude Docs, 19 December 2026: code audit, 42 competitor help pages, 50 UX sources) recommended a Home page at `/home` with four jobs: back to recent work in one click, start something new, see what teammates need, and know where each design is saved. The owner accepted all ten of its decisions on 19 December 2026:
+
+1. **Signed-in people land on Home**, in a browser and in the installed app. A signed-in visit to `/` and the app's start address open `/home`, with "Continue editing" as its first section. Direct links (a shared design, a comment, a template) still open the studio. This reverses D-175 and D-204, which sent signed-in visits straight to the studio.
+2. **One word: "designs".** The studio's "Switch project", "Your projects" and "Open…" become one name, and the backup file becomes the "design file" (the `.stovida` extension stays). Database and store names keep their old words (D-197, D-198).
+3. **Home works signed out too**, listing the designs on this device with a plain offer to sign in and keep them safe. The public landing page stays at `/`.
+4. **The Bin keeps deleted designs for 30 days**, counted towards storage (second release).
+5. **Delete moves a design to the Bin**; "Remove from this device" frees space and keeps the account copy (second release).
+6. **Design pictures are stored in the account** (second release), privately, with one added sentence in the privacy policy. The first release keeps them on the device only.
+7. **Stars and search come before folders**; folders only if people still need them.
+8. **No tracking.** Success is measured through short usability sessions, totals the server already holds and support messages, so the cookie and privacy policies' promise of "no analytics, advertising or tracking" stands.
+9. **The owner nominates about five people per usability round.**
+10. **The first release is Phases 0 and 1 together**: design pictures and summaries on the device, an address for each design, marking one Inbox item read, and Home itself.
+
+Home is a portal, not a chart dashboard: no charts, no layout people rearrange, no "suggested for you". Each release goes through screenshots, the test version, a usability round and the owner's approval before the live site.
+
+Rejected:
+- Keeping the studio as the signed-in landing page (D-204): the overview is easy to miss, and work waiting in the account or from teammates stays hidden.
+- Home in the browser and the studio in the installed app: two behaviours to explain, and app users would miss mentions.
+- Folders first: people find work again mostly by recognising it, and by when and who; Figma's and Clipchamp's later changes to how work was organised left people unable to find it.
