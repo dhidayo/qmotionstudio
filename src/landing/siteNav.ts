@@ -14,7 +14,8 @@ import { unreadWords } from '@/messages/rules';
  * count, so they are never offered twice.
  */
 
-export type SitePage = 'home' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
+/** `home` is the landing page at `/`; `portal` is Home at `/home` (D-213). */
+export type SitePage = 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
 
 export type NavViewer =
   | { readonly status: 'signed-out' }
@@ -27,7 +28,7 @@ export type NavViewer =
   };
 
 export type SiteNavItem = {
-  readonly id: 'templates' | 'how' | 'pricing' | 'upgrade';
+  readonly id: 'templates' | 'how' | 'pricing' | 'upgrade' | 'designs';
   readonly label: string;
   readonly href: string;
   /** Goes to a place on the home page from another page: remember the home page was wanted (src/account/home.ts). */
@@ -41,17 +42,23 @@ export function isOnTeam(viewer: NavViewer): boolean {
   return viewer.status === 'signed-in' && viewer.plan === 'team';
 }
 
-/** The bar's items for this viewer on this page, in order. */
-export function siteNavItems(viewer: NavViewer, page: SitePage): SiteNavItem[] {
+/**
+ * The bar's items for this viewer on this page, in order. Signed out, a
+ * browser that keeps designs on this device also gets "Your designs", to Home
+ * (D-213 decision 3), so work saved only here is one press away.
+ */
+export function siteNavItems(viewer: NavViewer, page: SitePage, device: { readonly hasDesigns: boolean } = { hasDesigns: false }): SiteNavItem[] {
   if (viewer.status === 'pending') return [];
   if (viewer.status === 'signed-out') {
     const home = page === 'home' ? '' : '/';
     const toHome = home !== '';
-    return [
+    const items: SiteNavItem[] = [
       { id: 'templates', label: 'Templates', href: `${home}#designs`, toHome },
       { id: 'how', label: 'How it works', href: `${home}#how`, toHome },
       { id: 'pricing', label: 'Pricing', href: '/pricing', current: page === 'pricing' },
     ];
+    if (device.hasDesigns || page === 'portal') items.push({ id: 'designs', label: 'Your designs', href: '/home', current: page === 'portal' });
+    return items;
   }
   // Signed in, no links but one: the profile's menu already holds every place (D-208, revised).
   return viewer.plan === 'free' ? [{ id: 'upgrade', label: 'Upgrade', href: '/pricing', current: page === 'pricing' }] : [];

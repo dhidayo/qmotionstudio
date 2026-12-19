@@ -80,7 +80,7 @@ test.describe('the profile on every page', () => {
   });
 });
 
-test.describe('the logo goes home, still signed in', () => {
+test.describe('the logo goes to Home, still signed in', () => {
   test('from the pricing page, the team console and the profile page', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await fakeTeamOwner(page);
@@ -89,8 +89,9 @@ test.describe('the logo goes home, still signed in', () => {
       await page.goto(path);
       await expectSignedIn(page, 'Grace');
       await page.locator('[data-site-brand]').first().click();
-      await expect(page).toHaveURL(/\/$/);
-      await expect(page.locator('.lp-hero')).toBeVisible();
+      // Signed in, the logo is Home (D-213, D-216).
+      await expect(page).toHaveURL(/\/home$/);
+      await expect(page.locator('[data-home-page]')).toBeVisible();
       await expectSignedIn(page, 'Grace');
     }
   });
@@ -102,15 +103,16 @@ test.describe('the logo goes home, still signed in', () => {
     await page.waitForSelector('canvas', { timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Account: Grace' })).toBeVisible({ timeout: 15_000 });
     await page.locator('[data-studio-brand]').click();
-    await expect(page).toHaveURL(/\/$/);
-    await expect(page.locator('.lp-hero')).toBeVisible({ timeout: 15_000 });
+    // Signed in, `/` is Home (D-213, D-216).
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 15_000 });
     await expectSignedIn(page, 'Grace');
-    // Open Studio from the menu goes back, and / goes on to the studio again after that.
+    // Open Studio from the menu goes back, and / goes to Home again after that.
     const menu = await openMenu(page);
     await menu.locator('[data-account-place="studio"]').click();
     await expect(page).toHaveURL(/\/studio/);
     await page.goto('/');
-    await expect(page).toHaveURL(/\/studio/);
+    await expect(page).toHaveURL(/\/home$/);
   });
 });
 

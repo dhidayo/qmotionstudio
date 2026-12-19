@@ -13,6 +13,16 @@ describe('siteNavItems (D-208)', () => {
     expect(siteNavItems({ status: 'signed-out' }, 'pricing')[2]?.current).toBe(true);
   });
 
+  it('adds "Your designs" to Home signed out, only when this browser keeps designs (D-213)', () => {
+    expect(ids({ status: 'signed-out' })).not.toContain('designs');
+    const items = siteNavItems({ status: 'signed-out' }, 'home', { hasDesigns: true });
+    expect(items.map((i) => [i.id, i.label, i.href])).toContainEqual(['designs', 'Your designs', '/home']);
+    // On Home itself it is the page open.
+    expect(siteNavItems({ status: 'signed-out' }, 'portal').find((i) => i.id === 'designs')?.current).toBe(true);
+    // Signed in, never: the logo is Home.
+    expect(siteNavItems({ status: 'signed-in', plan: 'pro' }, 'home', { hasDesigns: true })).toEqual([]);
+  });
+
   it('shows nothing while a browser that was signed in waits for the account', () => {
     expect(siteNavItems({ status: 'pending' }, 'home')).toEqual([]);
   });
@@ -25,7 +35,7 @@ describe('siteNavItems (D-208)', () => {
 
   it('gives someone paying no links at all: the bar carries actions only (D-208, revised)', () => {
     for (const plan of ['pro', 'team'] as const) {
-      for (const page of ['home', 'pricing', 'team', 'account', 'inbox'] as const) {
+      for (const page of ['home', 'portal', 'pricing', 'team', 'account', 'inbox'] as const) {
         expect(siteNavItems({ status: 'signed-in', plan }, page)).toEqual([]);
       }
     }

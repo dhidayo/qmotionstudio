@@ -7,7 +7,6 @@ import { useUnread } from '@/messages/unread';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { forgetAccount, isDevAccount, useAccount, wasSignedIn, type Account } from './account';
 import { Avatar } from './Avatar';
-import { homeLinkProps } from './home';
 import { firstName } from './identity';
 
 /**
@@ -205,7 +204,7 @@ function Chevron(): React.JSX.Element {
 
 const ITEM = 'ui-menu-item flex w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk';
 
-function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home = false, phone, count }: {
+function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone, count }: {
   readonly href: string;
   readonly label: string;
   readonly hint?: string;
@@ -213,7 +212,6 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home =
   readonly leave: Leave | undefined;
   readonly data: string;
   readonly onNavigate?: (() => void) | undefined;
-  readonly home?: boolean;
   readonly phone: boolean;
   /** An unread count beside it (the Inbox), in figures and in words. */
   readonly count?: number;
@@ -224,7 +222,6 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home =
     event.preventDefault();
     leave(href);
   };
-  const homeProps = home ? homeLinkProps() : null;
   return (
     <li>
       <a
@@ -233,8 +230,7 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, home =
         data-account-place={data}
         data-team-link={data === 'team' ? '' : undefined}
         data-admin-console-link={data === 'admin' ? '' : undefined}
-        onAuxClick={homeProps?.onAuxClick}
-        onClick={(event) => { homeProps?.onClick(event); go(event); }}
+        onClick={go}
         className={`${ITEM} ${phone ? 'min-h-11' : 'min-h-10'} ${current ? 'font-semibold' : ''}`}
       >
         <span className="flex min-w-0 flex-col">
@@ -280,7 +276,8 @@ export function AccountPlaces({ account, current, leave, onNavigate, phone = fal
     <nav aria-label="Your places" data-account-places>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         <PlaceLink {...common} href="/studio" label="Open the studio" current={current === 'studio'} data="studio" />
-        <PlaceLink {...common} href="/" label="Home" current={current === 'home'} data="home" home />
+        {/* Home (D-213): recent designs, what teammates need, and where each design is saved. */}
+        <PlaceLink {...common} href="/home" label="Home" hint="Your designs and what needs you" current={current === 'home'} data="home" />
         <PlaceLink {...common} href="/account" label="Your profile" hint="Your name and picture" current={current === 'profile'} data="profile" />
         {onTeam && (
           <PlaceLink

@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { createStore, get, keys } from 'idb-keyval';
 import { getAccountState, isDevAccount, subscribeAccount } from '@/account/account';
 import { referencedMedia } from '@/document/select/media';
 import { migrate } from '@/document/migrate';
@@ -9,10 +10,11 @@ import { readMedia, readProject, writeMedia, writeProject } from '@/persist/db';
 import { cloudApi, isOffline, teamDesignApi, type CloudApi, type CloudFailure } from './api';
 import {
   forgetUploaded, knownUploaded, markUploaded, readHash, readSyncMark, sha256Hex, writeHash, writeSyncMark,
+  type StoredTeamLink, type SyncMark,
 } from './meta';
 import { cloudTypeOf, type CloudDocument, type CloudMediaRef } from './rules';
 import { createSyncQueue, type CloudSyncState, type SyncOutcome } from './syncQueue';
-import { isViewOnly, loadTeamLinks, setTeamLink, teamLinkOf, type TeamLink } from './teamLinks';
+import { isTeamCopy, isViewOnly, loadTeamLinks, setTeamLink, teamLinkOf, type TeamLink } from './teamLinks';
 
 /**
  * Cloud save in the studio (D-195): local-first.
@@ -166,6 +168,90 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
     return outcomeOf(result);
   }
   return 'failed';
+}
+
+/* ── Backing up from Home ───────────────────────────────────────────────── */
+
+export type BackUpResult = {
+  /** Sent and now current in the account. */
+  readonly saved: number;
+  /** The account had a newer save from elsewhere: both are kept (as in the studio). */
+  readonly conflicts: number;
+  /** Not sent: the account's storage is full. */
+  readonly full: number;
+  /** Not sent: no connection, signed out, or another failure. */
+  readonly failed: number;
+  /** Stopped early: no connection, or no longer signed in. */
+  readonly stopped: 'offline' | 'signed-out' | null;
+};
+
+/**
+ * Home's Back up now (D-213, D-216): sends the person's own designs from
+ * this device to their account, each read from IndexedDB with its photos,
+ * clips and tracks, exactly as the studio's cloud save sends them
+ * (`sendProject`), one after another, without the studio or its stores.
+ * Team copies of others' designs are never sent as the person's own: the
+ * device's team links are read first. Stops at the first sign that nothing
+ * more can go (no connection, signed out); a full account still lets each
+ * design try, since a smaller one may fit.
+ */
+export async function backUpDesigns(ids: readonly string[], onProgress: (done: number, total: number) => void = () => undefined): Promise<BackUpResult> {
+  const account = cloudAccount();
+  const result = { saved: 0, conflicts: 0, full: 0, failed: 0, stopped: null as BackUpResult['stopped'] };
+  if (account === null) return { ...result, failed: ids.length, stopped: 'signed-out' };
+  await loadTeamLinks(account);
+  const own = ids.filter((id) => !isTeamCopy(id));
+  onProgress(0, own.length);
+  for (const [index, id] of own.entries()) {
+    const outcome = await sendProject(id);
+    if (outcome === 'saved') result.saved += 1;
+    else if (outcome === 'conflict') result.conflicts += 1;
+    else if (outcome === 'full') result.full += 1;
+    else {
+      result.failed += 1;
+      if (outcome === 'offline' || outcome === 'signed-out') {
+        result.stopped = outcome;
+        result.failed += own.length - index - 1;
+        break;
+      }
+    }
+    onProgress(index + 1, own.length);
+  }
+  return result;
+}
+
+/** Cloud save's own database (./meta.ts), opened here only when Home asks. */
+let factsStore: ReturnType<typeof createStore> | null = null;
+
+/**
+ * What this device remembers about its designs and the account, for Home's
+ * where-saved labels (D-216), read straight from cloud save's own database
+ * (./meta.ts, the same keys): which designs are team copies of someone
+ * else's (`t:`), and when each was last sent or fetched (`s:`). `account`
+ * null reads every account's marks, for a browser that was signed in while
+ * the server's answer is still on its way (or never comes, with no
+ * connection), so team copies stay off the person's own list even then.
+ */
+export async function deviceCloudFacts(account: string | null): Promise<{ readonly teamCopies: Set<string>; readonly synced: Map<string, number> }> {
+  const teamCopies = new Set<string>();
+  const synced = new Map<string, number>();
+  factsStore ??= createStore('motion-studio-cloud', 'cloud');
+  const store = factsStore;
+  for (const key of await keys(store)) {
+    if (typeof key !== 'string') continue;
+    const match = /^([ts]):([^:]+):(.+)$/.exec(key);
+    if (match === null) continue;
+    const [, kind, owner, projectId] = match as unknown as [string, 't' | 's', string, string];
+    if (account !== null && owner !== account) continue;
+    if (kind === 't') {
+      const link = await get<StoredTeamLink>(key, store);
+      if (link !== undefined && link.ownerId !== owner) teamCopies.add(projectId);
+    } else {
+      const mark = await get<SyncMark>(key, store);
+      if (mark !== undefined) synced.set(projectId, Math.max(mark.at, synced.get(projectId) ?? 0));
+    }
+  }
+  return { teamCopies, synced };
 }
 
 const queue = createSyncQueue({ run: sendProject, onState: setStatus });

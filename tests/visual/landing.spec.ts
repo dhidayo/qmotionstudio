@@ -178,7 +178,8 @@ test.describe('the production build', () => {
   test('the installed app opens the studio, and /studio opens offline', async ({ page, context, request }) => {
     test.setTimeout(120_000);
     const manifest = await (await request.get('/manifest.webmanifest')).json() as { start_url: string };
-    expect(manifest.start_url).toBe('/studio');
+    // The installed app opens Home (D-213).
+    expect(manifest.start_url).toBe('/home');
     expect((await request.get('/studio')).status()).toBe(200);
 
     await page.goto('/studio');
