@@ -32,6 +32,8 @@ const PATHS = {
   up: 'M6 15l6-6 6 6',
   down: 'M6 9l6 6 6-6',
   menu: 'M4 7h16M4 12h16M4 17h16',
+  // Home (D-213, D-217): the way back to all your designs.
+  home: 'M4 10.5L12 4l8 6.5M6.5 9v11h4v-5.5h3V20h4V9',
   background: 'M4 5h16v14H4zM4 12l7-7M4 19l14-14M11 19l9-9M17 19l3-3',
   // The add bar's newer things (D-153).
   shape: 'M3 20l5.5-9 5.5 9zM13 8.5a4 4 0 1 0 8 0 4 4 0 1 0-8 0',

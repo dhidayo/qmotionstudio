@@ -5098,3 +5098,17 @@ Rejected:
 - Keeping `ms.home` for the logo: Home is now where `/` goes for someone signed in, and a mark that turns the logo into the landing page would surprise them.
 - Asking the Inbox every few seconds for For you: the unread count already moves when something new arrives.
 - A separate copy of the cloud upload for Home: two paths that send designs would drift apart; Home uses the studio's.
+
+## D-217 — Home beside Image and Video in the studio's bar
+
+The owner, on the test version: "I think you should have three options there: Home, Image, and Video. So that Home can take us back to the dashboard if user is going back to see other works."
+
+**The control.** The bar's switch now reads Home, Image, Video. Home is a link to `/home`, and it saves the design first, as the logo does (D-215, `homeLinkProps`). Image and Video stay the mode, so only they dim and go inert on a design this person cannot change (D-203); Home is always in reach. A thin rule between Home and Image shows that one is a place and the other two are the design's mode.
+
+**Room on a tablet.** From 1024 pixels up the option shows the house and the word. Below that it shows the house alone, still named "Home" for screen readers and with "Home: all your designs" as its tip. With the word at 768 pixels the design's name fell from 94 to 18 pixels; with the house alone it keeps 59 pixels, and 100 from 834 up.
+
+**The phone.** Unchanged: the phone bar has no mode switch, and Home is in its menu and on its logo (D-215).
+
+Rejected:
+- Home as a third button inside the mode group: it would read as a third mode, and it would dim with Image and Video on a design this person cannot change.
+- Hiding the logo on a tablet to make room: the mark is the product's name in the bar, and it is where people already look for the way home.

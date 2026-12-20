@@ -61,6 +61,10 @@ test('a viewer on a computer: editing is unavailable, Play, Comments and Make a 
   const actions = page.locator('[data-edit-actions]');
   await expect(actions).toHaveCount(2);
   for (const area of await actions.all()) await expect(area).toHaveAttribute('inert', '');
+  // Image and Video too, but never Home beside them (D-217).
+  await expect(page.getByRole('group', { name: 'Mode', exact: true })).toHaveAttribute('inert', '');
+  await expect(page.locator('[data-studio-home]')).not.toHaveAttribute('inert', /.*/);
+  await expect(page.locator('[data-place-switch]')).not.toHaveAttribute('inert', /.*/);
 
   // Picking a design leaves the project as it was, and says to make a copy.
   const before = await project(page);
@@ -105,6 +109,7 @@ test('an editor on a computer: nothing is turned off', async ({ page }) => {
   await expect(page.getByRole('complementary', { name: 'Inspector' })).toBeVisible();
   await expect(page.locator('[data-edit-actions]')).toHaveCount(2);
   for (const area of await page.locator('[data-edit-actions]').all()) await expect(area).not.toHaveAttribute('inert', /.*/);
+  await expect(page.getByRole('group', { name: 'Mode', exact: true })).not.toHaveAttribute('inert', /.*/);
 });
 
 test('a viewer on a phone: the tools are inert, Play, Comments and the menu work', async ({ page }) => {

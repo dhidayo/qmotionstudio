@@ -301,7 +301,37 @@ async function trapFindings(page: Page, dialogName: string | RegExp): Promise<Fi
   return out;
 }
 
+/**
+ * The site scrolls smoothly (landing.css), so a press that moves focus, such
+ * as the order page's error summary, is still scrolling for a moment. Judged
+ * mid-scroll, a box passing under the sticky bar reads as covered; wait until
+ * the page has stood still for a few frames.
+ */
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    let last = -1;
+    let still = 0;
+    const started = performance.now();
+    const tick = (): void => {
+      const now = window.scrollY;
+      still = now === last ? still + 1 : 0;
+      last = now;
+      if (still >= 5 || performance.now() - started > 3000) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }));
+  // The same for an entrance that fades in, such as the landing page's name line: judged halfway, its colours are not yet its own.
+  await page.evaluate(() => Promise.race([
+    Promise.all(document.getAnimations()
+      .filter((a) => a.effect?.getComputedTiming().iterations !== Infinity)
+      .map((a) => a.finished.catch(() => undefined))),
+    new Promise((resolve) => { setTimeout(resolve, 3000); }),
+  ]));
+}
+
 async function audit(page: Page, label: string, opts: { phone?: boolean; focus?: boolean } = {}): Promise<Finding[]> {
+  await settled(page);
   const cdp = await page.context().newCDPSession(page);
   const findings = [
     ...await axeFindings(page),

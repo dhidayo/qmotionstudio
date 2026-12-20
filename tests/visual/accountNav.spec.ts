@@ -116,6 +116,16 @@ test.describe('the logo goes to Home, still signed in', () => {
     await expect(page).toHaveURL(/\/studio/);
     await page.goto('/');
     await expect(page).toHaveURL(/\/home$/);
+    // Home beside Image and Video (D-217): the same way back, in the place switch.
+    await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
+    await page.waitForSelector('canvas', { timeout: 20_000 });
+    const home = page.locator('[data-place-switch] [data-studio-home]');
+    await expect(home).toHaveAccessibleName('Home');
+    await expect(home).toHaveAttribute('href', '/home');
+    await expect(page.locator('[data-place-switch]').getByRole('group', { name: 'Mode' }).getByRole('button')).toHaveText(['Image', 'Video']);
+    await home.click();
+    await expect(page).toHaveURL(/\/home$/);
+    await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 15_000 });
   });
 });
 

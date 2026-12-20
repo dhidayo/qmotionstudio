@@ -22,6 +22,7 @@ import { canEditTeamDesign } from '@/cloud/teamDesigns';
 import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
 import { shareOpenProject, unshareOpenProject } from '@/ui/team/TeamDesignsHost';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
+import { Icon } from '@/ui/mobile/Icon';
 
 export function TopBar(): React.JSX.Element {
   const project = useEditor((s) => s.project);
@@ -66,17 +67,37 @@ export function TopBar(): React.JSX.Element {
       </a>
 
       {/*
-        * What changes the design as a whole: the mode, the frame shape and the
-        * history. Dimmed and inert on a team design this person cannot change
-        * (D-203); the project, Comments, Export and the account stay in reach.
+        * Where you are (D-217): Home, then Image and Video. The owner: "Home
+        * can take us back to the dashboard if user is going back to see other
+        * works." Home is a link, saved first like the logo; Image and Video
+        * stay the mode, and only they dim on a design this person cannot
+        * change (D-203), so Home is always in reach.
+        */}
+      <div className="ui-seg shrink-0 items-stretch" data-place-switch>
+        <a
+          {...homeLinkProps()}
+          title="Home: all your designs"
+          data-studio-home
+          // The word from a wide screen up; under that the house alone, so a tablet keeps room for the design's name.
+          className="ui-seg-opt flex items-center gap-1 whitespace-nowrap px-2 py-1 text-[12px] no-underline lg:px-2.5"
+        >
+          <Icon name="home" size={14} />
+          <span className="sr-only lg:not-sr-only">Home</span>
+        </a>
+        <span aria-hidden className="my-1 w-px shrink-0 bg-[var(--c-edge)]" />
+        <ModeSwitch viewOnly={viewOnly} />
+      </div>
+
+      {/*
+        * What changes the design as a whole: the frame shape and the history.
+        * Dimmed and inert on a team design this person cannot change (D-203);
+        * the project, Comments, Export and the account stay in reach.
         */}
       <div
         className={`flex shrink-0 items-center gap-2 lg:gap-4 ${viewOnly ? VIEW_ONLY_DIM : ''}`}
         {...inertWhen(viewOnly)}
         data-edit-actions
       >
-        <ModeSwitch />
-
         {/* One chip that opens the five shapes when the bar is short of room (D-116). */}
         {compact ? (
           <button
@@ -226,12 +247,13 @@ function HistoryButton({
  * That loses scenes, so a video of more than one scene, or with sound, asks
  * first, and the switch is one undo away (`switchMode`, D-168).
  */
-function ModeSwitch(): React.JSX.Element {
+function ModeSwitch({ viewOnly }: { readonly viewOnly: boolean }): React.JSX.Element {
   const mode = useEditor((s) => s.project.mode);
   const sceneCount = useEditor((s) => s.project.scenes.length);
 
   return (
-    <div className="ui-seg" role="group" aria-label="Mode">
+    // Inside the Home pill's track (D-217), so no track of its own.
+    <div className={`flex gap-[2px] ${viewOnly ? VIEW_ONLY_DIM : ''}`} role="group" aria-label="Mode" {...inertWhen(viewOnly)}>
       {(['showcase', 'motionAd'] as const).map((m) => {
         const active = mode === m;
         const lossy = m === 'showcase' && sceneCount > 1;
