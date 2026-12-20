@@ -385,6 +385,15 @@
     font-weight: 600;
     box-shadow: var(--shadow-sm), 0 0 0 1px var(--c-edge);
   }
+  /*
+   * A switch that must not be missed (D-218): the studio's Home, Image and
+   * Video. The owner asked for "a solid outline around it", so it is ringed
+   * in the ink, which follows the theme, never the accent kept for Export.
+   */
+  .ui-seg--outlined {
+    border: 2px solid var(--c-ink);
+    border-radius: calc(var(--seg-radius) + 4px);
+  }
 
   /* ── Fields ── */
   .ui-field {

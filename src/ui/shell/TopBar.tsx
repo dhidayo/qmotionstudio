@@ -1,4 +1,3 @@
-import { ASPECTS, type Aspect } from '@/core/types';
 import { useEditor } from '@/state/store';
 import { AccountButton } from './AccountMenu';
 import { CloudBadge } from '@/ui/cloud/CloudStatus';
@@ -10,7 +9,7 @@ import { MODE_COPY } from './modeLabels';
 import { switchMode } from './switchMode';
 import { useOverlays } from './overlays';
 import { chord, readInputCaps, useInputCaps } from './platform';
-import { useLayout } from './useLayout';
+import { AspectPicker } from './AspectPicker';
 import { useProjectActions } from '@/ui/projects/useProjectActions';
 import { useProjectFile } from '@/ui/projects/useProjectFile';
 import { showQuickStart } from '@/ui/onboarding/quickStartState';
@@ -25,19 +24,17 @@ import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { Icon } from '@/ui/mobile/Icon';
 
 export function TopBar(): React.JSX.Element {
-  const project = useEditor((s) => s.project);
-  const setAspect = useEditor((s) => s.setAspect);
   const save = useEditor((s) => s.saveState);
   const cloudState = useCloudStatus();
   const cloudSaysSaved = useCloudAccount() !== null && (cloudState === 'saved' || cloudState === 'saving');
-  const compact = useLayout() !== 'desktop';
   const caps = useInputCaps();
   const viewOnly = useViewOnly();
 
   return (
     <header
       // Frosted over the colour field (D-174): it floats over the page, it is not a navy block.
-      className="glass-bar flex shrink-0 items-center gap-2 overflow-x-auto border-b lg:gap-4"
+      // Everything fits from 1024 pixels up (D-218); the scroll bar is hidden, so a very narrow window still scrolls without one.
+      className="glass-bar flex shrink-0 items-center gap-2 overflow-x-auto border-b [scrollbar-width:none] lg:gap-3 xl:gap-4 [&::-webkit-scrollbar]:hidden"
       // Below the status bar of an installed app on a tablet (D-179); nothing changes elsewhere.
       style={{
         height: 'calc(var(--h-topbar) + env(safe-area-inset-top, 0px))',
@@ -73,7 +70,7 @@ export function TopBar(): React.JSX.Element {
         * stay the mode, and only they dim on a design this person cannot
         * change (D-203), so Home is always in reach.
         */}
-      <div className="ui-seg shrink-0 items-stretch" data-place-switch>
+      <div className="ui-seg ui-seg--outlined shrink-0 items-stretch" data-place-switch>
         <a
           {...homeLinkProps()}
           title="Home: all your designs"
@@ -98,28 +95,8 @@ export function TopBar(): React.JSX.Element {
         {...inertWhen(viewOnly)}
         data-edit-actions
       >
-        {/* One chip that opens the five shapes when the bar is short of room (D-116). */}
-        {compact ? (
-          <button
-            type="button"
-            onClick={() => { useOverlays.getState().openPhonePanel('aspect'); }}
-            aria-label={`Frame shape ${project.aspect}. Change`}
-            className="ui-chip h-7 shrink-0 gap-1 px-2.5 text-[12px] font-medium tabular"
-          >
-            {project.aspect} <span aria-hidden className="text-[10px] text-ink-faint">▾</span>
-          </button>
-        ) : (
-        <div className="ui-seg items-center" role="group" aria-label="Aspect ratio">
-          {ASPECTS.map((aspect) => (
-            <AspectButton
-              key={aspect}
-              aspect={aspect}
-              active={project.aspect === aspect}
-              onSelect={setAspect}
-            />
-          ))}
-        </div>
-        )}
+        {/* The frame shape in one box with an arrow (D-218), on every width: five buttons took 210 pixels. */}
+        <AspectPicker />
 
         <UndoRedo />
       </div>
@@ -276,27 +253,6 @@ function ModeSwitch({ viewOnly }: { readonly viewOnly: boolean }): React.JSX.Ele
         );
       })}
     </div>
-  );
-}
-
-function AspectButton({
-  aspect,
-  active,
-  onSelect,
-}: {
-  aspect: Aspect;
-  active: boolean;
-  onSelect: (a: Aspect) => void;
-}): React.JSX.Element {
-  return (
-    <button
-      type="button"
-      onClick={() => { onSelect(aspect); }}
-      aria-pressed={active}
-      className="ui-seg-opt px-2 py-1 text-[11px] tabular"
-    >
-      {aspect}
-    </button>
   );
 }
 

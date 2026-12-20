@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import { seededState } from '../support/storage';
 import { choosePurpose } from '../support/workspace';
 import { WORKSPACES, START_HERE } from '../../src/templates/workspaces';
+import { aspectPicker, chooseAspect } from '../support/aspect';
 
 /**
  * Purpose (D-150), on a computer: one slim row above the picture — Social,
@@ -48,7 +49,7 @@ test.describe('a first visit', () => {
     await expect(bar(page).locator('[data-workspace="social"]')).toHaveClass(/chip-on/);
     const box = await bar(page).boundingBox();
     expect(box?.height ?? 99, 'one slim row').toBeLessThanOrEqual(48);
-    await expect(page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: '4:5', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(aspectPicker(page)).toHaveAttribute('data-aspect', '4:5');
     await expect(current(page, 'flow-polaroid-pass')).toHaveAttribute('aria-pressed', 'true');
     await expect(rail(page).locator('[data-library-featured] [data-featured-card]')).toHaveCount(6);
     await expect(firstGroup(page)).toHaveAttribute('data-library-category', 'Photo galleries');
@@ -79,10 +80,10 @@ test.describe('a first visit', () => {
 
   test('a changed frame shape is not work: the design still follows the purpose, in that shape', async ({ page }) => {
     await open(page);
-    await page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: '16:9', exact: true }).click();
+    await chooseAspect(page, '16:9');
     await choosePurpose(page, 'business');
     await expect(current(page, 'pd-new-arrival')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: '16:9', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(aspectPicker(page)).toHaveAttribute('data-aspect', '16:9');
   });
 
   test('a link that names a design opens it, and the purpose waits', async ({ page }) => {
@@ -138,7 +139,7 @@ test.describe('library cards', () => {
     await open(page);
     const card = rail(page).locator('[data-design-card] [data-card-shape]').first();
     await expect(card).toHaveAttribute('data-card-shape', '9:16');
-    await page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: '16:9', exact: true }).click();
+    await chooseAspect(page, '16:9');
     await expect(card).toHaveAttribute('data-card-shape', '16:9');
     const box = await card.boundingBox();
     expect((box?.width ?? 0) / (box?.height ?? 1)).toBeCloseTo(16 / 9, 1);

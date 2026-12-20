@@ -4,6 +4,8 @@ import { fetchTeam } from '@/orders/api';
 import { badgeFigure, unreadWords } from '@/messages/rules';
 import { inboxLabel } from '@/landing/siteNav';
 import { useUnread } from '@/messages/unread';
+import { openInbox } from '@/messages/inboxWindowState';
+import { InboxWindowHost } from '@/messages/InboxWindowHost';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { forgetAccount, isDevAccount, useAccount, wasSignedIn, type Account } from './account';
 import { Avatar } from './Avatar';
@@ -179,8 +181,12 @@ export function InboxButton({ account, className, glyph = 20, leave }: {
       aria-current={here ? 'page' : undefined}
       data-inbox-button
       data-inbox-button-unread={unread}
+      // Opens the Inbox in a window over this page (D-218); on the Inbox page itself, or with a key held, it is the plain link.
+      aria-haspopup={here ? undefined : 'dialog'}
       onClick={(event) => {
-        if (leave === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        if (here || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+        if (openInbox()) { event.preventDefault(); return; }
+        if (leave === undefined) return;
         event.preventDefault();
         leave('/inbox');
       }}
@@ -204,7 +210,7 @@ function Chevron(): React.JSX.Element {
 
 const ITEM = 'ui-menu-item flex w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk';
 
-function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone, count }: {
+function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone, count, opensWindow }: {
   readonly href: string;
   readonly label: string;
   readonly hint?: string;
@@ -215,10 +221,14 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone,
   readonly phone: boolean;
   /** An unread count beside it (the Inbox), in figures and in words. */
   readonly count?: number;
+  /** Opens the place in a window over this page instead, and says whether it did (the Inbox, D-218). */
+  readonly opensWindow?: () => boolean;
 }): React.JSX.Element {
   const go = (event: React.MouseEvent<HTMLAnchorElement>): void => {
     onNavigate?.();
-    if (leave === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    if (!current && opensWindow?.() === true) { event.preventDefault(); return; }
+    if (leave === undefined) return;
     event.preventDefault();
     leave(href);
   };
@@ -299,6 +309,7 @@ export function AccountPlaces({ account, current, leave, onNavigate, phone = fal
             current={current === 'inbox' || location.pathname.replace(/\/+$/, '') === '/inbox'}
             data="inbox"
             count={unread}
+            opensWindow={() => openInbox()}
           />
         )}
         {account.role === 'admin' && (
@@ -452,6 +463,8 @@ export function SiteAccountMenu({ current, signedOut = null, size = 32 }: {
     <>
       {/* Messages, then the profile: the profile stays the last thing in the bar (D-205, D-208). */}
       <InboxButton account={account} className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-sunk hover:text-ink" />
+      {/* Where Messages opens the Inbox, over this page (D-218). */}
+      <InboxWindowHost account={account} />
       <ProfileButton
         account={account}
         size={size}

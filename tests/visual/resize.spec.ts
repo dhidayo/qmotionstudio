@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
+import { aspectPicker } from '../support/aspect';
 
 /**
  * One design, every frame size; a caption for the share sheet (D-191).
@@ -138,7 +139,7 @@ test('several pictures at once: each at its own size, named by it, and the proje
   await expect(list).toContainText('-1080x1920.png');
   expect(await editorState(page)).toEqual(before);
   await page.keyboard.press('Escape');
-  await expect(page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: '1:1' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(aspectPicker(page)).toHaveAttribute('data-aspect', '1:1');
 });
 
 test('4K stays Pro with several sizes ticked', async ({ page }) => {

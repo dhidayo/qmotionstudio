@@ -49,15 +49,19 @@ export function CloudBadge({ phone = false }: { phone?: boolean }): React.JSX.El
   return (
     <span
       data-cloud-state={state}
+      title={words ?? undefined}
       className={`flex min-w-0 items-center gap-1 ${phone ? 'text-[11px] leading-tight' : 'text-[11px]'}`}
       style={{ color: warn ? 'var(--c-danger)' : 'var(--c-ink-muted)' }}
     >
       {words !== null && <CloudGlyph crossed={state === 'offline'} />}
       {/* Polite and atomic: "Saved to your account" is read once it is true, not each letter of the change. */}
       <span role="status" aria-live="polite" aria-atomic="true" className="truncate">
-        {phone && state !== 'idle'
-          ? <><span aria-hidden>{SHORT[state]}</span><span className="sr-only">{words}</span></>
-          : words ?? ''}
+        {state === 'idle'
+          ? ''
+          : phone
+            ? <><span aria-hidden>{SHORT[state]}</span><span className="sr-only">{words}</span></>
+            // On a computer the short word until the bar has room for the whole line (D-218); the full line is still what is read out.
+            : <><span aria-hidden className="2xl:hidden">{SHORT[state]}</span><span className="max-2xl:sr-only">{words}</span></>}
       </span>
     </span>
   );

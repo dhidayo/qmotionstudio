@@ -10,6 +10,7 @@ import type { TeamDesignSummary } from '@/cloud/teamDesigns';
 import { can } from '@/orders/teamRoles';
 import { messagesApi } from '@/messages/api';
 import { refreshUnread } from '@/messages/unread';
+import { openInbox } from '@/messages/inboxWindowState';
 import type { InboxItem } from '@/messages/rules';
 import '@/landing/landing.css';
 import './home.css';
@@ -464,7 +465,18 @@ function ForYouSection({ data, now, say }: { readonly data: HomeData; readonly n
     <section className="hm-section" aria-labelledby="hm-foryou-title" data-home-for-you aria-busy={inbox.state === 'waiting'}>
       <div className="hm-section-head">
         <h2 id="hm-foryou-title" className="hm-h2">For you</h2>
-        <a href="/inbox?view=mentions" className="hm-link hm-head-link" data-home-inbox-link>See all in Inbox ({unread})</a>
+        <a
+          href="/inbox?view=mentions"
+          className="hm-link hm-head-link"
+          data-home-inbox-link
+          // In the Inbox window, at Mentions and comments (D-218); a key held opens the page.
+          onClick={(event) => {
+            if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+            if (openInbox({ kind: 'mentions' })) event.preventDefault();
+          }}
+        >
+          See all in Inbox ({unread})
+        </a>
       </div>
       {inbox.state === 'waiting' && <div className="hm-feed-skeleton" aria-hidden />}
       {inbox.state === 'away' && <p className="hm-quiet" data-home-away="for-you">{NOT_CONNECTED}</p>}

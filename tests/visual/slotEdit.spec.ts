@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseAspect } from '../support/aspect';
 
 /**
  * Dragging the template's own elements (B).
@@ -57,9 +58,8 @@ async function frameHash(page: Page): Promise<string> {
   });
 }
 
-/** Scoped: the Photos tab has frame-ratio buttons with the same labels. */
-const aspectButton = (page: Page, label: string) =>
-  page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: label, exact: true });
+/** The bar's frame shape box (D-218); the Photos tab has frame-ratio buttons with the same labels. */
+const aspectButton = (page: Page, label: string) => ({ click: () => chooseAspect(page, label) });
 
 /**
  * Clicks the headline, which sits in the type band at the foot of the frame.

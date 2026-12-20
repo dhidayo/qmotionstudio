@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
+import { chooseAspect } from '../support/aspect';
 
 /**
  * Scoped to the top bar's group: the Photos tab's "Frame ratio" control offers
  * the same labels, so an unscoped selector matches two buttons.
  */
 function aspectButton(page: Page, label: string) {
-  return page.getByRole('group', { name: 'Aspect ratio' }).getByRole('button', { name: label, exact: true });
+  return { click: () => chooseAspect(page, label) };
 }
 
 /**

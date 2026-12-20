@@ -65,7 +65,8 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
         : 'ui-btn ui-btn--secondary relative gap-1.5'}
     >
       <Icon name="comment" size={phone ? 22 : 16} />
-      <span className={phone ? 'sr-only' : undefined}>Comments</span>
+      {/* The word from 1280 pixels up (D-218); below that the bubble and its count, still named Comments. */}
+      <span className={phone ? 'sr-only' : 'max-xl:sr-only'}>Comments</span>
       {count > 0 && unread === 0 && (
         <span
           aria-hidden

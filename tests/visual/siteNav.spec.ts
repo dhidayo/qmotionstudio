@@ -65,8 +65,16 @@ test.describe('the site’s bar on a computer', () => {
     expect(await links(page)).toEqual([]);
     const last = await page.locator('.lp-nav-end > :not([hidden])').evaluateAll((els) => els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el.hasAttribute('data-profile-button') ? 'profile' : el.hasAttribute('data-inbox-button') ? 'inbox' : 'other')));
     expect(last.slice(-2)).toEqual(['inbox', 'profile']);
+    // Messages opens the Inbox in a window over the page (D-218); Escape closes it and gives focus back.
     await inbox.click();
-    await expect(page).toHaveURL(/\/inbox$/);
+    const window = page.getByRole('dialog', { name: 'Inbox' });
+    await expect(window).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(window.locator('[data-conversation-list]')).toBeVisible({ timeout: 15_000 });
+    await expect(window.locator('[data-inbox-window-page]')).toHaveAttribute('href', '/inbox');
+    await page.keyboard.press('Escape');
+    await expect(window).toHaveCount(0);
+    await expect(inbox).toBeFocused();
   });
 });
 

@@ -93,7 +93,8 @@ test('the team chat, a direct message each way, and a design mention in the Inbo
   const menu = member.page.getByRole('dialog', { name: /^Account/ });
   await expect(menu.locator('[data-account-place="inbox"] [data-inbox-unread]')).toHaveText('1');
   await menu.locator('[data-account-place="inbox"]').click();
-  await expect(member.page).toHaveURL(/\/inbox/);
+  // In a window over the page (D-218).
+  await expect(member.page.locator('[data-inbox-window]')).toBeVisible();
   const chat = member.page.locator('[data-conversation]');
   await expect(chat.locator('[data-conversation-title]')).toHaveText('Team chat', { timeout: 20_000 });
   await expect(chat.locator('[data-message-id]').last()).toContainText('The spring designs are ready.');

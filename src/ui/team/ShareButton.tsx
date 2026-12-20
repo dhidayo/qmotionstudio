@@ -78,7 +78,8 @@ export function ShareButton({ phone = false }: { phone?: boolean }): React.JSX.E
         : 'ui-btn ui-btn--secondary shrink-0 gap-1.5'}
     >
       <Icon name={shared ? 'teamShared' : 'team'} size={phone ? 22 : 16} />
-      <span className={phone ? 'sr-only' : undefined}>{words}</span>
+      {/* The word from 1280 pixels up (D-218); the label above names it either way. */}
+      <span className={phone ? 'sr-only' : 'max-xl:sr-only'}>{words}</span>
     </button>
   );
 }

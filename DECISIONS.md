@@ -5112,3 +5112,20 @@ The owner, on the test version: "I think you should have three options there: Ho
 Rejected:
 - Home as a third button inside the mode group: it would read as a third mode, and it would dim with Image and Video on a design this person cannot change.
 - Hiding the logo on a tablet to make room: the mark is the product's name in the bar, and it is where people already look for the way home.
+
+## D-218 — a bar that fits: the frame shape in one box, an outlined switch, and the Inbox in a window
+
+The owner, on the test version: "the top menu now is getting a scroll bar which is very very bad. Can you put the aspect ratio selection into a dropdown with a visible dropdown icon … like MS Word does font selector with a modern look and feel? … Anything you can do to save space would be very welcomed." And: "when I clicked on Messages icon, it took me straight to another page; can that be opened inside a layover window … can be closed once done?" And for Home, Image and Video: "a solid outline around it".
+
+**The frame shape.** One box, `AspectPicker`: the shape drawn small, its ratio and a down arrow, about 72 pixels where five buttons took about 210. It opens a list of the five shapes, each drawn, named and with where it is used (`FRAME_SIZES`, as Export and the phone say them), the chosen one ticked. It is a listbox: the arrows move, Enter or Space chooses, Escape or a press outside closes, and focus goes back to the box. The tablet's chip that opened the phone's sheet is gone; the box serves every width with the bar.
+
+**Room.** From 1024 pixels up everything fits, signed in on a team with Share, Comments, Messages and the profile, and the design's name keeps its full 100 pixels: below 1280 Share and Comments show their icons alone (still named for screen readers), below 1536 the cloud says "Saved" (the full "Saved to your account" in its tip and read out) and the profile shows the avatar without the first name. The bar's scroll bar is hidden, so a window narrower than any of these still scrolls without one.
+
+**The outline.** Home, Image and Video are ringed in 2 pixels of ink (`ui-seg--outlined`), which follows the theme; the accent stays Export's.
+
+**The Inbox in a window.** Messages, the account menu's Inbox and Home's "See all in Inbox" open the Inbox in a window over the page (`InboxWindow`), about three quarters of a computer's screen and the whole of a phone's; it closes with ✕, Escape or a press outside, and focus goes back to Messages. The window keeps its place inside: opening a conversation never changes the address. A link in it that goes elsewhere (a shared design) closes it and, in the studio, saves the design first. `/inbox` stays the page for links from emails and for "Open as a page"; the team console's own Messages link still goes there. `Inbox.tsx` is now the Inbox itself, drawn by the page and by the window; one host on a page draws it.
+
+Rejected:
+- Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
+- A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
+- The accent for the switch's outline: the studio spends it only on Export (D-176).

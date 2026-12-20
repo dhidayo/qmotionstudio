@@ -206,7 +206,8 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   const menu = await openAccountMenu(boss.page);
   await expect(menu.locator('[data-account-place="inbox"] [data-inbox-unread]')).toBeVisible({ timeout: 20_000 });
   await menu.locator('[data-account-place="inbox"]').click();
-  await expect(boss.page).toHaveURL(/\/inbox/, { timeout: 30_000 });
+  // The Inbox opens in a window over the studio (D-218); its link still leaves for the design.
+  await expect(boss.page.locator('[data-inbox-window]')).toBeVisible({ timeout: 30_000 });
   await boss.page.locator('[data-inbox-mentions-link]').click();
   const link = boss.page.locator('[data-inbox-mentions] [data-mention-link]').first();
   await expect(link).toContainText(`${name} v2`);
