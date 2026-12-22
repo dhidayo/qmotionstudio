@@ -13,6 +13,9 @@ import { SEEDED_STORAGE, seededState } from './tests/support/storage';
  */
 const PROD = process.env['PW_PROD'] === '1';
 const BASE_URL = PROD ? 'http://localhost:4173' : 'http://localhost:5173';
+const VITE_CACHE = process.env['STOVIDA_VITE_CACHE'];
+const VITE_CACHE_ENV: Record<string, string> =
+  VITE_CACHE !== undefined && VITE_CACHE !== '' ? { STOVIDA_VITE_CACHE: `${VITE_CACHE}/${PROD ? '4173' : '5173'}` } : {};
 
 export default defineConfig({
   testDir: './tests',
@@ -108,5 +111,12 @@ export default defineConfig({
     url: BASE_URL,
     reuseExistingServer: !process.env['CI'],
     timeout: 180_000,
+    /*
+     * Checkouts that share one node_modules also share Vite's dependency
+     * cache unless STOVIDA_VITE_CACHE is set (D-228): then each port gets a
+     * folder of its own under it, so one server's re-bundling cannot break
+     * another's pages.
+     */
+    env: VITE_CACHE_ENV,
   },
 });

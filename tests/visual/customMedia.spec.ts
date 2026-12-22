@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  addClip, BAND, centreColour, DROPPED_AT_MS, nearestBand, openProAd, scrubTo, SOUND_FIXTURE,
+  addClip, BAND, centreColour, decodedBand, DROPPED_AT_MS, nearestBand, openProAd, scrubTo, SOUND_FIXTURE,
 } from '../support/customMedia';
 
 /**
@@ -82,7 +82,7 @@ test.describe('custom media (§9)', () => {
      */
     for (const [band, offset] of [['red', BAND.red], ['green', BAND.green], ['blue', BAND.blue]] as const) {
       await scrubTo(page, DROPPED_AT_MS + offset);
-      expect(nearestBand(await centreColour(page)), `at clip time ${offset}ms`).toBe(band);
+      expect(await decodedBand(page), `at clip time ${offset}ms`).toBe(band);
     }
   });
 

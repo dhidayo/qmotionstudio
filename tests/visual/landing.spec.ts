@@ -309,6 +309,13 @@ test.describe('signed out, in the studio', () => {
     await page.getByRole('button', { name: 'Export', exact: true }).click();
     await exportImage(page).click();
     await expect(prompt(page)).toBeVisible();
+    /*
+     * Measured once the sheet has risen. While it moves, its buttons' edges are
+     * transformed one at a time and a 44-pixel button can read 43.99997.
+     */
+    await prompt(page).evaluate((sheet) => Promise.all(
+      sheet.getAnimations({ subtree: true }).map((a) => a.finished.catch(() => undefined)),
+    ));
     for (const name of ['Continue with Google', 'Email me a code', 'Close']) {
       const box = await prompt(page).getByRole('button', { name }).boundingBox();
       expect(box?.height ?? 0, name).toBeGreaterThanOrEqual(44);

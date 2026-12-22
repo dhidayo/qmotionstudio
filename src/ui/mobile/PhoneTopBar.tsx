@@ -28,8 +28,8 @@ export function PhoneTopBar(): React.JSX.Element {
   return (
     <>
     <header
-      // Frosted, like the computer's bar (D-174). Tighter under 380 pixels, so the project's name keeps its room (D-193).
-      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[379px]:gap-1"
+      // Frosted, like the computer's bar (D-174). Tighter under 380 pixels, so the project's name keeps its room (D-193, D-228).
+      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[379px]:gap-0.5"
       /*
        * Safe areas (D-179): the 52px row sits below the notch, not inside a
        * 52px box the notch then took most of; held sideways, it clears the
@@ -98,10 +98,11 @@ export function PhoneTopBar(): React.JSX.Element {
         data-phone-aspect
         {...inertWhen(viewOnly)}
         // 44px to the finger, around a slimmer pill (D-169).
-        className={`flex h-11 shrink-0 items-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
+        className={`flex h-11 min-w-11 shrink-0 items-center justify-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
       >
-        <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[379px]:gap-0.5 max-[379px]:px-2">
-          {aspect} <span aria-hidden className="text-ink-faint"><Icon name="down" size={14} /></span>
+        {/* Under 380 pixels the pill alone says it can be pressed: its arrow's room goes to the name (D-228). */}
+        <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[379px]:px-1.5">
+          {aspect} <span aria-hidden className="text-ink-faint max-[379px]:hidden"><Icon name="down" size={14} /></span>
         </span>
       </button>
 
@@ -115,7 +116,7 @@ export function PhoneTopBar(): React.JSX.Element {
         className="flex h-11 shrink-0 items-center"
       >
         {/* The one main action, in the accent (D-176). */}
-        <span className="ui-btn ui-btn--cta min-h-8 px-4 text-[13px] max-[379px]:px-3">Export</span>
+        <span className="ui-btn ui-btn--cta min-h-8 px-4 text-[13px] max-[379px]:px-2">Export</span>
       </button>
       {/* The account (D-175): the same window as the computer's, from the same corner. */}
       <AccountButton phone />

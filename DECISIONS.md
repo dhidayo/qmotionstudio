@@ -5129,3 +5129,11 @@ Rejected:
 - Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
+
+## D-228 — test upkeep: the phone bar at 320, one decode pass a seek, a Vite cache of its own
+
+**The phone's name at 320 pixels.** D-210 put Comments in the phone's top bar on every design, and its 48 pixels came out of the name, which fell to 22 pixels against D-193's "several letters, then an ellipsis". Under 380 pixels the bar's gaps are now 2 pixels, the frame shape's pill drops its down arrow (the pill still reads as a button, and it is named "Frame shape 9:16. Change") and keeps a 44-pixel target, and Export's pill is slimmer. The name has 59 pixels again; nothing else in the bar changes, and nothing at 380 pixels and up.
+
+**A video seek decodes once.** `VideoClip`'s fill asked `getSample` for the frame at the playhead and then iterated from the same time; Mediabunny's iterator already starts at that frame, so every seek decoded its run from the keyframe twice, on two decoders. The fill is now the iterator alone: half the work, so the preview's placeholder gives way sooner, and export's awaited fills are faster too.
+
+**`STOVIDA_VITE_CACHE`.** Worktrees that share one node_modules shared Vite's dependency cache, and one server re-bundling it gave the others "504 Outdated Optimize Dep". When the variable is set, `vite.config.ts` keeps the cache there and `playwright.config.ts` gives each port a folder of its own under it; unset, nothing changes.

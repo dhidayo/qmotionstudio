@@ -93,10 +93,38 @@ export async function addClip(page: Page, fixture = FIXTURE): Promise<void> {
   await page.waitForTimeout(600);
 }
 
+/**
+ * Moves the playhead and returns once the artboard has drawn at the new time.
+ *
+ * The ruler seeks the clock as the pointer goes down, and the preview loop
+ * draws from the clock in its next animation frame; two frames later that
+ * drawing has certainly happened, so the canvas no longer shows the old time.
+ */
 export async function scrubTo(page: Page, ms: number): Promise<void> {
   const ruler = page.getByLabel('Scrub');
   const box = await ruler.boundingBox();
   if (!box) throw new Error('no ruler');
   await ruler.click({ position: { x: box.width * (ms / QUICK_PITCH_MS), y: 2 } });
-  await page.waitForTimeout(500);
+  await page.evaluate(() => new Promise<void>((done) => {
+    requestAnimationFrame(() => { requestAnimationFrame(() => { done(); }); });
+  }));
+}
+
+/**
+ * The band the overlay shows once its frame has been decoded.
+ *
+ * The preview does not wait for the decoder (D-051): until the ring holds a
+ * frame near the requested time, the layer draws its faint placeholder, which
+ * samples as 'none'. How long that takes depends on the decoder and the load
+ * on the machine, so this waits for the placeholder to give way, and returns
+ * the first band drawn in its place — never a later one, so a frame from the
+ * wrong part of the clip is still caught.
+ */
+export async function decodedBand(page: Page): Promise<string> {
+  let band = 'none';
+  await expect.poll(async () => {
+    band = nearestBand(await centreColour(page));
+    return band;
+  }, { message: 'the overlay draws a decoded frame in place of its placeholder', timeout: 15_000 }).not.toBe('none');
+  return band;
 }
