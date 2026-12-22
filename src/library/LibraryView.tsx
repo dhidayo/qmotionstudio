@@ -131,6 +131,12 @@ export function LibraryView(): React.JSX.Element {
     return () => { window.clearTimeout(timer); };
   }, [notice]);
   const { refresh } = data.home;
+  // Back from the Bin, a design restored or deleted there shows as it now is.
+  const wasBin = useRef(view === 'bin');
+  useEffect(() => {
+    if (wasBin.current && view !== 'bin') refresh();
+    wasBin.current = view === 'bin';
+  }, [view, refresh]);
   const tellNotice = useCallback((next: Notice) => { setNotice(next); say(next.words); }, [say]);
 
   return (

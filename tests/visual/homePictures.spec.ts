@@ -145,6 +145,8 @@ test.describe('a team design’s picture', () => {
     await page.route('**/api/team/messages/unread', (route) => json(route, { total: 0, messages: 0, mentions: 0 }));
     await page.route('**/api/team/messages/inbox', (route) => json(route, { unread: 0, items: [] }));
     await page.goto('/home');
+    // Home's dashboard (D-229) shows the team's designs as cards under its "Shared with team" chip.
+    await page.locator('[data-home-chip="shared"]').click();
     const board = page.locator('[data-home-team-design="m1.prj_board"]');
     await expect(board.locator('img[data-home-picture="account"]')).toBeVisible({ timeout: 15_000 });
     await expect(board.locator('[data-home-look]')).toHaveText('Image · 4:5');

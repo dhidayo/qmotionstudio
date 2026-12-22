@@ -248,6 +248,8 @@ test.describe('on Home', () => {
     await page.route('**/api/team/messages/unread', (route) => json(route, { total: 0, messages: 0, mentions: 0 }));
     await page.route('**/api/team/messages/inbox', (route) => json(route, { unread: 0, items: [] }));
     await page.goto('/home');
+    // Home's dashboard (D-229) shows the team's designs as cards under its "Shared with team" chip.
+    await page.locator('[data-home-chip="shared"]').click();
     await expect(page.locator('[data-home-team-design]')).toHaveCount(2, { timeout: 15_000 });
 
     await page.keyboard.press('ControlOrMeta+k');

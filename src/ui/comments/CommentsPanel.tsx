@@ -61,7 +61,7 @@ export function CommentsButton({ phone = false }: { phone?: boolean }): React.JS
       title={`Comments${threads}`}
       data-comments-button={shared ? 'team' : 'notes'}
       className={phone
-        ? 'relative grid size-11 shrink-0 place-items-center rounded-full text-ink'
+        ? 'relative grid size-11 shrink-0 place-items-center rounded-full text-ink max-[379px]:w-9'
         : 'ui-btn ui-btn--secondary relative gap-1.5'}
     >
       <Icon name="comment" size={phone ? 22 : 16} />

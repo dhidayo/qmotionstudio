@@ -93,7 +93,7 @@ for (const [where, viewport] of [['computer', DESKTOP], ['phone', PHONE]] as con
       await expect(page.locator('[data-home-for-you], [data-home-shared]')).toHaveCount(0);
       await expect(page.locator('[data-shell-upgrade]')).toHaveAttribute('href', '/pricing');
       await expect(page.locator('[data-site-brand]')).toHaveAttribute('href', '/home');
-      await expect(page.locator('[data-home-chip]')).toHaveText(['All', 'Images', 'Videos']);
+      await expect(page.locator('[data-home-chip]')).toHaveText(['All', 'Starred', 'Images', 'Videos']);
       // Videos: only the videos this device knows; See all opens the library at Videos.
       await page.locator('[data-home-chip="videos"]').click();
       await expect(page.locator('[data-home-chip="videos"]')).toHaveAttribute('aria-pressed', 'true');

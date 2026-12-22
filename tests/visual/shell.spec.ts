@@ -89,6 +89,12 @@ test.describe('on a computer', () => {
     const heard = page.evaluate(() => new Promise<boolean>((resolve) => { window.addEventListener('stovida:open-switcher', () => { resolve(true); }, { once: true }); }));
     await page.locator('[data-shell-search]').click();
     expect(await heard).toBe(true);
+    // The shell draws the switcher itself (D-232): one window, once; Escape closes it and focus comes back.
+    await expect(page.getByRole('dialog', { name: 'Find a design' })).toBeVisible();
+    await expect(page.locator('[data-switcher]')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-switcher]')).toHaveCount(0);
+    await expect(page.locator('[data-shell-search]')).toBeFocused();
 
     // Create, by keyboard: open, Escape closes, focus goes back.
     await page.locator('[data-home-create-button]').focus();

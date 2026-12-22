@@ -7,8 +7,7 @@ import { requestSignIn } from '@/account/signIn';
 import { cloudApi } from '@/cloud/api';
 import type { CloudUsage } from '@/cloud/rules';
 import { effectivePlan } from '@/entitlements/plan';
-import { badgeFigure } from '@/messages/rules';
-import { inboxLabel } from '@/landing/siteNav';
+import { badgeFigure, unreadWords } from '@/messages/rules';
 import { useUnread } from '@/messages/unread';
 import { LEGAL_PAGES } from '@/legal/pages';
 import { Mark, ThemeButton } from '@/landing/chrome';
@@ -282,12 +281,14 @@ function SideLink({ item, unread }: { readonly item: ShellNavItem; readonly unre
         href={item.href}
         className="sh-item"
         aria-current={item.current ? 'page' : undefined}
-        aria-label={item.id === 'inbox' && unread > 0 ? inboxLabel(unread) : undefined}
         data-shell-link={item.id}
       >
         <Icon />
-        {/* The Inbox says its unread count in words in its name, "Inbox, 4 unread" (`inboxLabel`, D-231); the figure on it is decoration. */}
-        <span className="sh-item-label">{item.label}</span>
+        {/*
+          The Inbox says its unread count in words as part of its name, "Inbox, 4 unread" (D-231); the figure
+          on it is decoration. Words inside the link rather than an aria-label, so the name starts with what it shows.
+        */}
+        <span className="sh-item-label">{item.label}{item.id === 'inbox' && unread > 0 && <span className="sr-only">, {unreadWords(unread)}</span>}</span>
         <span className="sh-item-short" aria-hidden>{item.short}</span>
         {item.id === 'inbox' && <Badge count={unread} />}
       </a>
@@ -397,9 +398,10 @@ function TabBar({ items, viewer, page, unread, sheet, onSheet }: {
     const Icon = ICON[item.id];
     return (
       <li>
-        <a href={item.href} className="sh-tab" aria-current={item.current ? 'page' : undefined} aria-label={item.id === 'inbox' && unread > 0 ? inboxLabel(unread) : undefined} data-shell-tab={item.id}>
+        <a href={item.href} className="sh-tab" aria-current={item.current ? 'page' : undefined} data-shell-tab={item.id}>
           <span className="sh-tab-icon"><Icon size={22} />{item.id === 'inbox' && unread > 0 && <span aria-hidden className="sh-badge sh-badge--dot">{badgeFigure(unread)}</span>}</span>
           <span>{item.short}</span>
+          {item.id === 'inbox' && unread > 0 && <span className="sr-only">, {unreadWords(unread)}</span>}
         </a>
       </li>
     );

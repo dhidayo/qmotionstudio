@@ -196,10 +196,11 @@ test('a device still on the old waiting worker gets B on its next visit, with no
     // Its next visit: the browser asks for the worker, B's installs and, by its own code, takes over.
     const page = await context.newPage();
     await page.goto(`${server.origin}/`);
+    // B taking over reloads the page by its own code, which can end a check part-way: that check counts as "not yet".
     await expect.poll(async () => page.evaluate(async () => {
       const registration = await navigator.serviceWorker.getRegistration();
       return registration !== undefined && registration.waiting === null && registration.installing === null && registration.active !== null;
-    }), { timeout: 45_000 }).toBe(true);
+    }).catch(() => false), { timeout: 45_000 }).toBe(true);
     // B is in charge: the page is B now, or on the next visit at the latest.
     await expect.poll(async () => {
       if (await builtAs(page).catch(() => null) === 'B') return 'B';

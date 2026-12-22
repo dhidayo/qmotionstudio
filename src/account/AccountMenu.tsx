@@ -114,7 +114,7 @@ export function ProfileButton({ account, open, onToggle, size = 32, touch = fals
       data-account-button
       data-profile-button
       onClick={(event) => { onToggle(event.currentTarget); }}
-      className={`ui-profile-btn relative inline-flex shrink-0 items-center gap-2 rounded-full ${touch ? 'min-h-11 min-w-11' : 'min-h-9 min-w-9'} ${first === '' ? 'justify-center' : 'pr-2.5 pl-0.5'}`}
+      className={`ui-profile-btn relative inline-flex shrink-0 items-center gap-2 rounded-full ${touch ? 'min-h-11 min-w-11 max-[379px]:min-w-9' : 'min-h-9 min-w-9'} ${first === '' ? 'justify-center' : 'pr-2.5 pl-0.5'}`}
     >
       <Avatar person={account} size={size} />
       {unread > 0 && <UnreadBadge count={unread} />}

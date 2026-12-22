@@ -29,7 +29,7 @@ export function PhoneTopBar(): React.JSX.Element {
     <>
     <header
       // Frosted, like the computer's bar (D-174). Tighter under 440 pixels, and tighter again under 380, so the project's name keeps its room (D-193, D-228, D-231).
-      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[439px]:gap-1 max-[379px]:gap-0.5"
+      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[439px]:gap-1 max-[379px]:gap-px"
       /*
        * Safe areas (D-179): the 52px row sits below the notch, not inside a
        * 52px box the notch then took most of; held sideways, it clears the
@@ -52,7 +52,8 @@ export function PhoneTopBar(): React.JSX.Element {
         onClick={() => { open('project'); }}
         aria-label="Menu"
         data-phone-menu
-        className="ui-iconbtn size-11 shrink-0 text-ink"
+        // Under 380 pixels the icon buttons are 36 wide (44 tall), so the name keeps several letters with the logo in the bar (D-232).
+        className="ui-iconbtn size-11 shrink-0 text-ink max-[379px]:w-9"
       >
         <Icon name="menu" size={24} />
       </button>
@@ -69,7 +70,7 @@ export function PhoneTopBar(): React.JSX.Element {
         title="Home"
         data-studio-brand
         // Only as wide as the logo, so the name keeps the room it had (D-193); 44 pixels tall for a finger.
-        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg"
+        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg max-[379px]:w-7"
       >
         <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] rounded-md" />
       </a>
@@ -97,7 +98,7 @@ export function PhoneTopBar(): React.JSX.Element {
         data-phone-aspect
         {...inertWhen(viewOnly)}
         // 44px to the finger, around a slimmer pill (D-169).
-        className={`flex h-11 min-w-11 shrink-0 items-center justify-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
+        className={`flex h-11 min-w-11 shrink-0 items-center justify-center max-[379px]:min-w-9 ${viewOnly ? VIEW_ONLY_DIM : ''}`}
       >
         {/* Under 380 pixels the pill alone says it can be pressed: its arrow's room goes to the name (D-228). */}
         <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[439px]:gap-0.5 max-[439px]:px-2 max-[379px]:px-1.5">

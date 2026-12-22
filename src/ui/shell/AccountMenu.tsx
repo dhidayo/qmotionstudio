@@ -83,7 +83,7 @@ export function AccountButton({ phone = false }: { phone?: boolean }): React.JSX
           data-account-button
           onClick={(event) => { toggle(event.currentTarget); }}
           // 44px to the finger on a phone (D-169); the circle itself stays small.
-          className={`grid shrink-0 place-items-center rounded-full ${phone ? 'size-11' : 'size-9'}`}
+          className={`grid shrink-0 place-items-center rounded-full ${phone ? 'size-11 max-[379px]:w-9' : 'size-9'}`}
         >
           <span className={CIRCLE + ' size-8'}>
             <PersonGlyph />
