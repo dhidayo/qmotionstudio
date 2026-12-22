@@ -14,6 +14,8 @@ import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 
 const DESKTOP = { width: 1366, height: 768 };
 const PHONE = { width: 390, height: 844 };
+/** From 440 pixels up a phone's bar has room for Share; below that it is in the menu (D-231). */
+const WIDE_PHONE = { width: 440, height: 900 };
 const IMAGE = '/studio?template=pop-float&aspect=1:1&frozen=3000';
 const SHOTS = process.env['D205_SHOTS'];
 
@@ -23,7 +25,7 @@ async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS !== undefined) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
-for (const [where, viewport] of [['a computer', DESKTOP], ['a phone', PHONE]] as const) {
+for (const [where, viewport] of [['a computer', DESKTOP], ['a wide phone', WIDE_PHONE]] as const) {
   test(`an editor shares the open design from the top bar, sees Comments with the unread count, and stops sharing, on ${where}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await fakeTeamDesigns(page, { role: 'editor' });
@@ -58,6 +60,31 @@ for (const [where, viewport] of [['a computer', DESKTOP], ['a phone', PHONE]] as
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test('on a 390-pixel phone, Share and the Inbox are in the menu, and Home stays in the bar (D-231)', async ({ page }) => {
+  await page.setViewportSize(PHONE);
+  await fakeTeamDesigns(page, { role: 'editor' });
+  await page.goto(IMAGE);
+  await page.waitForSelector('canvas');
+  await expect(page.locator('[data-profile-button]')).toBeVisible({ timeout: 20_000 });
+  // Home is always in the bar, whatever the plan.
+  const home = page.locator('header [data-studio-brand]');
+  await expect(home).toBeInViewport();
+  await expect(home).toHaveAttribute('href', '/home');
+  await expect(page.locator('header [data-share-button]')).toBeHidden();
+  await expect(page.locator('header [data-comments-button]')).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+
+  await page.locator('[data-phone-menu]').click();
+  const sheet = page.locator('[data-bottom-sheet]');
+  await expect(sheet.locator('[data-phone-inbox]')).toBeVisible();
+  const share = sheet.locator('[data-share-row]');
+  await expect(share).toHaveAttribute('data-share-row', 'share', { timeout: 20_000 });
+  await share.click();
+  await expect(share).toHaveAttribute('data-share-row', 'shared', { timeout: 20_000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('header [data-comments-button]')).toHaveAttribute('data-comments-button', 'team');
+});
 
 test('a viewer has no Share, since they cannot share', async ({ page }) => {
   await page.setViewportSize(DESKTOP);

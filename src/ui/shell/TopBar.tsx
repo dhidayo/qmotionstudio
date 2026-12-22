@@ -45,23 +45,16 @@ export function TopBar(): React.JSX.Element {
     >
       <AppMenu />
       {/*
-        * The mark (brand/s-mark.svg), cut by `npm run brand`: the way back to
-        * Home at /home (D-213, D-215), signed in or not. The design is saved
-        * first, to this device and the account, as switching designs does.
+        * The mark (brand/s-mark.svg), cut by `npm run brand`. Not a link
+        * (D-231): the Home pill beside it is the way back to Home (D-217,
+        * D-218), and two Home links side by side were one too many.
         */}
-      <a
-        {...homeLinkProps()}
-        // Says "Home", and starts with the word shown beside the mark on a wide screen (WCAG 2.5.3).
-        aria-label={`${BRAND.name}, Home`}
-        title="Home"
-        data-studio-brand
-        className="flex min-h-9 shrink-0 items-center gap-2 rounded-md pr-1 text-ink no-underline"
-      >
+      <div data-studio-brand className="flex min-h-9 shrink-0 items-center gap-2 pr-1 text-ink">
         <img src="/brand-mark.png" alt="" aria-hidden width={24} height={24} className="size-6 rounded-md" />
         <span className="font-headline hidden text-[14px] font-bold lg:inline">
           {BRAND.name}
         </span>
-      </a>
+      </div>
 
       {/*
         * Where you are (D-217): Home, then Image and Video. The owner: "Home

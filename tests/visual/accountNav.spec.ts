@@ -102,11 +102,10 @@ test.describe('the logo goes to Home, still signed in', () => {
     await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
     await page.waitForSelector('canvas', { timeout: 20_000 });
     await expect(page.getByRole('button', { name: 'Account: Grace' })).toBeVisible({ timeout: 15_000 });
-    // The studio's logo is the way back to Home at /home (D-213, D-215), named for Home.
-    const logo = page.locator('[data-studio-brand]');
-    await expect(logo).toHaveAccessibleName(/Home$/);
-    await expect(logo).toHaveAttribute('href', '/home');
-    await logo.click();
+    // On a computer the logo is not a second link beside the Home pill (D-231); the pill is the way back to Home.
+    await expect(page.locator('[data-studio-brand]')).not.toHaveAttribute('href');
+    await expect(page.locator('[data-studio-brand] a')).toHaveCount(0);
+    await page.locator('[data-place-switch] [data-studio-home]').click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.locator('[data-home-page]')).toBeVisible({ timeout: 15_000 });
     await expectSignedIn(page, 'Grace');
@@ -135,16 +134,22 @@ test.describe('the account menu lists the same places for each person', () => {
     await fakeTeamMember(page);
     await page.goto('/pricing');
     const menu = await openMenu(page);
-    await expect(menu.locator('[data-account-place="team"]')).toContainText('Your team');
+    // One name for the place, Team (D-231); the hint says what a member can do there.
+    await expect(menu.locator('[data-account-place="team"]')).toContainText('Team');
+    await expect(menu.locator('[data-account-place="team"]')).toContainText('Your team, its designs and your place on it');
     expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox']);
+    await expect(menu.locator('[data-account-place="studio"]')).toContainText('Open Studio');
+    // A member reaches the plan (the team) and the prices, and Help (D-231).
+    const extras = await menu.locator('[data-account-extra]').evaluateAll((links) => links.map((a) => [a.getAttribute('data-account-extra'), a.getAttribute('href')]));
+    expect(extras).toEqual([['plan', '/team'], ['pricing', '/pricing'], ['help', '/help']]);
   });
 
-  test('an owner: Manage your team', async ({ page }) => {
+  test('an owner: Team, to manage it', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await fakeTeamOwner(page);
     await page.goto('/team');
     const menu = await openMenu(page);
-    await expect(menu.locator('[data-account-place="team"]')).toContainText('Manage your team');
+    await expect(menu.locator('[data-account-place="team"]')).toContainText('People, invitations, seats and the plan');
     await expect(menu.locator('[data-account-place="team"]')).toHaveAttribute('aria-current', 'page');
     expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox']);
     // Escape closes it and gives focus back to the button.
@@ -215,8 +220,10 @@ test.describe('the team console', () => {
     const nav = page.getByRole('navigation', { name: 'Team sections' });
     await expect(nav.locator('[data-team-nav]')).toHaveText(['Overview', 'People', 'Team designs', 'Leave team']);
     await expect(page.locator('[data-team-locked]')).toBeVisible();
-    // A manager's section is not there for a member: the overview instead.
+    // A manager's section is not there for a member: "Page not found", with the way back to the overview (D-231).
     await page.goto('/team/invitations');
+    await expect(page.locator('[data-team-section-missing]')).toBeVisible();
+    await page.locator('[data-team-overview-link]').click();
     await expect(page.locator('[data-team-section="overview"]')).toBeVisible();
     await expect(page.locator('[data-team-member-view]')).toBeVisible();
   });
@@ -396,6 +403,10 @@ test.describe('D-205: the bar and the menu', () => {
     await page.goto('/pricing');
     let menu = await openMenu(page);
     await expect(menu.locator('[data-add-name]')).toHaveAttribute('href', '/account');
+    // One entry for the profile (D-231): "Add your name" is the profile's place, not a second link beside it.
+    await expect(menu.locator('[data-account-place="profile"]')).toContainText('Add your name');
+    await expect(menu.getByText('Your profile', { exact: true })).toHaveCount(0);
+    await expect(menu.locator('a[href="/account"]')).toHaveCount(1);
     await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
     menu = await openMenu(page);
     await menu.locator('[data-add-name]').click();

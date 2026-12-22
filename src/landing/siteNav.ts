@@ -9,13 +9,17 @@ import { unreadWords } from '@/messages/rules';
  * Pricing. Signed in, it carries actions only (D-208, revised): Open Studio,
  * the inbox button for someone on a team, and the profile, whose menu holds
  * every place the person can go. The one link left is "Upgrade" for someone
- * on Free (a trial included), who may still want the plans. Messages are not
- * a link here: they are the inbox button beside the profile, with the unread
- * count, so they are never offered twice.
+ * on Free (a trial included), who may still want the plans. The Inbox is not
+ * a link here: it is the inbox button beside the profile, with the unread
+ * count, so it is never offered twice.
  */
 
-/** `home` is the landing page at `/`; `portal` is Home at `/home` (D-213). */
-export type SitePage = 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
+/**
+ * `home` is the landing page at `/`; `portal` is Home at `/home` (D-213).
+ * `legal` is any of the legal pages, `help` Help and `notfound` "Page not
+ * found" (D-231).
+ */
+export type SitePage = 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'account' | 'inbox' | 'legal' | 'help' | 'notfound';
 
 export type NavViewer =
   | { readonly status: 'signed-out' }
@@ -44,7 +48,7 @@ export function isOnTeam(viewer: NavViewer): boolean {
 
 /**
  * The bar's items for this viewer on this page, in order. Signed out, a
- * browser that keeps designs on this device also gets "Your designs", to Home
+ * browser that keeps designs on this device also gets "Designs", to Home
  * (D-213 decision 3), so work saved only here is one press away.
  */
 export function siteNavItems(viewer: NavViewer, page: SitePage, device: { readonly hasDesigns: boolean } = { hasDesigns: false }): SiteNavItem[] {
@@ -57,14 +61,15 @@ export function siteNavItems(viewer: NavViewer, page: SitePage, device: { readon
       { id: 'how', label: 'How it works', href: `${home}#how`, toHome },
       { id: 'pricing', label: 'Pricing', href: '/pricing', current: page === 'pricing' },
     ];
-    if (device.hasDesigns || page === 'portal') items.push({ id: 'designs', label: 'Your designs', href: '/home', current: page === 'portal' });
+    // "Designs", one name for the place everywhere (D-231).
+    if (device.hasDesigns || page === 'portal') items.push({ id: 'designs', label: 'Designs', href: '/home', current: page === 'portal' });
     return items;
   }
   // Signed in, no links but one: the profile's menu already holds every place (D-208, revised).
   return viewer.plan === 'free' ? [{ id: 'upgrade', label: 'Upgrade', href: '/pricing', current: page === 'pricing' }] : [];
 }
 
-/** The inbox button's name: "Messages, 3 unread", "Messages, none unread". */
+/** The inbox button's name: "Inbox, 3 unread", "Inbox, none unread" (D-231: Inbox, never Messages). */
 export function inboxLabel(count: number): string {
-  return `Messages, ${count === 0 ? 'none unread' : unreadWords(count)}`;
+  return `Inbox, ${count === 0 ? 'none unread' : unreadWords(count)}`;
 }

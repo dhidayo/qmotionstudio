@@ -131,8 +131,8 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/admin')).toMatchObject({ route: 'landing', url: '/admin' });
     expect(run('/admin', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/admin' });
     expect(run('/admin/', SIGNED_IN).route).toBe('landing');
-    // Somewhere under it that is not the console is the landing page, as any unknown address.
-    expect(run('/admin/elsewhere')).toMatchObject({ route: 'landing', url: '/' });
+    // Somewhere under it that is not the console is "Page not found", as any unknown address (D-231).
+    expect(run('/admin/elsewhere')).toMatchObject({ route: 'landing', url: '/admin/elsewhere' });
   });
 
   it('opens the legal pages for everyone, signed in or not (D-194)', () => {
@@ -155,8 +155,8 @@ describe('the address decides the page (D-175)', () => {
       expect(run(path, SIGNED_IN), path).toMatchObject({ route: 'landing', url: path });
       expect(run(`${path}/`, SIGNED_IN).route, path).toBe('landing');
     }
-    // Only plain section names: anything else under /team is an address the app does not have.
-    expect(run('/team/People%2e', SIGNED_IN).route).toBe('studio');
+    // Only plain section names: anything else under /team is an address the app does not have, never the studio (D-231).
+    expect(run('/team/People%2e', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/team/People%2e' });
     expect(run('/team/people?template=pop-float').route).toBe('studio');
   });
 
@@ -182,16 +182,39 @@ describe('the address decides the page (D-175)', () => {
     }
   });
 
-  it('keeps an unknown address as before: the landing page signed out, the studio signed in', () => {
-    expect(run('/nowhere', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio' });
-  });
 
   it('knows the same home mark as the app (src/account/home.ts)', () => {
     expect(SOURCE).toContain(`var HOME_MARK = '${HOME_MARK}';`);
   });
 
-  it('shows the landing page at an address the app does not have', () => {
-    expect(run('/nowhere')).toMatchObject({ route: 'landing', url: '/' });
+  it('keeps an address the app does not have as typed, for "Page not found", signed in or out (D-231)', () => {
+    for (const url of ['/nowhere', '/studoi', '/pricing/extra', '/home/x', '/studio/anything', '/nowhere?ref=x#top']) {
+      for (const stored of [{}, SIGNED_IN]) {
+        const result = run(url, stored);
+        // The site's code, never the studio: a typing mistake must not make a new design.
+        expect(result, url).toMatchObject({ route: 'landing', url });
+      }
+    }
+  });
+
+  it('still opens the editor’s own links at an unknown address, as at / (D-175)', () => {
+    expect(run('/nowhere?template=pop-float', SIGNED_IN)).toMatchObject({ route: 'studio', url: '/studio?template=pop-float' });
+  });
+
+  it('keeps every deep link working alongside "Page not found" (D-231)', () => {
+    const cases: readonly [string, Record<string, string>, string, string][] = [
+      ['/studio?project=prj_1', SIGNED_IN, 'studio', '/studio?project=prj_1'],
+      ['/studio?new=image', {}, 'studio', '/studio?new=image'],
+      ['/studio?new=video', SIGNED_IN, 'studio', '/studio?new=video'],
+      ['/studio?design=m1.prj_2', SIGNED_IN, 'studio', '/studio?design=m1.prj_2'],
+      ['/mentions', SIGNED_IN, 'landing', '/inbox?view=mentions'],
+      ['/privacy', SIGNED_IN, 'legal', '/privacy'],
+      ['/help', {}, 'landing', '/help'],
+      ['/help/', SIGNED_IN, 'landing', '/help/'],
+      ['/', {}, 'landing', '/'],
+      ['/', SIGNED_IN, 'landing', '/home'],
+    ];
+    for (const [url, stored, route, after] of cases) expect(run(url, stored), url).toMatchObject({ route, url: after });
   });
 
   it('opens the landing page when storage cannot be read', () => {
@@ -210,7 +233,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names every page: the studio, the landing site’s own pages, the team console and profile, and the legal pages (D-188, D-189, D-190, D-194, D-204)', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS]);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', '/help', ...LEGAL_PATHS]);
   });
 
   it('serves each legal page as the page itself, never cached', () => {
@@ -235,6 +258,11 @@ describe('every host serves the page at /studio (D-175)', () => {
       expect(headersFor(path)['Cache-Control'], path).toBe('no-cache');
       expect(cloudflareRedirects(), path).toContain(`${path} / 200`);
     }
+  });
+
+  it('serves Help as the page, never cached (D-231)', () => {
+    expect(cloudflareRedirects()).toContain('/help / 200');
+    expect(headersFor('/help')['Cache-Control']).toBe('no-cache');
   });
 
   it('serves Home as the page, never cached and never listed by search engines (D-213, D-216)', () => {

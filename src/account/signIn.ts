@@ -31,6 +31,8 @@ function ownPath(path: string | undefined): string {
 let open: Promise<boolean> | null = null;
 
 function mount(options: SheetOptions): Promise<boolean> {
+  // The button that opened the sheet gets focus back when it closes (D-231, WCAG 2.4.3), if it is still there.
+  const opener = open === null ? document.activeElement : null;
   open ??= Promise.all([import('./SignInSheet'), import('react'), import('react-dom/client')])
     .then(([{ SignInSheet, SignInBoundary }, React, { createRoot }]) => new Promise<boolean>((resolve) => {
       const host = document.createElement('div');
@@ -41,6 +43,7 @@ function mount(options: SheetOptions): Promise<boolean> {
         root.unmount();
         host.remove();
         open = null;
+        returnFocus(opener);
         resolve(signedIn);
       };
       // An error inside says so, with Reload, rather than leaving a blank page (D-205).
@@ -54,6 +57,14 @@ function mount(options: SheetOptions): Promise<boolean> {
       return false;
     });
   return open;
+}
+
+/** Focus back on `opener` once the sheet has gone, unless something else already took it. */
+export function returnFocus(opener: Element | null): void {
+  if (!(opener instanceof HTMLElement) || !opener.isConnected || opener === document.body) return;
+  const now = document.activeElement;
+  if (now !== null && now !== document.body) return;
+  opener.focus();
 }
 
 const NOTE = 'Use Google, a code sent to your email, or a passkey. Your designs stay on this device either way.';

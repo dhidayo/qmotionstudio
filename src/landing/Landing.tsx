@@ -12,7 +12,9 @@ import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 import { BRAND } from '@/brand';
 import { SiteAccountMenu } from '@/account/AccountMenu';
-import { homeLinkProps, markHomeWanted } from '@/account/home';
+import { markHomeWanted } from '@/account/home';
+import { brandLink } from './brandLink';
+import { HELP_PATH } from './sitePlaces';
 import { useAccount, wasSignedIn } from '@/account/account';
 import { requestSignIn } from '@/account/signIn';
 import { effectivePlan } from '@/entitlements/plan';
@@ -246,11 +248,10 @@ export function Header({ page = 'home', create }: {
   const viewer = useNavViewer();
   const signedIn = viewer.status === 'signed-in';
   // Signed in, the logo is Home (D-213); on the page the logo names, the top of it.
+  // Elsewhere, "Stovida, Home" to Home signed in and "Stovida" to the landing page signed out (D-231).
   const brand = page === 'home' || (page === 'portal' && signedIn)
     ? { href: '#main', label: `${BRAND.name}, top of the page` }
-    : signedIn
-      ? { href: '/home', label: `${BRAND.name}, Home` }
-      : { ...homeLinkProps(), label: `${BRAND.name}, home` };
+    : brandLink(signedIn);
   const { label, ...link } = brand;
   // Signed out, "Your designs" goes to Home when this browser keeps any (D-213 decision 3).
   const hasDesigns = useDeviceHasDesigns(viewer.status === 'signed-out' && page !== 'portal');
@@ -277,6 +278,8 @@ export function Header({ page = 'home', create }: {
               <button type="button" data-sign-in onClick={() => {
                 // On Home, signing in stays on Home (D-213); elsewhere it opens the studio, as before.
                 if (page === 'portal') void requestSignIn({ returnTo: '/home' });
+                // On Help, a legal page or "Page not found", signing in stays on the page being read (D-231).
+                else if (page === 'help' || page === 'legal' || page === 'notfound') void requestSignIn({ returnTo: `${location.pathname}${location.search}` });
                 else signInAndOpenStudio();
               }} className="ui-btn ui-btn--quiet lp-signin">
                 Sign in
@@ -717,6 +720,8 @@ export function Footer({ page = 'home' }: { page?: SitePage }): React.JSX.Elemen
         { href: `${home}#designs`, label: 'Templates' },
         { href: `${home}#how`, label: 'How it works' },
         { href: '/pricing', label: 'Pricing' },
+        // Help on every page's footer (D-231).
+        { href: HELP_PATH, label: 'Help' },
       ]}
     />
   );

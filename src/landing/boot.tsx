@@ -45,7 +45,13 @@ export function bootLanding(host: HTMLElement): void {
             : page === 'portal'
               // Home (D-213): its own chunk, without the editor.
               ? import('@/home/HomePage').then(({ HomePage }) => <HomePage />)
-              : Promise.resolve(<Landing />);
+              : page === 'help'
+                // Help (D-231).
+                ? import('./HelpPage').then(({ HelpPage }) => <HelpPage />)
+                : page === 'notfound'
+                  // An address this app does not have (D-231): never the studio.
+                  ? import('./NotFoundPage').then(({ NotFoundPage }) => <NotFoundPage />)
+                  : Promise.resolve(<Landing />);
   void Promise.all([ready.catch(() => undefined), content]).then(([, element]) => {
     root.render(<StrictMode>{element}</StrictMode>);
   }).catch(async (error: unknown) => {
@@ -58,10 +64,12 @@ export function bootLanding(host: HTMLElement): void {
  * Which of the site's pages this address is (public/route-boot.js has already
  * chosen the landing code). The team console's sections are under `/team/`
  * (D-204), such as `/team/people`. `home` is the landing page; `portal` is
- * Home at `/home` (D-213).
+ * Home at `/home` (D-213). `help` is Help (D-231); any other address is
+ * `notfound`, "Page not found" (D-231).
  */
-export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' {
+export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' | 'help' | 'notfound' {
   const path = pathname.replace(/\/+$/, '');
+  if (path === '' || path === '/index.html') return 'home';
   if (path === '/home') return 'portal';
   if (path === '/pricing') return 'pricing';
   if (path === '/order') return 'order';
@@ -69,7 +77,8 @@ export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'ord
   if (path === '/admin') return 'admin';
   if (path === '/account') return 'account';
   if (path === '/inbox') return 'inbox';
-  return 'home';
+  if (path === '/help') return 'help';
+  return 'notfound';
 }
 
 function wait(ms: number): Promise<void> {

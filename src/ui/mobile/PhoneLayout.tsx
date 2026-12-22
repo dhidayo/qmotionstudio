@@ -88,7 +88,7 @@ export function PhoneLayout({
       <div className="phone-body flex min-h-0 flex-1 flex-col">
         <PurposeBar variant="phone" />
         {/* Notices sit at the foot of the stage, over the picture's margin, never over a control (D-176). */}
-        <main ref={stage} className="phone-stage relative min-h-0 flex-1 touch-none bg-stage" data-toast-anchor data-phone-stage>
+        <main ref={stage} id="studio-main" tabIndex={-1} className="phone-stage relative min-h-0 flex-1 touch-none bg-stage outline-none" data-toast-anchor data-phone-stage>
           <Artboard project={project} clock={clock} rig={rig} media={media} padding={12} />
           {/* §14's readout on a phone too, when asked for with ?perf=1 (D-171); never by default, even in development. */}
           {renderParams().perf && <PerfOverlay rig={rig} />}

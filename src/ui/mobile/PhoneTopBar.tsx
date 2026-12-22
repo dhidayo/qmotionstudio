@@ -29,7 +29,7 @@ export function PhoneTopBar(): React.JSX.Element {
     <>
     <header
       // Frosted, like the computer's bar (D-174). Tighter under 380 pixels, so the project's name keeps its room (D-193).
-      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[379px]:gap-1"
+      className="glass-bar flex shrink-0 items-center gap-1.5 border-b max-[439px]:gap-1"
       /*
        * Safe areas (D-179): the 52px row sits below the notch, not inside a
        * 52px box the notch then took most of; held sideways, it clears the
@@ -57,12 +57,11 @@ export function PhoneTopBar(): React.JSX.Element {
         <Icon name="menu" size={24} />
       </button>
       {/*
-        * The logo is the way back to Home (D-213, D-215), saved first. At 320
-        * pixels the name was squeezed to its first letter, "U" (D-193), so
-        * under 380 the logo gives its room to the name; Home is in the menu too.
-        * A team member's bar also holds Share and Comments: there, under 440
-        * pixels, the logo gives way too, or the bar ran 8 pixels off a 390
-        * pixel phone and the name had 4 pixels at 414.
+        * The logo is the way back to Home (D-213, D-215), saved first, on
+        * every phone and every plan (D-231). It used to give way under 380
+        * pixels, and under 440 on a team member's bar, where Share pushed it
+        * out; now Share is in the menu below 440 pixels instead, beside the
+        * Inbox, and the bar's gaps and pills are a little tighter there.
         */}
       <a
         {...homeLinkProps()}
@@ -70,7 +69,7 @@ export function PhoneTopBar(): React.JSX.Element {
         title="Home"
         data-studio-brand
         // Only as wide as the logo, so the name keeps the room it had (D-193); 44 pixels tall for a finger.
-        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg max-[379px]:hidden max-[439px]:[header:has([data-share-button])_&]:hidden"
+        className="flex h-11 w-[30px] shrink-0 items-center justify-center rounded-lg"
       >
         <img src="/brand-mark.png" alt="" aria-hidden width={26} height={26} className="size-[26px] rounded-md" />
       </a>
@@ -100,13 +99,14 @@ export function PhoneTopBar(): React.JSX.Element {
         // 44px to the finger, around a slimmer pill (D-169).
         className={`flex h-11 shrink-0 items-center ${viewOnly ? VIEW_ONLY_DIM : ''}`}
       >
-        <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[379px]:gap-0.5 max-[379px]:px-2">
+        <span className="ui-chip h-8 gap-1 px-3 text-[13px] font-medium tabular max-[439px]:gap-0.5 max-[439px]:px-2">
           {aspect} <span aria-hidden className="text-ink-faint"><Icon name="down" size={14} /></span>
         </span>
       </button>
 
       {/* Share with the team (D-205), and Comments (D-202): private notes on a design not shared (D-210). */}
-      <ShareButton phone />
+      {/* Share stays in the bar from 440 pixels up; below that it is in the menu, beside the Inbox (D-231). */}
+      <span className="contents max-[439px]:hidden"><ShareButton phone /></span>
       <CommentsButton phone />
       <button
         type="button"
@@ -115,7 +115,7 @@ export function PhoneTopBar(): React.JSX.Element {
         className="flex h-11 shrink-0 items-center"
       >
         {/* The one main action, in the accent (D-176). */}
-        <span className="ui-btn ui-btn--cta min-h-8 px-4 text-[13px] max-[379px]:px-3">Export</span>
+        <span className="ui-btn ui-btn--cta min-h-8 px-4 text-[13px] max-[439px]:px-3">Export</span>
       </button>
       {/* The account (D-175): the same window as the computer's, from the same corner. */}
       <AccountButton phone />

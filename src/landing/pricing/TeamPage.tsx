@@ -125,7 +125,7 @@ function LeftTeam({ left }: { readonly left: Left }): React.JSX.Element {
       </p>
       <div className="lp-actions">
         {left.returnsTo.plan === 'free' && <a href="/pricing" className="ui-btn ui-btn--primary lp-cta">See Pro plans</a>}
-        <a href="/studio" className={`ui-btn ${left.returnsTo.plan === 'free' ? 'ui-btn--secondary' : 'ui-btn--primary'} lp-cta`}>Open the studio</a>
+        <a href="/studio" className={`ui-btn ${left.returnsTo.plan === 'free' ? 'ui-btn--secondary' : 'ui-btn--primary'} lp-cta`}>Open Studio</a>
       </div>
     </div>
   );
@@ -196,7 +196,7 @@ function Invitation({ token }: { readonly token: string }): React.JSX.Element {
           </section>
         )}
         <div className="lp-actions">
-          <a href="/studio" className="ui-btn ui-btn--primary lp-cta">Open the studio</a>
+          <a href="/studio" className="ui-btn ui-btn--primary lp-cta">Open Studio</a>
           <a href="/team" className="ui-btn ui-btn--secondary lp-cta">See your team</a>
         </div>
       </>

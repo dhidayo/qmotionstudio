@@ -13,10 +13,10 @@ describe('siteNavItems (D-208)', () => {
     expect(siteNavItems({ status: 'signed-out' }, 'pricing')[2]?.current).toBe(true);
   });
 
-  it('adds "Your designs" to Home signed out, only when this browser keeps designs (D-213)', () => {
+  it('adds "Designs" to Home signed out, only when this browser keeps designs (D-213)', () => {
     expect(ids({ status: 'signed-out' })).not.toContain('designs');
     const items = siteNavItems({ status: 'signed-out' }, 'home', { hasDesigns: true });
-    expect(items.map((i) => [i.id, i.label, i.href])).toContainEqual(['designs', 'Your designs', '/home']);
+    expect(items.map((i) => [i.id, i.label, i.href])).toContainEqual(['designs', 'Designs', '/home']);
     // On Home itself it is the page open.
     expect(siteNavItems({ status: 'signed-out' }, 'portal').find((i) => i.id === 'designs')?.current).toBe(true);
     // Signed in, never: the logo is Home.
@@ -53,18 +53,18 @@ describe('siteNavItems (D-208)', () => {
     expect(isOnTeam({ status: 'signed-out' })).toBe(false);
   });
 
-  it('never lists Messages as a link: it is the inbox button', () => {
+  it('never lists the Inbox as a link: it is the inbox button', () => {
     for (const plan of ['free', 'pro', 'team'] as const) {
-      expect(siteNavItems({ status: 'signed-in', plan }, 'inbox').map((i) => i.label)).not.toContain('Messages');
+      expect(siteNavItems({ status: 'signed-in', plan }, 'inbox').map((i) => i.label)).not.toContain('Inbox');
     }
   });
 });
 
 describe('inboxLabel', () => {
   it('names the button with the count in words', () => {
-    expect(inboxLabel(3)).toBe('Messages, 3 unread');
-    expect(inboxLabel(1)).toBe('Messages, 1 unread');
-    expect(inboxLabel(0)).toBe('Messages, none unread');
-    expect(inboxLabel(150)).toBe('Messages, 150 unread');
+    expect(inboxLabel(3)).toBe('Inbox, 3 unread');
+    expect(inboxLabel(1)).toBe('Inbox, 1 unread');
+    expect(inboxLabel(0)).toBe('Inbox, none unread');
+    expect(inboxLabel(150)).toBe('Inbox, 150 unread');
   });
 });

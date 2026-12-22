@@ -21,6 +21,7 @@ import type { CloudUsage } from '@/cloud/rules';
 import { useCloudAccount } from '@/cloud/sync';
 import { AccountIdentity, AccountPlaces, InboxButton, ProfileButton, SignOutRows, useTeamRole } from '@/account/AccountMenu';
 import { STORAGE_PLACE, planPlace } from '@/account/planPlace';
+import { HELP_PATH } from '@/landing/sitePlaces';
 
 /**
  * The account: a circle at the end of the top bar, and its menu (D-175, D-187).
@@ -306,10 +307,24 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           onClick={(event) => { follow(event, planHref); }}
           className="ui-menu-item -mx-2 flex min-h-11 items-center justify-between gap-3 px-2 text-ink no-underline hover:bg-sunk"
         >
-          <span>Plan</span>
+          {/* One name for it on every menu (D-231). */}
+          <span>Plan and billing</span>
           <span className="ml-auto font-semibold" data-plan>{account ? planLine(account) : 'Free'}</span>
           <PlaceChevron />
         </a>
+        {/* Where the plan is managed elsewhere (a team), the prices are still one press away (D-231). */}
+        {planHref !== '/pricing' && (
+          <a
+            href="/pricing"
+            data-pricing-link
+            onClick={(event) => { follow(event, '/pricing'); }}
+            className="ui-menu-item -mx-2 flex min-h-11 items-center justify-between gap-3 px-2 text-ink no-underline hover:bg-sunk"
+          >
+            <span>Pricing</span>
+            <span className="ml-auto text-[12px] text-ink-muted">Every plan and what it costs</span>
+            <PlaceChevron />
+          </a>
+        )}
         {TIER_SWITCHABLE && (
           <>
             <div className="flex min-h-11 items-center justify-between gap-3">
@@ -414,9 +429,21 @@ function AccountWindow({ anchor, top, phone, onClose }: {
           onClick={() => { onClose(); useOverlays.getState().setShortcutsOpen(true); }}
           className="ui-menu-item flex min-h-11 w-full items-center justify-between px-2 text-left hover:bg-sunk"
         >
-          <span>Help and shortcuts</span>
-          <span className="text-[12px] text-ink-faint">{keyboard ? '?' : 'Gestures'}</span>
+          {/* Named for what it opens (D-231); Help itself is the page below. */}
+          <span>{keyboard ? 'Keyboard shortcuts' : 'Touch gestures'}</span>
+          {keyboard && <span className="text-[12px] text-ink-faint">?</span>}
         </button>
+        {/* The site's Help page (D-231), in a new tab like the legal pages, so the design stays open. */}
+        <a
+          href={HELP_PATH}
+          target="_blank"
+          rel="noopener"
+          data-help-link
+          className="ui-menu-item flex min-h-11 w-full items-center justify-between px-2 text-ink no-underline hover:bg-sunk"
+        >
+          <span>Help<span className="sr-only"> (opens in a new tab)</span></span>
+          <span className="text-[12px] text-ink-faint">Getting started and how to reach us</span>
+        </a>
         {/* The legal pages and the accessibility statement, each in a new tab (D-194). */}
         <LegalRows phone={phone} />
       </Section>

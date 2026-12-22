@@ -120,7 +120,7 @@ test.describe('the Inbox on a computer', () => {
     // D-208: the count is on Messages in the bar, one press from the Inbox, and no longer on the avatar too.
     const inboxButton = page.locator('[data-inbox-button]').first();
     await expect(inboxButton.locator('[data-unread-badge]')).toHaveText('5', { timeout: 15_000 });
-    await expect(inboxButton).toHaveAccessibleName('Messages, 5 unread');
+    await expect(inboxButton).toHaveAccessibleName('Inbox, 5 unread');
     await expect(inboxButton).toHaveAttribute('href', '/inbox');
     const button = page.locator('[data-profile-button]').first();
     await expect(button.locator('[data-unread-badge]')).toHaveCount(0);
@@ -132,7 +132,7 @@ test.describe('the Inbox on a computer', () => {
     await expect(inbox.locator('[data-inbox-unread]')).toHaveText('5');
     await expect(inbox).toContainText('5 unread');
     await shot(page, 'menu-unread-badge');
-    // The team console has Messages, which goes to the Inbox.
+    // The team console links the Inbox (named Inbox since D-231).
     await page.keyboard.press('Escape');
     await expect(page.locator('[data-team-messages-link]')).toHaveAttribute('href', '/inbox');
   });

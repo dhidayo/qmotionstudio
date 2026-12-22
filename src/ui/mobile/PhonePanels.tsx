@@ -21,6 +21,7 @@ import { AddBar } from '@/ui/editing/AddBar';
 import { MAX_NAME, useProjectActions } from '@/ui/projects/useProjectActions';
 import { SectionTabs } from '@/ui/inspector/controls';
 import { BottomSheet } from './BottomSheet';
+import { PhoneTeamRows } from './PhoneTeamRows';
 import { TierSwitch } from '@/ui/shell/TierSwitch';
 import { useProjectFile } from '@/ui/projects/useProjectFile';
 import { showQuickStart } from '@/ui/onboarding/quickStartState';
@@ -262,8 +263,10 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
         {row('All designs', () => { onClose(); setProjectsOpen(true); })}
-        {/* Home (D-213, D-215): also the logo in the bar, which gives its room to the name on a small phone. */}
+        {/* Home (D-213, D-215): also the logo in the bar, on every phone and plan (D-231). */}
         {row('Home', () => { onClose(); goHome(); })}
+        {/* The Inbox, and Share on a narrow phone, for someone on a team (D-231). */}
+        <PhoneTeamRows onClose={onClose} />
         {row('Save design file', () => { file.save(); }, BRAND.projectFile.extension)}
         {row('Open design file…', () => { file.open(); })}
         {row('Save as a copy and keep working on it', () => { void saveAs(`${name} copy`); onClose(); })}

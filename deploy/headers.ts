@@ -33,9 +33,9 @@ export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
  * pricing and order pages too (D-188), the admin console (D-189), a team's
  * seats (D-190) and the legal pages (D-194); the team console's sections and
  * the profile (D-204); the Inbox, and `/mentions`, which it replaces (D-206);
- * Home (D-213).
+ * Home (D-213); Help (D-231).
  */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', ...LEGAL_PATHS];
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', '/help', ...LEGAL_PATHS];
 
 /**
  * Pages search engines must not list (D-189): the admin console, and Home
@@ -123,6 +123,8 @@ export function cloudflareRedirects(): string {
     '/mentions / 200',
     // The admin console (D-189), the same page again; its code is fetched only there.
     '/admin / 200',
+    // Help (D-231), the same page again.
+    '/help / 200',
     // The legal pages (D-194), the same page at their own addresses.
     ...LEGAL_PATHS.map((path) => `${path} / 200`),
     '',
