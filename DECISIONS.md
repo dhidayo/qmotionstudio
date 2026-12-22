@@ -5477,3 +5477,5 @@ Rejected:
 - Writing the "Your photo here" frame into the opened design: it would be a file no device has, which every save, export and copy would have to know about.
 - Refunding AI credits on a 4xx: a request the service refused for its content is one the model's provider has already handled.
 - Moving the folder rail's choice into the address with the other choices: the rail's picker is its own component (D-224), shared with its own tests; a later change can add it.
+
+**Legal wording approved.** On 22 December 2026 the owner approved this release's legal wording for the live site: the privacy policy's new text on deleting a design (the Designs page, Move to Bin, Delete forever, or deleted for good after 30 days), the cookie policy's `ms.shellRail` entry, and the "last updated" date of 22 December 2026. The design-pictures and Manage designs sentences, already on the pages from D-221 and D-222, are approved with them. The AI privacy draft (`docs/ai-privacy-draft.md`) is not part of this approval; it waits until AI design is switched on.

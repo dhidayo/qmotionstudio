@@ -28,8 +28,9 @@ Written for the next session. It replaces the "where things stand" parts of
 
 ## The test version's services
 
-- **Database:** D1 `qms-accounts-staging`. Migrations 0001 to 0800 are applied
-  and listed in its `d1_migrations` table. To apply a new one, send the
+- **Database:** D1 `qms-accounts-staging`. Migrations 0001 to 0990 are applied
+  and listed in its `d1_migrations` table (0930 to 0990 on 22 December 2026,
+  for the December release, D-232). To apply a new one, send the
   migration file to the D1 query API
   (`/accounts/<account>/d1/database/<id>/query`), then record it with
   `INSERT INTO d1_migrations (name) VALUES ('<file>')`. Apply it before the
