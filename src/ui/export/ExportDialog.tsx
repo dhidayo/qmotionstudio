@@ -38,6 +38,7 @@ import { useSignInToExport } from './SignInToExport';
 import { proFeaturesIn } from '@/entitlements/proContent';
 import { lapsedExportMessage, lapsedSizeMessage, lapsedWatermarkMessage, type TeamLapse } from '@/orders/teamLapse';
 import { useTeamLapse } from '@/orders/useTeamLapse';
+import { canShareData, copyCaption, ShareStep } from './ShareStep';
 
 /** One finished file: the size it is, and for a video whether it was filmed as it played (D-127). */
 type Made = { readonly aspect: Aspect; readonly file: File; readonly live: boolean; readonly fits: boolean };
@@ -75,6 +76,8 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
   const preset = IMAGE_PRESETS[project.aspect].find((p) => p.id === presetId) ?? defaultImagePreset(project.aspect, limits.maxImageShortEdge);
   const picture = imageSize(project.aspect, preset);
   const [phase, setPhase] = useState<Phase>({ kind: 'idle' });
+  // Whether Share to… is open under what was made (D-225); its own caption box stands in for the one above.
+  const [sharePanel, setSharePanel] = useState(false);
   const [formats, setFormats] = useState<FormatAvailability[] | null>(null);
   const handle = useRef<ExportHandle | null>(null);
 
@@ -299,7 +302,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         )}
 
         {making === 'image' ? (
-          <ImageExport preset={preset} onPreset={setPresetId} onClose={onClose} sizes={sizes} moment={moment} sizeChoice={sizeChoice} />
+          <ImageExport preset={preset} onPreset={setPresetId} onClose={onClose} sizes={sizes} moment={moment} sizeChoice={sizeChoice} sharePanel={sharePanel} onSharePanel={setSharePanel} />
         ) : (<>
 
         {!offline && (
@@ -356,7 +359,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
           />
         </Section>
 
-        <CaptionField sizes={sizes} />
+        {!(sharePanel && phase.kind === 'done') && <CaptionField sizes={sizes} />}
 
         {fellBack !== null && settings.format === 'webm' && !formatLocked && (
           <p className="mb-3 rounded-md bg-sunk px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-muted" data-export-mp4-fallback>
@@ -395,7 +398,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }): React.JSX.El
         )}
 
         {phase.kind === 'done' && (
-          <Finished kind="video" made={phase.made} seconds={phase.seconds} toPhotos={phase.toPhotos} note={phase.note} />
+          <Finished kind="video" made={phase.made} seconds={phase.seconds} toPhotos={phase.toPhotos} note={phase.note} sharePanel={sharePanel} onSharePanel={setSharePanel} />
         )}
 
         {/* Said, because it explains a jerky file: this browser could only film the preview as it played (D-127). */}
@@ -507,6 +510,8 @@ function ImageExport({
   sizes,
   moment,
   sizeChoice,
+  sharePanel,
+  onSharePanel,
 }: {
   preset: ImagePreset;
   onPreset: (id: string) => void;
@@ -515,6 +520,8 @@ function ImageExport({
   sizes: readonly Aspect[];
   moment: PictureMoment;
   sizeChoice: React.JSX.Element;
+  sharePanel: boolean;
+  onSharePanel: (open: boolean) => void;
 }): React.JSX.Element {
   const project = useEditor((s) => s.project);
   const media = useMediaStore();
@@ -657,7 +664,7 @@ function ImageExport({
         )}
       </Section>
 
-      <CaptionField sizes={sizes} />
+      {!(sharePanel && state.kind === 'done') && <CaptionField sizes={sizes} />}
 
       {lapsedPro ? (
         <TeamLapseNote lapse={lapse} text={lapsedExportMessage(lapse).text} />
@@ -680,7 +687,7 @@ function ImageExport({
         </p>
       )}
       {state.kind === 'error' && <p className="mb-3 text-[11.5px] text-danger">{state.message}</p>}
-      {state.kind === 'done' && <Finished kind="image" made={state.made} seconds={null} toPhotos={state.share} note={state.note} />}
+      {state.kind === 'done' && <Finished kind="image" made={state.made} seconds={null} toPhotos={state.share} note={state.note} sharePanel={sharePanel} onSharePanel={onSharePanel} />}
 
       <div className="ui-dialog-foot mt-4">
         <Button onClick={onClose}>Close</Button>
@@ -961,29 +968,12 @@ function CaptionField({ sizes }: { sizes: readonly Aspect[] }): React.JSX.Elemen
   );
 }
 
-/** Copies the caption and says so, as one notice (D-191). */
-function copyCaption(caption: string): void {
-  if (caption.trim() === '') return;
-  const { showToast } = useEditor.getState();
-  // Absent outside a secure page, whatever the types say.
-  const clipboard = navigator.clipboard as Clipboard | undefined;
-  if (clipboard === undefined) {
-    showToast('This browser could not copy the caption. Select it in the box and copy it.');
-    return;
-  }
-  clipboard.writeText(caption)
-    .then(() => { showToast('Caption copied. Paste it into your post.'); })
-    .catch((error: unknown) => {
-      console.error('Copying the caption failed.', error);
-      showToast('This browser could not copy the caption. Select it in the box and copy it.');
-    });
-}
-
 /**
  * What was made, and where it went. On a computer each file is already
  * saved; on a phone they are offered to Photos through the share sheet
  * (D-125), all at once where the phone takes several, else one by one.
  * With a caption, a Copy caption button for whoever saves rather than shares.
+ * Under it, Share (D-225): the device's own share menu, and Share to…
  */
 function Finished({
   kind,
@@ -991,12 +981,16 @@ function Finished({
   seconds: took,
   toPhotos,
   note,
+  sharePanel,
+  onSharePanel,
 }: {
   kind: 'video' | 'image';
   made: readonly Made[];
   seconds: number | null;
   toPhotos: boolean;
   note: string | null;
+  sharePanel: boolean;
+  onSharePanel: (open: boolean) => void;
 }): React.JSX.Element {
   const caption = useEditor((s) => s.project.caption ?? '');
   const hasCaption = caption.trim() !== '';
@@ -1037,11 +1031,12 @@ function Finished({
           {made.some((m) => !m.fits) && <p className="mt-1.5 text-[11.5px] text-ink-muted">One is larger than its size allows; a design with fewer photos makes a smaller file.</p>}
         </div>
       )}
-      {hasCaption && !toPhotos && (
+      {hasCaption && !toPhotos && !sharePanel && (
         <button type="button" onClick={() => { copyCaption(caption); }} className="ui-btn ui-btn--secondary mb-3 min-h-9 w-full text-[13px] pointer-coarse:min-h-11" data-copy-caption>
           Copy caption
         </button>
       )}
+      <ShareStep kind={kind} made={made} toPhotos={toPhotos} open={sharePanel} onOpen={onSharePanel} />
     </>
   );
 }
@@ -1137,15 +1132,6 @@ function SaveToPhotos({ kind, made, caption }: { kind: 'video' | 'image'; made: 
 
 function canShareFiles(files: readonly File[]): boolean {
   return canShareData({ files: [...files] });
-}
-
-function canShareData(data: ShareData): boolean {
-  if (typeof navigator.canShare !== 'function') return false;
-  try {
-    return navigator.canShare(data);
-  } catch {
-    return false;
-  }
 }
 
 function Progress({ progress }: { progress: ExportProgress }): React.JSX.Element {
