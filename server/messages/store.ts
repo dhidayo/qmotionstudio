@@ -814,6 +814,28 @@ export async function updateGroup(db: D1Database, actorId: string, groupId: stri
 }
 
 /**
+ * Someone in a group leaves it themselves (D-227): only their own place, never
+ * anyone else's, and only a group's: the team chat is everyone's and a direct
+ * conversation has two people by definition. It is reached as any other
+ * conversation (`reach`), so the caller must be on the team and in the group.
+ * The group's people see "Ada left the group"; the leaver's messages stay.
+ * Nobody hands anything over: groups are managed by the team's owner and
+ * admins, not by the people in them, so a group is never left unmanaged,
+ * even when its last person leaves.
+ */
+export async function leaveGroup(db: D1Database, actorId: string, conversationId: string, now: number): Promise<{ readonly ok: true; readonly teamOwnerId: string; readonly left: boolean } | Failed> {
+  const reached = await reach(db, actorId, conversationId, now);
+  if (!reached.ok) return reached;
+  if (reached.row.kind === 'team') return refusal(400, 'NOT_A_GROUP', 'The team chat is for everyone on the team, so it cannot be left.');
+  if (reached.row.kind !== 'group') return refusal(400, 'NOT_A_GROUP', 'Only a group can be left. A direct conversation stays between the two of you.');
+  const gone = await db.prepare('DELETE FROM team_conversation_member WHERE conversation_id = ? AND user_id = ?').bind(conversationId, actorId).run();
+  // Two presses at once leave once and write one line.
+  const left = gone.meta.changes > 0;
+  if (left) await writeEvent(db, conversationId, actorId, 'left', '', now);
+  return { ok: true, teamOwnerId: reached.context.ownerId, left };
+}
+
+/**
  * The owner or an admin deletes a group. Its messages, mentions, read markers
  * and people go at once; only the archived row stays, so the audit log's
  * entries still point at something. Nobody can open it again.

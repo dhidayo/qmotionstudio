@@ -54,6 +54,8 @@ export const messagesApi = {
     ask(`${conversation(id)}/messages/${encodeURIComponent(messageId)}`, { method: 'PATCH', json: { body } }),
   remove: (id: string, messageId: string): Promise<MessagesOutcome<{ ok: true }>> =>
     ask(`${conversation(id)}/messages/${encodeURIComponent(messageId)}`, { method: 'DELETE' }),
+  /** Leaves a group: the caller only (D-227). */
+  leave: (id: string): Promise<MessagesOutcome<{ ok: true }>> => ask(`${conversation(id)}/leave`, { method: 'POST' }),
   read: (id: string, upTo: number): Promise<MessagesOutcome<{ ok: true }>> => ask(`${conversation(id)}/read`, { method: 'POST', json: { upTo } }),
   inbox: (): Promise<MessagesOutcome<InboxAnswer>> => ask('/inbox'),
   readInbox: (): Promise<MessagesOutcome<{ ok: true }>> => ask('/inbox/read', { method: 'POST', json: {} }),

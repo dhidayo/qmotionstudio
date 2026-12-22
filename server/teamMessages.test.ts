@@ -874,6 +874,104 @@ describe('groups: who may read and write them (D-211)', () => {
   });
 });
 
+const leave = (t: Team, who: string, id: string, init: Init = {}): Promise<Response> =>
+  call(t.env, `${API}/conversations/${id}/leave`, { method: 'POST', cookie: who, ...init });
+
+describe('leaving a group yourself (D-227)', () => {
+  it('takes only the caller out, writes "left" for its people, keeps their messages, and is audited', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    await post(t, t.viewer, id, 'My last word');
+    const left = await leave(t, t.viewer, id);
+    expect(left.status, await left.clone().text()).toBe(200);
+    expect((await page(t, t.viewer, id)).status).toBe(404);
+    expect((await conversations(t, t.viewer)).conversations.some((c) => c.id === id)).toBe(false);
+    // The editor is still in it, sees the line and the viewer's earlier message.
+    const seen = (await (await page(t, t.editor, id)).json() as Page).messages as GroupMessage[];
+    expect(seen[0]).toMatchObject({ event: 'left', authorName: 'viewer', canDelete: false });
+    expect(seen.some((m) => m.body === 'My last word')).toBe(true);
+    expect((await conversations(t, t.editor)).conversations.find((c) => c.id === id)?.preview).toBe('viewer left the group');
+    const listed = await (await groupsOf(t, t.owner)).json() as { groups: Group[] };
+    expect(listed.groups[0]?.memberIds).toEqual([t.ids.editor]);
+    const audit = groupAudit(t);
+    expect(audit.map((a) => a.action)).toEqual(['team.group.created', 'team.group.left']);
+    expect(audit[1]?.actor_id).toBe(t.ids.viewer);
+    // A second press changes nothing and writes no second line.
+    expect((await leave(t, t.viewer, id)).status).toBe(404);
+    const lines = (await (await page(t, t.editor, id)).json() as Page).messages as GroupMessage[];
+    expect(lines.filter((m) => m.event === 'left')).toHaveLength(1);
+  });
+
+  it('stops its unread messages and mentions counting at once', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    expect((await post(t, t.editor, id, `<@${t.ids.viewer}> over to you`)).status).toBe(201);
+    expect(await unread(t, t.viewer)).toMatchObject({ messages: 1 });
+    const before = await (await call(t.env, `${API}/inbox`, { cookie: t.viewer })).json() as { items: { kind: string }[]; unread: number };
+    expect(before.items.some((i) => i.kind === 'message-mention')).toBe(true);
+    expect((await leave(t, t.viewer, id)).status).toBe(200);
+    expect(await unread(t, t.viewer)).toEqual({ total: 0, messages: 0, mentions: 0 });
+    const after = await (await call(t.env, `${API}/inbox`, { cookie: t.viewer })).json() as { items: unknown[]; unread: number };
+    expect(after).toEqual({ items: [], unread: 0 });
+    // Nor can they be mentioned in it any more.
+    expect(await codeOf(await post(t, t.editor, id, `<@${t.ids.viewer}> still there?`))).toBe('NOT_IN_CONVERSATION');
+  });
+
+  it('cannot be used on the team chat or a direct conversation', async () => {
+    const t = await team();
+    const chat = await teamChatId(t, t.editor);
+    const direct = await directWith(t, t.editor, t.ids.viewer);
+    for (const id of [chat, direct]) {
+      const response = await leave(t, t.editor, id);
+      expect(response.status).toBe(400);
+      expect(await codeOf(response)).toBe('NOT_A_GROUP');
+    }
+    expect((await page(t, t.editor, direct)).status).toBe(200);
+    expect(groupAudit(t)).toEqual([]);
+  });
+
+  it('is not found for anyone outside the group, the owner and admins who manage it included, and asks for a session and our origin', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    for (const who of [t.owner, t.admin, t.other]) expect((await leave(t, who, id)).status).toBe(404);
+    expect((await leave(t, t.stranger, id)).status).toBe(403);
+    expect((await call(t.env, `${API}/conversations/${id}/leave`, { method: 'POST' })).status).toBe(401);
+    expect((await leave(t, t.viewer, id, { origin: 'https://elsewhere.example.test' })).status).toBe(403);
+    expect((await leave(t, t.viewer, id, { origin: null })).status).toBe(403);
+    expect((await call(t.env, `${API}/conversations/${id}/leave`, { cookie: t.viewer })).status).toBe(405);
+    // Nobody was taken out.
+    const listed = await (await groupsOf(t, t.owner)).json() as { groups: Group[] };
+    expect(listed.groups[0]?.memberIds.sort()).toEqual([t.ids.editor, t.ids.viewer].sort());
+  });
+
+  it('lets a manager in the group leave it too, and the last person leave, the group staying for the owner and admins', async () => {
+    const t = await team();
+    const made = await makeGroup(t, t.admin, 'Launch', [t.ids.admin, t.ids.editor]);
+    const id = (await made.json() as { id: string }).id;
+    expect((await leave(t, t.admin, id)).status).toBe(200);
+    expect((await page(t, t.admin, id)).status).toBe(404);
+    expect((await leave(t, t.editor, id)).status).toBe(200);
+    const listed = await (await groupsOf(t, t.admin)).json() as { groups: Group[] };
+    expect(listed.groups).toEqual([expect.objectContaining({ id, title: 'Launch', memberIds: [], member: false })]);
+    // A manager can put people back; they read what came before, none of it unread.
+    expect((await changeGroup(t, t.owner, id, { memberIds: [t.ids.editor] })).status).toBe(200);
+    const back = (await (await page(t, t.editor, id)).json() as Page).messages as GroupMessage[];
+    expect(back.map((m) => m.event)).toEqual(['added', 'left', 'left', 'created']);
+    expect((await unread(t, t.editor)).messages).toBe(0);
+  });
+
+  it('uses the team-change rate limit', async () => {
+    const t = await team();
+    const id = await designGroup(t);
+    let limited = false;
+    for (let i = 0; i <= API_LIMITS.team.max && !limited; i += 1) {
+      const response = await leave(t, t.viewer, id);
+      if (response.status === 429) limited = true;
+    }
+    expect(limited).toBe(true);
+  });
+});
+
 describe('the groups migration (D-211)', () => {
   it('runs on a database that already holds conversations and messages, and leaves them as they were', () => {
     const db = memoryD1();

@@ -35,3 +35,20 @@ export function selfAddNote(meId: string, before: readonly string[], after: read
   if (before.includes(meId) || !after.includes(meId)) return null;
   return 'Adding yourself lets you read this group’s messages. Its people will see “added themselves to the group”, and it is recorded.';
 }
+
+/**
+ * What leaving a group does, said before it is done (D-227). `others` is how
+ * many other people are in it: the last to leave is told the group stays.
+ */
+export function leaveWords(title: string, others: number): { readonly question: string; readonly detail: readonly string[] } {
+  const detail = [
+    'You will stop getting its messages, and it leaves your Inbox.',
+    'Your earlier messages stay in the group, and its people will see that you left.',
+    'Someone who manages the group, your team’s owner or an admin, can add you back.',
+  ];
+  if (others === 0) detail.push('You are the last person in it. The group stays for your team’s owner and admins to add people to or delete.');
+  return { question: `Leave “${title}”?`, detail };
+}
+
+/** Said once someone has left a group, for everyone and for screen readers. */
+export const leftWords = (title: string): string => `You left “${title}”.`;

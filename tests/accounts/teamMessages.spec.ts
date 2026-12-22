@@ -221,3 +221,79 @@ test('groups: the owner makes one, its member writes in it, and the owner reads 
 
   await Promise.all([boss.context.close(), member.context.close()]);
 });
+
+test('leaving a group: a member leaves from its conversation and the owner from Edit group, each after a confirm (D-227)', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const ownerEmail = uniqueEmail('leaveowner');
+  const memberEmail = uniqueEmail('leavemember');
+  const boss = await person(browser, ownerEmail);
+  const plan = await boss.page.request.post('/api/dev/team-plan?seats=5', { headers: { Origin: ORIGIN } });
+  expect(plan.status(), await plan.text()).toBe(200);
+  const member = await person(browser, memberEmail);
+  const sent = await boss.page.request.post('/api/team/invites', { headers: { Origin: ORIGIN }, data: { email: memberEmail, role: 'editor' } });
+  expect(sent.status(), await sent.text()).toBe(201);
+  const invite = await mailTo(boss.page.request, memberEmail, 'You are invited to a team');
+  const token = /invite=([A-Za-z0-9_-]+)/.exec(invite.text)?.[1] ?? '';
+  const accepted = await member.page.request.post('/api/team/accept', { headers: { Origin: ORIGIN }, data: { token } });
+  expect(accepted.status(), await accepted.text()).toBe(200);
+  const memberId = (await sessionOf(member.page.request))?.user.id ?? '';
+
+  // The owner makes a group of the two of them and mentions the member in it.
+  const made = await boss.page.request.post('/api/team/messages/groups', { headers: { Origin: ORIGIN }, data: { name: 'Launch crew', memberIds: [(await sessionOf(boss.page.request))?.user.id, memberId] } });
+  expect(made.status(), await made.text()).toBe(201);
+  const groupId = (await made.json() as { id: string }).id;
+  const said = await boss.page.request.post(`/api/team/messages/conversations/${groupId}/messages`, { headers: { Origin: ORIGIN }, data: { body: `<@${memberId}> the brief is ready` } });
+  expect(said.status(), await said.text()).toBe(201);
+
+  // The member sees it unread, opens it, and Leave group asks first; Escape stays and gives focus back.
+  await member.page.goto('/inbox');
+  const groupLink = member.page.locator(`[data-conversation-link="${groupId}"]`);
+  await expect(groupLink.locator('[data-unread-count]')).toHaveAttribute('data-unread-count', '1', { timeout: 20_000 });
+  await groupLink.click();
+  const pane = member.page.locator(`[data-conversation="${groupId}"]`);
+  const leave = pane.locator('[data-leave-group]');
+  await expect(leave).toBeVisible();
+  await leave.click();
+  const confirm = member.page.getByRole('dialog', { name: 'Leave “Launch crew”?' });
+  await expect(confirm).toContainText('You will stop getting its messages');
+  await expect(confirm).toContainText('Your earlier messages stay in the group');
+  await expect(confirm).toContainText('can add you back');
+  await expect(confirm.getByRole('button', { name: 'Stay in the group' })).toBeFocused();
+  await member.page.keyboard.press('Escape');
+  await expect(confirm).toHaveCount(0);
+  await expect(leave).toBeFocused();
+  expect((await member.page.request.get(`/api/team/messages/conversations/${groupId}/messages`)).status()).toBe(200);
+
+  // Leaving: the group goes from the list, a line says so and takes focus, and it is closed to them.
+  await leave.click();
+  await confirm.getByRole('button', { name: 'Leave group' }).click();
+  await expect(confirm).toHaveCount(0);
+  await expect(groupLink).toHaveCount(0);
+  const note = member.page.locator('[data-left-group-note]');
+  await expect(note).toHaveText('You left “Launch crew”.');
+  await expect(note).toBeFocused();
+  expect((await member.page.request.get(`/api/team/messages/conversations/${groupId}/messages`)).status()).toBe(404);
+  const counts = await (await member.page.request.get('/api/team/messages/unread')).json() as { total: number };
+  expect(counts.total).toBe(0);
+  const inbox = await (await member.page.request.get('/api/team/messages/inbox')).json() as { items: unknown[] };
+  expect(inbox.items).toEqual([]);
+
+  // The owner sees the line in the group, then leaves it from Edit group; it stays in Groups with nobody in it.
+  await boss.page.goto(`/inbox?c=${groupId}`);
+  const bossPane = boss.page.locator(`[data-conversation="${groupId}"]`);
+  await expect(bossPane.locator('[data-message-event="left"]')).toContainText('left the group', { timeout: 20_000 });
+  await bossPane.locator('[data-manage-group]').click();
+  const edit = boss.page.getByRole('dialog', { name: 'Edit group' });
+  await edit.locator('[data-leave-group]').click();
+  const last = boss.page.getByRole('dialog', { name: 'Leave “Launch crew”?' });
+  await expect(last).toContainText('You are the last person in it');
+  await last.getByRole('button', { name: 'Leave group' }).click();
+  await expect(last).toHaveCount(0);
+  await expect(edit).toHaveCount(0);
+  await expect(boss.page.locator('[data-left-group-note]')).toHaveText('You left “Launch crew”.');
+  await expect(boss.page.locator(`[data-conversation-link="${groupId}"]`)).toHaveCount(0);
+  const groups = await (await boss.page.request.get('/api/team/messages/groups')).json() as { groups: { id: string; memberIds: string[] }[] };
+  expect(groups.groups.find((g) => g.id === groupId)?.memberIds).toEqual([]);
+
+  await Promise.all([boss.context.close(), member.context.close()]);
+});

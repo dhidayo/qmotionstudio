@@ -7,7 +7,7 @@ import type { Email } from '../plans/emails';
 import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { readCapped } from '../cloud/routes';
 import {
-  archiveGroup, createGroup, deleteMessage, editMessage, emailPreview, inboxOf, listConversations, listGroups, listMessages, readConversation,
+  archiveGroup, createGroup, deleteMessage, editMessage, emailPreview, inboxOf, leaveGroup, listConversations, listGroups, listMessages, readConversation,
   readInbox, readInboxItem, sendMessage, setEmails, startDirect, unreadOf, updateGroup,
 } from './store';
 
@@ -21,6 +21,7 @@ import {
  *   PATCH  /conversations/:id/messages/:message    { body }: edit (its author)
  *   DELETE /conversations/:id/messages/:message    delete (its author; the owner and admins in the team chat, audited)
  *   POST   /conversations/:id/read                 { upTo }: read up to that time
+ *   POST   /conversations/:id/leave                leave a group yourself (its people only; never the team chat or a direct one; audited; D-227)
  *   GET    /inbox                                  mentions and comments on the caller's designs
  *   POST   /inbox/read                             mark them read
  *   POST   /inbox/read-one                         { kind, id }: mark one of them read (D-214)
@@ -186,6 +187,15 @@ const groupArchive: Handler = async (call) => {
   return json({ ok: true });
 };
 
+/** The caller takes themselves out of a group (D-227): there is no id of anyone else to send. */
+const groupLeave: Handler = async (call) => {
+  const groupId = call.params[0] ?? '';
+  const result = await leaveGroup(call.deps.db, call.userId, groupId, call.deps.now);
+  if (!result.ok) return refuse(result.status, result.code, result.message);
+  if (result.left) await auditGroup(call, 'team.group.left', groupId, { team: result.teamOwnerId });
+  return json({ ok: true });
+};
+
 const CONVERSATION = `^/conversations/${ID}`;
 
 const ROUTES: readonly Route[] = [
@@ -196,6 +206,7 @@ const ROUTES: readonly Route[] = [
   { method: 'PATCH', pattern: new RegExp(`${CONVERSATION}/messages/${ID}$`), limit: API_LIMITS.messageWrite, handler: edit, body: MESSAGE_BYTES },
   { method: 'DELETE', pattern: new RegExp(`${CONVERSATION}/messages/${ID}$`), limit: API_LIMITS.messageWrite, handler: remove },
   { method: 'POST', pattern: new RegExp(`${CONVERSATION}/read$`), limit: API_LIMITS.messageWrite, handler: read, body: SMALL_BYTES },
+  { method: 'POST', pattern: new RegExp(`${CONVERSATION}/leave$`), limit: API_LIMITS.team, handler: groupLeave },
   { method: 'GET', pattern: /^\/inbox$/, limit: API_LIMITS.messageRead, handler: inbox },
   { method: 'POST', pattern: /^\/inbox\/read$/, limit: API_LIMITS.messageWrite, handler: inboxRead, body: SMALL_BYTES },
   { method: 'POST', pattern: /^\/inbox\/read-one$/, limit: API_LIMITS.messageWrite, handler: inboxReadOne, body: SMALL_BYTES },

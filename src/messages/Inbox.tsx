@@ -9,6 +9,8 @@ import './inbox.css';
 import { messagesApi } from './api';
 import { Composer } from './Composer';
 import { GroupDialog, type GroupDialogMode } from './GroupDialog';
+import { leftWords } from './groups';
+import { LeaveGroup } from './LeaveGroup';
 import { labelOf } from './mentionText';
 import {
   MESSAGE_POLL_HIDDEN_MS, MESSAGE_POLL_MS, badgeFigure, canManageGroups, eventWords, unreadWords,
@@ -112,6 +114,10 @@ export function Inbox({ account, inWindow }: {
   const narrow = useNarrow();
   const listRef = useRef<HTMLDivElement>(null);
   const [groupDialog, setGroupDialog] = useState<GroupDialogMode | null>(null);
+  const [left, setLeft] = useState<{ readonly words: string } | null>(null);
+  const leftNote = useRef<HTMLParagraphElement>(null);
+  // After the conversation that opens next has taken focus for its heading: the line saying the group was left takes it.
+  useEffect(() => { if (left !== null) leftNote.current?.focus(); }, [left]);
 
   const load = useCallback(async () => {
     const [result, feed] = await Promise.all([messagesApi.conversations(), messagesApi.unread()]);
@@ -140,6 +146,7 @@ export function Inbox({ account, inWindow }: {
   }, [windowed]);
 
   const go = useCallback((next: Place) => {
+    if (next.kind !== 'list') setLeft(null);
     if (!windowed && placeUrl(next) !== `${location.pathname}${location.search}`) history.pushState(history.state, '', placeUrl(next));
     setPlace(next);
   }, [windowed]);
@@ -153,6 +160,18 @@ export function Inbox({ account, inWindow }: {
   // On a computer something is always open: the team chat to begin with.
   const shown: Place = place.kind === 'list' && !narrow && conversations[0] !== undefined ? { kind: 'conversation', id: conversations[0].id } : place;
   const open = shown.kind === 'conversation' ? conversations.find((c) => c.id === shown.id) ?? null : null;
+  /**
+   * The caller left a group (D-227): it goes from the list at once, the badge
+   * and the list are asked afresh, and a line says so where focus lands.
+   */
+  const afterLeaving = (id: string, title: string): void => {
+    setAnswer({ ...answer, conversations: answer.conversations.filter((c) => c.id !== id) });
+    setLeft({ words: leftWords(title) });
+    go({ kind: 'list' });
+    void load();
+    void refreshUnread();
+  };
+
   const backToList = (): void => {
     go({ kind: 'list' });
     requestAnimationFrame(() => {
@@ -167,6 +186,7 @@ export function Inbox({ account, inWindow }: {
       <p className="lp-lede ib-lede">Your team’s chat, your groups, your direct messages, and where people mentioned you or commented on your designs.</p>
       <div className="ib-body">
         <div className="ib-side" ref={listRef} hidden={narrow && shown.kind !== 'list'}>
+          <p className="ib-left-note" role="status" ref={leftNote} tabIndex={-1} hidden={left === null} data-left-group-note>{left?.words}</p>
           <ConversationList
             account={account}
             answer={answer}
@@ -195,6 +215,7 @@ export function Inbox({ account, inWindow }: {
               onManage={() => {
                 setGroupDialog({ kind: 'edit', group: { id: open.id, title: open.title, memberIds: open.members ?? [], member: true, createdAt: 0 } });
               }}
+              onLeft={() => { afterLeaving(open.id, open.title); }}
             />
           )}
           {shown.kind === 'conversation' && open === null && (
@@ -212,6 +233,7 @@ export function Inbox({ account, inWindow }: {
           people={answer.people}
           meId={account.id}
           onClose={() => { setGroupDialog(null); }}
+          onLeft={(id, title) => { setGroupDialog(null); afterLeaving(id, title); }}
           onChanged={(next) => {
             void load().then(() => {
               if (next !== null) go({ kind: 'conversation', id: next });
@@ -483,7 +505,7 @@ function merge(known: readonly TeamMessage[], fresh: readonly TeamMessage[]): Te
   return [...byId.values()].sort((a, b) => b.createdAt - a.createdAt || (b.id < a.id ? -1 : 1));
 }
 
-function ConversationView({ summary, people, meId, narrow, role, onBack, onRead, onManage }: {
+function ConversationView({ summary, people, meId, narrow, role, onBack, onRead, onManage, onLeft }: {
   readonly summary: ConversationSummary;
   readonly people: readonly MessagePerson[];
   readonly meId: string;
@@ -492,6 +514,8 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
   readonly onBack: () => void;
   readonly onRead: () => void;
   readonly onManage: () => void;
+  /** The caller left this group (D-227). */
+  readonly onLeft: () => void;
 }): React.JSX.Element {
   const [messages, setMessages] = useState<TeamMessage[] | null>(null);
   const [more, setMore] = useState(false);
@@ -585,10 +609,15 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
           <h2 id={`ib-title-${summary.id}`} className="ib-h2" tabIndex={-1} ref={heading} data-conversation-title>{summary.title}</h2>
           <p className="ib-quiet" data-conversation-readers>{who}</p>
         </div>
-        {summary.kind === 'group' && canManageGroups(role) && (
-          <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm ib-btn ib-manage" onClick={onManage} data-manage-group aria-label={`Edit group ${summary.title}`}>
-            Edit group
-          </button>
+        {summary.kind === 'group' && (
+          <div className="ib-pane-actions">
+            {canManageGroups(role) && (
+              <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm ib-btn" onClick={onManage} data-manage-group aria-label={`Edit group ${summary.title}`}>
+                Edit group
+              </button>
+            )}
+            <LeaveGroup groupId={summary.id} title={summary.title} others={(summary.members ?? []).filter((id) => id !== meId).length} onLeft={onLeft} />
+          </div>
         )}
       </header>
       <p className="sr-only" role="status" aria-live="polite" data-message-announce>{said}</p>
