@@ -11,6 +11,7 @@ import { can } from '@/orders/teamRoles';
 import { messagesApi } from '@/messages/api';
 import { refreshUnread } from '@/messages/unread';
 import { openInbox } from '@/messages/inboxWindowState';
+import { FindHelp } from '@/library/FindHelp';
 import type { InboxItem } from '@/messages/rules';
 import '@/landing/landing.css';
 import './home.css';
@@ -18,6 +19,7 @@ import { CONTINUE_LIMIT, designHref, designsToBackUp, teamDesignHref, type HomeD
 import { forYouHref, forYouItems, forYouPlace, forYouWhat } from './forYou';
 import { openDesignFile } from './openDesignFile';
 import { readSharedFilter, restNotice, restingNotices, whichNotice, writeSharedFilter, type NoticeKind, type SharedFilter } from './notice';
+import { StorageRiskNotice } from './StorageRiskNotice';
 import { ago } from './time';
 import { WHERE_WORDS } from './where';
 import { useHome, type HomeData, type Remote } from './useHome';
@@ -57,7 +59,9 @@ export function HomePage(): React.JSX.Element {
         {file.input}
         <CreateBar empty={empty} onOpenFile={file.pick} busy={file.busy} />
         {file.problem !== null && <p role="alert" className="hm-problem" data-home-file-problem>{file.problem}</p>}
+        <StorageRiskNotice signedIn={data.viewer.status === 'signed-in'} />
         <ProtectNotice data={data} say={say} />
+        {empty && data.viewer.status !== 'checking' && <FindHelp place="home" />}
         {!empty && <ContinueSection data={data} now={now} />}
         {data.inbox !== null && data.team !== null && <ForYouSection data={data} now={now} say={say} />}
         {data.team !== null && <SharedSection data={data} now={now} />}

@@ -38,3 +38,117 @@
     align-items: flex-start;
   }
 }
+
+/*
+ * The Storage panel (D-223): the bar of used against the allowance, the
+ * largest designs and, when a plan lapses, the designs that do not fit.
+ * Calm: ink on the bar, the accent only once the allowance is passed.
+ */
+.pf-storage {
+  margin: 0 0 28px;
+  scroll-margin-top: 96px;
+}
+/* Focused only to be read from Home's link, never by Tab: no ring around a heading. */
+.pf-storage h2:focus {
+  outline: none;
+}
+.pf-storage .of-hint + .of-hint {
+  margin-top: 6px;
+}
+.pf-storage-figure {
+  margin: 0 0 10px;
+  font-size: 16px;
+}
+.pf-storage-percent {
+  color: var(--c-ink-muted);
+}
+.pf-bar {
+  height: 10px;
+  margin: 0 0 12px;
+  border: 1px solid var(--c-edge-field);
+  border-radius: 999px;
+  background: var(--c-sunk);
+  overflow: hidden;
+}
+.pf-bar-fill {
+  display: block;
+  height: 100%;
+  min-width: 2px;
+  border-radius: inherit;
+  background: var(--c-ink);
+}
+.pf-bar--over .pf-bar-fill {
+  background: var(--c-accent);
+}
+.pf-storage-part {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid var(--c-edge);
+}
+.pf-storage-h3 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 720;
+}
+.pf-storage-h4 {
+  margin: 16px 0 6px;
+  font-size: 15px;
+  font-weight: 700;
+}
+.pf-risk > p {
+  margin: 0 0 8px;
+}
+.pf-designs {
+  display: grid;
+  gap: 2px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.pf-design {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 2px 16px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--c-edge);
+}
+.pf-design:last-child {
+  border-bottom: 0;
+}
+.pf-design-name {
+  min-width: 0;
+  font-weight: 650;
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+.pf-design-meta {
+  color: var(--c-ink-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.pf-steps {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--c-ink);
+  font-size: 15px;
+}
+.pf-steps li + li {
+  margin-top: 4px;
+}
+.pf-steps a,
+.pf-link {
+  color: var(--c-accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.pf-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}

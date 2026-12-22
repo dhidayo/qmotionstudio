@@ -1,0 +1,77 @@
+/*
+ * "Can't find a design?" (D-223): a quiet disclosure under an empty list or
+ * search. Solid, on the page's own colours, with 44-pixel targets on a phone.
+ */
+.fh {
+  max-width: 44rem;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-xl);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  font-size: 15px;
+}
+.fh-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 10px 16px;
+  font-weight: 650;
+  cursor: pointer;
+  list-style: none;
+  border-radius: inherit;
+}
+.fh-summary::-webkit-details-marker {
+  display: none;
+}
+.fh-summary::before {
+  content: '';
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-right: 2px;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(-45deg);
+  transition: transform var(--t-fast, 120ms) ease;
+}
+.fh[open] > .fh-summary::before {
+  transform: rotate(45deg);
+}
+.fh-summary:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+.fh-list {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0 16px 16px 36px;
+  color: var(--c-ink-muted);
+  line-height: 1.5;
+}
+.fh-list strong {
+  color: var(--c-ink);
+  font-weight: 650;
+}
+.fh-who {
+  color: var(--c-ink);
+  overflow-wrap: anywhere;
+}
+.fh-link {
+  display: inline;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--c-accent);
+  font: inherit;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) {
+  .fh-summary::before {
+    transition: none;
+  }
+}
