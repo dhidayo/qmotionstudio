@@ -103,6 +103,31 @@ export interface Env {
    * values, buyers are told the details follow by email.
    */
   readonly PAYMENT_DETAILS?: string;
+
+  /*
+   * Posting to social media (D-226), built and switched off. Off unless
+   * SOCIAL_POSTING is "on", SOCIAL_TOKEN_KEY is set, and a platform has both
+   * its id and secret (server/social/settings.ts). Never set to "on" in
+   * wrangler.jsonc until the owner is ready; docs/social-posting.md.
+   */
+  /** A var: "on" to switch it on. */
+  readonly SOCIAL_POSTING?: string;
+  /** 32 random bytes, base64: encrypts the platforms' tokens and signs file addresses. */
+  readonly SOCIAL_TOKEN_KEY?: string;
+  /** Comma-separated addresses that may use it while the platforms review the app. Never in code or commits. */
+  readonly SOCIAL_TESTERS?: string;
+  readonly FACEBOOK_APP_ID?: string;
+  readonly FACEBOOK_APP_SECRET?: string;
+  readonly INSTAGRAM_APP_ID?: string;
+  readonly INSTAGRAM_APP_SECRET?: string;
+  readonly LINKEDIN_CLIENT_ID?: string;
+  readonly LINKEDIN_CLIENT_SECRET?: string;
+  readonly YOUTUBE_CLIENT_ID?: string;
+  readonly YOUTUBE_CLIENT_SECRET?: string;
+  readonly TIKTOK_CLIENT_KEY?: string;
+  readonly TIKTOK_CLIENT_SECRET?: string;
+  readonly X_CLIENT_ID?: string;
+  readonly X_CLIENT_SECRET?: string;
 }
 
 /** What only the Worker's entry can give: the build flag, and the runtime's waitUntil. */

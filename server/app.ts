@@ -23,6 +23,9 @@ import { r2CloudStorage } from './cloud/store';
 import { purgeBin, type BinPurge } from './cloud/bin';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { verifyTurnstile } from './turnstile';
+import { handleSocialApi } from './social/routes';
+import { socialSettings } from './social/settings';
+import { forgetSocialOf, runDailySocialJobs, type SocialJobReport } from './social/store';
 
 /**
  * Everything under `/api` (D-187). The Worker is only run for these paths
@@ -53,7 +56,11 @@ function setup(env: Env, runtime: Runtime): Setup {
   if (known) return known;
   const config = readConfig(env, runtime.dev);
   const sender = senderFor(env, runtime, config);
-  const auth = createAuth(config, { db: env.DB, media: env.MEDIA, sender, waitUntil: runtime.waitUntil, log, fetch: (input, init) => fetch(input, init) });
+  const auth = createAuth(config, {
+    db: env.DB, media: env.MEDIA, sender, waitUntil: runtime.waitUntil, log, fetch: (input, init) => fetch(input, init),
+    // Connected social media accounts go with the account (D-226), withdrawn at each platform where it allows.
+    forgetSocial: (userId) => forgetSocialOf({ db: env.DB, bucket: env.MEDIA, settings: socialSettings(env), fetch: (input, init) => fetch(input, init) }, userId),
+  });
   const made = { config, auth, sender, waitUntil: runtime.waitUntil };
   setups.set(env, made);
   return made;
@@ -320,6 +327,17 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       ip: clientIp(request, made.config.dev),
     });
     if (account) return finish(account, path);
+    // Posting to connected social media accounts (D-226): 404 throughout until switched on.
+    const social = await handleSocialApi(request, path, {
+      db: env.DB,
+      bucket: env.MEDIA,
+      settings: socialSettings(env),
+      auth: made.auth,
+      config: made.config,
+      now: Date.now(),
+      fetch: (input, init) => fetch(input, init),
+    });
+    if (social) return finish(social);
     // Team messages (D-206), before the team's own routes, which answer the rest of /api/team.
     const messages = await handleMessagesApi(request, path, {
       db: env.DB,
@@ -379,7 +397,7 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
  * Emails go by the same sender as sign-in codes. Last, designs in the Bin
  * for 30 days are deleted for good (D-220).
  */
-export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport & OrderJobReport & { readonly bin: BinPurge }> {
+export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport & OrderJobReport & SocialJobReport & { readonly bin: BinPurge }> {
   const made = setup(env, runtime);
   const sender = senderFor(env, runtime, made.config);
   // The online copies (D-195) once R2 is bound; before that, nothing is stored online.
@@ -404,6 +422,8 @@ export async function runScheduled(env: Env, runtime: Runtime, now: number = Dat
     storage,
   });
   const bin = env.MEDIA === undefined ? { designs: 0, freedBytes: 0 } : await purgeBin(env.DB, env.MEDIA, now);
-  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders, bin })}`);
-  return { ...report, ...orders, bin };
+  // Files sent up to be posted to social media (D-226): gone after posting, an hour unused, or a day at most.
+  const social = await runDailySocialJobs(env.DB, env.MEDIA, now);
+  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders, ...social, bin })}`);
+  return { ...report, ...orders, ...social, bin };
 }

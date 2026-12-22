@@ -12,6 +12,7 @@ import type { AppConfig } from './config';
 import { deleteEverything } from './cloud/store';
 import { forgetMessagesOf } from './messages/store';
 import { deleteAvatarObject, forgetAvatarSource } from './account/routes';
+import { forgetSocialOf } from './social/store';
 import { importGooglePicture, type PictureFetch } from './account/googlePicture';
 import type { D1Database, R2Bucket } from './env';
 import type { EmailSender } from './email/send';
@@ -94,6 +95,13 @@ export type AuthDeps = {
   readonly log: (line: string) => void;
   /** The Worker's own fetch, for copying a Google picture (D-212); the global one when left out. */
   readonly fetch?: PictureFetch;
+  /**
+   * Posting to social media (D-226): withdraws each connected account's access
+   * where the platform allows it and deletes the tokens, files and posts. Given
+   * by server/app.ts, which holds the platforms' settings; without it the rows
+   * and files are still deleted.
+   */
+  readonly forgetSocial?: (userId: string) => Promise<unknown>;
 };
 
 /**
@@ -256,6 +264,8 @@ export function authOptions(config: AppConfig, deps: AuthDeps) {
             const gone = await deleteEverything(deps.db, deps.media, user.id);
             // Team messages (D-206): read markers and settings go; their messages keep their place as "Deleted account".
             await forgetMessagesOf(deps.db, user.id, Date.now());
+            // Connected social media accounts (D-226): access withdrawn where possible, tokens and files deleted.
+            await (deps.forgetSocial ?? ((id: string) => forgetSocialOf({ db: deps.db, bucket: deps.media, settings: null, fetch: (input, init) => fetch(input, init) }, id)))(user.id);
             if (gone.projects > 0 || gone.media > 0) {
               await recordAudit(deps.db, {
                 action: 'cloud.account-data.deleted', targetType: 'user', targetId: user.id,

@@ -5303,6 +5303,27 @@ Rejected:
 - A second caption kept on this device: the caption already lives with the design (D-191); a second copy would drift from it.
 - TikTok's 4,000 in-app limit: 2,200 fits everywhere TikTok posts from, its own upload API included.
 
+## D-226 — Share to social media, part two: posting straight to connected accounts, built and switched off
+
+Part one is the device's own share sheet after export. Part two lets someone connect a Facebook Page, an Instagram professional account, a LinkedIn profile, a YouTube channel, a TikTok or an X account, and post an exported design to it from Stovida. It is built now and stays off until Stovida runs on its real address and each platform has approved the app. The owner's steps, costs and review times, with sources, are in `docs/social-posting.md`.
+
+**The switch.** Nothing exists unless the Worker var `SOCIAL_POSTING` is exactly "on", the secret `SOCIAL_TOKEN_KEY` is set, and a platform has both its client id and secret; each platform appears by itself when its two keys are set. While the platforms review the app, the secret `SOCIAL_TESTERS` (comma-separated addresses) limits it to those accounts. Off, or for anyone not on the list, every `/api/social` address answers 404 and the account page shows nothing. `wrangler.jsonc` sets none of these.
+
+**The server** (`server/social/`). One connector interface (authorise address, code for tokens, refresh, who was connected, post a picture, post a video, ask again while the platform processes, withdraw access) and one connector per platform, written from the official documentation and each marked "not yet tried against the live API". OAuth uses `state` everywhere and PKCE (S256) where the platform takes it on the web (YouTube, X); the state is kept as a hash, bound to the account and the session that started it, used once and good for ten minutes. Tokens are sealed with AES-GCM under a key derived from `SOCIAL_TOKEN_KEY`, with the owner, platform and account bound in, and are never logged, returned or put in an error. Every query is keyed by the owner; every route has a limit; changes need one of our origins. Migration `0970_social_accounts.sql`.
+
+**The file.** The browser sends the exported file in 8 MB parts to R2 under `social/<owner>/<id>`. Platforms that fetch it themselves (Facebook, Instagram, TikTok photos) get a signed address that works for two hours; the others are sent the file by the Worker. The file is deleted once its posts are done, by the daily job after an hour unused, and after a day in any case. A post's words are cleared once it is posted or fails; its record goes after 30 days.
+
+**Leaving.** Disconnecting withdraws access at the platform where it allows (not Instagram, which has no way) and deletes the tokens. Deleting a Stovida account does the same for every connected account and deletes its files and records (`forgetSocialOf`, from Better Auth's delete hook).
+
+**The page.** `src/social/`: the calls, a "Connected accounts" card on the profile page that draws nothing while it is off, and `socialShareTargets()`, which gives the share sheet "Post to <platform> (<account>)" targets only when the server says it is on and an account is connected.
+
+Rejected:
+- Asking the browser to post to the platforms itself: the tokens would live in the browser, and several platforms forbid it.
+- One public bucket address for the files: anyone with it could fetch the file for as long as it stayed; a signed, two-hour address does the job.
+- Keeping tokens unencrypted because D1 is private: a copy of the database would then be a copy of everyone's access.
+- Switching by var alone, without the platform's keys: a platform switched on without its keys would show a button that cannot work.
+- Building the full posting screen now: TikTok's audit dictates what it must show, and part one's share sheet decides where it sits.
+
 ## D-227 — leaving a group yourself
 **Builds on D-211.**
 
