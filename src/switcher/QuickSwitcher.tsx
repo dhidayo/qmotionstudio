@@ -5,7 +5,7 @@ import type { HomeDesign } from '@/home/designs';
 import { ago } from '@/home/time';
 import { WHERE_WORDS } from '@/home/where';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
-import { moveActive, switcherGroups, type SearchEntry, type SwitcherGroup } from './search';
+import { activeIndex, moveActive, switcherGroups, type SearchEntry, type SwitcherGroup } from './search';
 import { useSwitcherDesigns, type SwitcherDesigns } from './useSwitcherDesigns';
 
 /**
@@ -54,7 +54,8 @@ type Entry = DesignEntry | SharedEntry | ActionEntry;
 export default function QuickSwitcher({ currentId = null, currentName, openDesign, openShared, actions, onClose }: SwitcherProps): React.JSX.Element {
   const facts = useSwitcherDesigns();
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState(0);
+  /** The option in hand, by what it is (its kind and key), so it stays put as the account's designs arrive. */
+  const [activeKey, setActiveKey] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
   const [now] = useState(() => Date.now());
@@ -89,7 +90,8 @@ export default function QuickSwitcher({ currentId = null, currentName, openDesig
 
   const groups = useMemo(() => switcherGroups<Entry, Entry, Entry>(lists, query, currentId), [lists, query, currentId]);
   const flat = useMemo(() => groups.flatMap((group) => group.entries), [groups]);
-  const index = flat.length === 0 ? -1 : Math.min(active, flat.length - 1);
+  const keys = useMemo(() => flat.map(entryKey), [flat]);
+  const index = activeIndex(keys, activeKey);
   const optionId = (i: number): string => `${listId}-o${String(i)}`;
 
   // The option in hand stays in view as the arrows move it.
@@ -137,7 +139,7 @@ export default function QuickSwitcher({ currentId = null, currentName, openDesig
     const next = moveActive(event.key, index, flat.length);
     if (next === null) return;
     event.preventDefault();
-    setActive(next);
+    setActiveKey(keys[next] ?? null);
   };
 
   const status = busy !== null
@@ -183,7 +185,7 @@ export default function QuickSwitcher({ currentId = null, currentName, openDesig
             spellCheck={false}
             enterKeyHint="go"
             value={query}
-            onChange={(event) => { setQuery(event.target.value); setActive(0); setProblem(null); }}
+            onChange={(event) => { setQuery(event.target.value); setActiveKey(null); setProblem(null); }}
             onKeyDown={onKeyDown}
             data-switcher-input
             className="min-h-13 min-w-0 flex-1 bg-transparent py-3 text-[15px] text-ink outline-none placeholder:text-ink-faint"
@@ -223,7 +225,7 @@ export default function QuickSwitcher({ currentId = null, currentName, openDesig
                       data-switcher-kind={entry.kind}
                       // Keeps focus in the box: a press chooses without taking it.
                       onPointerDown={(event) => { event.preventDefault(); }}
-                      onPointerMove={() => { if (!on) setActive(i); }}
+                      onPointerMove={() => { if (!on) setActiveKey(keys[i] ?? null); }}
                       onClick={() => { choose(entry); }}
                       className={`ui-menu-item flex min-h-11 cursor-pointer items-center gap-3 px-2.5 py-1.5 ${on ? 'bg-sunk' : ''}`}
                     >
@@ -257,6 +259,11 @@ export default function QuickSwitcher({ currentId = null, currentName, openDesig
     </div>,
     document.body,
   );
+}
+
+/** An option's identity across the groups: a design and an action may share a key. */
+function entryKey(entry: Entry): string {
+  return `${entry.kind}:${entry.key}`;
 }
 
 /** "3 designs and 6 things to do", for screen readers as the list changes. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FOUND_DESIGNS, RECENT_DESIGNS, RECENT_SHARED, entryScore, isSwitcherChord, matchScore, moveActive, normalise, rank, switcherGroups,
+  FOUND_DESIGNS, activeIndex, RECENT_DESIGNS, RECENT_SHARED, entryScore, isSwitcherChord, matchScore, moveActive, normalise, rank, switcherGroups,
   type SearchEntry,
 } from './search';
 
@@ -175,5 +175,20 @@ describe('moveActive (D-222)', () => {
   it('does nothing in an empty list or for other keys', () => {
     expect(moveActive('ArrowDown', -1, 0)).toBeNull();
     expect(moveActive('Enter', 0, 3)).toBeNull();
+  });
+});
+
+describe('activeIndex (D-222)', () => {
+  it('stays on the same option when the list grows in front of it', () => {
+    // Before the account answers: only the actions. The arrow moved to New video.
+    expect(activeIndex(['action:new-image', 'action:new-video'], 'action:new-video')).toBe(1);
+    // The designs arrive above: the highlight is still New video, now further down.
+    expect(activeIndex(['design:a', 'design:b', 'action:new-image', 'action:new-video'], 'action:new-video')).toBe(3);
+  });
+
+  it('starts at the first option, and goes back there if the one in hand has gone', () => {
+    expect(activeIndex(['design:a', 'design:b'], null)).toBe(0);
+    expect(activeIndex(['design:a', 'design:b'], 'design:gone')).toBe(0);
+    expect(activeIndex([], 'design:a')).toBe(-1);
   });
 });

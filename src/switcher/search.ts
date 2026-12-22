@@ -181,3 +181,15 @@ export function moveActive(key: string, active: number, count: number): number |
     default: return null;
   }
 }
+
+/**
+ * Where the option in hand is now, found by its key rather than its place:
+ * the list grows as the account's designs and the team's arrive, and the
+ * highlight must stay on what it was on. The first option when nothing is in
+ * hand yet or the one in hand has gone; -1 for an empty list.
+ */
+export function activeIndex(keys: readonly string[], activeKey: string | null): number {
+  if (keys.length === 0) return -1;
+  const at = activeKey === null ? -1 : keys.indexOf(activeKey);
+  return at === -1 ? 0 : at;
+}
