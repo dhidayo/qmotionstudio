@@ -133,6 +133,30 @@ per comment at most, and none while an earlier mention on the same design
 from the last ten minutes is still unread. Leaving or removal ends access to
 others' designs and stops sharing the person's own.
 
+## Folders (D-224)
+
+`cloud/folders.ts` and `cloud/folderRoutes.ts`, mounted before `cloud/`.
+"My folders" (`space` `personal`, keyed by the account) hold the person's own
+designs saved to their account; "Team folders" (`team`, keyed by the team's
+owner) hold designs shared with the team. One level deep. A design is in at
+most one folder of each kind (`design_folder_item`'s key). Migration
+`0950_folders.sql`. Every route takes the user from the session and asks
+afresh whether they are on the team (`teamContextOf`); a folder that is not
+theirs or their team's is 404. Changes need one of our origins and a JSON
+body of at most 4 KB, and count against cloud save's write limit. Listing
+checks every filing again: a personal one only while the design is in the
+account, a team one only while the design is shared with that team by
+someone still on it. Deleting a design or an account, stopping sharing, and
+leaving or removal take the design out of the folders concerned.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/folders` | signed in | `{ me, personal: { folders, items }, team }`: `team` is null off a team, else its name, people, the caller's role, `canManage`, `canFile`, folders and items |
+| `POST /api/folders` | personal: signed in; team: owner, admins on an active team | `{ space, name }`: a name of 1 to 60 characters, cleaned; 409 `NAME_TAKEN` for a name already there (any case), 409 `TOO_MANY` past 200; team ones audited `team.folder.created` |
+| `PATCH /api/folders/:id` | as above | `{ name }`: rename; audited `team.folder.renamed` for a team one |
+| `DELETE /api/folders/:id` | as above | deletes it; its designs go back to No folder; audited `team.folder.deleted` |
+| `PUT /api/folders/items` | personal: the design's owner; team: owner, admins, editors, and the sharer | `{ space, ownerId, projectId, folderId \| null, share? }`: file a design or take it out. The caller's own unshared design goes into a Team folder only with `share: true` (409 `NEEDS_SHARE` otherwise), which shares it as Share does (audited `team.design.shared`) |
+
 ## Team messages (D-206)
 
 `messages/routes.ts` and `messages/store.ts`, mounted before `orders/` (which

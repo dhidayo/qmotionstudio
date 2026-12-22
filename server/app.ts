@@ -16,6 +16,7 @@ import { NO_CLOUD_STORAGE, handlePlansApi, runDailyPlanJobs, type Account, type 
 import { runDailyOrderJobs, type OrderJobReport } from './orders/jobs';
 import { handleOrdersApi } from './orders/routes';
 import { handleCloudApi } from './cloud/routes';
+import { handleFoldersApi } from './cloud/folderRoutes';
 import { handleMessagesApi } from './messages/routes';
 import { r2CloudStorage } from './cloud/store';
 import { purgeBin, type BinPurge } from './cloud/bin';
@@ -274,6 +275,18 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
     const path = url.pathname.replace(/\/+$/, '');
     const plans = await handlePlans(request, env, made, path);
     if (plans) return finish(plans);
+    // Folders (D-224): My folders and Team folders, kept with the account.
+    const folders = await handleFoldersApi(request, path, {
+      db: env.DB,
+      config: made.config,
+      now: Date.now(),
+      ip: clientIp(request, made.config.dev),
+      account: async () => {
+        const account = await plansAccount(made.auth, request, Date.now());
+        return account === null ? null : { id: account.id };
+      },
+    });
+    if (folders) return finish(folders);
     // Cloud save (D-195): projects, versions and media kept with the account.
     const cloud = await handleCloudApi(request, path, {
       db: env.DB,
