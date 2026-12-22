@@ -76,15 +76,30 @@ and reload.
 - **Owner's testing** of D-204 to D-206 on the test version (sign-in in a
   private window, the Inbox, Share and Comments, People). If sign-in fails
   again, ask for the time and read the Worker's request logs.
-- **Before accounts go live:**
-  - merge `accounts-prep` into `main`;
-  - company and bank details, the lawyer's review of the Terms and Refunds,
-    ICO and NDPC registration, and the final domain;
-  - Google sign-in's production redirect and Resend's sending domain on the
-    final domain;
-  - keep Access on the test version as it is; the live site simply has no
-    Access app.
-- **Owner's own tasks:** register stovida.com and stovida.app, the social
+- **The live release (D-233):** the plan is the Claude Doc "Stovida live
+  release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
+  settled its seven decisions on 22 December 2026. Live address stovida.com;
+  the old address keeps today's site, frozen on `legacy-site`, with a banner,
+  for 90 days; a rehearsal behind Access; a two-week quiet launch; target the
+  week of 11 January 2027.
+  - Done: live D1 `stovida` (id in `wrangler.jsonc`) and R2 `stovida-media`,
+    both in Western Europe; migrations 0001 to 0990 applied and recorded the
+    same way as on the test version; the top level of `wrangler.jsonc` is the
+    live Worker `stovida`.
+  - Waiting on the owner: stovida.com in Cloudflare, company and bank details,
+    the lawyer's review of the Terms, Refunds and Privacy pages, ICO
+    registration (and NDPC if the lawyer says so), Google sign-in's redirect
+    `https://stovida.com/api/auth/callback/google`, Resend's sending domain
+    `send.stovida.com`, and the live Worker's keys.
+  - Then: the Workers Builds trigger for `stovida`, a Turnstile widget for
+    stovida.com, `BRAND.siteUrl` and `BRAND.domain` in `src/brand.ts` set to
+    stovida.com, the Access lock, the rehearsal. Move the Pages project to
+    `legacy-site` before anything merges into `main`.
+  - Day 90: before the old address forwards, give the old site a last update
+    whose service worker removes itself, and leave `/sw.js` out of the
+    redirect (D-233 explains why).
+  - Keep Access on the test version as it is.
+- **Owner's own tasks:** register stovida.com (stovida.app later), the social
   handles, the Nigerian trademark search, UK classes 9 and 42 (and possibly
   41), and check the SOLVIDA goods list.
 - **Later work, each to be agreed first:**

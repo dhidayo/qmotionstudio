@@ -1,10 +1,11 @@
-// The Cloudflare Worker that serves Stovida (D-198) and its account API (D-187). The names below with
-// q-motion-studio in them are the resources' ids, which stay (D-198).
+// The Cloudflare Worker that serves Stovida (D-198) and its account API (D-187). The top level is the
+// live site at stovida.com (D-233); its database and bucket exist, but nothing is deployed until
+// release day. The names with q-motion-studio in them (dev) are local ids, which stay (D-198).
 // Free plan only: Workers, static assets and D1. No Queues, no paid features.
-// Nothing here is deployed yet; see server/README.md for what the owner sets.
+// See server/README.md for the secrets the owner sets.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "q-motion-studio",
+  "name": "stovida",
   "main": "server/index.ts",
   "compatibility_date": "2026-12-01",
   // Better Auth needs AsyncLocalStorage, which comes with Node compatibility.
@@ -19,19 +20,24 @@
     "run_worker_first": ["/api/*"]
   },
 
-  // Production. The owner creates the database (wrangler d1 create q-motion-studio)
-  // and puts its id here; the secrets are set with `wrangler secret put`.
+  // Live (D-233): served only at stovida.com. No workers.dev address and no preview addresses,
+  // so the live Worker is never reachable anywhere else.
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "stovida.com", "custom_domain": true }],
+
+  // The live database, in Western Europe like the test version's. Created on 22 December 2026
+  // with migrations 0001 to 0990 applied and recorded in its d1_migrations table (D-233).
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "q-motion-studio",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_name": "stovida",
+      "database_id": "92c86096-ac6f-4af9-850e-b4a989ac757b",
       "migrations_dir": "server/migrations"
     }
   ],
-  // Cloud save's photos, clips and tracks (D-195). The owner creates the bucket
-  // (wrangler r2 bucket create q-motion-studio-media) before the first deploy.
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "q-motion-studio-media" }],
+  // Cloud save's photos, clips and tracks (D-195). The live bucket, created with the database.
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "stovida-media" }],
   // The plans' daily job (D-188, D-189: rates, the trial's emails, lapsed trials' files), at
   // 06:17 UTC. Cron Triggers are free on every plan; the job is a few small D1 queries.
   "triggers": { "crons": ["17 6 * * *"] },
@@ -41,16 +47,24 @@
   // The development tools (the dev mailbox, the test keys' fixed answers) are not in this build.
   "define": { "__DEV_TOOLS__": "false" },
   "vars": {
-    // Placeholders: the Worker refuses to start in production until they are real.
-    "APP_URL": "https://studio.example.com",
+    "APP_URL": "https://stovida.com",
     "EXTRA_ORIGINS": "",
-    "PASSKEY_RP_ID": "studio.example.com",
-    "EMAIL_FROM": "Stovida <sign-in@studio.example.com>"
+    "PASSKEY_RP_ID": "stovida.com",
+    // The sending domain the owner verifies in Resend (send.stovida.com).
+    "EMAIL_FROM": "Stovida <sign-in@send.stovida.com>",
+    // AI design stays off at launch (D-233); social posting is off while SOCIAL_POSTING is unset.
+    "AI_DESIGN_ENABLED": "0"
   },
 
   "env": {
     // `npm run dev:full` and the browser tests: a local D1, the dev mailbox, http.
     "dev": {
+      // Kept from before the live names (D-233), so local state and logs read as before.
+      "name": "q-motion-studio-dev",
+      // Local only: never the live site's address or settings.
+      "routes": [],
+      "workers_dev": true,
+      "preview_urls": false,
       "d1_databases": [
         {
           "binding": "DB",
@@ -67,7 +81,9 @@
         // Vite's dev servers, which forward /api here.
         "EXTRA_ORIGINS": "http://localhost:5173,http://localhost:5474",
         "PASSKEY_RP_ID": "localhost",
-        "EMAIL_FROM": "Stovida <sign-in@example.test>"
+        "EMAIL_FROM": "Stovida <sign-in@example.test>",
+        // Off unless .dev.vars turns it on for a local try.
+        "AI_DESIGN_ENABLED": "0"
       }
     },
     // The private test version (D-192), behind Cloudflare Access. Deployed by

@@ -271,12 +271,22 @@ owner's steps and the keys: `docs/social-posting.md`.
 | `migrations/` | D1's tables, as SQL. `0001_auth.sql` comes from `npx tsx server/scripts/schema.ts`. |
 | `test/` | An in-memory D1 over `node:sqlite`, so `vitest` runs Better Auth on its real D1 path. |
 
-## Before it can be deployed (D-188 onwards)
+## The live site (D-233)
 
-The owner's accounts are needed: a Cloudflare D1 database (its id goes in
-`wrangler.jsonc`), a Google Cloud OAuth client, a Resend sender domain, a
-Turnstile site key (`VITE_TURNSTILE_SITE_KEY` at build time) and its secret.
-Secrets are set with `wrangler secret put NAME`, never written in the repository:
-`BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `ADMIN_EMAILS`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, and
-`PAYMENT_DETAILS` for orders (above).
+The top level of `wrangler.jsonc` is the live Worker `stovida`, served only at
+stovida.com. Its D1 database `stovida` and R2 bucket `stovida-media` exist (in
+Western Europe), with migrations 0001 to 0990 applied and recorded in
+`d1_migrations`. A new migration is applied to the live database the same way
+as on the test version (see the handover notes), before the code that needs it.
+
+Still needed before the first deploy, once stovida.com is in Cloudflare:
+
+- a Workers Builds trigger for `stovida`, deploying with `npx wrangler deploy`,
+  and the build variables `NODE_VERSION` (22) and `VITE_TURNSTILE_SITE_KEY`
+  (a Turnstile widget that lists stovida.com);
+- Google sign-in's redirect `https://stovida.com/api/auth/callback/google` and
+  Resend's sending domain `send.stovida.com`;
+- the secrets, set in Cloudflare and never written in the repository:
+  `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `ADMIN_EMAILS`,
+  `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, and
+  `PAYMENT_DETAILS` for orders (above).

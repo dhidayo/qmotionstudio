@@ -5479,3 +5479,31 @@ Rejected:
 - Moving the folder rail's choice into the address with the other choices: the rail's picker is its own component (D-224), shared with its own tests; a later change can add it.
 
 **Legal wording approved.** On 22 December 2026 the owner approved this release's legal wording for the live site: the privacy policy's new text on deleting a design (the Designs page, Move to Bin, Delete forever, or deleted for good after 30 days), the cookie policy's `ms.shellRail` entry, and the "last updated" date of 22 December 2026. The design-pictures and Manage designs sentences, already on the pages from D-221 and D-222, are approved with them. The AI privacy draft (`docs/ai-privacy-draft.md`) is not part of this approval; it waits until AI design is switched on.
+
+## D-233 — the live release: stovida.com, a rehearsal behind a lock, and today's site kept for 90 days
+
+The owner asked for a plan for the live release, and settled its seven decisions on 22 December 2026. The plan, with the options compared, is the Claude Doc "Stovida live release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM).
+
+**The owner's decisions.**
+1. The live address is stovida.com. stovida.app is registered later.
+2. The old address (qmotion.mariemaxsolutions.com) keeps today's site (D-200, commit d01d1a5) for 90 days, frozen on its own branch `legacy-site`, with a banner saying Stovida has moved and how to take a design across: Save project file there, Open project file at stovida.com. Then it forwards to stovida.com. Design files saved by today's site open in the release unchanged: the file format is the same (D-141) and older documents are migrated on opening.
+3. A rehearsal of about three days on stovida.com, behind a Cloudflare Access lock only the owner can pass, before anything is public.
+4. A quiet launch: public but unannounced for two weeks, then announced.
+5. Paid plans open from launch day, paid by bank transfer (D-190).
+6. AI design and social posting stay off at launch.
+7. The target is the week of 11 January 2027. It moves if the domain, the company details, the lawyer's review or the ICO registration are not ready.
+
+**Done on 22 December 2026.** The live D1 database `stovida` (Western Europe) and R2 bucket `stovida-media` (Western Europe) exist. Migrations 0001 to 0990 are applied and recorded in its `d1_migrations` table; its schema matches the test version's object for object (86 tables, indexes and triggers). The top level of `wrangler.jsonc` is now the live Worker `stovida`: served only at the custom domain stovida.com (no workers.dev or preview addresses), `APP_URL` https://stovida.com, `PASSKEY_RP_ID` stovida.com, `EMAIL_FROM` from send.stovida.com, AI design off. The `dev` environment keeps its old name and has no routes, so local runs never take the live address.
+
+**Still to do, once stovida.com is in Cloudflare:** the Workers Builds trigger for `stovida` (`npx wrangler deploy`, build variables `NODE_VERSION` and `VITE_TURNSTILE_SITE_KEY` from a Turnstile widget that lists stovida.com), the secrets, Google sign-in's redirect, Resend's sending domain, and the Access lock for the rehearsal.
+
+**Order.** The Pages project `qmotionstudio` moves to the `legacy-site` branch before anything merges into `main`. Without the banner, that branch serves exactly what is live today, so the move can happen before the rehearsal; `main` then builds only the live Worker.
+
+**The old site's offline copy.** Today's site installs a service worker that precaches the app and answers page loads from that copy (`navigateFallback`), and it waits for a Reload before taking an update (D-171). So the banner reaches a device after its owner presses Reload on the update notice. For the same reason a plain redirect after 90 days would never reach devices with the offline copy, and a redirected `sw.js` stops them updating at all. Before the old address forwards, it gets one last update whose service worker removes itself and its caches, and `/sw.js` is left out of the redirect.
+
+Rejected:
+- The release at both addresses for 90 days (option A): sign-in at the old address would be by email code only, and it is more to build and support; the owner judged the old address is used mostly by the owner and testers, for whom saving a few files is no hardship.
+- Forwarding on launch day: designs kept only at the old address would be out of reach.
+- Both addresses for good: two addresses to support, a split brand, and passkeys and Google sign-in at one address only.
+- A banner that can be dismissed: remembering that needs new browser storage, which the cookie policy would have to list.
+- Reusing the test version's database or bucket for the live site: test accounts and files would become live ones.
