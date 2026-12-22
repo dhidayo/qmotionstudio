@@ -8,7 +8,7 @@ import {
   type MemberRole, type TeamRole,
 } from '@/orders/teamRoles';
 import { teamApi } from '@/cloud/teamApi';
-import { designLink, type TeamDesignSummary } from '@/cloud/teamDesigns';
+import type { TeamDesignSummary } from '@/cloud/teamDesigns';
 import { LicenceLine, PersonName, article, day, named, ownerLabel, type Act } from './shared';
 
 /**
@@ -258,9 +258,10 @@ export function InvitationsSection({ team, role, busy, act }: { readonly team: T
 /* ── Team designs ─────────────────────────────────────────────────────── */
 
 /**
- * The designs shared with the team (D-202), each opening in the studio.
- * Shared from the studio's project menu or Your projects; all of them are
- * under Team designs there too.
+ * The designs shared with the team (D-202). The list itself is in the
+ * library, `/designs?view=shared` (D-219), with search, sort and filters,
+ * so it is in one place: this section says how many there are and links
+ * there, or says how to share the first one.
  */
 export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }): React.JSX.Element {
   const [designs, setDesigns] = useState<readonly TeamDesignSummary[] | null | 'unavailable'>(null);
@@ -273,11 +274,10 @@ export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }
   if (designs === 'unavailable') {
     return <div className="of-card"><p className="of-hint" data-team-designs-unavailable>Team designs are not available here yet. Designs shared from the studio show here once saving to your account is switched on.</p></div>;
   }
-  const shown = designs.slice(0, 50);
   return (
     <section className="of-card" aria-labelledby="team-designs-title" data-team-designs-card>
       <h3 id="team-designs-title" className="of-legend">Shared with the team</h3>
-      {shown.length === 0
+      {designs.length === 0
         ? (
           // A clear way on (D-205): comments live on shared designs, so the empty list says how to make one.
           <div className="tc-empty" data-team-designs-empty>
@@ -293,20 +293,14 @@ export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }
           </div>
         )
         : (
-          <>
-            <ul className="of-designs">
-              {shown.map((d) => (
-                <li key={`${d.ownerId}.${d.projectId}`} data-team-design-row={d.name}>
-                  <span>
-                    <strong>{d.name}</strong>
-                    <span className="of-hint"> shared by {d.ownerName}{d.openThreads > 0 ? `, ${String(d.openThreads)} open ${d.openThreads === 1 ? 'thread' : 'threads'}` : ''}</span>
-                  </span>
-                  <a className="ui-btn ui-btn--secondary ui-btn--sm" href={designLink(location.origin, d.ownerId, d.projectId)} aria-label={`Open ${d.name} in the studio`}>Open</a>
-                </li>
-              ))}
-            </ul>
-            {designs.length > shown.length && <p className="of-hint mt-3">{designs.length - shown.length} more under Team designs in the studio’s All designs.</p>}
-          </>
+          <div data-team-designs-summary>
+            <p className="of-hint">
+              {designs.length === 1 ? '1 design is' : `${String(designs.length)} designs are`} shared with the team. Open, search and star them in Designs, under Shared with team.
+            </p>
+            <div className="lp-actions mt-4">
+              <a href="/designs?view=shared" className="ui-btn ui-btn--primary" data-team-designs-link>See team designs</a>
+            </div>
+          </div>
         )}
     </section>
   );

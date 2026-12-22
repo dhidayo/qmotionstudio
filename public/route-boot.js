@@ -42,6 +42,9 @@
 // D-206: the Inbox, `/inbox`, opens the same way. D-202's Mentions lived in
 // the account menu; an old `/mentions` link becomes the Inbox's mentions.
 //
+// D-219: the library of designs, `/designs`, opens the same way, signed in or
+// not: signed out it lists this device's designs.
+//
 // D-213 (D-216): Home, `/home`, opens the same way, signed in or not. A
 // signed-in visit to `/` now goes to Home, not the studio: the address
 // becomes `/home`. The editor's own links still open the studio. The
@@ -51,7 +54,7 @@
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
-  var SITE_PAGES = ['/home', '/pricing', '/order', '/team', '/admin', '/account', '/inbox'];
+  var SITE_PAGES = ['/home', '/designs', '/pricing', '/order', '/team', '/admin', '/account', '/inbox'];
   var SITE_SECTIONS = ['/team/'];
   var HOME_MARK = 'ms.home';
   var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];

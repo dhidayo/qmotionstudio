@@ -429,7 +429,11 @@ function ContinueSection({ data, now }: { readonly data: HomeData; readonly now:
   const more = (designs?.length ?? 0) - shown.length;
   return (
     <section className="hm-section" aria-labelledby="hm-continue-title" data-home-continue aria-busy={designs === null || waitingForAccount}>
-      <h2 id="hm-continue-title" className="hm-h2">Continue editing</h2>
+      <div className="hm-section-head">
+        <h2 id="hm-continue-title" className="hm-h2">Continue editing</h2>
+        {/* The library (D-219): every design, with search, stars and the team's. */}
+        <a href="/designs" className="hm-link hm-head-link" data-home-all-designs>All designs</a>
+      </div>
       <ul className="hm-grid">
         {shown.map((design) => <DesignCard key={design.id} design={design} now={now} labels={data.viewer.status !== 'checking' || data.ownLabels} />)}
         {designs === null && <SkeletonCards count={4} />}
@@ -438,7 +442,7 @@ function ContinueSection({ data, now }: { readonly data: HomeData; readonly now:
       {signedIn && data.cloud.state === 'away' && <p className="hm-quiet" data-home-away="designs">Designs kept only in your account: {NOT_CONNECTED.charAt(0).toLowerCase() + NOT_CONNECTED.slice(1)}</p>}
       {more > 0 && (
         <p className="hm-quiet" data-home-more>
-          {plural(more, 'more design')} {more === 1 ? 'is' : 'are'} in the studio’s list of designs. <a href="/studio" className="hm-link">Open the studio</a>
+          {plural(more, 'more design')} {more === 1 ? 'is' : 'are'} in Designs. <a href="/designs" className="hm-link" data-home-see-all>See all designs</a>
         </p>
       )}
     </section>
@@ -553,6 +557,7 @@ function SharedSection({ data, now }: { readonly data: HomeData; readonly now: n
     <section className="hm-section" aria-labelledby="hm-shared-title" data-home-shared aria-busy={team?.state === 'waiting'}>
       <div className="hm-section-head">
         <h2 id="hm-shared-title" className="hm-h2">Shared with your team</h2>
+        <a href="/designs?view=shared" className="hm-link hm-head-link" data-home-shared-all>See all</a>
         <div className="hm-switch" role="group" aria-label="Shared by">
           {(['everyone', 'me'] as const).map((value) => (
             <button key={value} type="button" aria-pressed={filter === value} data-home-shared-filter={value} onClick={() => { choose(value); }}>

@@ -145,10 +145,14 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
 
   // The viewer, a member, opens it from the team console's Team designs (D-205), read only: the banner says so,
   // and the server refuses a save.
+  // The console links to the one list of team designs, the library's Shared with team (D-219).
   await viewer.page.goto('/team/designs');
-  const listed = viewer.page.locator(`[data-team-design-row="${name} v2"]`);
+  await viewer.page.locator('[data-team-designs-link]').click();
+  await expect(viewer.page).toHaveURL(/\/designs\?view=shared$/);
+  const listed = viewer.page.locator(`[data-library-name="${name} v2"]`);
   await expect(listed).toBeVisible({ timeout: 20_000 });
-  await listed.getByRole('link', { name: `Open ${name} v2 in the studio` }).click();
+  await expect(listed).toContainText('View and comment');
+  await listed.getByRole('link', { name: `${name} v2`, exact: true }).click();
   await expect(viewer.page.locator('[data-project-title]')).toHaveText(`${name} v2`, { timeout: 30_000 });
   const banner = viewer.page.locator('[data-team-banner="view-only"]');
   await expect(banner).toContainText('View only. You can comment; make a copy to change it.');

@@ -15,7 +15,7 @@ import { unreadWords } from '@/messages/rules';
  */
 
 /** `home` is the landing page at `/`; `portal` is Home at `/home` (D-213). */
-export type SitePage = 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
+export type SitePage = 'home' | 'portal' | 'designs' | 'pricing' | 'order' | 'team' | 'account' | 'inbox';
 
 export type NavViewer =
   | { readonly status: 'signed-out' }

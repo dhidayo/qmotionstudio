@@ -42,6 +42,9 @@ export function bootLanding(host: HTMLElement): void {
           : page === 'inbox'
             // Team messages (D-206).
             ? import('@/messages/InboxPage').then(({ InboxPage }) => <InboxPage />)
+            : page === 'designs'
+              // The library of designs (D-219): its own chunk, without the editor.
+              ? import('@/library/LibraryPage').then(({ LibraryPage }) => <LibraryPage />)
             : page === 'portal'
               // Home (D-213): its own chunk, without the editor.
               ? import('@/home/HomePage').then(({ HomePage }) => <HomePage />)
@@ -60,7 +63,7 @@ export function bootLanding(host: HTMLElement): void {
  * (D-204), such as `/team/people`. `home` is the landing page; `portal` is
  * Home at `/home` (D-213).
  */
-export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' {
+export function sitePage(pathname: string): 'home' | 'portal' | 'designs' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' {
   const path = pathname.replace(/\/+$/, '');
   if (path === '/home') return 'portal';
   if (path === '/pricing') return 'pricing';
@@ -69,6 +72,7 @@ export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'ord
   if (path === '/admin') return 'admin';
   if (path === '/account') return 'account';
   if (path === '/inbox') return 'inbox';
+  if (path === '/designs') return 'designs';
   return 'home';
 }
 

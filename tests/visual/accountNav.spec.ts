@@ -74,7 +74,7 @@ test.describe('the profile on every page', () => {
     await expect(page.locator('[data-admin-console]')).toBeVisible({ timeout: 15_000 });
     await expect(profileButton(page)).toHaveAccessibleName('Account: The');
     const menu = await openMenu(page);
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'admin']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'designs', 'profile', 'admin']);
     await expect(menu.locator('[data-account-place="admin"]')).toHaveAttribute('aria-current', 'page');
     await expect(menu.locator('[data-sign-out]')).toBeVisible();
   });
@@ -136,7 +136,7 @@ test.describe('the account menu lists the same places for each person', () => {
     await page.goto('/pricing');
     const menu = await openMenu(page);
     await expect(menu.locator('[data-account-place="team"]')).toContainText('Your team');
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'designs', 'profile', 'team', 'inbox']);
   });
 
   test('an owner: Manage your team', async ({ page }) => {
@@ -146,7 +146,7 @@ test.describe('the account menu lists the same places for each person', () => {
     const menu = await openMenu(page);
     await expect(menu.locator('[data-account-place="team"]')).toContainText('Manage your team');
     await expect(menu.locator('[data-account-place="team"]')).toHaveAttribute('aria-current', 'page');
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'designs', 'profile', 'team', 'inbox']);
     // Escape closes it and gives focus back to the button.
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
@@ -158,12 +158,12 @@ test.describe('the account menu lists the same places for each person', () => {
     await fakeTeamOwner(page, { admin: true });
     await page.goto('/pricing');
     let menu = await openMenu(page);
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox', 'admin']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'designs', 'profile', 'team', 'inbox', 'admin']);
     await page.keyboard.press('Escape');
     await page.goto('/studio?template=pop-float&aspect=1:1&frozen=1500');
     await page.waitForSelector('canvas', { timeout: 20_000 });
     menu = await openMenu(page);
-    expect(await places(menu)).toEqual(['studio', 'home', 'profile', 'team', 'inbox', 'admin']);
+    expect(await places(menu)).toEqual(['studio', 'home', 'designs', 'profile', 'team', 'inbox', 'admin']);
     await expect(menu.locator('[data-account-place="studio"]')).toHaveAttribute('aria-current', 'page');
   });
 });
