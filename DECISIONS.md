@@ -5129,3 +5129,23 @@ Rejected:
 - Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
+
+## D-225 — Share to social media, part one: share from the device
+
+The brief: share an exported picture or video straight from the person's device, with no platform accounts or keys.
+
+**Share…** Under what Export made, where this browser's own share menu takes the files (`navigator.canShare({ files })`), "Share…" opens it with the files and the caption as its text: Instagram, TikTok, WhatsApp, LinkedIn, email, whatever the device offers. The caption is copied in the same press, since most apps drop the text when files come with it. Closing the menu is a choice, so nothing is said. A phone that saves to Photos through the share menu (D-125) already has that menu above, so it is not offered twice.
+
+**Share to…** For everywhere else, most computers among them: a panel listing Instagram, TikTok, X, LinkedIn, Facebook, WhatsApp and Email, a chip each in a sideways row (a radio group: the arrows move and choose). Each says honestly what happens: the file is in your downloads (with Download again), the caption is copied, and the platform opens in a new tab with `noopener noreferrer` where it has somewhere to post from. X's Post intent (`https://x.com/intent/tweet?text=`), WhatsApp's click to chat (`https://wa.me/?text=`) and email (`mailto:?subject=&body=`) take the caption; LinkedIn's and Facebook's share links take only a web address, so their sites open and the person pastes; Instagram and TikTok say to post from the phone app, or from instagram.com and tiktok.com/upload on a computer. Only documented parameters, and no tracking ones.
+
+**The caption helper.** The caption is the project's own (D-191), saved with the design. The panel adds optional hashtags (each word made a #tag, each once), a live count against the chosen platform's limit (X counted as X counts: emoji and Chinese, Japanese and Korean characters two, a web address 23), a warning past it, Copy, and "Use the words in your design" where the person typed words on the design and the caption is empty. While the panel is open its caption box stands in for Export's own, so there is one. The hashtags and the platform last chosen are remembered for each design on this device only (`ms.share`, the 50 most recent designs, wrapped so a refusal changes nothing).
+
+**The right shape.** The panel says whether the shapes made suit the platform, or which shape suits it best, from `FRAME_SIZES`, with "Tick it under Sizes above and export again". No new sizes.
+
+**Later.** `src/share/targets.ts` holds the targets and a `DirectPoster` interface with an empty `DIRECT_POSTERS` list: where a later "Post directly to a connected account" plugs in, off until its server side is switched on.
+
+Rejected:
+- Opening each platform with `window.open`: a real link (`<a target="_blank" rel="noopener noreferrer">`) is announced as a link and opens the same way; email opens in place.
+- LinkedIn's `share-offsite` and Facebook's `sharer.php`: both share only a web address, and a design exported on this device has none.
+- A second caption kept on this device: the caption already lives with the design (D-191); a second copy would drift from it.
+- TikTok's 4,000 in-app limit: 2,200 fits everywhere TikTok posts from, its own upload API included.
