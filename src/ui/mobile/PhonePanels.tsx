@@ -35,6 +35,7 @@ import { BRAND } from '@/brand';
 import { goHome } from '@/ui/shell/goHome';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
+import { DESCRIBE_HINT, DESCRIBE_LABEL, aiOffered, openDescribeDesign, useAi } from '@/ai/status';
 
 /**
  * Every phone panel, one at a time, each a bottom sheet (D-109). The panels
@@ -212,6 +213,7 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const cloud = useCloudAccount();
   const [draft, setDraft] = useState(name);
   const viewOnly = useViewOnly();
+  const aiOn = useAi((s) => aiOffered(s.status));
 
   // A menu's row (D-179): the shared item, a thumb's 44px, a sunk band when pressed.
   const row = (label: string, run: () => void, hint?: string): React.JSX.Element => (
@@ -261,6 +263,8 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
       <div className="mt-4 border-y border-edge py-1">
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
+        {/* AI design (D-230): only while it is switched on. */}
+        {aiOn && row(DESCRIBE_LABEL, () => { onClose(); openDescribeDesign(); }, DESCRIBE_HINT)}
         {row('All designs', () => { onClose(); setProjectsOpen(true); })}
         {/* Home (D-213, D-215): also the logo in the bar, which gives its room to the name on a small phone. */}
         {row('Home', () => { onClose(); goHome(); })}

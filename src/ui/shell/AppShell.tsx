@@ -45,6 +45,7 @@ import { startCloudSync } from '@/cloud/sync';
 import { VersionHistoryHost } from '@/ui/cloud/VersionHistory';
 import { TeamDesignsHost } from '@/ui/team/TeamDesignsHost';
 import { StudioInboxWindow } from './StudioInboxWindow';
+import { AiDesignHost } from '@/ai/AiDesignHost';
 
 /*
  * Opened rarely and heavy — the export pipeline, the project list — so they
@@ -465,6 +466,8 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <TeamDesignsHost ready={restore.phase === 'ready'} />
       {/* Messages opens the Inbox in a window over the studio (D-218). */}
       <StudioInboxWindow />
+      {/* Describe your design (D-230): nothing at all while AI is switched off. */}
+      <AiDesignHost />
       {/* On opening afresh onto saved work: carry on, or start anew (D-168). */}
       <WelcomeBackDialog />
       {/* A video of several scenes, or with sound, asks before it becomes an image (D-168). */}

@@ -5129,3 +5129,36 @@ Rejected:
 - Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
+
+## D-230 — Describe your design: three AI plans built from our own templates, and AI captions
+
+The owner approved a test version of AI design: a person describes what they want; the AI returns three design plans; each is checked and built into a normal, editable project from the existing templates; the person picks one. And "Write a caption" in Export. Off until the owner adds a key and approves the privacy wording.
+
+**Plans, not pictures.** The model never draws. It chooses from a catalogue of our templates (`src/ai/catalogue.generated.ts`, written by `scripts/ai-catalogue.ts` from the templates themselves; `catalogue.test.ts` fails when it is out of step): each design's id, purpose, tier, photo range, durations, shapes, logo, and text slots with their limits; each film's beats; the looks, fonts and background music. About 39,600 characters, some 9,900 tokens, the same for every request and cached. A plan (`src/ai/schema.ts`) names a purpose, a film or scenes of designs, a look, two fonts, the logo, music, the words for each slot, a caption and hashtags; a response is three plans or a reason to decline. The schema is strict: every field required, no extra fields, enums from the catalogue.
+
+**Nothing is trusted.** `validatePlan` (`src/ai/plan.ts`) holds every plan to what the person chose and may use: the mode and shape they picked; free templates on Free; designs made for the shape; unknown or unlisted ids replaced by the first free design for the purpose, then the workspace's opener; words cut at a word to each slot's limit, lists cut at an entry; durations and photo counts within the design's and plan's limits; "mine" only when they have photos; one scene for an image; at most eight scenes for a video, or a film's beats in order; the brand look only when the kit's text reads on its ground (4.5:1); the logo only with a kit logo; the caption within the strictest limit of the shape's platforms. Each change is noted. `fallbackPlans` gives the workspace's three starting designs when nothing usable came back. `planToProject` builds the project through the usual actions and `migrate()` must pass.
+
+**The call.** One model, `claude-opus-5-6`, named once (`server/ai/model.ts`), through the official SDK: structured outputs, adaptive thinking at effort "medium" set explicitly, the system prompt and catalogue cached, and the server-side refusal fallback on. A refusal, a schema failure or an unusable answer is asked once more; a second failure falls back to templates. Tests hand in a recorded fake; nothing here calls the real API.
+
+**What is sent.** The description, Image or Video, the shape, the kit's colours, fonts and handle, whether it has a logo, how many photos (never the photos), and Free or paid. For a caption: the words on the design, its shape and kind, and the handle. Prompts and answers are not stored or logged.
+
+**Credits.** Counted per account per calendar month (UTC) in D1 (`0990_ai_usage.sql`, counts only). Costs and allowances are in one place beside the plan limits (`src/plans/aiAllowance.ts`): design 10, caption 1, a later "change" 3; Free 30 a month, Pro 75, Team 75 a seat in one pool under the team's owner. Overridable later from the admin console (`AiAllowanceOverrides`). Credits are taken before the model is asked, in one statement that cannot pass the allowance, and given back when the service fails or the answer falls back; a decline keeps them. Every answer says the credits left and when they start again (`/api/ai/status` too).
+
+**The API.** `POST /api/ai/design`, `POST /api/ai/caption`, `GET /api/ai/status` (`server/ai/routes.ts`, after the cloud routes): a signed-in session (401), the site's own origin and JSON (403), ten a minute an account (`API_LIMITS.aiDesign`, 429), the allowance (403 `AI_ALLOWANCE_USED`), a request under 16 KB and a description under 2,000 characters (400), declined requests 422. Off unless `AI_DESIGN_ENABLED` is "1" (503 `AI_DISABLED`) and `ANTHROPIC_API_KEY` is set as a secret (503 `AI_NOT_CONFIGURED`); status then says `enabled: false` and the studio shows nothing.
+
+**In the studio.** "Describe your design…" in the menu, on a computer and a phone, only while AI is on. The window (`DescribeDesign`, fetched the first time it opens, with the catalogue) takes the description, Image or Video and the shape, says "Uses 10 credits" and how many are left, and says what goes to Anthropic and not to include personal details. Three pictures follow (`VariationsPicker`, drawn with `drawPicture`); nothing is saved until one is opened, as a new design starts. `DescribeDesign` is exported for Home, not yet placed there. In Export, "Write a caption" sits beside the caption box and fills it; Undo puts back what was there.
+
+**Evaluation.** `src/ai/eval/prompts.json`: fifty requests from small businesses in Nigeria and other English-speaking markets, images and videos, with tricky ones (very long, Yoruba, Hausa, French, a prompt injection, four that must be declined). `scripts/ai-eval.ts` runs them through Opus 5.6, Sonnet 5.6 or Haiku 5.5 as the Worker would and writes a side-by-side report with each request's cost from the reported usage. Not run yet: it needs a key and costs money.
+
+**Privacy.** `docs/ai-privacy-draft.md` proposes the privacy and terms wording. The live legal pages are unchanged.
+
+Open:
+- Content credentials (C2PA) for designs made with AI: not added; to decide before AI leaves the test version.
+- The owner's approval of the wording, the key, and the numbers of credits.
+- "Change it by asking", a connector for other AI apps, and AI pictures: later, separately.
+
+Rejected:
+- The model drawing the design or writing layout code: it could make things the studio cannot edit; plans built from our templates are always ordinary, editable projects.
+- Validating on the server: the studio knows the kit, the photos and the workspace, and builds the project; the server checks the request and counts credits.
+- Charging for a fallback or a failure: the person got nothing they asked for.
+- Sending photos so the model could choose among them: not needed to plan, and the photos are the most personal thing in a design.

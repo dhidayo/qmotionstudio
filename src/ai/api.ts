@@ -19,6 +19,12 @@ export const AI_API = {
   caption: '/api/ai/caption',
 } as const;
 
+/** The longest description or caption request, in characters. */
+export const MAX_PROMPT_CHARS = 2_000;
+/** The words on a design sent for a caption: at most this many, each at most so long. */
+export const MAX_CAPTION_TEXTS = 20;
+export const MAX_CAPTION_TEXT_CHARS = 200;
+
 export type AiCredits = {
   readonly used: number;
   readonly allowance: number;

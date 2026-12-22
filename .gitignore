@@ -29,3 +29,6 @@ coverage/
 # only the curated cluster names are kept.
 graphify-out/*
 !graphify-out/.graphify_labels.json
+
+# The AI evaluation report (scripts/ai-eval.ts, D-230): run by hand, never committed.
+ai-eval-out/

@@ -9,6 +9,12 @@ import type { AppConfig } from './config';
 import type { Env } from './env';
 import { applyMigrations, memoryD1 } from './test/d1';
 
+/** The value, or the test fails here rather than later. */
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('expected a value');
+  return value;
+}
+
 /*
  * The AI API (D-230) with a recorded fake in the model's place: the real
  * service is never called. Covers the switch and the key, the session, the
@@ -136,7 +142,7 @@ describe('POST /api/ai/design', () => {
     expect(answer.body['fallback']).toBe(false);
     expect(answer.body['credits']).toMatchObject({ used: 10, remaining: 20 });
     expect(await used()).toBe(10);
-    const sent = model.calls[0]!;
+    const sent = must(model.calls[0]);
     expect(sent.cacheSystem).toBe(true);
     expect(sent.system).toContain('# Catalogue');
     expect(sent.user).toContain('mode: image');
@@ -233,7 +239,7 @@ describe('POST /api/ai/design', () => {
     await call(post(AI_API.design, { ...designBody, prompt: 'UNIQUE-PROMPT-WORDS for the bakery' }), deps());
     const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<{ name: string }>();
     for (const { name } of tables.results) {
-      const rows = await db.prepare(`SELECT * FROM "${name}"`).all<Record<string, unknown>>();
+      const rows = await db.prepare(`SELECT * FROM "${name}"`).all();
       expect(JSON.stringify(rows.results)).not.toContain('UNIQUE-PROMPT-WORDS');
     }
   });

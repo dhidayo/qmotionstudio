@@ -22,6 +22,7 @@ import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
 import { shareOpenProject, unshareOpenProject } from '@/ui/team/TeamDesignsHost';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { Icon } from '@/ui/mobile/Icon';
+import { DESCRIBE_HINT, DESCRIBE_LABEL, aiOffered, openDescribeDesign } from '@/ai/status';
 
 export function TopBar(): React.JSX.Element {
   const save = useEditor((s) => s.saveState);
@@ -319,6 +320,8 @@ function AppMenu(): React.JSX.Element {
       items: [
         { label: MODE_COPY.showcase.newProject, hint: MODE_COPY.showcase.newHint, onSelect: () => { void startNew('template'); } },
         { label: MODE_COPY.motionAd.newProject, hint: MODE_COPY.motionAd.newHint, onSelect: () => { void startNew('blank'); } },
+        // AI design (D-230): only while it is switched on.
+        ...(aiOffered() ? [{ label: DESCRIBE_LABEL, hint: DESCRIBE_HINT, onSelect: openDescribeDesign }] : []),
         { label: 'All designs', hint: 'Open, copy or delete', onSelect: () => { setProjectsOpen(true); } },
         { kind: 'separator' },
         { label: 'Save design file', hint: `${BRAND.projectFile.extension}, to keep or share`, onSelect: file.save },

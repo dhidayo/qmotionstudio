@@ -2,13 +2,20 @@ import { describe, expect, it } from 'vitest';
 import { CAPTION_LIMITS, captionWarnings } from '@/export/sizes';
 import { PALETTES } from '@/templates/_shared/look';
 import { WORKSPACES } from '@/templates/workspaces';
+import { MAX_NAME } from '@/ui/projects/useProjectActions';
 import type { DesignFact, FilmFact } from './catalogue';
 import { AI_TEMPLATE_FACTS } from './catalogue.generated';
 import {
-  MAX_HASHTAGS, MAX_VIDEO_SCENES, cleanHashtags, fallbackPlans, fitCaption, pickDesign, trimWords, validatePlan, validatePlans,
+  MAX_HASHTAGS, MAX_VIDEO_SCENES, PLAN_NAME_MAX, cleanHashtags, fallbackPlans, fitCaption, pickDesign, trimWords, validatePlan, validatePlans,
   type DesignPlan, type PlanContext, type PlanScene,
 } from './plan';
 import { PLAN_RESPONSE_SCHEMA } from './schema';
+
+/** The value, or the test fails here rather than later. */
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('expected a value');
+  return value;
+}
 
 const designs = AI_TEMPLATE_FACTS.filter((f): f is DesignFact => f.kind === 'scene' && f.listed);
 const films = AI_TEMPLATE_FACTS.filter((f): f is FilmFact => f.kind === 'ad' && f.listed);
@@ -18,7 +25,7 @@ const free = designs.find((f) => f.tier === 'free' && everyShape(f) && f.slots.s
 const pro = designs.find((f) => f.tier === 'pro' && everyShape(f)) as DesignFact;
 const listed = designs.find((f) => f.tier === 'free' && everyShape(f) && f.slots.some((s) => s.list === 'words')) as DesignFact;
 const freeFilm = films.find((f) => f.tier === 'free' && everyShape(f)) as FilmFact;
-const textSlot = free.slots.find((s) => s.list === undefined && s.max >= 30)!;
+const textSlot = must(free.slots.find((s) => s.list === undefined && s.max >= 30));
 
 const ctx: PlanContext = { tier: 'free', mode: 'image', aspect: '9:16', ownPhotos: 3, kit: null, workspace: 'social' };
 const video: PlanContext = { ...ctx, mode: 'video' };
@@ -97,7 +104,7 @@ describe('validatePlan', () => {
   });
 
   it('joins a list slot said more than once with its separator, cut at an entry', () => {
-    const slot = listed.slots.find((s) => s.list === 'words')!;
+    const slot = must(listed.slots.find((s) => s.list === 'words'));
     const entries = Array.from({ length: 40 }, (_, i) => `Item ${String(i + 1)}`);
     const result = validatePlan(plan({ purpose: listed.purpose, scenes: [scene({ templateId: listed.id, photoCount: listed.photos.default, texts: entries.map((text) => ({ slot: slot.id, text })) })] }), ctx);
     const text = result.scenes[0]?.texts[slot.id] ?? '';
@@ -166,6 +173,8 @@ describe('validatePlan', () => {
   it('cleans the name', () => {
     expect(validatePlan(plan({ name: `  ${'A'.repeat(200)}  ` }), ctx).name).toHaveLength(80);
     expect(validatePlan(plan({ name: '   ' }), ctx).name).toBe(free.name);
+    // The same rule as the studio's own names.
+    expect(PLAN_NAME_MAX).toBe(MAX_NAME);
   });
 
   it('keeps known fonts and replaces unknown ones', () => {

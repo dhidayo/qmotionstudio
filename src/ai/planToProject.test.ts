@@ -10,6 +10,12 @@ import { AI_TEMPLATE_FACTS } from './catalogue.generated';
 import { validatePlan, type DesignPlan, type PlanContext } from './plan';
 import { buildProject, loadPlanTemplates, planToProject } from './planToProject';
 
+/** The value, or the test fails here rather than later. */
+function must<T>(value: T | undefined): T {
+  if (value === undefined) throw new Error('expected a value');
+  return value;
+}
+
 /*
  * Plans written by hand, as the model might send them, made into projects:
  * images and videos, a look and the brand's, the person's photos and the
@@ -20,7 +26,7 @@ const designs = AI_TEMPLATE_FACTS.filter((f): f is DesignFact => f.kind === 'sce
 const free = designs.find((f) => f.tier === 'free' && f.aspects.length === 5 && f.logo && f.photos.min >= 1 && f.slots.some((s) => s.list === undefined)) as DesignFact;
 const second = designs.find((f) => f.tier === 'free' && f.aspects.length === 5 && f.id !== free.id && f.photos.max >= 2) as DesignFact;
 const film = AI_TEMPLATE_FACTS.find((f): f is FilmFact => f.kind === 'ad' && f.listed && f.tier === 'free' && f.aspects.length === 5) as FilmFact;
-const slot = free.slots.find((s) => s.list === undefined)!;
+const slot = must(free.slots.find((s) => s.list === undefined));
 
 const kit: BrandKit = {
   ...emptyKit('Mama Tee Bakes', 1),
@@ -50,7 +56,7 @@ describe('buildProject', () => {
     expect(migrate(project).ok).toBe(true);
     expect(project).toMatchObject({ mode: 'showcase', aspect: '4:5', name: 'Bread Friday', caption: 'Fresh from the oven.\n\n#bread', photoLibrary: own });
     expect(project.scenes).toHaveLength(1);
-    const scene = project.scenes[0]!;
+    const scene = must(project.scenes[0]);
     expect(scene.templateId).toBe(free.id);
     expect(scene.inputs.texts[slot.id]).toBe('Fresh bread');
     expect(scene.inputs.look.palette).toEqual(lookPreset('cream')?.palette);
@@ -62,7 +68,7 @@ describe('buildProject', () => {
   it('makes an image in the brand: its colours, fonts and logo with the handle', async () => {
     const valid = validatePlan(plan({ lookId: 'brand', useLogo: true }), ctx);
     const project = buildProject(valid, await loadPlanTemplates(valid), { kit, photoIds: own });
-    const scene = project.scenes[0]!;
+    const scene = must(project.scenes[0]);
     expect(scene.inputs.look.palette).toEqual(kitPalette(kit));
     expect(scene.inputs.logo).toMatchObject({ mediaId: 'media_logo1', lockup: true, lockupText: '@mamateebakes' });
     expect(project.brand.fontHeadline).toBe('sys:georgia');
@@ -71,9 +77,9 @@ describe('buildProject', () => {
   });
 
   it('makes an image in the design’s own look with samples', async () => {
-    const valid = validatePlan(plan({ scenes: [{ ...plan({}).scenes[0]!, photos: 'samples' }] }), { ...ctx, ownPhotos: 0, kit: null });
+    const valid = validatePlan(plan({ scenes: [{ ...must(plan({}).scenes[0]), photos: 'samples' }] }), { ...ctx, ownPhotos: 0, kit: null });
     const project = buildProject(valid, await loadPlanTemplates(valid), { kit: null, photoIds: [] });
-    const scene = project.scenes[0]!;
+    const scene = must(project.scenes[0]);
     expect(scene.inputs.look).toEqual(designLook(free.id));
     expect(scene.inputs.photos.every((photo) => photo.mediaId.startsWith('sample:'))).toBe(true);
     expect(project.photoLibrary).toBeUndefined();
@@ -95,9 +101,9 @@ describe('buildProject', () => {
     expect(project.scenes[1]?.transitionIn?.kind).toBe('push');
     expect(project.scenes[1]?.inputs.look.palette).toEqual(lookPreset('navy')?.palette);
     expect(project.audio).toHaveLength(1);
-    expect(soundFor(project.audio[0]!.mediaId)?.id).toBe('lofi-haze');
+    expect(soundFor(must(project.audio[0]).mediaId)?.id).toBe('lofi-haze');
     expect(project.audio[0]?.fitsVideo).toBe(true);
-    expect(project.audio[0]?.mediaId).toBe(soundMediaId(soundFor('sound:lofi-haze')!));
+    expect(project.audio[0]?.mediaId).toBe(soundMediaId(must(soundFor('sound:lofi-haze'))));
   });
 
   it('makes a video from a film: its beats, its own words where the plan says none, its transitions', async () => {

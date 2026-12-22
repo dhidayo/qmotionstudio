@@ -1,19 +1,19 @@
 import type { Aspect, Palette } from '@/core/types';
 import { contrast, KIT_FONTS } from '@/brand/kit';
 import type { Transition } from '@/document/types';
-import { CAPTION_LIMITS, captionPlatformsFor, captionWarnings } from '@/export/sizes';
 import { limitsFor } from '@/plans/limits';
 import { DESIGN_PURPOSES, VIDEO_PURPOSES } from '@/templates/purpose';
 import { lookPreset } from '@/templates/_shared/look';
 import { WORKSPACES, type WorkspaceId } from '@/templates/workspaces';
 import { DEFAULT_TEMPLATE_ID } from '@/document/defaults';
-import { cleanName } from '@/ui/projects/useProjectActions';
 import { AI_MUSIC, type DesignFact, type FilmFact, type SlotFact, type TemplateFact } from './catalogue';
 import { AI_TEMPLATE_FACTS } from './catalogue.generated';
+import { fitCaption, trimWords } from './caption';
 import { PLAN_TRANSITIONS, type DesignPlan, type PlanResponse, type PlanTransition } from './schema';
 
 export type { CaptionResponse, DesignPlan, PlanResponse, PlanScene, PlanText, PlanTransition } from './schema';
 export { CAPTION_RESPONSE_SCHEMA, PLAN_RESPONSE_SCHEMA } from './schema';
+export { MAX_HASHTAGS, cleanHashtags, fitCaption, trimWords } from './caption';
 
 /**
  * A design plan from the model, made safe to build (D-230).
@@ -90,8 +90,6 @@ export type ValidPlan = {
 
 export const VARIATIONS = 3;
 export const MAX_VIDEO_SCENES = 8;
-export const MAX_HASHTAGS = 8;
-const MAX_HASHTAG_CHARS = 30;
 const TRANSITION_MS = 700;
 const FLASH_MS = 600;
 /** The body text reads on the background at this contrast or more (WCAG AA). */
@@ -153,17 +151,6 @@ export function pickFilm(id: string, purpose: string, ctx: PlanContext, facts: F
   return found as FilmFact;
 }
 
-/** Words cut to `max` characters at the last space, or mid-word only when there is no space at all. */
-export function trimWords(text: string, max: number): string {
-  const clean = text.replace(/\s+/g, ' ').trim();
-  if (clean.length <= max) return clean;
-  if (max <= 0) return '';
-  const cut = clean.slice(0, max + 1);
-  const space = cut.lastIndexOf(' ');
-  const out = space > 0 ? cut.slice(0, space) : clean.slice(0, max);
-  return out.replace(/[\s,;:–—-]+$/u, '');
-}
-
 const joiner = (sep: string): string => (sep === ',' ? ', ' : ` ${sep} `);
 
 /** A list's entries joined and cut at an entry boundary, so no entry is left half written. */
@@ -183,6 +170,24 @@ function listText(entries: readonly string[], slot: SlotFact): string {
   return kept.length > 0 ? kept.join(joiner(sep)) : trimWords(clean[0] ?? '', slot.max);
 }
 
+/**
+ * A project name as the studio keeps one (useProjectActions.cleanName): trimmed,
+ * at most 80 characters, never empty. Repeated here so the validator runs in
+ * plain Node (scripts/ai-eval.ts) without the studio's state; plan.test.ts
+ * checks the two agree.
+ */
+export const PLAN_NAME_MAX = 80;
+function cleanName(name: string, fallback: string): string {
+  const trimmed = name.trim().slice(0, PLAN_NAME_MAX);
+  return trimmed.length > 0 ? trimmed : fallback;
+}
+
+/** One of the model's lists, which the schema promises but nothing here takes on trust. */
+function listOf<T>(value: readonly T[]): readonly T[] {
+  const raw: unknown = value;
+  return Array.isArray(raw) ? (raw as readonly T[]) : [];
+}
+
 /** The model's texts held to the design's slots. */
 function slotTexts(texts: readonly { readonly slot: string; readonly text: string }[], design: DesignFact, fixes: string[]): Record<string, string> {
   const said = new Map<string, string[]>();
@@ -198,16 +203,17 @@ function slotTexts(texts: readonly { readonly slot: string; readonly text: strin
   for (const slot of design.slots) {
     const entries = said.get(slot.id);
     if (entries === undefined) continue;
+    let text: string;
     if (slot.list !== undefined) {
-      out[slot.id] = listText(entries, slot);
+      text = listText(entries, slot);
     } else {
       if (entries.length > 1) fixes.push(`${design.id}: kept the first of ${String(entries.length)} texts for "${slot.id}"`);
       const first = entries[0] ?? '';
       const trimmed = trimWords(first, slot.max);
       if (trimmed.length < first.replace(/\s+/g, ' ').trim().length) fixes.push(`${design.id}: shortened "${slot.id}" to ${String(slot.max)} characters`);
-      out[slot.id] = trimmed;
+      text = trimmed;
     }
-    if (out[slot.id] === '') delete out[slot.id];
+    if (text !== '') out[slot.id] = text;
   }
   return out;
 }
@@ -249,53 +255,15 @@ function lookOf(asked: unknown, ctx: PlanContext, fixes: string[]): string {
   return 'design';
 }
 
-/** "#word" tags: letters, digits and underscores, each once, at most eight. */
-export function cleanHashtags(tags: readonly unknown[]): string[] {
-  const seen = new Set<string>();
-  const out: string[] = [];
-  for (const tag of tags) {
-    if (typeof tag !== 'string') continue;
-    const word = tag.replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '').slice(0, MAX_HASHTAG_CHARS);
-    if (word.length === 0 || seen.has(word.toLowerCase())) continue;
-    seen.add(word.toLowerCase());
-    out.push(`#${word}`);
-    if (out.length === MAX_HASHTAGS) break;
-  }
-  return out;
-}
-
-/**
- * The caption and its tags, within the strictest limit of the shape's
- * platforms (`captionWarnings`): the words are shortened, the tags kept.
- */
-export function fitCaption(caption: unknown, hashtags: readonly unknown[], aspect: Aspect): string {
-  const tags = cleanHashtags(hashtags).join(' ');
-  const words = typeof caption === 'string' ? caption.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim() : '';
-  const compose = (text: string): string => [text, tags].filter((part) => part.length > 0).join('\n\n');
-  const limits = captionPlatformsFor([aspect]).map((platform) => CAPTION_LIMITS[platform]);
-  const limit = Math.min(...limits, CAPTION_LIMITS.Instagram);
-  let text = words;
-  let full = compose(text);
-  // Characters as a person counts them can be fewer than code units, so this only ever shortens enough.
-  while (full.length > 0 && (captionWarnings(full, [aspect]).length > 0 || Array.from(full).length > limit)) {
-    const room = Math.max(0, Array.from(text).length - Math.max(1, Array.from(full).length - limit));
-    const next = trimWords(text, room);
-    text = next.length < text.length ? next : text.slice(0, Math.max(0, text.length - 1));
-    full = compose(text);
-    if (text.length === 0) break;
-  }
-  return full;
-}
-
 /** One variation, made safe. */
 export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
   const facts = factsOf(ctx);
   const fixes: string[] = [];
   const mode = ctx.mode;
-  if (raw.mode !== mode) fixes.push(`mode ${String(raw.mode)} → ${mode}`);
-  if (raw.aspect !== ctx.aspect) fixes.push(`shape ${String(raw.aspect)} → ${ctx.aspect}`);
+  if (raw.mode !== mode) fixes.push(`mode ${raw.mode} → ${mode}`);
+  if (raw.aspect !== ctx.aspect) fixes.push(`shape ${raw.aspect} → ${ctx.aspect}`);
   const limitMs = limitsFor(ctx.tier, mode === 'image' ? 'showcase' : 'motionAd').maxDurationMs;
-  const asked = Array.isArray(raw.scenes) ? raw.scenes : [];
+  const asked = listOf(raw.scenes);
   let purpose = typeof raw.purpose === 'string' ? raw.purpose : '';
   const photosOf = (wanted: unknown): 'mine' | 'samples' => (wanted === 'mine' && ctx.ownPhotos > 0 ? 'mine' : 'samples');
 
@@ -313,14 +281,14 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
       transitionIn: null,
       photos: photosOf(first?.photos),
       photoCount: photoCount(first?.photoCount, design),
-      texts: slotTexts(first?.texts ?? [], design, fixes),
+      texts: slotTexts(listOf(first?.texts ?? []), design, fixes),
     }];
     if (!isPurpose('image', purpose)) purpose = design.purpose;
   } else {
     const wantsFilm = typeof raw.filmId === 'string' && raw.filmId !== '';
     if (wantsFilm || asked.length === 0) {
       const film = pickFilm(wantsFilm ? raw.filmId : '', purpose, ctx, facts);
-      if (film.id !== raw.filmId) fixes.push(`film "${String(raw.filmId)}" → ${film.id}`);
+      if (film.id !== raw.filmId) fixes.push(`film "${raw.filmId}" → ${film.id}`);
       filmId = film.id;
       scenes = film.beats.map((beat, index) => {
         const design = asDesign(facts.byId.get(beat.templateId));
@@ -332,7 +300,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
           transitionIn: null,
           photos: photosOf(said?.photos),
           photoCount: said === undefined ? design.photos.default : photoCount(said.photoCount, design),
-          texts: slotTexts(said?.texts ?? [], design, fixes),
+          texts: slotTexts(listOf(said?.texts ?? []), design, fixes),
         };
       });
       if (asked.length > film.beats.length) fixes.push(`dropped ${String(asked.length - film.beats.length)} scenes past the film's beats`);
@@ -341,7 +309,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
       if (asked.length > MAX_VIDEO_SCENES) fixes.push(`kept the first ${String(MAX_VIDEO_SCENES)} of ${String(asked.length)} scenes`);
       scenes = asked.slice(0, MAX_VIDEO_SCENES).map((said, index) => {
         const design = pickDesign(said.templateId, purpose, ctx, facts);
-        if (said.templateId !== design.id) fixes.push(`design "${String(said.templateId)}" → ${design.id}`);
+        if (said.templateId !== design.id) fixes.push(`design "${said.templateId}" → ${design.id}`);
         const kind: PlanTransition = (PLAN_TRANSITIONS as readonly string[]).includes(said.transition) ? said.transition : 'crossFade';
         return {
           templateId: design.id,
@@ -349,7 +317,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
           transitionIn: index === 0 ? null : transitionFor(kind),
           photos: photosOf(said.photos),
           photoCount: photoCount(said.photoCount, design),
-          texts: slotTexts(said.texts, design, fixes),
+          texts: slotTexts(listOf(said.texts), design, fixes),
         };
       });
       if (!isPurpose('video', purpose)) purpose = 'Brand & company';
@@ -383,17 +351,17 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
     lookId: lookOf(raw.lookId, ctx, fixes),
     fontHeadline: fontOf(raw.fontHeadline, 'headline', fixes),
     fontBody: fontOf(raw.fontBody, 'body', fixes),
-    useLogo: raw.useLogo === true && ctx.kit?.hasLogo === true,
+    useLogo: (raw.useLogo as unknown) === true && ctx.kit?.hasLogo === true,
     musicId: music,
     scenes,
-    caption: fitCaption(raw.caption, Array.isArray(raw.hashtags) ? raw.hashtags : [], ctx.aspect),
+    caption: fitCaption(raw.caption, listOf(raw.hashtags), ctx.aspect),
     fixes,
   };
 }
 
 /** The model's three variations, made safe; at most three, and none when it gave none. */
 export function validatePlans(response: Pick<PlanResponse, 'variations'>, ctx: PlanContext): ValidPlan[] {
-  const variations = Array.isArray(response.variations) ? response.variations : [];
+  const variations = listOf(response.variations);
   return variations.slice(0, VARIATIONS).map((plan) => validatePlan(plan, ctx));
 }
 
