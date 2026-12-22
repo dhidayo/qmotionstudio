@@ -19,7 +19,8 @@ function must<T>(value: T | undefined): T {
  * The AI API (D-230) with a recorded fake in the model's place: the real
  * service is never called. Covers the switch and the key, the session, the
  * same-site rule, the per-minute limit, the monthly credits (taken, kept,
- * given back, pooled for a team), refusals and schema failures retried once,
+ * given back only when the service failed without answering, pooled for a
+ * team), refusals and schema failures retried once,
  * the fall back to templates, declines, and that nothing typed is stored.
  */
 
@@ -205,26 +206,73 @@ describe('POST /api/ai/design', () => {
     expect(await used()).toBe(10);
   });
 
-  it('falls back to templates after two schema failures, and gives the credits back', async () => {
+  // Once the model has answered, the credits stay spent, whatever it answered (D-232).
+  it('falls back to templates after two schema failures, and keeps the credits', async () => {
     const model = new FakeModel([stopped('schema_enforcement_failed'), stopped('schema_enforcement_failed')]);
     const answer = await call(post(AI_API.design, designBody), deps({ model }));
     expect(answer.status).toBe(200);
-    expect(answer.body).toMatchObject({ variations: [], fallback: true, credits: { used: 0, remaining: 30 } });
+    expect(answer.body).toMatchObject({ variations: [], fallback: true, credits: { used: 10, remaining: 20 } });
     expect(model.calls).toHaveLength(2);
-    expect(await used()).toBe(0);
+    expect(await used()).toBe(10);
   });
 
-  it('falls back after two refusals, and after answers of the wrong shape', async () => {
-    expect((await call(post(AI_API.design, designBody), deps({ model: new FakeModel([stopped('refusal'), stopped('refusal')]) }))).body['fallback']).toBe(true);
-    expect((await call(post(AI_API.design, designBody), deps({ model: new FakeModel([good({ nope: 1 }), good({ declined: '', variations: [] })]) }))).body['fallback']).toBe(true);
-    expect(await used()).toBe(0);
+  it('falls back after two refusals, and keeps the credits', async () => {
+    const model = new FakeModel([stopped('refusal'), stopped('refusal')]);
+    expect((await call(post(AI_API.design, designBody), deps({ model }))).body['fallback']).toBe(true);
+    expect(model.calls).toHaveLength(2);
+    expect(await used()).toBe(10);
   });
 
-  it('gives the credits back when the service fails', async () => {
-    const answer = await call(post(AI_API.design, designBody), deps({ model: new FakeModel([new Error('overloaded')]) }));
+  it('does not ask again when the answer is cut short, falls back, and keeps the credits', async () => {
+    const model = new FakeModel([stopped('max_tokens'), good()]);
+    const answer = await call(post(AI_API.design, designBody), deps({ model }));
+    expect(answer.body).toMatchObject({ variations: [], fallback: true });
+    expect(model.calls).toHaveLength(1);
+    expect(await used()).toBe(10);
+  });
+
+  it('falls back on an empty answer (no plans, nothing declined) without asking again, and keeps the credits', async () => {
+    const model = new FakeModel([good({ declined: '', variations: [] }), good()]);
+    const answer = await call(post(AI_API.design, designBody), deps({ model }));
+    expect(answer.body).toMatchObject({ variations: [], fallback: true });
+    expect(model.calls).toHaveLength(1);
+    expect(await used()).toBe(10);
+  });
+
+  it('falls back on an answer of the wrong shape, and keeps the credits', async () => {
+    const model = new FakeModel([good({ nope: 1 })]);
+    expect((await call(post(AI_API.design, designBody), deps({ model }))).body['fallback']).toBe(true);
+    expect(await used()).toBe(10);
+  });
+
+  it('cannot be made free by asking for refusals again and again', async () => {
+    const model = new FakeModel([stopped('refusal'), stopped('refusal'), stopped('refusal'), stopped('refusal'), stopped('refusal'), stopped('refusal')]);
+    for (let i = 0; i < 3; i += 1) await call(post(AI_API.design, designBody), deps({ model }));
+    expect(await used()).toBe(30);
+    const fourth = await call(post(AI_API.design, designBody), deps({ model }));
+    expect(fourth.status).toBe(403);
+    expect(fourth.body['code']).toBe('AI_ALLOWANCE_USED');
+  });
+
+  it('gives the credits back when the service fails without answering', async () => {
+    const failures = [
+      new TypeError('fetch failed'),
+      Object.assign(new Error('overloaded'), { status: 529 }),
+      Object.assign(new Error('server error'), { status: 500 }),
+      Object.assign(new Error('rate limited'), { status: 429 }),
+    ];
+    for (const failure of failures) {
+      const answer = await call(post(AI_API.design, designBody), deps({ model: new FakeModel([failure]) }));
+      expect(answer.status).toBe(502);
+      expect(answer.body['code']).toBe('AI_FAILED');
+      expect(await used()).toBe(0);
+    }
+  });
+
+  it('keeps the credits when the service answers the request with an error of its own', async () => {
+    const answer = await call(post(AI_API.design, designBody), deps({ model: new FakeModel([Object.assign(new Error('bad request'), { status: 400 })]) }));
     expect(answer.status).toBe(502);
-    expect(answer.body['code']).toBe('AI_FAILED');
-    expect(await used()).toBe(0);
+    expect(await used()).toBe(10);
   });
 
   it('declines what the model declines, and keeps the credits', async () => {
@@ -272,8 +320,14 @@ describe('POST /api/ai/caption', () => {
     expect(model.calls[0]?.cacheSystem).toBe(false);
   });
 
-  it('gives the credit back when it cannot write one', async () => {
+  it('keeps the credit when the model answered but no caption came of it', async () => {
     const answer = await call(post(AI_API.caption, body), deps({ model: new FakeModel([stopped('schema_enforcement_failed'), stopped('refusal')]) }));
+    expect(answer.status).toBe(502);
+    expect(await used()).toBe(1);
+  });
+
+  it('gives the credit back when the service fails without answering', async () => {
+    const answer = await call(post(AI_API.caption, body), deps({ model: new FakeModel([Object.assign(new Error('overloaded'), { status: 529 })]) }));
     expect(answer.status).toBe(502);
     expect(await used()).toBe(0);
   });

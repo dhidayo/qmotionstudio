@@ -231,8 +231,9 @@ replace, on removal and when the account is deleted (`auth.ts`).
 ## Posting to social media (D-226), switched off
 
 `social/`. Every `/api/social` address is 404 until `SOCIAL_POSTING` is `on`,
-`SOCIAL_TOKEN_KEY` is set and a platform has both its keys; while
-`SOCIAL_TESTERS` is set, only those addresses get further. One connector a
+`SOCIAL_TOKEN_KEY` is set, a platform has both its keys and `SOCIAL_TESTERS`
+names who may use it (addresses, or exactly `*` for everyone; unset or empty
+is off, D-232). One connector a
 platform in `social/connectors/`, none yet tried against the live APIs.
 Tokens are sealed with AES-GCM; files to post live in R2 under `social/` for
 an hour unused and a day at most. Migration `0970_social_accounts.sql`. The

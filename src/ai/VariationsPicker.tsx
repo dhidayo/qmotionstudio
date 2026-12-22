@@ -62,7 +62,7 @@ export function VariationsPicker({
     <div data-ai-variations>
       <p className="ui-dialog-note mb-3" role="status">
         {fallback
-          ? 'We could not make designs from your description this time, so here are three starting designs for it. No credits were used.'
+          ? 'We could not make designs from your description this time, so here are three starting designs for it.'
           : 'Pick one to open it. You can change everything after; nothing is saved until you pick.'}
       </p>
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">

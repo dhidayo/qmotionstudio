@@ -8,18 +8,21 @@ import type { Env } from '../env';
  * - the Worker var `SOCIAL_POSTING` is exactly "on" (left unset in
  *   wrangler.jsonc for staging and production until the owner is ready);
  * - `SOCIAL_TOKEN_KEY` is set (checked when it is first used);
- * - for each platform, both its client id and its secret are set.
+ * - for each platform, both its client id and its secret are set;
+ * - `SOCIAL_TESTERS` (a secret) names who may use it: comma-separated email
+ *   addresses while the platforms review the app, or exactly `*` to open it
+ *   to everyone signed in.
  *
- * While the platforms are reviewing the app, `SOCIAL_TESTERS` (a secret,
- * comma-separated email addresses) limits it to those accounts; everyone else
- * gets the same 404 as when it is off. Removing that secret opens it to all.
+ * Everyone not on the list gets the same 404 as when it is off. An unset,
+ * empty or comma-only list means posting is off (D-232): it fails closed, so
+ * a mistyped or deleted secret never opens it to everyone.
  */
 
 export type Credentials = { readonly clientId: string; readonly clientSecret: string };
 
 export type SocialSettings = {
   readonly tokenKey: string;
-  /** Lower-cased; null when there is no list and everyone may use it. */
+  /** Lower-cased; null only when `SOCIAL_TESTERS` is exactly `*` and everyone signed in may use it. */
   readonly testers: ReadonlySet<string> | null;
   readonly platforms: Readonly<Partial<Record<PlatformId, Credentials>>>;
 };
@@ -52,8 +55,13 @@ export function socialSettings(env: Env): SocialSettings | null {
     if (clientId !== '' && clientSecret !== '') platforms[id] = { clientId, clientSecret };
   }
   if (Object.keys(platforms).length === 0) return null;
-  const list = text(env, 'SOCIAL_TESTERS').split(',').map((value) => value.trim().toLowerCase()).filter((value) => value !== '');
-  return { tokenKey, testers: list.length === 0 ? null : new Set(list), platforms };
+  const testers = text(env, 'SOCIAL_TESTERS');
+  // Everyone, only when asked for in so many words (D-232).
+  if (testers === '*') return { tokenKey, testers: null, platforms };
+  const list = testers.split(',').map((value) => value.trim().toLowerCase()).filter((value) => value !== '' && value !== '*');
+  // No one named: off, never open to all.
+  if (list.length === 0) return null;
+  return { tokenKey, testers: new Set(list), platforms };
 }
 
 /** Whether this signed-in person may use it at all. */

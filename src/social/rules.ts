@@ -40,6 +40,20 @@ export const SOCIAL_PART_BYTES = 8 * 1024 * 1024;
 export const SOCIAL_MAX_BYTES = 512 * 1024 * 1024;
 /** The file types the app exports and the platforms accept. */
 export const SOCIAL_MEDIA_TYPES = ['image/jpeg', 'image/png', 'video/mp4'] as const;
+
+/**
+ * The largest picture that can be sent (D-232): some platforms are sent a
+ * picture whole, read into the Worker's memory, so pictures are held to 8 MB.
+ */
+export const SOCIAL_PICTURE_MAX_BYTES = 8 * 1024 * 1024;
+
+/** Whether a file's first bytes are what its type says: a JPEG, a PNG, or an MP4 (an ISO media file with an `ftyp` box first). */
+export function matchesSocialType(type: SocialMediaType, head: Uint8Array): boolean {
+  const at = (offset: number, bytes: readonly number[]): boolean => bytes.every((byte, index) => head[offset + index] === byte);
+  if (type === 'image/jpeg') return at(0, [0xff, 0xd8, 0xff]);
+  if (type === 'image/png') return at(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  return at(4, [0x66, 0x74, 0x79, 0x70]);
+}
 export type SocialMediaType = (typeof SOCIAL_MEDIA_TYPES)[number];
 
 export function isSocialMediaType(value: unknown): value is SocialMediaType {

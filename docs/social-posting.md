@@ -263,7 +263,7 @@ code, tests or commits.** Secrets are set with
 | --- | --- | --- |
 | `SOCIAL_POSTING` | var | `on` to switch posting on. Leave unset in staging and production until you are ready. |
 | `SOCIAL_TOKEN_KEY` | secret | 32 random bytes, base64: `openssl rand -base64 32`. Encrypts every platform's tokens and signs file addresses. Keep a safe copy: if it is lost or changed, everyone must connect again. |
-| `SOCIAL_TESTERS` | secret | Comma-separated email addresses that may use posting while the platforms review the app. Everyone else sees nothing. Delete it to open posting to everyone. |
+| `SOCIAL_TESTERS` | secret | Who may use posting. While the platforms review the app: comma-separated email addresses; everyone else sees nothing. To open posting to everyone signed in, set it to exactly `*`. If it is unset, empty or names no one, posting stays off. |
 
 **Each platform** (a platform appears only when both of its keys are set)
 
@@ -277,6 +277,8 @@ code, tests or commits.** Secrets are set with
 | X | `X_CLIENT_ID`, `X_CLIENT_SECRET` |
 
 The ids can be secrets too; keeping all of them as secrets is simplest.
+
+Instagram's long-lived token exchange sends the app secret in the address of a GET request (`ig_exchange_token`). That is Meta's documented method, so it is kept; the request goes from the Worker straight to Meta over HTTPS and is never logged.
 
 The database table changes are in `server/migrations/0970_social_accounts.sql`.
 They only add tables, and are applied with the other migrations.

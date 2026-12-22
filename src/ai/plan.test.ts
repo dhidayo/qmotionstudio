@@ -203,6 +203,16 @@ describe('validatePlan', () => {
     expect(validatePlans({ variations: [plan(), plan(), plan(), plan()] }, ctx)).toHaveLength(3);
     expect(validatePlans({ variations: [] }, ctx)).toEqual([]);
   });
+
+  it('skips entries that are not objects: a null variation, scene or text never throws (D-232)', () => {
+    const scene = plan().scenes[0]!;
+    const odd = { variations: [null, plan({ scenes: [null, { ...scene, texts: [null, 'words', [], ...scene.texts] }] } as unknown as Partial<DesignPlan>), 'plan', 7] } as unknown as Parameters<typeof validatePlans>[0];
+    const plans = validatePlans(odd, ctx);
+    expect(plans).toHaveLength(1);
+    expect(plans[0]?.scenes).toHaveLength(1);
+    const video = { variations: [plan({ mode: 'video', filmId: '', scenes: [null, scene, null] } as unknown as Partial<DesignPlan>)] } as unknown as Parameters<typeof validatePlans>[0];
+    expect(() => validatePlans(video, { ...ctx, mode: 'video' })).not.toThrow();
+  });
 });
 
 describe('captions', () => {

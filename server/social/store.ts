@@ -128,7 +128,7 @@ export async function deleteMedia(db: D1Database, bucket: R2Bucket, row: MediaRo
 /** Deletes a file once no post is still using it. */
 export async function releaseMedia(db: D1Database, bucket: R2Bucket | undefined, ownerId: string, mediaId: string | null): Promise<void> {
   if (mediaId === null || bucket === undefined) return;
-  const busy = await db.prepare("SELECT 1 AS busy FROM social_post WHERE owner_id = ? AND media_id = ? AND status = 'processing' LIMIT 1").bind(ownerId, mediaId).first();
+  const busy = await db.prepare("SELECT 1 AS busy FROM social_post WHERE owner_id = ? AND media_id = ? AND status IN ('processing', 'publishing') LIMIT 1").bind(ownerId, mediaId).first();
   if (busy !== null) return;
   const row = await getMedia(db, ownerId, mediaId);
   if (row !== null) await deleteMedia(db, bucket, row);
@@ -136,18 +136,43 @@ export async function releaseMedia(db: D1Database, bucket: R2Bucket | undefined,
 
 /* ── Posts ───────────────────────────────────────────────────────────── */
 
+/**
+ * A post's state as stored: the person's three, and `publishing`, held by
+ * the one status check that claimed a post whose processing has ended and
+ * is publishing it now (D-232), so two checks never publish it twice.
+ */
+export type StoredPostStatus = PostStatus | 'publishing';
+
+/** A claim older than this is taken to have died with its request, and may be claimed again. */
+export const PUBLISH_CLAIM_MS = 15 * 60_000;
+
 export type PostRow = {
-  id: string; owner_id: string; account_id: string; media_id: string | null; platform: PlatformId; status: PostStatus;
+  id: string; owner_id: string; account_id: string; media_id: string | null; platform: PlatformId; status: StoredPostStatus;
   caption: string | null; title: string | null; privacy: 'public' | 'private'; external_ref: string | null;
   external_post_id: string | null; post_url: string | null; error_code: string | null; message: string | null; created_at: number; updated_at: number;
 };
 
 export function toPost(row: PostRow): SocialPost {
-  return { id: row.id, platform: row.platform, status: row.status, url: row.post_url, message: row.message };
+  // Publishing is still on its way, as far as the person is concerned.
+  return { id: row.id, platform: row.platform, status: row.status === 'publishing' ? 'processing' : row.status, url: row.post_url, message: row.message };
 }
 
 export async function getPost(db: D1Database, ownerId: string, id: string): Promise<PostRow | null> {
   return db.prepare('SELECT * FROM social_post WHERE owner_id = ? AND id = ?').bind(ownerId, id).first<PostRow>();
+}
+
+/**
+ * Claims a post whose processing may have ended, for the one request that
+ * will publish it (D-232): true only for the request whose update changed the
+ * row. Every other request leaves it alone and answers its current state. A
+ * claim left by a request that died is taken again after `PUBLISH_CLAIM_MS`.
+ */
+export async function claimPost(db: D1Database, ownerId: string, id: string, now: number): Promise<boolean> {
+  const claimed = await db.prepare(
+    `UPDATE social_post SET status = 'publishing', updated_at = ?1
+      WHERE id = ?2 AND owner_id = ?3 AND (status = 'processing' OR (status = 'publishing' AND updated_at < ?4))`,
+  ).bind(now, id, ownerId, now - PUBLISH_CLAIM_MS).run();
+  return claimed.meta.changes === 1;
 }
 
 export async function insertPost(db: D1Database, row: Omit<PostRow, 'external_ref' | 'external_post_id' | 'post_url' | 'error_code' | 'message' | 'updated_at'>): Promise<void> {
@@ -165,7 +190,8 @@ export type PostChange =
 /** Records how a post went; once it is done, its words are cleared. */
 export async function updatePost(db: D1Database, ownerId: string, id: string, change: PostChange, now: number): Promise<void> {
   if (change.status === 'processing') {
-    await db.prepare('UPDATE social_post SET external_ref = ?, updated_at = ? WHERE owner_id = ? AND id = ?').bind(change.ref, now, ownerId, id).run();
+    // Back to processing, which also gives up a claim to publish it (D-232).
+    await db.prepare("UPDATE social_post SET status = 'processing', external_ref = ?, updated_at = ? WHERE owner_id = ? AND id = ?").bind(change.ref, now, ownerId, id).run();
   } else if (change.status === 'posted') {
     await db.prepare("UPDATE social_post SET status = 'posted', external_post_id = ?, post_url = ?, caption = NULL, title = NULL, updated_at = ? WHERE owner_id = ? AND id = ?")
       .bind(change.postId, change.url, now, ownerId, id).run();
@@ -229,11 +255,11 @@ export type SocialJobReport = { readonly socialFilesDeleted: number; readonly so
  */
 export async function runDailySocialJobs(db: D1Database, bucket: R2Bucket | undefined, now: number): Promise<SocialJobReport> {
   await db.prepare('DELETE FROM social_oauth_state WHERE expires_at < ?').bind(now).run();
-  await db.prepare("UPDATE social_post SET status = 'failed', error_code = 'TIMED_OUT', message = 'The platform took too long to take it.', caption = NULL, title = NULL, updated_at = ? WHERE status = 'processing' AND created_at < ?")
+  await db.prepare("UPDATE social_post SET status = 'failed', error_code = 'TIMED_OUT', message = 'The platform took too long to take it.', caption = NULL, title = NULL, updated_at = ? WHERE status IN ('processing', 'publishing') AND created_at < ?")
     .bind(now, now - MEDIA_MAX_AGE_MS).run();
   const old = await db.prepare(
     `SELECT * FROM social_media m WHERE m.created_at < ?1
-       OR (m.created_at < ?2 AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.owner_id = m.owner_id AND p.media_id = m.id AND p.status = 'processing'))`,
+       OR (m.created_at < ?2 AND NOT EXISTS (SELECT 1 FROM social_post p WHERE p.owner_id = m.owner_id AND p.media_id = m.id AND p.status IN ('processing', 'publishing')))`,
   ).bind(now - MEDIA_MAX_AGE_MS, now - MEDIA_IDLE_MS).all<MediaRow>();
   let deleted = 0;
   for (const row of old.results) {

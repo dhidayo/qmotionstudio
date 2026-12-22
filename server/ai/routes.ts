@@ -26,11 +26,15 @@ import { creditsReport, creditsUsed, poolOf, returnCredits, takeCredits, type Ai
  * account a minute; then its credits are taken from the month's allowance.
  *
  * The model is asked once, and once more when it refuses or its answer does
- * not match the schema. If the second try fails too, the credits are given
- * back and a design request is told to fall back to templates (the studio
- * picks the best ones for the purpose). A request the model declines as
- * deceptive or harmful is answered 422 and its credits are kept: the work
- * was done.
+ * not match the schema. If the second try fails too, or the answer is cut
+ * short or empty, a design request is told to fall back to templates (the
+ * studio picks the best ones for the purpose). Once the model has answered,
+ * whatever it answered, the credits are kept (D-232): otherwise a request
+ * written to be refused, or to run out of room, would be free, and the
+ * allowance would not cap what is spent. They are given back only when the
+ * service failed without answering: no connection, a 5xx, 429 or overloaded.
+ * A request the model declines as deceptive or harmful is answered 422 and
+ * its credits are kept too.
  *
  * Nothing the person sends is stored or logged: only the credit count.
  */
@@ -51,8 +55,19 @@ export type AiDeps = {
 const MAX_BODY_BYTES = 16 * 1024;
 const DESIGN_MAX_TOKENS = 16_000;
 const CAPTION_MAX_TOKENS = 4_000;
-/** Stop reasons that mean "try once more". */
-const RETRY_ON = new Set(['refusal', 'schema_enforcement_failed', 'max_tokens']);
+/** Stop reasons that mean "try once more" (D-232): never max_tokens, which a request can be written to reach. */
+export const RETRY_ON: ReadonlySet<string> = new Set(['refusal', 'schema_enforcement_failed']);
+
+/**
+ * Whether a thrown error means the service failed without answering, so
+ * nothing was made and the credits go back (D-232): no connection or a
+ * timeout (no status), 429, 5xx, or overloaded (529).
+ */
+export function serviceFailed(error: unknown): boolean {
+  const status = error !== null && typeof error === 'object' ? (error as { status?: unknown }).status : undefined;
+  if (typeof status !== 'number') return true;
+  return status === 429 || status >= 500;
+}
 
 function json(body: unknown, status = 200, extra: Record<string, string> = {}): Response {
   return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extra } });
@@ -86,18 +101,22 @@ function usable(result: ModelResult, shape: (answer: Record<string, unknown>) =>
   return shape(answer) ? { ok: true, answer } : { ok: false };
 }
 
-/** Asks, and asks once more on a refusal, a schema failure or an unusable answer. */
+/**
+ * Asks, and asks once more only on a refusal or a schema failure. An answer
+ * cut short (max_tokens) or complete but empty is not asked again: the
+ * caller falls back, and the credits stay spent (D-232).
+ */
 async function askTwice(model: AiModel, call: ModelCall, shape: (answer: Record<string, unknown>) => boolean): Promise<Usable> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const result = await model.call(call);
     const checked = usable(result, shape);
     if (checked.ok) return checked;
-    if (result.stopReason !== null && !RETRY_ON.has(result.stopReason) && result.stopReason !== 'end_turn') break;
+    if (result.stopReason === null || !RETRY_ON.has(result.stopReason)) break;
   }
   return { ok: false };
 }
 
-/** Plans, or a reason to decline; an answer with neither is unusable. */
+/** Plans, or a reason to decline; an answer with neither is unusable, and falls back without a refund (D-232). */
 const isDesignAnswer = (a: Record<string, unknown>): boolean =>
   typeof a['declined'] === 'string' && Array.isArray(a['variations']) && (a['variations'].length > 0 || a['declined'].trim().length > 0);
 const isCaptionAnswer = (a: Record<string, unknown>): boolean => typeof a['declined'] === 'string' && typeof a['caption'] === 'string' && Array.isArray(a['hashtags']);
@@ -162,16 +181,19 @@ export async function handleAiApi(request: Request, path: string, deps: AiDeps):
         user: captionUserMessage(parsed.value as Parameters<typeof captionUserMessage>[0]),
       }, isCaptionAnswer);
   } catch (error: unknown) {
-    // The service could not be reached or answered an error: nothing was made, so nothing is charged.
-    const used = await giveBack();
     console.error(`AI ${action} request failed: ${error instanceof Error ? error.name : 'unknown error'}`);
-    return refuse(502, 'AI_FAILED', 'The AI service did not answer. Try again in a moment; no credits were used.', { credits: report(used) });
+    if (serviceFailed(error)) {
+      // The service could not be reached, or was busy or broken: nothing was made, so nothing is charged.
+      const used = await giveBack();
+      return refuse(502, 'AI_FAILED', 'The AI service did not answer. Try again in a moment; no credits were used.', { credits: report(used) });
+    }
+    return refuse(502, 'AI_FAILED', 'The AI service could not take this request. Try again in a moment.', { credits: report(spend.used) });
   }
 
+  // The model answered, so the credits stay spent, whatever it answered (D-232).
   if (!result.ok) {
-    const used = await giveBack();
-    if (action === 'design') return json({ variations: [], fallback: true, credits: report(used) });
-    return refuse(502, 'AI_FAILED', 'Could not write a caption this time. Try again; no credits were used.', { credits: report(used) });
+    if (action === 'design') return json({ variations: [], fallback: true, credits: report(spend.used) });
+    return refuse(502, 'AI_FAILED', 'Could not write a caption this time. Try again with other words on the design.', { credits: report(spend.used) });
   }
   const declined = String(result.answer['declined']).trim();
   if (declined.length > 0) {

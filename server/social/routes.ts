@@ -1,6 +1,7 @@
 import { BRAND } from '../../src/brand';
 import {
-  CAPTION_MAX, PLATFORMS, SOCIAL_API, SOCIAL_MAX_BYTES, SOCIAL_PART_BYTES, TITLE_MAX, isPlatformId, isSocialMediaType, type PlatformId, type SocialPost,
+  CAPTION_MAX, PLATFORMS, SOCIAL_API, SOCIAL_MAX_BYTES, SOCIAL_PART_BYTES, SOCIAL_PICTURE_MAX_BYTES, TITLE_MAX, isPlatformId, isSocialMediaType, matchesSocialType,
+  type PlatformId, type SocialPost,
 } from '../../src/social/rules';
 import type { Auth } from '../auth';
 import { readCapped } from '../cloud/routes';
@@ -12,7 +13,7 @@ import { CONNECTORS } from './connectors';
 import { pkceChallenge, pkceVerifier, randomToken, signMedia, socialKeys, verifyMedia, type SocialKeys } from './crypto';
 import { enabledPlatforms, mayUse, type SocialSettings } from './settings';
 import {
-  deleteAccountRow, deleteMedia, getMedia, getMediaById, getPost, insertPost, listAccounts, mediaKey, newId, openAccount, releaseMedia,
+  claimPost, deleteAccountRow, deleteMedia, getMedia, getMediaById, getPost, insertPost, listAccounts, mediaKey, newId, openAccount, releaseMedia,
   saveState, saveTokens, takeState, toPost, updatePost, upsertAccount, type MediaRow, type OpenAccount, type PostRow,
 } from './store';
 
@@ -197,13 +198,24 @@ const startMedia = async (call: Call): Promise<Response> => {
   if (!isSocialMediaType(type)) return refuse(415, 'UNSUPPORTED_MEDIA', 'Send a JPEG or PNG picture, or an MP4 video.');
   if (typeof size !== 'number' || !Number.isSafeInteger(size) || size < 1) return refuse(400, 'BAD_REQUEST', 'Say how large the file is.');
   if (size > SOCIAL_MAX_BYTES) return refuse(413, 'TOO_LARGE', 'That file is too large to post.');
+  // A picture is read whole into memory by some connectors, so it is held to 8 MB (D-232).
+  if (type.startsWith('image/') && size > SOCIAL_PICTURE_MAX_BYTES) return refuse(413, 'TOO_LARGE', 'That picture is too large to post. Pictures can be up to 8 MB.');
+  const busyWords = 'Several files are already waiting to be posted. Try again later.';
   const busy = await call.deps.db.prepare('SELECT COUNT(*) AS n FROM social_media WHERE owner_id = ?').bind(call.me.id).first<{ n: number }>();
-  if ((busy?.n ?? 0) >= 10) return refuse(429, 'TOO_MANY_FILES', 'Several files are already waiting to be posted. Try again later.');
+  if ((busy?.n ?? 0) >= MAX_WAITING_FILES) return refuse(429, 'TOO_MANY_FILES', busyWords);
   const id = newId();
   const key = mediaKey(call.me.id, id);
   const upload = await bucket.createMultipartUpload(key, { httpMetadata: { contentType: type } });
-  await call.deps.db.prepare("INSERT INTO social_media (id, owner_id, r2_key, type, declared_bytes, r2_upload_id, status, created_at) VALUES (?, ?, ?, ?, ?, ?, 'uploading', ?)")
-    .bind(id, call.me.id, key, type, size, upload.uploadId, call.deps.now).run();
+  // The count and the insert are one statement, so requests at the same moment cannot pass the limit together (D-232).
+  const added = await call.deps.db.prepare(
+    `INSERT INTO social_media (id, owner_id, r2_key, type, declared_bytes, r2_upload_id, status, created_at)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6, 'uploading', ?7
+      WHERE (SELECT COUNT(*) FROM social_media WHERE owner_id = ?2) < ?8`,
+  ).bind(id, call.me.id, key, type, size, upload.uploadId, call.deps.now, MAX_WAITING_FILES).run();
+  if (added.meta.changes !== 1) {
+    await upload.abort().catch(() => undefined);
+    return refuse(429, 'TOO_MANY_FILES', busyWords);
+  }
   return json({ id, partBytes: SOCIAL_PART_BYTES }, 201);
 };
 
@@ -227,6 +239,30 @@ const putPart = async (call: Call): Promise<Response> => {
   return json({ partNumber: uploaded.partNumber, etag: uploaded.etag });
 };
 
+/** At most this many files waiting to be posted, an account (D-226). */
+const MAX_WAITING_FILES = 10;
+
+/** The first `count` bytes of a stored file, or fewer when it is shorter; the rest is not read. */
+async function firstBytes(bucket: R2Bucket, key: string, count: number): Promise<Uint8Array> {
+  const object = await bucket.get(key);
+  if (object === null) return new Uint8Array(0);
+  const reader = object.body.getReader();
+  const head = new Uint8Array(count);
+  let filled = 0;
+  try {
+    while (filled < count) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const take = value.subarray(0, count - filled);
+      head.set(take, filled);
+      filled += take.byteLength;
+    }
+  } finally {
+    await reader.cancel().catch(() => undefined);
+  }
+  return head.subarray(0, filled);
+}
+
 const completeMedia = async (call: Call): Promise<Response> => {
   const bucket = call.deps.bucket;
   const row = await ownUpload(call);
@@ -246,6 +282,11 @@ const completeMedia = async (call: Call): Promise<Response> => {
   if (object.size !== row.declared_bytes) {
     await deleteMedia(call.deps.db, bucket, { ...row, status: 'ready' });
     return refuse(400, 'BAD_REQUEST', 'The file did not arrive whole. Try again.');
+  }
+  // Its first bytes must be what its type says (D-232): a JPEG, a PNG or an MP4, whatever the request said.
+  if (!isSocialMediaType(row.type) || !matchesSocialType(row.type, await firstBytes(bucket, row.r2_key, 12))) {
+    await deleteMedia(call.deps.db, bucket, { ...row, status: 'ready' });
+    return refuse(415, 'UNSUPPORTED_MEDIA', 'That file is not a JPEG or PNG picture or an MP4 video.');
   }
   await call.deps.db.prepare("UPDATE social_media SET status = 'ready', r2_upload_id = NULL WHERE owner_id = ? AND id = ?").bind(call.me.id, row.id).run();
   return json({ id: row.id }, 201);
@@ -391,16 +432,28 @@ const createPosts = async (call: Call): Promise<Response> => {
 };
 
 const getPostStatus = async (call: Call): Promise<Response> => {
-  const row = await getPost(call.deps.db, call.me.id, call.params[0] ?? '');
-  if (row === null) return notFound();
-  if (row.status !== 'processing' || row.external_ref === null) return json({ post: toPost(row) });
+  const found = await getPost(call.deps.db, call.me.id, call.params[0] ?? '');
+  if (found === null) return notFound();
+  if ((found.status !== 'processing' && found.status !== 'publishing') || found.external_ref === null) return json({ post: toPost(found) });
+  /*
+   * Asking X or Instagram how processing went publishes the post once it has
+   * ended, so only the request that claims the row asks (D-232); a second
+   * check at the same moment answers the state as it is. However the check
+   * ends, the row leaves "publishing": posted, failed, or back to processing.
+   */
+  if (!await claimPost(call.deps.db, call.me.id, found.id, call.deps.now)) {
+    const now = await getPost(call.deps.db, call.me.id, found.id);
+    return json({ post: toPost(now ?? found) });
+  }
+  const row = found;
+  const ref = found.external_ref;
   const account = await openAccount(call.deps.db, call.keys, call.me.id, row.account_id);
   const connector = account === null ? null : connectorFor(call, account.platform);
   let outcome: unknown;
   try {
     if (account === null || connector === null) throw new SocialError('UNAVAILABLE', 'That account is no longer connected.');
     const identity = await freshAccount(call, connector, account);
-    outcome = await connector.checkPublish(identity, row.external_ref, { caption: row.caption ?? '', title: row.title ?? '', privacy: row.privacy });
+    outcome = await connector.checkPublish(identity, ref, { caption: row.caption ?? '', title: row.title ?? '', privacy: row.privacy });
   } catch (error) {
     outcome = error;
   }

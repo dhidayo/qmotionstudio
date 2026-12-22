@@ -25,6 +25,19 @@ export const LINKEDIN_SCOPES = ['openid', 'profile', 'w_member_social'];
 const API = 'https://api.linkedin.com/rest';
 const NAME = 'LinkedIn';
 
+/** The hosts LinkedIn sends uploads to; the bearer token goes to no other (D-232). */
+export const LINKEDIN_UPLOAD_HOSTS: ReadonlySet<string> = new Set(['www.linkedin.com', 'api.linkedin.com']);
+
+/** Whether an upload address LinkedIn gave is on HTTPS and one of its own hosts. */
+export function isLinkedInUploadUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'https:' && LINKEDIN_UPLOAD_HOSTS.has(url.hostname) && url.username === '' && url.password === '' && url.port === '';
+  } catch {
+    return false;
+  }
+}
+
 export const linkedinConnector: ConnectorFactory = (credentials, fetcher): Connector => {
   const headers = (token: string, json = true): Record<string, string> => ({
     Authorization: `Bearer ${token}`,
@@ -98,6 +111,8 @@ export const linkedinConnector: ConnectorFactory = (credentials, fetcher): Conne
       const uploadUrl = started.value?.uploadUrl;
       const image = started.value?.image;
       if (typeof uploadUrl !== 'string' || typeof image !== 'string') throw new SocialError('PLATFORM_REFUSED', 'LinkedIn did not accept the picture.');
+      // The token goes only to LinkedIn itself, over HTTPS.
+      if (!isLinkedInUploadUrl(uploadUrl)) throw new SocialError('PLATFORM_REFUSED', 'LinkedIn did not say where to send the picture.');
       const put = await fetcher(uploadUrl, { method: 'PUT', headers: { Authorization: `Bearer ${access}`, 'Content-Type': media.type }, body: await readAll(await media.stream()) });
       if (!put.ok) throw refused(NAME, put);
       return createPost(access, account.externalId, image, input.caption);

@@ -45,7 +45,7 @@ We **never send your photos, videos, logo, sound, your name, your email address 
 
 **What you own.** As between you and us, you own what you write and, to the extent the law allows, the designs and captions made for you. The templates, artwork, fonts, music and other parts of [Stovida] that the designs are built from stay ours or our licensors' and are licensed to you as for any other design under these terms. Because suggestions can be similar for different people, we cannot promise that a suggestion is unique to you.
 
-**Credits.** Each plan includes a number of AI credits each calendar month (UTC): currently [30 on Free and 75 on Pro; on Team, 75 for each seat, shared by the team]. Describe your design uses [10] credits and Write a caption uses [1]. Credits that are not used do not carry over and have no cash value. When a request fails, or we cannot make designs from it and offer starting designs instead, no credits are used. A request the AI declines as not allowed uses its credits. We may change the numbers with notice.
+**Credits.** Each plan includes a number of AI credits each calendar month (UTC): currently [30 on Free and 75 on Pro; on Team, 75 for each seat, shared by the team]. Describe your design uses [10] credits and Write a caption uses [1]. Credits that are not used do not carry over and have no cash value. When the AI service cannot be reached or is too busy to answer, no credits are used. Once it has answered, the request uses its credits, including when we cannot make designs from its answer and offer starting designs instead, and when the AI declines the request as not allowed. We may change the numbers with notice.
 
 **What is not allowed.** Do not use the AI features to make:
 

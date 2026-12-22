@@ -188,6 +188,11 @@ function listOf<T>(value: readonly T[]): readonly T[] {
   return Array.isArray(raw) ? (raw as readonly T[]) : [];
 }
 
+/** The entries of a list that are objects; a null, a word or a list in their place is skipped, never read (D-232). */
+function objectsOf<T extends object>(value: readonly T[]): readonly T[] {
+  return listOf(value).filter((entry: unknown) => entry !== null && typeof entry === 'object' && !Array.isArray(entry));
+}
+
 /** The model's texts held to the design's slots. */
 function slotTexts(texts: readonly { readonly slot: string; readonly text: string }[], design: DesignFact, fixes: string[]): Record<string, string> {
   const said = new Map<string, string[]>();
@@ -263,7 +268,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
   if (raw.mode !== mode) fixes.push(`mode ${raw.mode} → ${mode}`);
   if (raw.aspect !== ctx.aspect) fixes.push(`shape ${raw.aspect} → ${ctx.aspect}`);
   const limitMs = limitsFor(ctx.tier, mode === 'image' ? 'showcase' : 'motionAd').maxDurationMs;
-  const asked = listOf(raw.scenes);
+  const asked = objectsOf(raw.scenes);
   let purpose = typeof raw.purpose === 'string' ? raw.purpose : '';
   const photosOf = (wanted: unknown): 'mine' | 'samples' => (wanted === 'mine' && ctx.ownPhotos > 0 ? 'mine' : 'samples');
 
@@ -281,7 +286,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
       transitionIn: null,
       photos: photosOf(first?.photos),
       photoCount: photoCount(first?.photoCount, design),
-      texts: slotTexts(listOf(first?.texts ?? []), design, fixes),
+      texts: slotTexts(objectsOf(first?.texts ?? []), design, fixes),
     }];
     if (!isPurpose('image', purpose)) purpose = design.purpose;
   } else {
@@ -300,7 +305,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
           transitionIn: null,
           photos: photosOf(said?.photos),
           photoCount: said === undefined ? design.photos.default : photoCount(said.photoCount, design),
-          texts: slotTexts(listOf(said?.texts ?? []), design, fixes),
+          texts: slotTexts(objectsOf(said?.texts ?? []), design, fixes),
         };
       });
       if (asked.length > film.beats.length) fixes.push(`dropped ${String(asked.length - film.beats.length)} scenes past the film's beats`);
@@ -317,7 +322,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
           transitionIn: index === 0 ? null : transitionFor(kind),
           photos: photosOf(said.photos),
           photoCount: photoCount(said.photoCount, design),
-          texts: slotTexts(listOf(said.texts), design, fixes),
+          texts: slotTexts(objectsOf(said.texts), design, fixes),
         };
       });
       if (!isPurpose('video', purpose)) purpose = 'Brand & company';
@@ -361,7 +366,7 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
 
 /** The model's three variations, made safe; at most three, and none when it gave none. */
 export function validatePlans(response: Pick<PlanResponse, 'variations'>, ctx: PlanContext): ValidPlan[] {
-  const variations = listOf(response.variations);
+  const variations = objectsOf(response.variations);
   return variations.slice(0, VARIATIONS).map((plan) => validatePlan(plan, ctx));
 }
 

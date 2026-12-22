@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { SocialError, type ConnectedIdentity, type Fetch, type MediaFile } from './connector';
 import { facebookConnector } from './connectors/facebook';
 import { instagramConnector } from './connectors/instagram';
-import { LINKEDIN_VERSION, linkedinConnector } from './connectors/linkedin';
+import { LINKEDIN_VERSION, isLinkedInUploadUrl, linkedinConnector } from './connectors/linkedin';
 import { TIKTOK_PIECE_BYTES, tiktokConnector, tiktokPieces } from './connectors/tiktok';
 import { X_PIECE_BYTES, xConnector } from './connectors/x';
 import { YOUTUBE_PIECE_BYTES, youtubeConnector } from './connectors/youtube';
@@ -138,8 +138,8 @@ describe('LinkedIn', () => {
 
   it('uploads a picture and posts it as the person, with the version header', async () => {
     const { fetch, sent } = fake((s) => {
-      if (s.url.includes('images?action=initializeUpload')) return ok({ value: { uploadUrl: 'https://upload.linkedin.example.test/img', image: 'urn:li:image:1' } });
-      if (s.url.startsWith('https://upload.')) return new Response(null, { status: 201 });
+      if (s.url.includes('images?action=initializeUpload')) return ok({ value: { uploadUrl: 'https://www.linkedin.com/dms-uploads/img', image: 'urn:li:image:1' } });
+      if (s.url.includes('/dms-uploads/')) return new Response(null, { status: 201 });
       return new Response(null, { status: 201, headers: { 'x-restli-id': 'urn:li:share:7' } });
     });
     const done = await linkedinConnector(CREDS, fetch).publishImage(account(), file(1000, 'image/jpeg'), input);
@@ -149,6 +149,15 @@ describe('LinkedIn', () => {
     expect(post?.headers.get('LinkedIn-Version')).toBe(LINKEDIN_VERSION);
     expect(post?.headers.get('X-Restli-Protocol-Version')).toBe('2.0.0');
     expect(JSON.parse(text(post?.body))).toMatchObject({ author: 'urn:li:person:ext-1', commentary: 'Hello', content: { media: { id: 'urn:li:image:1' } }, lifecycleState: 'PUBLISHED' });
+  });
+
+  it('sends the token with a picture only to LinkedIn itself, over HTTPS (D-232)', async () => {
+    for (const uploadUrl of ['https://upload.linkedin.example.test/img', 'http://www.linkedin.com/dms-uploads/img', 'https://www.linkedin.com.example.test/img', 'https://evil@www.linkedin.com:8443/img', 'not a url']) {
+      const { fetch, sent } = fake((s) => (s.url.includes('images?action=initializeUpload') ? ok({ value: { uploadUrl, image: 'urn:li:image:1' } }) : new Response(null, { status: 201 })));
+      await expect(linkedinConnector(CREDS, fetch).publishImage(account(), file(1000, 'image/jpeg'), input)).rejects.toMatchObject({ code: 'PLATFORM_REFUSED' });
+      expect(sent).toHaveLength(1);
+    }
+    expect(isLinkedInUploadUrl('https://api.linkedin.com/mediaUpload/1')).toBe(true);
   });
 
   it('sends a video in the parts LinkedIn names, finalises with their ETags, and posts once AVAILABLE', async () => {
