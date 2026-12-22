@@ -923,9 +923,11 @@ for (const theme of ['light', 'dark'] as const) {
         await fakeAdmin(page);
         await page.goto('/admin');
         await expect(page.locator('[data-admin-console]')).toBeVisible({ timeout: 15_000 });
-        await page.locator('[data-profile-button]').click();
-        await expect(page.getByRole('dialog', { name: 'Account' }).locator('[data-account-place="admin"]')).toHaveAttribute('aria-current', 'page');
-        expectClean([...await audit(page, `admin site menu ${where} ${theme}`, { phone: where === 'phone' }), ...await trapFindings(page, 'Account')]);
+        // Inside the app shell (D-229): the profile's menu on a computer, the You sheet on a phone, with the same places.
+        const name = where === 'phone' ? 'Your account' : 'Account';
+        await page.locator(where === 'phone' ? '[data-shell-tab="you"]' : '[data-profile-button]').click();
+        await expect(page.getByRole('dialog', { name }).locator('[data-account-place="admin"]')).toHaveAttribute('aria-current', 'page');
+        expectClean([...await audit(page, `admin site menu ${where} ${theme}`, { phone: where === 'phone' }), ...await trapFindings(page, name)]);
       });
     }
   });

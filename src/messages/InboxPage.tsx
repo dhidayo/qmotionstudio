@@ -2,8 +2,7 @@ import { useEffect } from 'react';
 import { BRAND } from '@/brand';
 import { useAccount } from '@/account/account';
 import { requestSignIn } from '@/account/signIn';
-import { Footer } from '@/landing/Landing';
-import { SiteHeader } from '@/landing/pricing/SiteHeader';
+import { AppShell } from '@/shell/AppShell';
 import '@/landing/pricing/pricing.css';
 import { Inbox } from './Inbox';
 
@@ -17,10 +16,9 @@ export function InboxPage(): React.JSX.Element {
   useEffect(() => { document.title = `Inbox · ${BRAND.name}`; }, []);
   const state = useAccount();
   return (
-    <div className="lp pr" data-inbox-page>
-      <a href="#main" className="lp-skip">Skip to content</a>
-      <SiteHeader page="inbox" />
-      <main id="main" tabIndex={-1}>
+    // Inside the app shell (D-229).
+    <AppShell page="inbox">
+      <div className="pr" data-inbox-page>
         <section className="lp-wrap pr-hero of ib-page" aria-labelledby="inbox-title">
           <h1 id="inbox-title" className="lp-display lp-display--sm">Inbox</h1>
           {state.status === 'checking' && <p className="of-note" role="status">Loading…</p>}
@@ -34,8 +32,7 @@ export function InboxPage(): React.JSX.Element {
           )}
           {state.status === 'signed-in' && <Inbox account={state.account} />}
         </section>
-      </main>
-      <Footer page="inbox" />
-    </div>
+      </div>
+    </AppShell>
   );
 }

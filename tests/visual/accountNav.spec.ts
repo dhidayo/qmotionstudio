@@ -56,6 +56,12 @@ test.describe('the profile on every page', () => {
       await page.addInitScript(() => { sessionStorage.setItem('ms.home', '1'); });
       for (const path of ['/', '/pricing', '/order?plan=pro&billing=monthly&currency=USD', '/team', '/account', '/privacy']) {
         await page.goto(path);
+        // On a phone the app shell (D-229) holds the account under its You tab; the site's other pages keep the profile button.
+        if (viewport === PHONE && (path === '/team' || path === '/account')) {
+          await expect(page.locator('[data-shell-tab="you"]')).toBeVisible({ timeout: 15_000 });
+          await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
+          continue;
+        }
         await expectSignedIn(page, 'Grace');
         if (viewport === DESKTOP) await expect(profileButton(page).locator('[data-profile-first-name]')).toHaveText('Grace');
         expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), path).toBeLessThanOrEqual(0);
@@ -329,7 +335,7 @@ test.describe('D-205: the bar and the menu', () => {
 
   /** The bar's last control, and the order of the theme toggle, Open Studio and the account in it. */
   async function barEnd(page: Page): Promise<string[]> {
-    return page.locator('.lp-nav-end').first().evaluate((end) => Array.from(end.children)
+    return page.locator('.lp-nav-end, .sh-top-end').first().evaluate((end) => Array.from(end.children)
       .filter((el) => (el as HTMLElement).offsetParent !== null)
       .map((el) => {
         if (el.hasAttribute('data-profile-button')) return 'profile';
@@ -351,7 +357,9 @@ test.describe('D-205: the bar and the menu', () => {
       await page.goto(path);
       await expect(profileButton(page)).toBeVisible({ timeout: 15_000 });
       // Messages (D-208) stands just before the profile, which stays last.
-      expect(await barEnd(page), path).toEqual(['theme', 'open-studio', 'inbox', 'profile']);
+      // Inside the app shell (D-229) Create lives in the sidebar, so the bar ends with the theme, the Inbox and the profile.
+      const shell = path === '/team' || path === '/account';
+      expect(await barEnd(page), path).toEqual(shell ? ['theme', 'inbox', 'profile'] : ['theme', 'open-studio', 'inbox', 'profile']);
       if (path === '/' && SHOTS !== undefined) await page.locator('.lp-header').screenshot({ path: `${SHOTS}/site-header-signed-in.png` });
     }
   });

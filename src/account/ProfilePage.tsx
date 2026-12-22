@@ -1,7 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { BRAND } from '@/brand';
-import { Footer } from '@/landing/Landing';
-import { SiteHeader } from '@/landing/pricing/SiteHeader';
+import { AppShell } from '@/shell/AppShell';
 import '@/landing/landing.css';
 import '@/landing/pricing/pricing.css';
 import '@/landing/pricing/order.css';
@@ -34,10 +33,9 @@ export function ProfilePage(): React.JSX.Element {
   useEffect(() => { document.title = `Your profile · ${BRAND.name}`; }, []);
   const state = useAccount();
   return (
-    <div className="lp pr" data-profile-page>
-      <a href="#main" className="lp-skip">Skip to content</a>
-      <SiteHeader page="account" />
-      <main id="main" tabIndex={-1}>
+    // Inside the app shell (D-229).
+    <AppShell page="account">
+      <div className="pr" data-profile-page>
         <section className="lp-wrap pr-hero of pf" aria-labelledby="profile-title">
           <p className="lp-eyebrow">Account</p>
           <h1 id="profile-title" className="lp-display lp-display--sm">Your profile</h1>
@@ -52,9 +50,8 @@ export function ProfilePage(): React.JSX.Element {
           )}
           {state.status === 'signed-in' && <Profile account={state.account} />}
         </section>
-      </main>
-      <Footer page="account" />
-    </div>
+      </div>
+    </AppShell>
   );
 }
 

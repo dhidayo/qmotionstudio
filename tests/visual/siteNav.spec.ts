@@ -58,7 +58,8 @@ test.describe('the site’s bar on a computer', () => {
   test('on a team, no links: Messages with the unread count, the profile last', async ({ page }) => {
     await fakeTeamOwner(page);
     await fakeMessages(page);
-    await page.goto('/account');
+    // The site's bar: /account is inside the app shell now (D-229), so the pricing page, which keeps the bar.
+    await page.goto('/pricing');
     const inbox = page.locator('[data-inbox-button]');
     await expect(inbox.locator('[data-unread-badge]')).toHaveText('5', { timeout: 15_000 });
     await expect(inbox).toHaveAccessibleName('Messages, 5 unread');
@@ -69,7 +70,7 @@ test.describe('the site’s bar on a computer', () => {
     await inbox.click();
     const window = page.getByRole('dialog', { name: 'Inbox' });
     await expect(window).toBeVisible();
-    await expect(page).toHaveURL(/\/account$/);
+    await expect(page).toHaveURL(/\/pricing$/);
     await expect(window.locator('[data-conversation-list]')).toBeVisible({ timeout: 15_000 });
     await expect(window.locator('[data-inbox-window-page]')).toHaveAttribute('href', '/inbox');
     await page.keyboard.press('Escape');
@@ -96,7 +97,8 @@ test.describe('the site’s bar on a phone', () => {
   test('on a team, no Menu and Messages in the bar', async ({ page }) => {
     await fakeTeamOwner(page);
     await fakeMessages(page);
-    await page.goto('/account');
+    // The site's bar: /account is inside the app shell now (D-229), so the pricing page, which keeps the bar.
+    await page.goto('/pricing');
     await expect(page.locator('[data-inbox-button] [data-unread-badge]')).toHaveText('5', { timeout: 15_000 });
     await expect(page.locator('[data-site-menu-button]')).toHaveCount(0);
     await expect(page.locator('.lp-links a')).toHaveCount(0);

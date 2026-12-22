@@ -14,8 +14,7 @@ import { UserDetail } from './sections/UserDetail';
 import { UsersSection } from './sections/UsersSection';
 import './admin.css';
 import { BRAND } from '@/brand';
-import { SiteAccountMenu } from '@/account/AccountMenu';
-import { homeLinkProps } from '@/account/home';
+import { AppShell } from '@/shell/AppShell';
 
 /**
  * The platform admin's console, `/admin` (D-189).
@@ -159,15 +158,13 @@ function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged:
   }, [place.section, place.userId, place.orderId]);
 
   return (
+    // Inside the app shell (D-229), which carries the logo and the account; the console keeps its own sections.
+    <AppShell page="admin">
     <div className="adm" data-admin-console>
-      <a href="#admin-main" className="adm-skip">Skip to content</a>
-      <header className="adm-bar">
-        <p className="adm-brand">
-          <a {...homeLinkProps()} aria-label={`${BRAND.name}, home`} data-site-brand>{BRAND.name}</a> <span>Admin</span>
-        </p>
+      <div className="adm-bar">
+        <p className="adm-brand">Admin console</p>
         <p className="adm-who" data-admin-email>{who.email}</p>
-        <SiteAccountMenu current="admin" />
-      </header>
+      </div>
       <div className="adm-body">
         <nav className="adm-nav" aria-label="Admin sections">
           <ul>
@@ -178,12 +175,13 @@ function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged:
             ))}
           </ul>
         </nav>
-        <main id="admin-main" ref={main} className="adm-main" tabIndex={-1} data-admin-section={place.section}>
+        <section id="admin-main" ref={main} className="adm-main" tabIndex={-1} aria-label="Admin" data-admin-section={place.section}>
           <SecurityWarning who={who} section={place.section} />
           <Section place={place} onChanged={onChanged} />
-        </main>
+        </section>
       </div>
     </div>
+    </AppShell>
   );
 }
 
