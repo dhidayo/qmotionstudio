@@ -31,7 +31,7 @@ function devEnv(): TestEnv {
     DB: db,
     ASSETS: { fetch: () => Promise.resolve(new Response('page')) },
     MEDIA: memoryR2(),
-  } as unknown as TestEnv;
+  };
 }
 
 beforeAll(() => { vi.stubGlobal('fetch', () => Promise.reject(new TypeError('offline in tests'))); });

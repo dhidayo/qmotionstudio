@@ -1,5 +1,5 @@
 import type { Aspect } from '@/core/types';
-import { FRAME_SIZES } from '@/export/sizes';
+import { FRAME_SIZES } from '@/export/frameSizes';
 import type { ProjectMode } from './types';
 
 /**

@@ -12,34 +12,21 @@ import { fileStem } from './config';
  * The project keeps the shape it is edited in; the other sizes are the same
  * document drawn in another frame, exactly as the frame shape switch draws it.
  *
- * The one place a shape's name and its platforms are written down: Export's
- * Sizes and the phone's Frame shape sheet both read it, so the two never
- * describe a shape differently.
+ * A shape's name and its platforms are written down once (./frameSizes.ts):
+ * Export's Sizes and the phone's Frame shape sheet both read it, so the two
+ * never describe a shape differently.
  */
 
-export type FrameSize = {
-  /** A short name for the shape. */
-  readonly name: string;
-  /** Where it is posted, in plain words. */
-  readonly platforms: string;
-  /** The platforms whose caption limits apply to a post in this shape. */
-  readonly captionPlatforms: readonly CaptionPlatform[];
-};
-
-export const FRAME_SIZES: Readonly<Record<Aspect, FrameSize>> = {
-  '9:16': { name: 'Story', platforms: 'Reels, TikTok, Shorts, Stories', captionPlatforms: ['Instagram', 'TikTok'] },
-  '4:5': { name: 'Portrait', platforms: 'Instagram and Facebook feed', captionPlatforms: ['Instagram'] },
-  '1:1': { name: 'Square', platforms: 'Instagram, LinkedIn, Facebook posts', captionPlatforms: ['Instagram', 'LinkedIn'] },
-  '16:9': { name: 'Wide', platforms: 'YouTube, X, LinkedIn video', captionPlatforms: ['X', 'LinkedIn'] },
-  '4:3': { name: 'Classic', platforms: 'Slides, blog posts', captionPlatforms: [] },
-};
+// The table itself is in ./frameSizes.ts, free of imports, so a page without the editor can name a shape (D-219).
+import { FRAME_SIZES, type CaptionPlatform } from './frameSizes';
+export { FRAME_SIZES, type FrameSize } from './frameSizes';
 
 /** The order Export lists them in: the tall shapes people post most first. It never changes, so rows never jump. */
 export const SIZE_ORDER: readonly Aspect[] = ['9:16', '4:5', '1:1', '16:9', '4:3'];
 
 // ── Captions ────────────────────────────────────────────────────────────────
 
-export type CaptionPlatform = 'X' | 'Instagram' | 'TikTok' | 'LinkedIn';
+export type { CaptionPlatform } from './frameSizes';
 
 /** The longest caption each platform takes, in characters, strictest first. */
 export const CAPTION_LIMITS: Readonly<Record<CaptionPlatform, number>> = {
