@@ -15,6 +15,9 @@ import { readTeamLinks } from '@/cloud/meta';
 import { accountIsNewer, cloudAccount, pullProject } from '@/cloud/sync';
 import { isTeamCopy, useTeamRevision } from '@/cloud/teamLinks';
 import { MODE_COPY } from '@/ui/shell/modeLabels';
+import { daysLeftWords } from '@/cloud/binRules';
+import { findInBin, restoreFromBin, syncBin } from '@/library/binActions';
+import { isBinnedOnDevice } from '@/persist/bin';
 import { offerWelcomeBack } from './welcomeBack';
 import { addressFor, findLinkedDesign, studioLinkOf, type StudioLink } from './studioLink';
 
@@ -98,7 +101,8 @@ export function useRestore(media: MediaStore): RestoreState {
     /** The last design worked on, as a plain visit opens it (§13). */
     const restoreLast = async (): Promise<void> => {
       const id = await readLastOpened();
-      const stored = id === null ? null : await readProject(id);
+      // A design moved to the Bin (D-220) is not reopened.
+      const stored = id === null || await isBinnedOnDevice(id) ? null : await readProject(id);
       if (!stillWanted()) return;
 
       if (!stored) {
@@ -154,9 +158,27 @@ export function useRestore(media: MediaStore): RestoreState {
           return isOffline(listed) ? 'offline' : [];
         },
         accountIsNewer,
+        inBin: findInBin,
       });
       if (!stillWanted()) return;
       const { showToast } = useEditor.getState();
+      if (found.where === 'bin') {
+        // In the Bin (D-220): the studio starts as usual and says so, with Restore, which opens it.
+        await restoreLast();
+        if (!stillWanted()) return;
+        showToast(`“${found.name}” is in the Bin. ${daysLeftWords(found.binnedAt, Date.now())} unless you restore it.`, {
+          action: {
+            label: 'Restore',
+            run: () => {
+              void restoreFromBin(id).then((result) => {
+                if (result.ok) location.assign(`/studio?project=${encodeURIComponent(id)}`);
+                else useEditor.getState().showToast(result.message, { sticky: true, urgent: true });
+              });
+            },
+          },
+        });
+        return;
+      }
       if (found.where === 'device') {
         const result = migrate({ ...found.stored.project, schemaVersion: found.stored.schemaVersion });
         if (!result.ok) {
@@ -246,6 +268,23 @@ export function useRestore(media: MediaStore): RestoreState {
     keep(useEditor.getState().project.id);
     return useEditor.subscribe((now, before) => { if (now.project.id !== before.project.id) keep(now.project.id); });
   }, [ready, teamRevision]);
+
+  /*
+   * The Bin keeps up with the account and its 30 days (D-220): once the
+   * studio is ready, and again whenever someone signs in or out.
+   */
+  useEffect(() => {
+    if (!ready) return undefined;
+    const run = (): void => { void syncBin().catch((error: unknown) => { console.warn('Could not bring the Bin up to date.', error); }); };
+    run();
+    let was = cloudAccount();
+    return subscribeAccount(() => {
+      const now = cloudAccount();
+      if (now === was) return;
+      was = now;
+      run();
+    });
+  }, [ready]);
 
   return state;
 }

@@ -20,6 +20,12 @@ import { teamApi } from '@/cloud/teamApi';
 import { canEditTeamDesign, canUnshare, type TeamDesignSummary } from '@/cloud/teamDesigns';
 import { applyTeamAnswer, isTeamCopy, linkFor, teamLinkOf, useTeam } from '@/cloud/teamLinks';
 import { ROLE_LABELS } from '@/orders/teamRoles';
+import { moveToBin, removableFromDevice, removeFromDevice, restoreFromBin } from '@/library/binActions';
+import { readProject } from '@/persist/db';
+import { saveForHome } from '@/ui/shell/goHome';
+
+/** The Bin's page in the library (D-220). */
+export const BIN_URL = '/designs?view=bin';
 
 /**
  * §13's project list: "on load, with rename, duplicate and delete".
@@ -50,16 +56,18 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
   const account = useCloudAccount();
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  /** The row asking "delete this?" — deleting is permanent, so it asks first. */
-  const [confirming, setConfirming] = useState<string | null>(null);
+  /** Designs here that are safely in the account, so this device's copy can go (D-220). */
+  const [removable, setRemovable] = useState<ReadonlySet<string>>(new Set());
   /** Team designs (D-202): the list shows once the team has been asked. */
   const { team, designs: teamDesigns } = useTeam();
   const [teamAsked, setTeamAsked] = useState(false);
   const [tab, setTab] = useState<'mine' | 'team'>(() => (teamLinkOf(current.id) !== null && isTeamCopy(current.id) ? 'team' : 'mine'));
 
   const refresh = useCallback(async (): Promise<void> => {
+    let here: readonly StoredProject[] = [];
     try {
-      setEntries(await listProjects());
+      here = await listProjects();
+      setEntries(here);
     } catch (caught) {
       console.error('Could not read the project list.', caught);
       setError('Could not read your saved projects.');
@@ -72,7 +80,11 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       for (const id of lost) if (id !== useEditor.getState().project.id) await deleteProject(id).catch(() => undefined);
     }
     setTeamAsked(true);
-    if (listed.ok) { setCloud(listed.data.projects); setCloudProblem(null); }
+    if (listed.ok) {
+      setCloud(listed.data.projects);
+      setCloudProblem(null);
+      setRemovable(await removableFromDevice(here.map((e) => e.project.id), listed.data.projects).catch(() => new Set<string>()));
+    }
     else setCloudProblem(listed.code === 'OFFLINE' || listed.code === 'UNREACHABLE'
       ? 'You’re offline. Designs in your account show here once you’re back online.'
       : listed.code === 'CLOUD_UNAVAILABLE' ? null : 'Could not list the projects in your account.');
@@ -204,46 +216,69 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
     }
   };
 
-  const remove = async (stored: StoredProject): Promise<void> => {
-    setBusy(stored.project.id);
-    try {
-      await deleteProject(stored.project.id);
-      // Kept in the account too (D-195): deleted there as well, as the question said.
-      if (inCloud.has(stored.project.id)) {
-        const gone = await cloudApi.remove(stored.project.id);
-        if (!gone.ok && gone.status !== 404) showToast('Deleted from this device. It is still in your account; try again when you’re online.');
+  /** Back from the Bin, and open again if it was open when it went (D-220). */
+  const undoBin = async (id: string, name: string, reopen: boolean): Promise<void> => {
+    const back = await restoreFromBin(id);
+    if (!back.ok) { showToast(back.message, { sticky: true, urgent: true }); return; }
+    if (reopen) {
+      const stored = await readProject(id);
+      const result = stored === null ? null : migrate({ ...stored.project, schemaVersion: stored.schemaVersion });
+      if (result?.ok === true) {
+        await restoreMedia(media, referencedMedia(result.project));
+        await writeLastOpened(result.project.id);
+        useEditor.getState().openProject(result.project);
       }
-      /*
-       * Media is deliberately left alone.
-       *
-       * Blobs are shared between projects (§5's ids), so deleting one
-       * project's photographs could empty another's. Reclaiming them needs to
-       * ask every remaining project what it still refers to, which belongs in
-       * a sweep rather than in a button someone pressed by mistake.
-       */
-      if (stored.project.id === current.id) openProject(starterProject(readWorkspace()));
-      showToast(`Deleted “${stored.project.name}”.`);
-      setConfirming(null);
+    }
+    showToast(`“${name}” is back where it was.`);
+    await refresh().catch(() => undefined);
+  };
+
+  /**
+   * Moves a design to the Bin (D-220): nothing is deleted, so it does not ask
+   * first; the notice offers Undo, and the Bin keeps it for 30 days.
+   */
+  const toBin = async (id: string, name: string, isCurrent: boolean): Promise<void> => {
+    setBusy(id);
+    try {
+      // The latest of it goes with it, here and to the account.
+      if (isCurrent) await flush();
+      await flushCloud();
+      const result = await moveToBin({ id, name });
+      if (!result.ok) { setError(result.message); return; }
+      if (isCurrent) openProject(starterProject(readWorkspace()));
+      showToast(`Moved “${name}” to the Bin.${result.unshared === true ? ' It is no longer shared with your team.' : ''}`, {
+        action: { label: 'Undo', run: () => { void undoBin(id, name, isCurrent); } },
+      });
       await refresh();
     } catch (caught) {
-      console.error('Could not delete that project.', caught);
-      setError('Could not delete that design.');
+      console.error('Could not move that design to the Bin.', caught);
+      setError('Could not move that design to the Bin.');
     } finally {
       setBusy(null);
     }
   };
 
-  const removeFromAccount = async (summary: CloudProjectSummary): Promise<void> => {
-    setBusy(summary.id);
+  /** Frees this device's space; the design stays in the account and in this list (D-220). */
+  const removeHere = async (id: string, name: string): Promise<void> => {
+    setBusy(id);
     try {
-      const gone = await cloudApi.remove(summary.id);
-      if (!gone.ok && gone.status !== 404) { setError('Could not delete that design from your account.'); return; }
-      showToast(`Deleted “${summary.name}” from your account.`);
-      setConfirming(null);
+      const result = await removeFromDevice(id);
+      if (!result.ok) { setError(result.message); return; }
+      showToast(`Removed “${name}” from this device. It is still in your account.`);
       await refresh();
+    } catch (caught) {
+      console.error('Could not remove that design from this device.', caught);
+      setError('Could not remove that design from this device.');
     } finally {
       setBusy(null);
     }
+  };
+
+  /** To the Bin's page, with the open design written first, as going Home does. */
+  const openBin = (event: React.MouseEvent<HTMLAnchorElement>): void => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    event.preventDefault();
+    void saveForHome().finally(() => { location.assign(BIN_URL); });
   };
 
   // Focus goes in, goes round inside, and comes back when it closes (D-169).
@@ -271,8 +306,12 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
             <h2 className="ui-dialog-title">All designs</h2>
             <p className="ui-dialog-note">
               {account === null
-                ? 'Saved on this device as you work. Open one, copy it or delete it.'
+                ? 'Saved on this device as you work. Open one, copy it or move it to the Bin.'
                 : 'Saved on this device and to your account as you work, so they open on your other devices.'}
+              {' '}
+              <a href={BIN_URL} onClick={openBin} className="underline underline-offset-2" data-open-bin>
+                Open the Bin
+              </a>
             </p>
           </div>
           <button
@@ -412,42 +451,30 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
                 >
                   Make a copy
                 </button>
-                {confirming === stored.project.id ? (
-                  <span className="flex items-center gap-1" role="group" aria-label={`Confirm deleting ${name}`}>
-                    <button
-                      type="button"
-                      aria-label={inCloud.has(stored.project.id) ? `Yes, delete ${name} from this device and your account` : `Yes, delete ${name}`}
-                      onClick={() => { void remove(stored); }}
-                      disabled={busy !== null}
-                      // Danger words on a hairline pill, never filled red (D-174).
-                      className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
-                    >
-                      Delete
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => { setConfirming(null); }}
-                      className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
-                    >
-                      Keep
-                    </button>
-                  </span>
-                ) : (
+                {removable.has(stored.project.id) && !isCurrent && (
                   <button
                     type="button"
-                    aria-label={`Delete ${name}`}
-                    /*
-                     * Asks first. Deleting is permanent — there is no bin and
-                     * undo does not reach across projects — and it sat one
-                     * click from "Make a copy" with no second chance.
-                     */
-                    onClick={() => { setConfirming(stored.project.id); }}
+                    aria-label={`Remove ${name} from this device`}
+                    title="Frees space here. It stays in your account and opens again from there."
+                    onClick={() => { void removeHere(stored.project.id, name); }}
                     disabled={busy !== null}
-                    className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
+                    data-remove-from-device={stored.project.id}
+                    className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
                   >
-                    Delete
+                    Remove from this device
                   </button>
                 )}
+                <button
+                  type="button"
+                  aria-label={`Move ${name} to the Bin`}
+                  // Nothing is deleted: the Bin keeps it for 30 days, and the notice offers Undo (D-220).
+                  onClick={() => { void toBin(stored.project.id, name, isCurrent); }}
+                  disabled={busy !== null}
+                  data-move-to-bin={stored.project.id}
+                  className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+                >
+                  Move to Bin
+                </button>
               </li>
             );
           })}
@@ -476,32 +503,16 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
               >
                 {busy === summary.id ? 'Downloading…' : 'Open'}
               </button>
-              {confirming === summary.id ? (
-                <span className="flex items-center gap-1" role="group" aria-label={`Confirm deleting ${summary.name}`}>
-                  <button
-                    type="button"
-                    aria-label={`Yes, delete ${summary.name} from your account`}
-                    onClick={() => { void removeFromAccount(summary); }}
-                    disabled={busy !== null}
-                    className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
-                  >
-                    Delete
-                  </button>
-                  <button type="button" onClick={() => { setConfirming(null); }} className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11">
-                    Keep
-                  </button>
-                </span>
-              ) : (
-                <button
-                  type="button"
-                  aria-label={`Delete ${summary.name} from your account`}
-                  onClick={() => { setConfirming(summary.id); }}
-                  disabled={busy !== null}
-                  className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
-                >
-                  Delete
-                </button>
-              )}
+              <button
+                type="button"
+                aria-label={`Move ${summary.name} to the Bin`}
+                onClick={() => { void toBin(summary.id, summary.name, false); }}
+                disabled={busy !== null}
+                data-move-to-bin={summary.id}
+                className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+              >
+                Move to Bin
+              </button>
             </li>
           ))}
         </ul>

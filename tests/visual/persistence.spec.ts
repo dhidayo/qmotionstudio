@@ -211,7 +211,7 @@ test.describe('the project list (§13)', () => {
     await expect(rows(page)).toHaveCount(2);
   });
 
-  test('copies, and deletes only when asked twice', async ({ page }) => {
+  test('copies, and moves a design to the Bin with Undo (D-220)', async ({ page }) => {
     await openEditor(page);
     await settled(page);
     await openList(page);
@@ -223,15 +223,26 @@ test.describe('the project list (§13)', () => {
     await expect(rows(page)).toHaveCount(2);
     await expect(page.getByLabel('Design name')).toHaveValue('Original');
 
-    // Delete asks first: one click on Delete is not a deletion.
-    await page.getByRole('button', { name: 'Delete Original copy', exact: true }).click();
+    // Moving to the Bin deletes nothing, so it does not ask: it goes at once, and the notice offers Undo.
+    // Exact names: "Move Original to the Bin" must not match the copy's.
+    await page.getByRole('button', { name: 'Move Original copy to the Bin', exact: true }).click();
+    await expect(rows(page)).toHaveCount(1);
+    const notice = page.locator('[data-toast]');
+    await expect(notice).toContainText('Moved “Original copy” to the Bin.');
+    await expect(notice).toHaveAttribute('role', 'status');
+    await notice.getByRole('button', { name: 'Undo' }).click();
     await expect(rows(page)).toHaveCount(2);
-    await page.getByRole('button', { name: 'Keep' }).click();
-    await expect(rows(page)).toHaveCount(2);
+    await expect(page.locator('[data-toast]')).toContainText('“Original copy” is back where it was.');
 
-    // Exact names: "Delete Original" is a prefix of "Delete Original copy".
-    await page.getByRole('button', { name: 'Delete Original copy', exact: true }).click();
-    await page.getByRole('button', { name: 'Yes, delete Original copy', exact: true }).click();
+    // Binned again, it stays out of the list, after a reload too.
+    await page.getByRole('button', { name: 'Move Original copy to the Bin', exact: true }).click();
+    await expect(rows(page)).toHaveCount(1);
+    await expect(page.getByLabel('Design name')).toHaveValue('Original');
+    await page.getByRole('button', { name: 'Close All designs' }).click();
+    await page.reload();
+    await page.waitForSelector('canvas');
+    await page.waitForTimeout(2_000);
+    await openList(page);
     await expect(rows(page)).toHaveCount(1);
     await expect(page.getByLabel('Design name')).toHaveValue('Original');
   });

@@ -18,6 +18,7 @@ import { handleOrdersApi } from './orders/routes';
 import { handleCloudApi } from './cloud/routes';
 import { handleMessagesApi } from './messages/routes';
 import { r2CloudStorage } from './cloud/store';
+import { purgeBin, type BinPurge } from './cloud/bin';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { verifyTurnstile } from './turnstile';
 
@@ -358,9 +359,10 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
  * rates, the trial's day-5 email, ended trials recorded, and the lapsed
  * trials' emails and deletions. Then the orders' (D-190): the unpaid
  * orders' reminder and expiry, renewal reminders, and paid plans that ended.
- * Emails go by the same sender as sign-in codes.
+ * Emails go by the same sender as sign-in codes. Last, designs in the Bin
+ * for 30 days are deleted for good (D-220).
  */
-export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport & OrderJobReport> {
+export async function runScheduled(env: Env, runtime: Runtime, now: number = Date.now()): Promise<JobReport & OrderJobReport & { readonly bin: BinPurge }> {
   const made = setup(env, runtime);
   const sender = senderFor(env, runtime, made.config);
   // The online copies (D-195) once R2 is bound; before that, nothing is stored online.
@@ -384,6 +386,7 @@ export async function runScheduled(env: Env, runtime: Runtime, now: number = Dat
     send: (to, email) => sender.send({ to, ...email }),
     storage,
   });
-  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders })}`);
-  return { ...report, ...orders };
+  const bin = env.MEDIA === undefined ? { designs: 0, freedBytes: 0 } : await purgeBin(env.DB, env.MEDIA, now);
+  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders, bin })}`);
+  return { ...report, ...orders, bin };
 }

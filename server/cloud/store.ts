@@ -272,7 +272,10 @@ export function r2CloudStorage(db: D1Database, bucket: R2Bucket, clock: () => nu
     deleteAbove: async (userId, keepBytes) => {
       const before = await usedBytes(db, [userId]);
       if (before <= keepBytes) return { deletedBytes: 0 };
-      const projects = await listProjects(db, userId);
+      // Designs in the Bin (D-220) go first: they were on their way out anyway.
+      const { results: binned } = await db.prepare('SELECT id FROM cloud_project WHERE owner_id = ? AND binned_at IS NOT NULL').bind(userId).all<{ id: string }>();
+      const inBin = new Set(binned.map((row) => row.id));
+      const projects = (await listProjects(db, userId)).sort((a, b) => Number(inBin.has(a.id)) - Number(inBin.has(b.id)));
       const kept = new Set<string>();
       let total = 0;
       let full = false;

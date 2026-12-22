@@ -5156,6 +5156,26 @@ Rejected:
 - A left rail of views inside the page: the shared frame of signed-in pages will have a left rail of its own; the views are a row of tabs above the list.
 - "Untitled image" with a number ("Untitled image 3"): it says nothing about which design it is.
 
+## D-220 — the Bin: deleted designs kept for 30 days, Remove from this device, and clearing unused photos and videos
+**Builds on D-195, D-202, D-213, D-214 and D-216. Dashboard plan, package 2.3 (F15, F23).**
+
+Deleting a design was permanent and asked first. It now goes to the **Bin**, which deletes nothing: the design is hidden from every list, kept for 30 days, and Restore puts it back exactly where it was (its name, versions, picture, photos and its place by when it was last changed). Moving to the Bin does not ask; the notice says "Moved “…” to the Bin." with Undo, as a polite status. Only deleting for good asks: Delete forever, Empty Bin, and clearing unused files.
+
+**In the account.** Migration `0940_bin.sql` adds `cloud_project.binned_at` and `bin_unshared_team`. `POST /api/cloud/projects/:id/bin`, `…/bin/restore`, `GET /api/cloud/bin` and `POST /api/cloud/bin/empty` (`server/cloud/bin.ts`) are the owner's own, never under `/team`, with the cloud write and read limits and the site's Origin; deleting one for good is the existing `DELETE /api/cloud/projects/:id`. A binned design is left out of the account's list, and its own routes (open, save, versions, restore a version, share, comments) answer `IN_BIN`, so a device that has not heard yet can never bring it back. Binning a shared design stops sharing it and records the team, so the Bin and Restore say so; Restore never shares it again. Binned designs still count towards storage, and a lapsed plan's clean-up deletes them first. The daily job deletes designs binned 30 days ago, at most 500 a run, with the media no remaining version needs (the existing sweep, with its usual grace).
+
+**On this device** (`src/persist/bin.ts`, a database of its own): a mark per binned design, kept signed out too. `listProjects` and `listSummaries` leave binned designs out unless asked. Signed in, the account's copy is binned at once, or the change waits and is sent when the account can be reached. `syncBin` (whenever the studio is ready, when someone signs in or out, and when the Bin opens) sends waiting changes, follows other devices (binned there, restored there, deleted there) only for designs this device has had in that account, and deletes this device's binned designs after 30 days. Cloud save never sends a binned design. A link to one (`/studio?project=…`) opens the studio as usual and says it is in the Bin, with Restore, which opens it.
+
+**Remove from this device** is offered only when this device saved or opened the version the account has now and has changed nothing since (checked again with the account on the press). It deletes the copy here and the files no other design here uses; the design stays listed from the account and opens again from there. **Clear unused photos and videos** finds files no design here (binned ones included), no brand kit and no open design uses, says how many and how much space, asks, and clears them. Files added in the last ten minutes are kept, as a studio open in another tab may not have saved the design that uses them yet. A design's files are found by every string in its document, whatever its version, so a file is never cleared by a document shape this code does not know.
+
+The client API is `src/library/binActions.ts`; the Bin's page is `src/library/BinView.tsx`, for `/designs?view=bin`, tested on its own through `tests/harness/bin.html` until the library page holds it. The studio's list says Move to Bin, Remove from this device and Open the Bin.
+
+Rejected:
+- Keeping the binned state in the design's summary: every save rewrites the summary, and a lost mark would bring a design back.
+- Asking before Move to Bin: nothing is lost, and a question for a reversible step teaches people to click through the one that is not.
+- Sharing a restored design again by itself: the team may have moved on; the owner shares it again if they want.
+- Purging from the account in the request that lists the Bin: deletion belongs to one daily job that can be audited.
+- Clearing files by the editor's own list of media fields: an older document, or a field added later, would lose its photos.
+
 ## D-227 — leaving a group yourself
 **Builds on D-211.**
 

@@ -63,6 +63,8 @@ export type LinkedDesign =
   | { readonly where: 'device'; readonly stored: StoredProject }
   | { readonly where: 'account'; readonly summary: CloudProjectSummary }
   | { readonly where: 'offline' }
+  /** In the Bin (D-220): the studio says so and offers Restore. */
+  | { readonly where: 'bin'; readonly name: string; readonly binnedAt: number }
   | { readonly where: 'missing' };
 
 export type FindDeps = {
@@ -75,6 +77,8 @@ export type FindDeps = {
   readonly accountDesigns: () => Promise<readonly CloudProjectSummary[] | 'offline'>;
   /** Whether the account's copy is newer than this device's (as the Switch project dialog asks). */
   readonly accountIsNewer: (id: string, version: number) => Promise<boolean>;
+  /** The design in the Bin, on this device or in the account (D-220), or null. */
+  readonly inBin?: (id: string) => Promise<{ readonly name: string; readonly binnedAt: number } | null>;
 };
 
 /**
@@ -90,6 +94,8 @@ export async function findLinkedDesign(id: string, deps: FindDeps): Promise<Link
     const owner = await deps.teamOwnerOf(account, id);
     if (owner !== null && owner !== account) return { where: 'missing' };
   }
+  const binned = deps.inBin === undefined ? null : await deps.inBin(id).catch(() => null);
+  if (binned !== null) return { where: 'bin', name: binned.name, binnedAt: binned.binnedAt };
   if (account === null) return stored === null ? { where: 'missing' } : { where: 'device', stored };
   const listed = await deps.accountDesigns();
   if (listed === 'offline') return stored === null ? { where: 'offline' } : { where: 'device', stored };
