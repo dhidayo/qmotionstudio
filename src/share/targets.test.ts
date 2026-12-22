@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FRAME_SIZES } from '@/export/sizes';
 import {
   captionOver, directPosterFor, emailLink, isShareTargetId, SHARE_TARGETS, shapeAdvice, shareTarget, targetLink,
-  whatsAppLink, xLength, xPostLink, type DirectPoster,
+  stepsFor, whatsAppLink, xLength, xPostLink, type DirectPoster,
 } from './targets';
 
 const share = { text: 'New drop: café & co. #Launch', title: 'Spring post' };
@@ -87,5 +87,21 @@ describe('ids and posters', () => {
     const poster: DirectPoster = { canPost: (id) => id === 'linkedin', post: () => Promise.resolve({ url: null }) };
     expect(directPosterFor('linkedin', [poster])).toBe(poster);
     expect(directPosterFor('x', [poster])).toBeNull();
+  });
+});
+
+describe('steps for the device in use', () => {
+  it('a phone gets the app’s steps, a computer the website’s', () => {
+    for (const id of ['instagram', 'tiktok'] as const) {
+      const phone = stepsFor(shareTarget(id), 'phone').join(' ');
+      const computer = stepsFor(shareTarget(id), 'computer').join(' ');
+      expect(phone).not.toMatch(/website|upload page|computer/);
+      expect(computer).toMatch(/website|upload page/);
+      expect(computer).not.toMatch(/tap \+/);
+    }
+  });
+
+  it('the same steps on both where they do not differ', () => {
+    expect(stepsFor(shareTarget('x'), 'phone')).toEqual(stepsFor(shareTarget('x'), 'computer'));
   });
 });

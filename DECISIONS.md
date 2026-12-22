@@ -5140,6 +5140,10 @@ The brief: share an exported picture or video straight from the person's device,
 
 **The caption helper.** The caption is the project's own (D-191), saved with the design. The panel adds optional hashtags (each word made a #tag, each once), a live count against the chosen platform's limit (X counted as X counts: emoji and Chinese, Japanese and Korean characters two, a web address 23), a warning past it, Copy, and "Use the words in your design" where the person typed words on the design and the caption is empty. While the panel is open its caption box stands in for Export's own, so there is one. The hashtags and the platform last chosen are remembered for each design on this device only (`ms.share`, the 50 most recent designs, wrapped so a refusal changes nothing).
 
+**Steps for the device in use.** A touch screen is given the phone app's steps only, and a computer the website's only: Instagram and TikTok never tell a phone about their websites, nor a computer to tap +. The other platforms' steps are the same on both.
+
+**The owner's decisions.** The caption stays with the design and syncs with it, as D-191 has it; only the hashtags and the platform are kept on this device. TikTok's limit stays at 2,200. "Share…" and "Share to…" are written with the single ellipsis character.
+
 **The right shape.** The panel says whether the shapes made suit the platform, or which shape suits it best, from `FRAME_SIZES`, with "Tick it under Sizes above and export again". No new sizes.
 
 **Later.** `src/share/targets.ts` holds the targets and a `DirectPoster` interface with an empty `DIRECT_POSTERS` list: where a later "Post directly to a connected account" plugs in, off until its server side is switched on.

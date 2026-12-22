@@ -6,8 +6,8 @@ import type { Aspect } from '@/core/types';
 import { FRAME_SIZES } from '@/export/sizes';
 import { SideScroll } from '@/ui/shell/SideScroll';
 import {
-  captionOver, SHARE_TARGETS, shapeAdvice, shareTarget, targetLink,
-  type ShareTarget, type ShareTargetId,
+  captionOver, SHARE_TARGETS, shapeAdvice, shareTarget, stepsFor, targetLink,
+  type ShareDevice, type ShareTarget, type ShareTargetId,
 } from '@/share/targets';
 import { composeCaption, designWords, hashtagsFrom, rememberedShare, rememberShare } from '@/share/caption';
 
@@ -43,6 +43,11 @@ export function canShareData(data: ShareData): boolean {
   } catch {
     return false;
   }
+}
+
+/** A touch screen is a phone for the steps; a mouse or trackpad, a computer. */
+function deviceInUse(): ShareDevice {
+  return typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches ? 'phone' : 'computer';
 }
 
 /** The shape a target suits first among those made, else the first made. */
@@ -188,6 +193,7 @@ function SharePanel({
   const noun = kind === 'video' ? 'video' : 'picture';
   const shapeName = (aspect: Aspect): string => `${aspect} ${FRAME_SIZES[aspect].name}`;
   const mail = link?.startsWith('mailto:') === true;
+  const [device] = useState(deviceInUse);
 
   return (
     <div id={id} className="mt-2 rounded-md bg-sunk p-3" data-share-panel={target.id}>
@@ -275,7 +281,7 @@ function SharePanel({
                 </button></>}
         </li>
         {text !== '' && link !== null && <li>Your caption is copied when you {mail ? 'write the email' : `open ${target.name}`}.</li>}
-        {target.steps.map((step) => <li key={step}>{step}</li>)}
+        {stepsFor(target, device).map((step) => <li key={step}>{step}</li>)}
       </ol>
 
       {/*

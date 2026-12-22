@@ -99,6 +99,9 @@ test('a computer without file sharing: Share to… with steps, the caption count
   await page.keyboard.press('ArrowRight');
   await expect(where.getByRole('radio', { name: 'TikTok', exact: true })).toBeFocused();
   await expect(panel.locator('[data-share-shape]')).toHaveText('TikTok suits 9:16 Story best. Tick it under Sizes above and export again.');
+  // A computer is given the website's steps only.
+  await expect(panel.locator('[data-share-steps]')).toContainText('On TikTok’s upload page, choose the file.');
+  await expect(panel.locator('[data-share-steps]')).not.toContainText('tap +');
   await where.getByRole('radio', { name: 'X', exact: true }).click();
 
   await panel.getByRole('textbox', { name: 'Caption' }).fill('Out now.');
@@ -212,6 +215,9 @@ test.describe('on a phone', () => {
     const panel = dialog.locator('[data-share-panel]');
     await expect(panel).toHaveAttribute('data-share-panel', 'instagram');
     await expect(panel.locator('[data-share-steps]')).toContainText('Save the picture to your phone with the button above.');
+    // A phone is given the app's steps only.
+    await expect(panel.locator('[data-share-steps]')).toContainText('Open Instagram, tap + and choose the file.');
+    await expect(panel.locator('[data-share-steps]')).not.toContainText('website');
     await panel.getByRole('radio', { name: 'WhatsApp', exact: true }).click();
     await panel.getByRole('textbox', { name: 'Caption' }).fill('Hello');
     const open = panel.getByRole('link', { name: /^Open WhatsApp with your caption/ });

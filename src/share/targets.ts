@@ -55,8 +55,20 @@ export interface ShareTarget {
    */
   readonly shapes: readonly Aspect[];
   readonly route: ShareRoute;
-  /** The steps after the file is saved and the caption copied, in plain words. */
+  /**
+   * The steps after the file is saved and the caption copied, in plain words:
+   * those for a phone, and those for a computer where they differ.
+   */
   readonly steps: readonly string[];
+  readonly computerSteps?: readonly string[];
+}
+
+/** The device the steps are for: a touch screen is a phone; anything else, a computer. */
+export type ShareDevice = 'phone' | 'computer';
+
+/** Only the steps for the device in use (D-225): a phone is never told about a website, nor a computer about an app. */
+export function stepsFor(target: ShareTarget, device: ShareDevice): readonly string[] {
+  return device === 'computer' ? target.computerSteps ?? target.steps : target.steps;
 }
 
 // ── Counting ────────────────────────────────────────────────────────────────
@@ -138,11 +150,8 @@ export const SHARE_TARGETS: readonly ShareTarget[] = [
     count: captionLength,
     shapes: ['4:5', '1:1', '9:16'],
     route: { kind: 'app', web: 'https://www.instagram.com/', opens: 'Open Instagram' },
-    steps: [
-      'On your phone, open Instagram, tap + and choose the file.',
-      'On a computer, Instagram’s website posts too: choose Create, then the file.',
-      'Paste the caption and share.',
-    ],
+    steps: ['Open Instagram, tap + and choose the file.', 'Paste the caption and share.'],
+    computerSteps: ['On Instagram’s website, choose Create, then the file.', 'Paste the caption and share.'],
   },
   {
     id: 'tiktok',
@@ -151,11 +160,8 @@ export const SHARE_TARGETS: readonly ShareTarget[] = [
     count: captionLength,
     shapes: ['9:16'],
     route: { kind: 'app', web: 'https://www.tiktok.com/upload', opens: 'Open TikTok’s upload page' },
-    steps: [
-      'On your phone, open TikTok, tap + and choose Upload.',
-      'On a computer, TikTok’s upload page takes the file.',
-      'Paste the caption and post.',
-    ],
+    steps: ['Open TikTok, tap + and choose Upload, then the file.', 'Paste the caption and post.'],
+    computerSteps: ['On TikTok’s upload page, choose the file.', 'Paste the caption and post.'],
   },
   {
     id: 'x',
