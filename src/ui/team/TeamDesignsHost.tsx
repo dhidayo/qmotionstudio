@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { flushCloud, pullTeamDesign, sendProject, useCloudAccount } from '@/cloud/sync';
+import { cloudAccount, flushCloud, pullTeamDesign, sendProject, useCloudAccount } from '@/cloud/sync';
 import { teamApi } from '@/cloud/teamApi';
 import { parseDesignLink } from '@/cloud/teamDesigns';
 import { applyTeamAnswer, linkFor, loadTeamLinks } from '@/cloud/teamLinks';
@@ -95,5 +95,8 @@ export async function unshareOpenProject(ownerId: string): Promise<void> {
   if (!result.ok) { showToast(result.message || 'Could not stop sharing. Try again.', { sticky: true }); return; }
   const answer = await teamApi.designs();
   if (answer.ok) await applyTeamAnswer(answer.data);
-  showToast(`“${project.name}” is no longer shared with your team. It stays in All designs.`);
+  // The sharer keeps it among their own designs; someone else's goes back to them alone (D-222).
+  showToast(ownerId === cloudAccount()
+    ? `“${project.name}” is no longer shared with your team. It stays in your designs.`
+    : `“${project.name}” is no longer shared with your team. Whoever shared it keeps it.`);
 }

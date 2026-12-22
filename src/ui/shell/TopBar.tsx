@@ -17,7 +17,8 @@ import { BRAND } from '@/brand';
 import { homeLinkProps } from './goHome';
 import { CommentsButton } from '@/ui/comments/CommentsPanel';
 import { ShareButton } from '@/ui/team/ShareButton';
-import { canEditTeamDesign } from '@/cloud/teamDesigns';
+import { canEditTeamDesign, canUnshare } from '@/cloud/teamDesigns';
+import { openSwitcher } from '@/switcher/switcherState';
 import { currentTeam, teamLinkOf } from '@/cloud/teamLinks';
 import { shareOpenProject, unshareOpenProject } from '@/ui/team/TeamDesignsHost';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
@@ -101,7 +102,7 @@ export function TopBar(): React.JSX.Element {
         <UndoRedo />
       </div>
 
-      {/* The open design's name, renamed in place (D-099); the list of designs is "All designs", in the menu (D-215). */}
+      {/* The open design's name, renamed in place (D-099); designs are found with "Find a design", in the menu (D-222). */}
       <ProjectTitle />
 
       <div className="ml-auto flex items-center gap-2">
@@ -295,7 +296,6 @@ function SaveBadge({ state, quiet = false }: { state: SaveState; quiet?: boolean
 function AppMenu(): React.JSX.Element {
   const { startNew, makeCopy } = useProjectActions();
   const file = useProjectFile();
-  const setProjectsOpen = useEditor((s) => s.setProjectsOpen);
   const theme = useEditor((s) => s.theme);
   const setTheme = useEditor((s) => s.setTheme);
   const openMenu = useOverlays((o) => o.openMenu);
@@ -308,10 +308,13 @@ function AppMenu(): React.JSX.Element {
     const link = teamLinkOf(projectId);
     const team = currentTeam();
     const sharing = account === null ? [] : link !== null && link.ownerId === account
-      ? [{ label: 'Stop sharing with team', hint: 'It stays in All designs', onSelect: () => { void unshareOpenProject(account); } }]
+      ? [{ label: 'Stop sharing with team', hint: 'It stays in your designs', onSelect: () => { void unshareOpenProject(account); } }]
       : link === null && team !== null && team.active && canEditTeamDesign(team.role, false)
         ? [{ label: 'Share with team', hint: 'Everyone on your team can open it and comment', onSelect: () => { void shareOpenProject(); } }]
-        : [];
+        // Someone else's shared design: the team's owner and admins can stop sharing it (D-202), here since the old list's Team designs went (D-222).
+        : link !== null && link.lost !== true && team !== null && canUnshare(team.role, false)
+          ? [{ label: 'Stop sharing with team', hint: 'Whoever shared it keeps it', onSelect: () => { void unshareOpenProject(link.ownerId); } }]
+          : [];
     openMenu({
       x: box.left,
       y: box.bottom + 4,
@@ -319,7 +322,8 @@ function AppMenu(): React.JSX.Element {
       items: [
         { label: MODE_COPY.showcase.newProject, hint: MODE_COPY.showcase.newHint, onSelect: () => { void startNew('template'); } },
         { label: MODE_COPY.motionAd.newProject, hint: MODE_COPY.motionAd.newHint, onSelect: () => { void startNew('blank'); } },
-        { label: 'All designs', hint: 'Open, copy or delete', onSelect: () => { setProjectsOpen(true); } },
+        // The quick switcher (D-222): find a design and open it; Manage designs is in it.
+        { label: 'Find a design…', hint: readInputCaps().keyboard ? chord('mod+K') : 'Open one, or start one', onSelect: () => { openSwitcher(); } },
         { kind: 'separator' },
         { label: 'Save design file', hint: `${BRAND.projectFile.extension}, to keep or share`, onSelect: file.save },
         { label: 'Open design file…', onSelect: file.open },
@@ -348,7 +352,7 @@ function AppMenu(): React.JSX.Element {
         onClick={open}
         aria-label="Menu"
         // Says what is in it (D-172): New image and New video are how to start afresh.
-        title="Menu: New image, New video, All designs, Save"
+        title="Menu: New image, New video, Find a design, Save"
         data-app-menu
         className="ui-iconbtn size-9 shrink-0 text-ink"
       >

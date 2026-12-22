@@ -98,7 +98,7 @@ export function useProjectActions(): {
     const copy = actions.duplicateProject(original);
     try {
       await write(copy);
-      showToast(`Copy saved as “${copy.name}”. Find it in All designs, in the menu.`);
+      showToast(`Copy saved as “${copy.name}”. Find it with Find a design, in the menu.`);
       return copy;
     } catch (error: unknown) {
       fail('make a copy', error);

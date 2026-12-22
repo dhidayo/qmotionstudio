@@ -12,7 +12,7 @@ import { MAX_NAME, useProjectActions } from './useProjectActions';
  * (saved automatically, with a notice that fades) and Save as. Renaming used
  * to live only inside the project list, which you had to open to find out
  * what the project was even called. The "Switch project" button that sat
- * beside the name went in D-215: the list is "All designs", in the menu.
+ * beside the name went in D-215: designs are found with "Find a design", in the menu (D-222).
  *
  * The name is the control because that is where people already click to
  * rename a document in every editor they use. Enter or clicking away saves;

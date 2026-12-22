@@ -178,8 +178,9 @@ test.describe('the project, named at the top (D-099)', () => {
     await expect(toast(page)).toContainText('Saved as “Version two”');
 
     await page.locator('[data-app-menu]').click();
-    await page.getByRole('menuitem', { name: 'All designs' }).click();
-    const list = page.getByRole('dialog', { name: 'All designs' });
+    await page.getByRole('menuitem', { name: /^Find a design/ }).click();
+    await page.getByRole('dialog', { name: 'Find a design' }).getByRole('option', { name: /^Manage designs/ }).click();
+    const list = page.getByRole('dialog', { name: 'Manage designs' });
     await expect(list.locator('[data-project]')).toHaveCount(2);
     await expect(list).toContainText('Original');
   });

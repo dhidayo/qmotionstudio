@@ -6,7 +6,7 @@ import { ORIGIN, asNewVisitor, openStudio, signInByApi, uniqueEmail } from './he
  * Cloud save (D-195), the owner's gate: "a project made on a phone opens on a
  * laptop". One account, two browsers that share nothing but the account: a
  * phone makes a project with a photo of its own, and a computer opens it from
- * All designs, photo and all.
+ * Find a design, photo and all.
  */
 
 const DESIGN = '/studio?template=pop-float&aspect=1:1&frozen=1500';
@@ -99,27 +99,30 @@ test('a project made on a phone opens on a laptop, with the same photo', async (
   await signInByApi(laptop, email);
   await openStudio(laptop, '/studio?template=pop-float&aspect=1:1&frozen=1500');
   expect(await pinkPixels(laptop)).toBeLessThan(100);
+  // Found with Find a design (D-222): the account's design, said to be there, opens from it.
   await laptop.locator('[data-app-menu]').click();
-  await laptop.getByRole('menuitem', { name: 'All designs' }).click();
-  const dialog = laptop.getByRole('dialog', { name: 'All designs' });
-  const row = dialog.locator('li[data-cloud-only]', { hasText: name });
+  await laptop.getByRole('menuitem', { name: /^Find a design/ }).click();
+  const dialog = laptop.getByRole('dialog', { name: 'Find a design' });
+  const row = dialog.getByRole('option', { name: new RegExp(name) });
   await expect(row).toBeVisible({ timeout: 20_000 });
-  await expect(row.locator('[data-where="cloud"]')).toHaveText(/In your account/);
+  await expect(row).toContainText('In your account');
   await shot(laptop, 'gate-laptop-projects');
-  await row.getByRole('button', { name: `Open ${name} from your account` }).click();
+  await row.click();
   await expect(dialog).toHaveCount(0, { timeout: 30_000 });
   await expect(laptop.locator('[data-project-title]')).toHaveText(name);
   // The same photo, downloaded from the account and drawn.
   await expect.poll(() => pinkPixels(laptop), { timeout: 20_000 }).toBeGreaterThan(500);
   await shot(laptop, 'gate-laptop-opened');
 
-  // Now on both: the laptop's list says so.
+  // Now on both: the laptop's Manage designs says so.
   await laptop.locator('[data-app-menu]').click();
-  await laptop.getByRole('menuitem', { name: 'All designs' }).click();
-  const both = dialog.locator('li').filter({ has: laptop.locator('[data-where="both"]') });
+  await laptop.getByRole('menuitem', { name: /^Find a design/ }).click();
+  await dialog.getByRole('option', { name: /^Manage designs/ }).click();
+  const manage = laptop.getByRole('dialog', { name: 'Manage designs' });
+  const both = manage.locator('li').filter({ has: laptop.locator('[data-where="both"]') });
   await expect(both).toHaveCount(1, { timeout: 20_000 });
   await expect(both.getByLabel('Design name')).toHaveValue(name);
-  await dialog.getByRole('button', { name: 'Close All designs' }).click();
+  await manage.getByRole('button', { name: 'Close Manage designs' }).click();
 
   await phoneContext.close();
   await laptopContext.close();

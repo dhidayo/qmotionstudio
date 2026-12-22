@@ -259,8 +259,8 @@ export function InvitationsSection({ team, role, busy, act }: { readonly team: T
 
 /**
  * The designs shared with the team (D-202), each opening in the studio.
- * Shared from the studio's project menu or Your projects; all of them are
- * under Team designs there too.
+ * Shared from the studio's Share button or its menu; all of them are found
+ * with Find a design there too (D-222).
  */
 export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }): React.JSX.Element {
   const [designs, setDesigns] = useState<readonly TeamDesignSummary[] | null | 'unavailable'>(null);
@@ -305,7 +305,7 @@ export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }
                 </li>
               ))}
             </ul>
-            {designs.length > shown.length && <p className="of-hint mt-3">{designs.length - shown.length} more under Team designs in the studio’s All designs.</p>}
+            {designs.length > shown.length && <p className="of-hint mt-3">{designs.length - shown.length} more: find them in the studio with Find a design, in its menu.</p>}
           </>
         )}
     </section>

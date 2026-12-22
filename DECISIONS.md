@@ -5129,3 +5129,31 @@ Rejected:
 - Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
+
+## D-222 — a quick switcher (Ctrl+K, ⌘K on a Mac) in place of the studio's list of designs
+
+Package 2.5 of the dashboard plan (F19): one box to find any design by name and open it, from the studio and from Home, by keyboard alone.
+
+**The switcher.** Ctrl+K, or ⌘K on a Mac, iPhone or iPad, opens a window with one box over the page; the same keys close it. With nothing typed it lists the designs worked on most recently (the open one left out, so Enter goes back to the one before it), then the team's most recently changed shared designs, then things to do: New image, New video, Open design file…, Manage designs (in the studio), All designs (`/designs`), Go to Home (not on Home) and, for a team, the Inbox (in its window, D-218). Typed words keep only what matches: the whole name, then its start, then a word's start, then anywhere, then several words in any order, then the letters in order ("smr" finds "Summer sale"); capitals, accents and curly quotes never matter, and a shared design is found by who shared it too. The rules are `src/switcher/search.ts`, pure and tested.
+
+**Keyboard and screen readers.** The box is a combobox and the list its listbox, the option in hand named by `aria-activedescendant`, so focus never leaves the box. ↑ and ↓ go round, Page Up and Page Down move five, Enter opens, Escape closes, and focus goes back to where it was (`useDialogFocus`). Home and End go to the first and the last option in an empty box; with words typed they move along the words, as in any box, and Ctrl+Home and Ctrl+End move the list. A status line says how many designs and things to do are shown, "Nothing matches …", or "Opening …".
+
+**Ctrl+K and text.** Ctrl+K means nothing in the studio's or the site's fields, so it works while typing too. On Apple, Ctrl+K in a text field deletes to the end of the line, so there only ⌘K opens the switcher and Ctrl+K is left alone. It never acts with Shift or Alt, while an input method is composing, once something closer has handled the key, or over another window (a dialog or a menu), which keeps its own keys.
+
+**Where it is.** In the studio: the keys, and Find a design in the menu on a computer and on a phone, where All designs was. On Home: the keys, and a Find a design button beside Continue editing. On the site's other pages, signed in: the keys, from beside the account button, where the Inbox window is hosted. Only the first host on a page answers, so Home never shows two. The shortcut is in the shortcuts list. Code that does not import the switcher (the new app shell's Search designs button) opens it with `window.dispatchEvent(new CustomEvent('stovida:open-switcher'))`; the page's host listens for it as it listens for the keys.
+
+**Opening.** In the studio a design opens in place, as the old list opened it: the open design is written first, the account's copy is fetched when it changed elsewhere since, and the media is restored before it shows (`useOpenDesign`). A team design opens from its sharer's space; if the team is not known yet, the studio saves and goes to the design's address. On the site a design opens in the studio by its address (D-214), and a design file is read where it was chosen, as Home's own Open design file… does (D-216).
+
+**One list of shared designs.** The switcher reads the designs the way Home does: this device's, the account's and the team's shared list (`teamApi.designs`), merged by Home's own `mergeDesigns`. The old list's Team designs tab is gone, so the studio no longer has a second list of shared designs.
+
+**What is left of the old list: Manage designs.** Opening and switching moved to the switcher; New image and New video moved with them. Four jobs had no other home, so a slimmed window keeps them, opened from the switcher's Manage designs: renaming the open design, making a copy of any design, sharing one of the person's own designs with the team or stopping, and deleting a design (from this device and the account, or from the account alone). Its rows no longer open designs; its one button, Find and open a design, gives way to the switcher. Stopping the sharing of someone else's design, which a team's owner and admins could do only from the old Team designs tab, is now in the studio menu while that design is open. Once `/designs` does all four, Manage designs can go.
+
+**Wording.** "All designs" is now the `/designs` page's name. The studio's words that pointed to the old list now point to Find a design (Welcome back, Make a copy's note, the team console, the privacy page's line on deleting a design from the account).
+
+Rejected:
+- Keeping All designs in the menu as well as the switcher: two ways in to two lists of the same designs, and a name that now belongs to `/designs`.
+- Dropping Manage designs and sending everyone to `/designs`: that page is being built, and deleting or copying a design must not go missing meanwhile.
+- A second request for the team's shared designs kept by the switcher: it reads the one Home reads, each time it opens, and keeps nothing.
+- Ctrl+K on Apple too: it would take a text field's own key away from people who use it.
+- Home and End always moving the list: someone correcting a word typed in the box expects them to move along it.
+- A Find button in the studio's bar: the bar has no room to spare (D-218), and the menu is where the list of designs was found.
