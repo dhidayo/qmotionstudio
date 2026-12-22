@@ -14,10 +14,11 @@ import { useFolders } from './folders';
  * folders" for team designs they can change (and their own, which a Team
  * folder shares).
  *
- * A design goes into a Team folder only after a second step that says who
- * will see it: the team's name and how many people are on it, and, for a
- * design not shared yet, that putting it there shares it. Nothing is sent
- * until that is confirmed.
+ * A design not yet shared goes into a Team folder only after a second step
+ * that says who will see it: the team's name, how many people are on it,
+ * and that putting it there shares it. Nothing is sent until that is
+ * confirmed. A design already shared with the team moves at once: who sees
+ * it does not change.
  */
 
 export type MoveDesign = {
@@ -38,17 +39,9 @@ type Props = {
   readonly onMoved?: (message: string) => void;
 };
 
-/** Who will see a design in a Team folder, in plain words. */
-export function whoWillSee(team: Pick<TeamFolders, 'name' | 'people'>, folderName: string, designName: string, alreadyShared: boolean): { readonly title: string; readonly lines: readonly string[] } {
+/** Who will see a design that a Team folder shares, in plain words. */
+export function whoWillSee(team: Pick<TeamFolders, 'name' | 'people'>, folderName: string, designName: string): { readonly title: string; readonly lines: readonly string[] } {
   const everyone = `${team.name}: ${peopleWords(team.people)}`;
-  if (alreadyShared) {
-    return {
-      title: `Move to “${folderName}”?`,
-      lines: [
-        `“${designName}” is already shared with ${team.name}. In “${folderName}” it can be seen by everyone on the team (${everyone}).`,
-      ],
-    };
-  }
   return {
     title: `Share with ${team.name}?`,
     lines: [
@@ -112,13 +105,13 @@ export function MoveToFolderDialog({ design, onClose, onMoved }: Props): React.J
 
   const next = (): void => {
     if (!personalChanged && !teamChanged) { onClose(); return; }
-    // Into a Team folder: first say who will see it.
-    if (teamChanged && teamChoice !== null) { setStep('confirm'); return; }
+    // Into a Team folder that will share it: first say who will see it.
+    if (teamChanged && teamChoice !== null && !design.onTeam) { setStep('confirm'); return; }
     void apply();
   };
 
   const button = phone ? 'min-h-11 px-5 text-[15px]' : 'min-h-9 px-4 text-[13px]';
-  const confirm = step === 'confirm' && team !== null && teamFolder !== null ? whoWillSee(team, teamFolder.name, design.name, design.onTeam) : null;
+  const confirm = step === 'confirm' && team !== null && teamFolder !== null ? whoWillSee(team, teamFolder.name, design.name) : null;
 
   return (
     <div className="scrim fixed inset-0 z-50 flex items-center justify-center p-4" onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
@@ -139,7 +132,7 @@ export function MoveToFolderDialog({ design, onClose, onMoved }: Props): React.J
             </div>
             <div className={`mt-5 flex gap-2 ${phone ? 'flex-col' : 'flex-row-reverse flex-wrap'}`}>
               <button type="button" className={`ui-btn ui-btn--primary ${button}`} disabled={busy} onClick={() => { void apply(); }}>
-                {busy ? 'Moving…' : design.onTeam ? 'Move' : 'Share and move'}
+                {busy ? 'Moving…' : 'Share and move'}
               </button>
               <button type="button" className={`ui-btn ui-btn--secondary font-medium ${button}`} disabled={busy} onClick={() => { setStep('choose'); }}>Back</button>
             </div>

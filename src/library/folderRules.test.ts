@@ -130,12 +130,9 @@ describe('the words around folders (D-224)', () => {
     expect(viewLabel({ space: 'personal', folderId: 'gone' }, answer)).toBe('All designs');
   });
 
-  it('says who will see a design in a Team folder, and that filing an unshared one shares it', () => {
+  it('says who will see a design that a Team folder shares', () => {
     const team = { name: 'Grace’s team', people: 6 };
-    const shared = whoWillSee(team, 'Campaigns', 'Spring launch', true);
-    expect(shared.title).toBe('Move to “Campaigns”?');
-    expect(shared.lines.join(' ')).toContain('Grace’s team: 6 people');
-    const sharing = whoWillSee(team, 'Campaigns', 'Spring launch', false);
+    const sharing = whoWillSee(team, 'Campaigns', 'Spring launch');
     expect(sharing.title).toBe('Share with Grace’s team?');
     expect(sharing.lines[0]).toBe('Putting “Spring launch” in “Campaigns” shares it with Grace’s team. Everyone on the team will see it (Grace’s team: 6 people).');
   });

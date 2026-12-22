@@ -107,7 +107,7 @@ test.describe('folders on a computer', () => {
   test('moves a design into one of My folders and out again', async ({ page }) => {
     await fakeFolders(page, 'editor');
     await open(page);
-    await page.getByRole('button', { name: 'Move “Café menu board” to folder…' }).click();
+    await page.getByRole('button', { name: 'Move to folder… “Café menu board”' }).click();
     const dialog = page.getByRole('dialog', { name: 'Move to a folder' });
     await dialog.locator('[data-choices="personal"]').getByRole('radio', { name: 'Ideas' }).check();
     await dialog.getByRole('button', { name: 'Move', exact: true }).click();
@@ -115,16 +115,16 @@ test.describe('folders on a computer', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Moved to “Ideas”.' })).toBeVisible();
     await option(page, 'personal', /^Ideas/).click();
     await expect(designs(page)).toHaveCount(1);
-    await page.getByRole('button', { name: 'Move “Café menu board” to folder…' }).click();
+    await page.getByRole('button', { name: 'Move to folder… “Café menu board”' }).click();
     await dialog.locator('[data-choices="personal"]').getByRole('radio', { name: 'No folder' }).check();
     await dialog.getByRole('button', { name: 'Move', exact: true }).click();
     await expect(designs(page)).toHaveCount(0);
   });
 
-  test('says who will see a design before it goes into a Team folder, and shares it only then', async ({ page }) => {
+  test('says who will see a design before a Team folder shares it, and moves an already shared one at once', async ({ page }) => {
     const fake = await fakeFolders(page, 'editor');
     await open(page);
-    await page.getByRole('button', { name: 'Move “Café menu board” to folder…' }).click();
+    await page.getByRole('button', { name: 'Move to folder… “Café menu board”' }).click();
     const dialog = page.getByRole('dialog');
     await dialog.locator('[data-choices="team"]').getByRole('radio', { name: 'Brand' }).check();
     await dialog.getByRole('button', { name: 'Move', exact: true }).click();
@@ -142,15 +142,13 @@ test.describe('folders on a computer', () => {
     await option(page, 'team', /^Brand/).click();
     await expect(designs(page).first()).toContainText('Café menu board');
 
-    // A design already shared is still introduced with who sees it.
+    // A design already shared with the team moves at once: who sees it does not change.
     await rail(page).getByRole('button', { name: 'All designs' }).click();
-    await page.getByRole('button', { name: 'Move “Product reel” to folder…' }).click();
+    await page.getByRole('button', { name: 'Move to folder… “Product reel”' }).click();
     await page.getByRole('dialog').locator('[data-choices="team"]').getByRole('radio', { name: 'Campaigns' }).check();
     await page.getByRole('dialog').getByRole('button', { name: 'Move', exact: true }).click();
-    await expect(page.getByRole('dialog').getByRole('heading', { name: 'Move to “Campaigns”?' })).toBeVisible();
-    await page.keyboard.press('Escape');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    expect(fake.sent).toHaveLength(1);
+    expect(fake.sent[1]).toEqual({ method: 'PUT', path: '/items', body: { space: 'team', ownerId: 'me', projectId: 'reel', folderId: 't-campaigns' } });
   });
 
   test('lets a viewer see Team folders but change nothing in them', async ({ page }) => {
@@ -159,7 +157,7 @@ test.describe('folders on a computer', () => {
     await expect(rail(page).locator('[data-team-folders-note]')).toContainText('see the team’s folders but not change them');
     await expect(rail(page).getByRole('button', { name: 'New folder in Team folders' })).toHaveCount(0);
     await expect(rail(page).getByRole('button', { name: 'More for “Campaigns”' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Move “Launch teaser” to folder…' }).click();
+    await page.getByRole('button', { name: 'Move to folder… “Launch teaser”' }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.locator('[data-team-move-note]')).toContainText('only people who can change this design can move it');
     await expect(dialog.locator('[data-choices="team"]')).toHaveCount(0);

@@ -77,7 +77,7 @@ function Harness(): React.JSX.Element {
                     <p className="truncate text-[12px] text-ink-muted">{d.ownerName}{folderName(d).length > 0 ? ` · ${folderName(d).join(' · ')}` : ''}</p>
                   </div>
                   <button type="button" className={`ui-btn ui-btn--secondary shrink-0 px-3 ${phone ? 'min-h-11 text-[14px]' : 'min-h-8 text-[12.5px]'}`} onClick={() => { setMoving(d); }}>
-                    Move<span className="sr-only"> “{d.name}”</span> to folder…
+                    Move to folder…<span className="sr-only"> “{d.name}”</span>
                   </button>
                 </div>
               </li>
