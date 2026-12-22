@@ -18,6 +18,8 @@ import { runDailyOrderJobs, type OrderJobReport } from './orders/jobs';
 import { handleOrdersApi } from './orders/routes';
 import { handleCloudApi } from './cloud/routes';
 import { handleFoldersApi } from './cloud/folderRoutes';
+import { handleAiApi } from './ai/routes';
+import { claudeModel } from './ai/model';
 import { handleMessagesApi } from './messages/routes';
 import { r2CloudStorage } from './cloud/store';
 import { purgeBin, type BinPurge } from './cloud/bin';
@@ -317,6 +319,19 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       },
     });
     if (cloud) return finish(cloud, path);
+    // AI design and captions (D-230): off unless switched on and given a key.
+    const ai = await handleAiApi(request, path, {
+      db: env.DB,
+      config: made.config,
+      now: Date.now(),
+      enabled: env.AI_DESIGN_ENABLED === '1',
+      model: env.ANTHROPIC_API_KEY ? claudeModel(env.ANTHROPIC_API_KEY) : null,
+      account: async () => {
+        const account = await plansAccount(made.auth, request, Date.now());
+        return account === null ? null : { id: account.id, paidPlan: account.paidPlan };
+      },
+    });
+    if (ai) return finish(ai, path);
     // The profile (D-204): the display name and the picture.
     const account = await handleAccountApi(request, path, {
       db: env.DB,

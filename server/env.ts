@@ -128,6 +128,13 @@ export interface Env {
   readonly TIKTOK_CLIENT_SECRET?: string;
   readonly X_CLIENT_ID?: string;
   readonly X_CLIENT_SECRET?: string;
+  /**
+   * AI design (D-230): the model provider's key, and the switch. AI is off
+   * unless both are set and the switch is "1"; it goes to the test version
+   * first. The key is never written in code, tests or commits.
+   */
+  readonly ANTHROPIC_API_KEY?: string;
+  readonly AI_DESIGN_ENABLED?: string;
 }
 
 /** What only the Worker's entry can give: the build flag, and the runtime's waitUntil. */

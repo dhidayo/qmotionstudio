@@ -39,6 +39,7 @@ import { proFeaturesIn } from '@/entitlements/proContent';
 import { lapsedExportMessage, lapsedSizeMessage, lapsedWatermarkMessage, type TeamLapse } from '@/orders/teamLapse';
 import { useTeamLapse } from '@/orders/useTeamLapse';
 import { canShareData, copyCaption, ShareStep } from './ShareStep';
+import { WriteCaption } from '@/ai/WriteCaption';
 
 /** One finished file: the size it is, and for a video whether it was filmed as it played (D-127). */
 type Made = { readonly aspect: Aspect; readonly file: File; readonly live: boolean; readonly fits: boolean };
@@ -942,6 +943,7 @@ function CaptionField({ sizes }: { sizes: readonly Aspect[] }): React.JSX.Elemen
     <div className="mb-3" data-caption>
       <div className="mb-1 flex items-baseline justify-between gap-2">
         <label htmlFor={`${id}-field`} className="text-[11px] text-ink-muted">Caption</label>
+        <WriteCaption />
         <span id={`${id}-count`} className={`tabular text-[10.5px] ${warnings.length > 0 ? 'font-semibold text-danger' : 'text-ink-faint'}`} data-caption-count>
           {thousands(length)} {length === 1 ? 'character' : 'characters'}
         </span>

@@ -61,6 +61,8 @@ export const API_LIMITS = {
   socialUpload: { name: 'social-upload', windowMs: 10 * 60_000, max: 300 },
   /** Posts: twenty an account an hour, each to up to six accounts. */
   socialPost: { name: 'social-post', windowMs: 60 * 60_000, max: 20 },
+  /** AI design and captions (D-230): ten an account a minute; each also takes monthly credits. */
+  aiDesign: { name: 'ai-design', windowMs: 60_000, max: 10 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {
