@@ -285,7 +285,8 @@ Still needed before the first deploy, once stovida.com is in Cloudflare:
   and the build variables `NODE_VERSION` (22) and `VITE_TURNSTILE_SITE_KEY`
   (a Turnstile widget that lists stovida.com);
 - Google sign-in's redirect `https://stovida.com/api/auth/callback/google` and
-  Resend's sending domain `send.stovida.com`;
+  Resend's sending domain, the `send` subdomain of the live domain (the
+  address in `EMAIL_FROM`);
 - the secrets, set in Cloudflare and never written in the repository:
   `BETTER_AUTH_SECRET`, `TURNSTILE_SECRET_KEY`, `ADMIN_EMAILS`,
   `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `RESEND_API_KEY`, and
