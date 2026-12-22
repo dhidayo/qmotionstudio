@@ -400,7 +400,6 @@
 /* Groups (D-211): the list's section, a group's own lines, and the New group and Edit group window. */
 .ib-list-actions { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .ib-group-mark { color: var(--c-accent); background: var(--c-accent-soft); }
-.ib-pane-head .ib-manage { margin-left: auto; flex: none; }
 .ib-event {
   margin: 10px auto;
   max-width: 90%;
@@ -509,3 +508,16 @@
   .ib-window-body { padding: 12px; }
   .ib-window-close { width: 44px; height: 44px; }
 }
+
+/* Leaving a group (D-227): Edit group and Leave group side by side in its heading, and the line once it is left. */
+.ib-pane-actions { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-left: auto; flex: none; }
+.ib-left-note:not([hidden]) {
+  margin: 0 0 10px;
+  padding: 8px 10px;
+  border-left: 3px solid var(--c-accent);
+  border-radius: var(--r-sm, 6px);
+  background: var(--c-accent-soft);
+  color: var(--c-ink);
+  font-size: 13px;
+}
+.ib-left-note:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }

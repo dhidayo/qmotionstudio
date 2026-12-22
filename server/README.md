@@ -163,6 +163,7 @@ design marked read on its own, D-214).
 | `PATCH …/messages/:message` | its author | `{ body }`: edit; marked "edited", no new emails |
 | `DELETE …/messages/:message` | its author; in the team chat also the owner and admins | leaves "Message deleted"; a moderator's delete is audited as `team.message.moderated`, without the words |
 | `POST …/conversations/:id/read` | its members | `{ upTo }`: read up to that time |
+| `POST …/conversations/:id/leave` | a group's people | no body: the caller leaves the group themselves (D-227), and its people see "Ada left the group"; 400 `NOT_A_GROUP` for the team chat or a direct conversation; audited `team.group.left`; the team-change rate limit |
 | `GET /api/team/messages/inbox` | on an active team | mentions of the caller in messages and design comments, and comments on designs they shared |
 | `POST …/inbox/read` | on an active team | marks them read |
 | `POST …/inbox/read-one` | on an active team | `{ kind, id }`: marks one of them read (D-214); "not found" for an item that is not the caller's |
@@ -177,7 +178,7 @@ A group is read and written through `/conversations/:id/…` like any other,
 by its people only: everyone else, the owner and admins who manage it
 included, gets 404 for every read, write, read marker and poll, and cannot
 be mentioned in it. Leaving or being removed from the team takes someone out
-of every group (`leaveTeam`).
+of every group (`leaveTeam`); someone can also leave one group themselves.
 
 Emails go out when a message is sent: to the other person in a direct
 conversation, and to the people mentioned in the team chat or a group. None to someone

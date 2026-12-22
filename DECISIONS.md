@@ -5129,3 +5129,22 @@ Rejected:
 - Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
+
+---
+
+## D-227 — leaving a group yourself
+**Builds on D-211.**
+
+Until now someone in a group could not leave it; only the team's owner or an admin could take them out.
+
+**Where.** Every group's conversation has **Leave group** in its heading, beside Edit group for the owner and admins; Edit group has it too when the caller is in the group. It opens the shared confirm window (`ConfirmDialog`, D-168), which says what happens: "You will stop getting its messages, and it leaves your Inbox. Your earlier messages stay in the group, and its people will see that you left. Someone who manages the group, your team’s owner or an admin, can add you back." Focus starts on **Stay in the group**; Escape or a press outside stays, and focus goes back to Leave group. Once left, the group goes from the list at once, the badge and the list are asked afresh, and "You left “Launch crew”." is shown at the top of the list and takes focus, so a screen reader hears it.
+
+**Server.** `POST /api/team/messages/conversations/:id/leave`, with no body: there is no one else's id to send, so it can only ever take the signed-in caller out. It reaches the conversation as every other route does (`reach`: on the team now, the plan in force, in the group), so anyone outside the group, the owner and admins who manage it included, gets "not found". The team chat and a direct conversation answer 400 `NOT_A_GROUP`. The group shows the line that already existed for a manager unticking themselves, "Ada left the group" (`event` `left`): no new message type. Unread counts and mentions need nothing of their own: both are counted only in conversations the caller is in, so they stop at once, and the leaver can no longer be mentioned there. Two presses at once leave once and write one line. Audited as `team.group.left`; the team-change rate limit, as for every change to a group's people. No migration.
+
+**The last manager.** Nothing to hand over. A group is managed by the team's owner and admins (D-211), not by the people in it, and the team always has its owner, so no group is ever left without someone who can manage it. A manager who is in the group can leave it like anyone else. The last person can leave too: the confirm says the group stays for the owner and admins to add people to or delete, and it stays in their Groups window with nobody in it, as it already could after people left the team.
+
+Rejected:
+- Handing management to the longest-standing person in the group: groups have no managers of their own, so there is nothing to hand over, and inventing a group-level role would change D-211's ownership model.
+- Stopping the last person leaving: they would be kept in a conversation they no longer want, and the owner and admins can already tidy an empty group.
+- Deleting the leaver's messages, or their mentions and read markers: the conversation would read with gaps for everyone else, and the scope of every count already hides them from the leaver.
+- A `memberId` in the request: the route would then need a check that it is the caller's own, where having no id at all cannot go wrong.

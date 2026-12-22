@@ -3,6 +3,7 @@ import { Avatar } from '@/account/Avatar';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { messagesApi } from './api';
 import { draftProblem, groupPatch, selfAddNote } from './groups';
+import { LeaveGroup } from './LeaveGroup';
 import { labelOf } from './mentionText';
 import { GROUP_NAME_MAX, type GroupSummary, type MessagePerson } from './rules';
 
@@ -21,13 +22,15 @@ export type GroupDialogMode =
   | { readonly kind: 'edit'; readonly group: GroupSummary }
   | { readonly kind: 'manage' };
 
-export function GroupDialog({ mode: first, people, meId, onClose, onChanged }: {
+export function GroupDialog({ mode: first, people, meId, onClose, onChanged, onLeft }: {
   readonly mode: GroupDialogMode;
   readonly people: readonly MessagePerson[];
   readonly meId: string;
   readonly onClose: () => void;
   /** Something changed: `open` is a group to show next (one just made that the caller is in). */
   readonly onChanged: (open: string | null) => void;
+  /** The caller left this group themselves (D-227). */
+  readonly onLeft: (id: string, title: string) => void;
 }): React.JSX.Element {
   const [mode, setMode] = useState<GroupDialogMode>(first);
   const box = useRef<HTMLDivElement>(null);
@@ -75,6 +78,7 @@ export function GroupDialog({ mode: first, people, meId, onClose, onChanged }: {
                 onCancel={first.kind === 'manage' ? () => { setMode({ kind: 'manage' }); } : onClose}
                 cancelLabel={first.kind === 'manage' ? 'Back to groups' : 'Cancel'}
                 onDone={(open) => { onChanged(open); onClose(); }}
+                onLeft={onLeft}
               />
             )}
         </div>
@@ -132,13 +136,14 @@ function GroupList({ people, onEdit, onNew, onClose }: {
   );
 }
 
-function GroupForm({ group, people, meId, onCancel, cancelLabel, onDone }: {
+function GroupForm({ group, people, meId, onCancel, cancelLabel, onDone, onLeft }: {
   readonly group: GroupSummary | null;
   readonly people: readonly MessagePerson[];
   readonly meId: string;
   readonly onCancel: () => void;
   readonly cancelLabel: string;
   readonly onDone: (open: string | null) => void;
+  readonly onLeft: (id: string, title: string) => void;
 }): React.JSX.Element {
   const before = { name: group?.title ?? '', memberIds: group?.memberIds ?? [] };
   const [name, setName] = useState(before.name);
@@ -233,6 +238,14 @@ function GroupForm({ group, people, meId, onCancel, cancelLabel, onDone }: {
       {problem !== null && <p role="alert" className="ib-problem" data-group-problem>{problem}</p>}
       {group !== null && (
         <div className="ib-danger-zone">
+          {group.member && !confirming && (
+            <LeaveGroup
+              groupId={group.id}
+              title={group.title}
+              others={before.memberIds.filter((id) => id !== meId).length}
+              onLeft={() => { onLeft(group.id, group.title); }}
+            />
+          )}
           {confirming ? (
             <div role="group" aria-label="Confirm deleting this group" className="ib-confirm-block">
               <p className="ib-quiet">Delete “{group.title}” and all its messages for everyone? This cannot be undone.</p>

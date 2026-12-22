@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { draftProblem, groupPatch, selfAddNote } from './groups';
+import { draftProblem, groupPatch, leaveWords, leftWords, selfAddNote } from './groups';
 import { GROUP_NAME_MAX, canManageGroups, canModerate, cleanGroupName, eventWords, isMessageEvent, nameList } from './rules';
 
 describe('group names (D-211)', () => {
@@ -59,5 +59,27 @@ describe('the group form (D-211)', () => {
     expect(selfAddNote('me', ['a'], ['a', 'me'])).toContain('added themselves');
     expect(selfAddNote('me', ['me'], ['me'])).toBeNull();
     expect(selfAddNote('me', ['a'], ['a'])).toBeNull();
+  });
+});
+
+describe('leaving a group yourself (D-227)', () => {
+  it('says what leaving does before it is done', () => {
+    const words = leaveWords('Launch crew', 2);
+    expect(words.question).toBe('Leave “Launch crew”?');
+    const all = words.detail.join(' ');
+    expect(all).toContain('stop getting its messages');
+    expect(all).toContain('earlier messages stay');
+    expect(all).toContain('can add you back');
+    expect(all).not.toContain('last person');
+  });
+  it('tells the last person that the group stays for the owner and admins', () => {
+    const words = leaveWords('Launch crew', 0);
+    expect(words.detail[words.detail.length - 1]).toBe('You are the last person in it. The group stays for your team’s owner and admins to add people to or delete.');
+  });
+  it('says it is done', () => {
+    expect(leftWords('Launch crew')).toBe('You left “Launch crew”.');
+  });
+  it('shows the line its people see in the group’s own words', () => {
+    expect(eventWords('left', 'Ada', '', () => 'someone')).toBe('Ada left the group');
   });
 });
