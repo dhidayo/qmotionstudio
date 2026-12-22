@@ -107,6 +107,8 @@ export async function unshareDesign(db: D1Database, actorId: string, ownerId: st
     return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Only the person who shared it, the team owner and admins can stop sharing a design.' };
   }
   await db.prepare('DELETE FROM team_design WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
+  // No longer the team's, so in none of its folders (D-224).
+  await db.prepare("DELETE FROM design_folder_item WHERE space = 'team' AND project_owner_id = ? AND project_id = ?").bind(ownerId, projectId).run();
   return { ok: true };
 }
 

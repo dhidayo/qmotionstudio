@@ -172,6 +172,8 @@ export async function deleteProjectRows(db: D1Database, ownerId: string, project
   await db.prepare('DELETE FROM design_comment_mention WHERE comment_id IN (SELECT id FROM design_comment WHERE project_owner_id = ? AND project_id = ?)')
     .bind(ownerId, projectId).run();
   await db.prepare('DELETE FROM design_comment WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
+  // Filed in folders (D-224): it leaves them.
+  await db.prepare('DELETE FROM design_folder_item WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
   return gone.meta.changes === 1;
 }
 
@@ -257,6 +259,9 @@ export async function deleteEverything(db: D1Database, bucket: R2Bucket | undefi
   await db.prepare('DELETE FROM team_design WHERE project_owner_id = ?').bind(ownerId).run();
   await db.prepare('DELETE FROM design_comment_mention WHERE user_id = ? OR comment_id IN (SELECT id FROM design_comment WHERE project_owner_id = ?)').bind(ownerId, ownerId).run();
   await db.prepare('DELETE FROM design_comment WHERE project_owner_id = ?').bind(ownerId).run();
+  // Folders (D-224): the account's own, its designs' places in any folder, and the team's if it owns one.
+  await db.prepare("DELETE FROM design_folder_item WHERE project_owner_id = ? OR folder_id IN (SELECT id FROM design_folder WHERE owner_id = ?)").bind(ownerId, ownerId).run();
+  await db.prepare('DELETE FROM design_folder WHERE owner_id = ?').bind(ownerId).run();
   return { projects: projects?.n ?? 0, media: media.length, bytes };
 }
 
