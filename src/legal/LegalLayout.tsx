@@ -1,11 +1,7 @@
 import type { ReactNode } from 'react';
-import { Mark, ThemeButton } from '@/landing/chrome';
-import { SiteAccountMenu } from '@/account/AccountMenu';
-import { homeLinkProps } from '@/account/home';
+import { Footer, Header } from '@/landing/Landing';
 import { COMPANY, formatDate, type Company } from './company';
 import { LEGAL_PAGES, type LegalPageInfo } from './pages';
-import { SiteFooter } from './SiteFooter';
-import { BRAND } from '@/brand';
 
 /**
  * One legal page (D-194): the same frame for the privacy policy, the terms,
@@ -61,25 +57,16 @@ export function LegalArticle({ doc, company = COMPANY }: { doc: LegalDoc; compan
   );
 }
 
-/** The whole page: the way past the header, the header, the words and the shared footer. */
+/**
+ * The whole page: the way past the header, the site's own bar, the words and
+ * the site's own footer (D-231): the same as every other page of the site,
+ * signed in or out, so nobody reading the terms loses their way.
+ */
 export function LegalPage({ doc, company = COMPANY }: { doc: LegalDoc; company?: Company }): React.JSX.Element {
   return (
     <div className="lp lg">
       <a href="#main" className="lp-skip">Skip to content</a>
-      <header className="lp-header">
-        <nav className="lp-nav glass" aria-label="Main">
-          <a {...homeLinkProps()} className="lp-brand" aria-label={`${BRAND.name}, home`} data-site-brand>
-            <Mark />
-            <span>{BRAND.name}</span>
-          </a>
-          <div className="lp-nav-end">
-            <ThemeButton className="lp-hide-sm" />
-            <a href="/studio" className="ui-btn lp-cta lp-cta--ink">Open Studio</a>
-            {/* Signed in, the same account menu as every page (D-204), last in the bar (D-205); signed out, nothing to sign in to here. */}
-            <SiteAccountMenu current="other" />
-          </div>
-        </nav>
-      </header>
+      <Header page="legal" />
       <main id="main" tabIndex={-1} className="lp-wrap lg-main">
         <nav className="lg-pages" aria-label="Legal pages">
           <ul>
@@ -92,7 +79,7 @@ export function LegalPage({ doc, company = COMPANY }: { doc: LegalDoc; company?:
         </nav>
         <LegalArticle doc={doc} company={company} />
       </main>
-      <SiteFooter />
+      <Footer page="legal" />
     </div>
   );
 }

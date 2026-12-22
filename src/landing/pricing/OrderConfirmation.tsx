@@ -6,6 +6,7 @@ import { ORDER_VALID_DAYS, STATUS_NAMES, orderPayableUntil, planLabel } from '@/
 import { formatStorage } from '@/plans/catalogue';
 import { BASE_CURRENCY, currencyInfo, formatMoney } from '@/plans/currency';
 import { OpenStudio } from '../Landing';
+import { OrderNotFound } from './OrderNotFound';
 
 /**
  * An order once placed (D-190): its reference, what it costs, and how to
@@ -26,17 +27,22 @@ export function OrderConfirmation({ reference, known }: {
   const account = useAccount();
   const [loaded, setLoaded] = useState<{ order: PublicOrder; payment: PublicPayment } | null>(known);
   const [problem, setProblem] = useState<string | null>(null);
+  // The server has no order with this reference on this account (D-231).
+  const [missing, setMissing] = useState(false);
 
   useEffect(() => {
     if (known !== null || account.status !== 'signed-in') return undefined;
     let alive = true;
     void fetchOrder(reference).then((result) => {
       if (!alive) return;
-      if (result.ok) setLoaded(result.data); else setProblem(result.message);
+      if (result.ok) setLoaded(result.data);
+      else if (result.status === 404) setMissing(true);
+      else setProblem(result.message);
     });
     return () => { alive = false; };
   }, [reference, known, account.status]);
 
+  if (loaded === null && missing) return <OrderNotFound reference={reference} />;
   if (loaded === null) {
     return (
       <section className="lp-wrap pr-hero of" aria-labelledby="order-title" data-order-confirmation="pending">

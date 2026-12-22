@@ -332,7 +332,7 @@ test.describe('signed out, in the studio', () => {
     await expect(menu.locator('[data-sign-out]')).toHaveCount(0);
     // The plan and the preferences are there signed out too.
     await expect(menu.getByRole('group', { name: 'Theme' })).toBeVisible();
-    await expect(menu.getByText('Plan', { exact: true })).toBeVisible();
+    await expect(menu.getByText('Plan and billing', { exact: true })).toBeVisible();
     await menu.locator('[data-account-sign-in]').click();
     await expect(page.getByRole('dialog', { name: 'Sign in' })).toBeVisible();
     await signInByCode(page);
@@ -411,7 +411,7 @@ test.describe('signed in', () => {
     await expect(menu).toHaveCount(0);
     await expect(button).toBeFocused();
     await button.click();
-    await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: /Help and shortcuts/ }).click();
+    await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: /Keyboard shortcuts|Touch gestures/ }).click();
     await expect(page.getByRole('dialog', { name: /Keyboard shortcuts|Touch gestures/ })).toBeVisible();
   });
 

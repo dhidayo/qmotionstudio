@@ -26,6 +26,15 @@ export default function App(): React.JSX.Element {
     <PartBoundary whole>
     <Suspense fallback={<BootScreen />}>
     <div className="flex h-full flex-col">
+      {/* The way past the bar to the design (D-231, WCAG 2.4.1), as on every page of the site. */}
+      <a
+        href="#studio-main"
+        data-studio-skip
+        // Above the page until it has focus, like the site's own (lp-skip), so it is a full-size target when it shows.
+        className="absolute -top-20 left-3 z-[100] inline-flex min-h-11 items-center rounded-full bg-ink px-4 font-semibold text-panel no-underline focus:fixed focus:top-3"
+      >
+        Skip to content
+      </a>
       {!phone && <WIDE_TOP_BAR.Component />}
       <DurationUpsell />
       <AppShell media={media} layout={layout} />

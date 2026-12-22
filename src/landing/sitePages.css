@@ -1,0 +1,128 @@
+/*
+ * "Page not found" and Help (D-231): the site's own pages, on the landing
+ * page's type and spacing (landing.css), with only what they add here.
+ */
+
+.sp-hero {
+  padding-top: clamp(40px, 7vw, 84px);
+  padding-bottom: 24px;
+}
+.sp-hero .lp-display {
+  max-width: 20ch;
+}
+.sp-hero .lp-lede {
+  max-width: 38rem;
+  margin-bottom: 28px;
+}
+
+.sp-places {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  max-width: 56rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-place {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 44px;
+  height: 100%;
+  padding: 16px 18px;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg, 14px);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  text-decoration: none;
+}
+.sp-place:hover {
+  border-color: var(--c-edge-strong);
+}
+.sp-place-label {
+  font-weight: 700;
+  font-size: 16px;
+}
+.sp-place-hint {
+  color: var(--c-ink-muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.sp-address {
+  overflow-wrap: anywhere;
+}
+
+/* Help */
+.sp-help {
+  display: grid;
+  gap: 8px;
+  max-width: 46rem;
+  padding-bottom: 48px;
+}
+.sp-help section {
+  padding-top: 28px;
+}
+.sp-help h2 {
+  margin: 0 0 10px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.4vw, 28px);
+  letter-spacing: -0.02em;
+}
+.sp-help h3 {
+  margin: 18px 0 6px;
+  font-size: 15px;
+}
+.sp-help p,
+.sp-help li {
+  color: var(--c-ink-muted);
+  font-size: 16px;
+  line-height: 1.6;
+}
+.sp-help p,
+.sp-help ol,
+.sp-help ul {
+  margin: 0 0 10px;
+}
+.sp-help a {
+  color: var(--c-ink);
+}
+.sp-toc ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sp-toc a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 600;
+}
+.sp-keys {
+  display: grid;
+  grid-template-columns: minmax(8rem, auto) 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+.sp-keys dt {
+  font-weight: 600;
+  color: var(--c-ink);
+  font-size: 15px;
+}
+.sp-keys dd {
+  margin: 0;
+  color: var(--c-ink-muted);
+  font-size: 15px;
+}
+@media (max-width: 520px) {
+  .sp-keys {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+  .sp-keys dd {
+    margin-bottom: 8px;
+  }
+}

@@ -154,11 +154,13 @@ test('the admin, signed in with a passkey, goes from the account menu straight i
   }
 });
 
-test('a non-admin gets Not found at /admin and a refusal from every admin API', async ({ page }) => {
+test('a non-admin gets Page not found at /admin and a refusal from every admin API', async ({ page }) => {
   // Signed out.
   await page.goto('/admin');
   await expect(page.locator('[data-not-found]')).toBeVisible();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Not found');
+  // The site's own "Page not found", bar and footer and all (D-231).
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Page not found');
+  await expect(page.locator('[data-site-footer]')).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, nofollow');
   for (const route of ROUTES) {
     const response = route.method === 'GET'

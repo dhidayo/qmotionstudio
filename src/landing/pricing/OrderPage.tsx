@@ -4,6 +4,7 @@ import type { PublicOrder, PublicPayment } from '@/orders/api';
 import { Footer } from '../Landing';
 import { OrderConfirmation } from './OrderConfirmation';
 import { OrderForm } from './OrderForm';
+import { OrderNotFound } from './OrderNotFound';
 import '../landing.css';
 import './pricing.css';
 import './order.css';
@@ -22,7 +23,8 @@ import { SiteHeader } from './SiteHeader';
  * the page's figure.
  */
 export function OrderPage(): React.JSX.Element {
-  const initialRef = useMemo(() => normaliseReference(new URLSearchParams(location.search).get('ref') ?? ''), []);
+  const asked = useMemo(() => new URLSearchParams(location.search).get('ref'), []);
+  const initialRef = useMemo(() => normaliseReference(asked ?? ''), [asked]);
   const [placed, setPlaced] = useState<{ order: PublicOrder; payment: PublicPayment } | null>(null);
   const reference = placed?.order.reference ?? initialRef;
 
@@ -35,7 +37,10 @@ export function OrderPage(): React.JSX.Element {
       <a href="#main" className="lp-skip">Skip to content</a>
       <SiteHeader page="order" />
       <main id="main" tabIndex={-1}>
-        {reference === null
+        {/* A reference that is not one at all is not found (D-231), never the order form under its address. */}
+        {reference === null && asked !== null && asked.trim() !== ''
+          ? <OrderNotFound reference={asked.trim().slice(0, 40)} />
+          : reference === null
           ? (
             <OrderForm
               onPlaced={(result) => {

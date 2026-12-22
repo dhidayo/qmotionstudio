@@ -61,7 +61,7 @@ test.describe('the site’s bar on a computer', () => {
     await page.goto('/account');
     const inbox = page.locator('[data-inbox-button]');
     await expect(inbox.locator('[data-unread-badge]')).toHaveText('5', { timeout: 15_000 });
-    await expect(inbox).toHaveAccessibleName('Messages, 5 unread');
+    await expect(inbox).toHaveAccessibleName('Inbox, 5 unread');
     expect(await links(page)).toEqual([]);
     const last = await page.locator('.lp-nav-end > :not([hidden])').evaluateAll((els) => els.filter((el) => (el as HTMLElement).offsetParent !== null).map((el) => (el.hasAttribute('data-profile-button') ? 'profile' : el.hasAttribute('data-inbox-button') ? 'inbox' : 'other')));
     expect(last.slice(-2)).toEqual(['inbox', 'profile']);

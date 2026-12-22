@@ -8,6 +8,9 @@ import { openInbox } from '@/messages/inboxWindowState';
 import { InboxWindowHost } from '@/messages/InboxWindowHost';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { forgetAccount, isDevAccount, useAccount, wasSignedIn, type Account } from './account';
+import { effectivePlan } from '@/entitlements/plan';
+import { HELP_PATH } from '@/landing/sitePlaces';
+import { planPlace } from './planPlace';
 import { Avatar } from './Avatar';
 import { firstName } from './identity';
 
@@ -20,11 +23,14 @@ import { firstName } from './identity';
  *
  * - `ProfileButton`: the person's avatar and, where there is room, their
  *   first name. Signed in, it is never "Sign in".
- * - `AccountPlaces`: every place the person can go: Open the studio, Home,
- *   Your profile, Your team (a member) or Manage your team (its owner and
- *   admins), the Inbox with the unread count (D-206, in place of D-202's
- *   Mentions), and the Admin console for a platform admin. The current
- *   place is marked `aria-current`.
+ * - `AccountPlaces`: every place the person can go: Open Studio, Home,
+ *   Your profile (or Add your name, for an account with none: one entry,
+ *   D-231), Team, the Inbox with the unread count (D-206, in place of
+ *   D-202's Mentions), and the Admin console for a platform admin. The
+ *   current place is marked `aria-current`.
+ * - `MorePlaces` (D-231): Plan and billing, Pricing where the plan is
+ *   managed elsewhere (so a team member still reaches the prices), and Help.
+ *   The site's menu shows them; the studio's has its own plan row and help.
  * - `SignOutRows`: Sign out, and Sign out of every device, each confirmed.
  * - `SiteAccountMenu`: the button and its small window, for the pages
  *   outside the studio. The studio's own window (src/ui/shell/AccountMenu.tsx)
@@ -66,9 +72,9 @@ export function useTeamRole(account: Account | null): TeamRole | null {
   return role !== null && role.id === id ? role.role : null;
 }
 
-/** The team console's name in the menu: what the person can do there. */
-export function teamPlaceLabel(role: TeamRole | null): string {
-  return role !== null && can(role, 'invite') ? 'Manage your team' : 'Your team';
+/** The team console's name in the menu: one name, Team, for every role (D-231); the hint says what the person can do there. */
+export function teamPlaceLabel(_role: TeamRole | null): string {
+  return 'Team';
 }
 
 /* ── The button ───────────────────────────────────────────────────────── */
@@ -177,7 +183,7 @@ export function InboxButton({ account, className, glyph = 20, leave }: {
     <a
       href="/inbox"
       aria-label={inboxLabel(unread)}
-      title="Messages"
+      title="Inbox"
       aria-current={here ? 'page' : undefined}
       data-inbox-button
       data-inbox-button-unread={unread}
@@ -210,13 +216,17 @@ function Chevron(): React.JSX.Element {
 
 const ITEM = 'ui-menu-item flex w-full items-center gap-3 px-2 py-1.5 text-left text-ink no-underline hover:bg-sunk';
 
-function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone, count, opensWindow }: {
+function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone, count, opensWindow, extra = false, addName = false }: {
   readonly href: string;
   readonly label: string;
   readonly hint?: string;
   readonly current: boolean;
   readonly leave: Leave | undefined;
   readonly data: string;
+  /** One of `MorePlaces` (D-231): named `data-account-extra`, so the list of places stays the same. */
+  readonly extra?: boolean;
+  /** The profile offered as "Add your name" (D-205, D-231). */
+  readonly addName?: boolean;
   readonly onNavigate?: (() => void) | undefined;
   readonly phone: boolean;
   /** An unread count beside it (the Inbox), in figures and in words. */
@@ -237,7 +247,9 @@ function PlaceLink({ href, label, hint, current, leave, data, onNavigate, phone,
       <a
         href={href}
         aria-current={current ? 'page' : undefined}
-        data-account-place={data}
+        data-account-place={extra ? undefined : data}
+        data-account-extra={extra ? data : undefined}
+        data-add-name={addName ? '' : undefined}
         data-team-link={data === 'team' ? '' : undefined}
         data-admin-console-link={data === 'admin' ? '' : undefined}
         onClick={go}
@@ -282,13 +294,24 @@ export function AccountPlaces({ account, current, leave, onNavigate, phone = fal
   const onTeam = account.plan === 'team';
   const common = { leave, onNavigate, phone };
   const unread = useInboxUnread(account);
+  const named = account.name.trim() !== '';
   return (
     <nav aria-label="Your places" data-account-places>
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-        <PlaceLink {...common} href="/studio" label="Open the studio" current={current === 'studio'} data="studio" />
+        {/* One name for the place (D-231): "Open Studio", as the button that opens it says; "Studio" once in it. */}
+        <PlaceLink {...common} href="/studio" label={current === 'studio' ? 'Studio' : 'Open Studio'} current={current === 'studio'} data="studio" />
         {/* Home (D-213): recent designs, what teammates need, and where each design is saved. */}
         <PlaceLink {...common} href="/home" label="Home" hint="Your designs and what needs you" current={current === 'home'} data="home" />
-        <PlaceLink {...common} href="/account" label="Your profile" hint="Your name and picture" current={current === 'profile'} data="profile" />
+        {/* One entry for the profile (D-231): "Add your name" while the account has none (D-205), "Your profile" after. */}
+        <PlaceLink
+          {...common}
+          href="/account"
+          label={named ? 'Your profile' : 'Add your name'}
+          hint="Your name and picture"
+          current={current === 'profile'}
+          data="profile"
+          addName={!named && current !== 'profile'}
+        />
         {onTeam && (
           <PlaceLink
             {...common}
@@ -399,13 +422,13 @@ export function SignOutRows({ leave = plainLeave, phone = false, busy: outerBusy
 /**
  * Who is signed in, at the top of the window: the avatar, the name and the
  * address. An account with no name yet (one made by an emailed code) is
- * offered "Add your name", to the profile (D-205), so the button shows more
- * than a single letter.
+ * offered "Add your name" in the places below, as the profile's own entry
+ * (D-205, D-231), so it is never offered twice.
  */
-export function AccountIdentity({ account, size = 40, leave, onNavigate }: {
+export function AccountIdentity({ account, size = 40 }: {
   readonly account: Account;
   readonly size?: number;
-  /** How the link leaves the page: the studio saves the project first. */
+  /** Kept for callers from before D-231; the identity holds no link now. */
   readonly leave?: Leave;
   readonly onNavigate?: () => void;
 }): React.JSX.Element {
@@ -416,24 +439,51 @@ export function AccountIdentity({ account, size = 40, leave, onNavigate }: {
       <div className="min-w-0">
         <p className="ui-dialog-title m-0 truncate" data-account-state="signed-in">{named ? account.name : account.email}</p>
         <p className="ui-dialog-note m-0 truncate">{named ? account.email : account.role === 'admin' ? 'Signed in, admin' : 'Signed in'}</p>
-        {!named && (
-          <a
-            href="/account"
-            data-add-name
-            onClick={(event) => {
-              onNavigate?.();
-              if (leave === undefined || event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
-              event.preventDefault();
-              leave('/account');
-            }}
-            // 44 pixels to the finger on a phone or a touch screen (D-169).
-            className="inline-flex min-h-8 items-center text-[13px] font-semibold text-ink underline underline-offset-2 max-sm:min-h-11 pointer-coarse:min-h-11"
-          >
-            Add your name
-          </a>
-        )}
       </div>
     </div>
+  );
+}
+
+/* ── Plan, prices and help (D-231) ─────────────────────────────────────── */
+
+const PLAN_NAMES = { free: 'Free', pro: 'Pro', team: 'Team' } as const;
+
+/**
+ * Plan and billing, Pricing and Help, under the places in the site's menu
+ * (D-231). Plan and billing goes where the plan is managed or explained
+ * (`planPlace`, D-205). Where that is not the prices (anyone on a team),
+ * Pricing follows, so a team member still reaches the plans and what they
+ * cost. Help is the site's Help page.
+ */
+export function MorePlaces({ account, leave, onNavigate, phone = false }: {
+  readonly account: Account;
+  readonly leave?: Leave;
+  readonly onNavigate?: () => void;
+  readonly phone?: boolean;
+}): React.JSX.Element {
+  const role = useTeamRole(account);
+  const plan = effectivePlan(account.plan, account.planEndsAt, Date.now());
+  const planHref = planPlace(account.plan, role);
+  const manages = role !== null && can(role, 'invite');
+  const here = location.pathname.replace(/\/+$/, '');
+  const common = { leave, onNavigate, phone, extra: true };
+  return (
+    <nav aria-label="Plan and help" data-account-more>
+      <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+        <PlaceLink
+          {...common}
+          href={planHref}
+          label="Plan and billing"
+          hint={plan === 'team' && !manages ? 'Team plan, managed by your team’s owner' : `${PLAN_NAMES[plan]} plan`}
+          current={here === planHref}
+          data="plan"
+        />
+        {planHref !== '/pricing' && (
+          <PlaceLink {...common} href="/pricing" label="Pricing" hint="Every plan and what it costs" current={here === '/pricing'} data="pricing" />
+        )}
+        <PlaceLink {...common} href={HELP_PATH} label="Help" hint="Getting started, shortcuts and how to reach us" current={here === HELP_PATH} data="help" />
+      </ul>
+    </nav>
   );
 }
 
@@ -517,6 +567,9 @@ function SiteAccountWindow({ account, current, at, anchor, onClose }: {
       <AccountIdentity account={account} onNavigate={onClose} />
       <div className="border-t border-edge px-1 py-2">
         <AccountPlaces account={account} current={current} phone={narrow} onNavigate={onClose} />
+      </div>
+      <div className="border-t border-edge px-1 py-2">
+        <MorePlaces account={account} phone={narrow} onNavigate={onClose} />
       </div>
       <div className="border-t border-edge px-1 pt-2">
         <SignOutRows phone={narrow} />

@@ -15,7 +15,8 @@ import { UsersSection } from './sections/UsersSection';
 import './admin.css';
 import { BRAND } from '@/brand';
 import { SiteAccountMenu } from '@/account/AccountMenu';
-import { homeLinkProps } from '@/account/home';
+import { brandLink } from '@/landing/brandLink';
+import { NotFoundPage } from '@/landing/NotFoundPage';
 
 /**
  * The platform admin's console, `/admin` (D-189).
@@ -121,7 +122,7 @@ export function AdminConsole(): React.JSX.Element {
   }, [account, asked]);
 
   useEffect(() => {
-    document.title = access === 'not-found' ? `Not found · ${BRAND.name}` : access === 'checking' ? BRAND.name : `Admin · ${BRAND.name}`;
+    document.title = access === 'not-found' ? `Page not found · ${BRAND.name}` : access === 'checking' ? BRAND.name : `Admin · ${BRAND.name}`;
   }, [access]);
 
   if (access === 'checking') return <div className="adm" aria-busy="true" data-admin-checking />;
@@ -131,17 +132,13 @@ export function AdminConsole(): React.JSX.Element {
   return who === null ? <NotFound /> : <Console who={who} onChanged={recheck} />;
 }
 
-/** What anyone but an admin sees: the same as an address that does not exist. */
+/**
+ * What anyone but an admin sees: the same as an address that does not exist,
+ * the site's own "Page not found" with its bar and footer (D-231). This page
+ * already tells search engines not to list it.
+ */
 export function NotFound(): React.JSX.Element {
-  return (
-    <main className="adm-notfound" data-not-found>
-      <div>
-        <h1>Not found</h1>
-        <p>There is no page at this address.</p>
-        <p><a href="/">Go to the home page</a></p>
-      </div>
-    </main>
-  );
+  return <NotFoundPage noIndex={false} />;
 }
 
 function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged: () => void }): React.JSX.Element {
@@ -163,7 +160,8 @@ function Console({ who, onChanged }: { readonly who: Whoami; readonly onChanged:
       <a href="#admin-main" className="adm-skip">Skip to content</a>
       <header className="adm-bar">
         <p className="adm-brand">
-          <a {...homeLinkProps()} aria-label={`${BRAND.name}, home`} data-site-brand>{BRAND.name}</a> <span>Admin</span>
+          {/* Only an admin, signed in, sees the console: the logo is Home (D-231). */}
+          <a href={brandLink(true).href} aria-label={brandLink(true).label} data-site-brand>{BRAND.name}</a> <span>Admin</span>
         </p>
         <p className="adm-who" data-admin-email>{who.email}</p>
         <SiteAccountMenu current="admin" />

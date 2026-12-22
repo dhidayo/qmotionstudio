@@ -87,7 +87,7 @@ test('the team chat, a direct message each way, and a design mention in the Inbo
   await member.page.goto('/team');
   const inboxButton = member.page.locator('[data-inbox-button]');
   await expect(inboxButton.locator('[data-unread-badge]')).toHaveText('1', { timeout: 20_000 });
-  await expect(inboxButton).toHaveAccessibleName('Messages, 1 unread');
+  await expect(inboxButton).toHaveAccessibleName('Inbox, 1 unread');
   const button = member.page.getByRole('button', { name: /^Account/ });
   await button.click();
   const menu = member.page.getByRole('dialog', { name: /^Account/ });

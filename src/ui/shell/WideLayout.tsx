@@ -41,7 +41,7 @@ export function WideLayout({ project, clock, rig, media, layout }: LayoutProps &
           */}
         {layout === 'desktop' && <><LibraryRail /><PaneResizer pane="library" /></>}
 
-        <main className="flex min-w-0 flex-1 flex-col bg-stage">
+        <main id="studio-main" tabIndex={-1} className="flex min-w-0 flex-1 flex-col bg-stage outline-none">
           <PurposeBar variant="wide" />
           {/* A team design this person can only view (D-202). */}
           <TeamDesignBanner />

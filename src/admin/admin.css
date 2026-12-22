@@ -418,24 +418,6 @@
   box-shadow: inset 3px 0 0 var(--c-accent);
 }
 
-.adm-notfound {
-  min-height: 100dvh;
-  display: grid;
-  place-items: center;
-  padding: 24px;
-  background: var(--c-bg);
-  color: var(--c-ink);
-  text-align: center;
-}
-.adm-notfound h1 {
-  font-family: var(--font-display);
-  font-size: 28px;
-  margin: 0 0 8px;
-}
-.adm-notfound a {
-  color: var(--c-ink);
-}
-
 /* A phone: the sections become a row of chips under the bar, and tables become cards. */
 /* Section pieces */
 .adm-fields {

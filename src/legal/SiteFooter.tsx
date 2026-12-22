@@ -1,10 +1,12 @@
 import { Mark, ThemeButton } from '@/landing/chrome';
 import { LEGAL_PAGES } from './pages';
 import { BRAND } from '@/brand';
-import { homeLinkProps, markHomeWanted } from '@/account/home';
+import { markHomeWanted } from '@/account/home';
+import { useAccount } from '@/account/account';
+import { brandLink } from '@/landing/brandLink';
 
 /**
- * The footer of the landing page and of every legal page (D-194).
+ * The footer of every page of the site (D-194, D-231).
  *
  * The legal links sit in the same place and the same order on every page,
  * so help and contact are always found where they were last time (WCAG
@@ -17,6 +19,8 @@ export function SiteFooter({ links, home = false }: {
   /** On the home page itself the name is not a link back to it. */
   readonly home?: boolean;
 }): React.JSX.Element {
+  // The same logo rule as the bar's (D-231): "Stovida, Home" to Home signed in, "Stovida" to the landing page signed out.
+  const { label, ...link } = brandLink(useAccount().status === 'signed-in');
   const brand = (
     <>
       <Mark size={24} />
@@ -28,7 +32,7 @@ export function SiteFooter({ links, home = false }: {
       <div className="lp-wrap lp-footer-row">
         {home
           ? <div className="lp-brand lp-brand--static">{brand}</div>
-          : <a {...homeLinkProps()} className="lp-brand lp-brand--static" aria-label={`${BRAND.name}, home`}>{brand}</a>}
+          : <a {...link} className="lp-brand lp-brand--static" aria-label={label}>{brand}</a>}
         {links !== undefined && links.length > 0 && (
           <nav aria-label="Footer">
             <ul className="lp-footer-links">

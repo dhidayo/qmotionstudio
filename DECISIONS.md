@@ -5154,3 +5154,40 @@ Rejected:
 **A video seek decodes once.** `VideoClip`'s fill asked `getSample` for the frame at the playhead and then iterated from the same time; Mediabunny's iterator already starts at that frame, so every seek decoded its run from the keyframe twice, on two decoders. The fill is now the iterator alone: half the work, so the preview's placeholder gives way sooner, and export's awaited fills are faster too.
 
 **`STOVIDA_VITE_CACHE`.** Worktrees that share one node_modules shared Vite's dependency cache, and one server re-bundling it gave the others "504 Outdated Optimize Dep". When the variable is set, `vite.config.ts` keeps the cache there and `playwright.config.ts` gives each port a folder of its own under it; unset, nothing changes.
+
+## D-231 — every page has a way on: "Page not found", Help, one bar for the site and one name for each place
+**Builds on D-175, D-194, D-204, D-205, D-208, D-213, D-215, D-216, D-217 and D-218. Revises D-175 (unknown addresses), D-194 (the legal pages' bar) and D-215 (the logo on a computer and on a small phone).**
+
+The owner asked that every page have navigation that takes people where they expect. An audit of every page, signed out, on Free and on a team, on a computer and a phone, found these gaps; this fixes them. The signed-in app shell (a sidebar and a phone tab bar for Home, the Inbox, the account and the team) is separate work and is not part of this.
+
+**Page not found.** `public/route-boot.js` sent an address the app does not have to the studio for anyone signed in, which made a new "Untitled image" from a typing mistake, and silently to `/` for anyone else. Now the address stays as typed and the site's code draws "Page not found" there (`src/landing/NotFoundPage.tsx`): the site's bar and footer, what happened in one sentence, and the ways on (`src/landing/sitePlaces.ts`). Signed in: Home, Pricing, Help. Signed out: the landing page, Designs (Home's list of the designs kept in this browser), Pricing, Help. Signed in, Home already holds the designs, so Designs is not offered twice; when the app shell gives Designs an address of its own, `notFoundPlaces` adds it. The page never opens the studio and asks search engines not to list it. Only the editor's own parameters (`?template=` and the rest) still open the studio at any address; `/studio?project=`, `?new=image|video`, `?design=`, `/mentions`, the legal pages and every site page work as before. `sitePage()` returns `notfound` for anything it does not know. `src/entry/routeBoot.test.ts` and `src/landing/sitePage.test.ts` hold the rules.
+
+**Not found under a page.** `/team/<anything unknown>`, or a section this person's role does not have, says "Page not found" in the team console with a Team overview button, instead of the overview under the wrong address. `/order?ref=` with a reference this account has no order for (the server's 404), or one that is not a reference at all, says "Order not found" with Pricing and Home (`src/landing/pricing/OrderNotFound.tsx`).
+
+**The admin console's refusal** is the same "Page not found" page, bar and footer included, so an admin address still looks exactly like one that does not exist (D-189).
+
+**The studio's bar.** On a computer the logo is no longer a link: the Home pill beside it (D-217) is the way to Home, and two Home links side by side were one too many. On a phone the logo stays in the bar on every plan and every width; it used to give way under 380 pixels, and under 440 on a team member's bar, where Share pushed it out. Below 440 pixels Share moves into the phone's menu as "Share with your team" (or "Shared with your team", with Stop sharing), and the menu gains an Inbox row with the unread count, which opens the Inbox window (D-218). The bar's gaps, the frame shape's pill and Export are a little tighter below 440 pixels, so the design's name keeps some room. The studio gains "Skip to content", to the design.
+
+**The legal pages** use the site's own bar and footer: signed out, Templates, How it works, Pricing, Sign in and Open Studio; signed in, Open Studio, the Inbox for a team, and the account menu. Signing in from a legal page, Help or "Page not found" stays on that page. The footer on every page carries Templates, How it works, Pricing and Help above the legal links.
+
+**Help** is a page of its own at `/help`, served like every page (`deploy/headers.ts`) and listed in `SITE_PAGES` and `sitePage()`: getting started, where designs are kept, the studio's keyboard shortcuts and touch gestures (the same lists as its Shortcuts window, `src/ui/shell/shortcuts.ts`), and how to get in touch in the legal pages' own words (`ContactLine`), so it says the contact address will be listed soon rather than inventing one. Help is linked from the footer, the account menus and "Page not found".
+
+**The account menus.** "Add your name" and "Your profile" were two links to the same page; now the profile's entry says "Add your name" while the account has no name and "Your profile" after. The site's menu gains Plan and billing (where the plan is managed: the plans, or the team), Pricing where that is not the plans (so a team member still reaches the prices), and Help (`MorePlaces`). The studio's menu calls its plan row Plan and billing, adds Pricing for a team, and adds Help (in a new tab, like the legal pages, so the design stays open); its shortcuts row is named for what it opens.
+
+**One name for each place.** The labels that changed:
+- Account menus: "Open the studio" is "Open Studio" ("Studio" when you are in it); "Your team" and "Manage your team" are "Team" (the hint still says what the person can do there); "Plan" is "Plan and billing"; "Help and shortcuts" is "Keyboard shortcuts" or "Touch gestures"; new "Pricing" and "Help".
+- The inbox button: its name "Messages, 3 unread" is "Inbox, 3 unread", and its tip "Messages" is "Inbox". The team console's "Messages" link is "Inbox".
+- The site's bar, signed out: "Your designs" is "Designs".
+- The logo: "Stovida, Home" when it goes to `/home` (signed in, in the site's bar, footer and the admin console); "Stovida" when it goes to `/` (signed out). It was "Stovida, home" in the footer, on the legal pages and in the admin console whichever it did.
+- The team console and the team page's buttons: "Open the studio" is "Open Studio".
+
+**The page that did not load** (`src/entry/failed.ts`) has "Go to Home" beside Reload, and when the device is offline it says so in its title ("You are offline") and changes its words when the connection comes or goes.
+
+**Focus.** Closing the sign-in sheet gives focus back to the button that opened it, if nothing else has taken it (`returnFocus`, `src/account/signIn.ts`).
+
+Rejected:
+- Keeping Share in a team member's phone bar and hiding the name: the name is the way into the design's menu and the only place the design is named.
+- An Inbox button in the phone's bar: at 390 pixels the bar had no room for it beside Home, the name, the frame shape, Comments, Export and the account without each falling under a finger's 44 pixels; the menu row is one press from the bar and says the count in words.
+- Moving the site's bar out of `Landing.tsx` so the legal chunk does not carry it: a large move in a file the app shell work also changes. The legal pages now load the landing page's module, which every other site page already does.
+- Sending an unknown address to the landing page with a notice: the address would change, and Back would not undo the mistake.
+- A server 404 status for unknown addresses: the hosts serve the page for every address (`not_found_handling`), and an installed app opens offline; the page says it, and asks not to be listed.

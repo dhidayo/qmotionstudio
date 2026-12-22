@@ -141,7 +141,7 @@ for (const [where, viewport] of [['computer', DESKTOP], ['phone', PHONE]] as con
       await expect(notice.locator('[data-home-sign-in]')).toBeVisible();
       await expect(page.getByRole('heading', { level: 1, name: 'Home' })).toHaveCount(1);
       await expect(page.locator('[data-home-for-you], [data-home-shared], [data-home-storage]')).toHaveCount(0);
-      // The bar: "Your designs" is this page, and Create stands for Open Studio.
+      // The bar: "Designs" is this page, and Create stands for Open Studio.
       if (viewport === DESKTOP) await expect(page.locator('.lp-links [data-site-nav="designs"]')).toHaveAttribute('aria-current', 'page');
       await noSidewaysScroll(page);
       await shot(page, `home-signed-out-${where}`);

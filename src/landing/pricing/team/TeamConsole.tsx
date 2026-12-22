@@ -60,11 +60,16 @@ export function sectionsFor(context: TeamContext, data: Pick<TeamAnswer, 'team' 
   ];
 }
 
-/** The section an address names: `/team` is the overview, `/team/people` People; anything else the overview. */
-export function sectionOf(pathname: string, sections: readonly Section[]): SectionId {
+/**
+ * The section an address names: `/team` is the overview, `/team/people`
+ * People. Any other address under `/team/`, or a section this person does
+ * not have, is `missing` (D-231): said plainly, with the way back to the
+ * overview, rather than the overview under the wrong address.
+ */
+export function sectionOf(pathname: string, sections: readonly Section[]): SectionId | 'missing' {
   const path = pathname.replace(/\/+$/, '');
   const id = path.startsWith('/team/') ? path.slice('/team/'.length) : 'overview';
-  return sections.find((s) => s.id === id)?.id ?? 'overview';
+  return sections.find((s) => s.id === id)?.id ?? 'missing';
 }
 
 export const sectionPath = (id: SectionId): string => (id === 'overview' ? '/team' : `/team/${id}`);
@@ -101,7 +106,7 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
   const manager = team !== null && can(context.role, 'invite');
   const owner = context.role === 'owner';
   const main = useRef<HTMLDivElement>(null);
-  const shown = useRef<SectionId | null>(null);
+  const shown = useRef<SectionId | 'missing' | null>(null);
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<string | null>(null);
 
@@ -128,7 +133,7 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
     return true;
   };
 
-  const label = sections.find((s) => s.id === current)?.label ?? 'Overview';
+  const label = current === 'missing' ? 'Page not found' : sections.find((s) => s.id === current)?.label ?? 'Overview';
 
   return (
     <div
@@ -155,14 +160,14 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
                 <a href={sectionPath(s.id)} aria-current={current === s.id ? 'page' : undefined} data-team-nav={s.id}>{s.label}</a>
               </li>
             ))}
-            {/* D-206: the team's messages live in the Inbox; a plain link, so it leaves the console. */}
-            <li><a href="/inbox" data-team-messages-link>Messages</a></li>
+            {/* D-206: the team's messages live in the Inbox; a plain link, so it leaves the console. One name for it: Inbox (D-231). */}
+            <li><a href="/inbox" data-team-messages-link>Inbox</a></li>
           </ul>
         </nav>
         <div className="tc-main" ref={main} data-team-section={current}>
           <h2 className="tc-h2" tabIndex={-1} data-team-section-title>{label}</h2>
           <p className="of-status tc-status" role="status" data-team-status>{said}</p>
-          <SectionBody
+          {current === 'missing' ? <SectionMissing /> : <SectionBody
             id={current}
             data={data}
             team={team}
@@ -172,9 +177,21 @@ export function TeamConsole({ data, team, context, membership, onChange, onLeft 
             act={act}
             onChange={onChange}
             onLeft={onLeft}
-          />
+          />}
         </div>
       </div>
+    </div>
+  );
+}
+
+/** An address under `/team/` that is not one of this person's sections (D-231), with the way back. */
+function SectionMissing(): React.JSX.Element {
+  return (
+    <div data-team-section-missing>
+      <p className="lp-lede">
+        There is no such part of your team&apos;s page, or it is only for the team&apos;s owner and admins.
+      </p>
+      <div className="lp-actions"><a href="/team" className="ui-btn ui-btn--primary" data-team-overview-link>Team overview</a></div>
     </div>
   );
 }

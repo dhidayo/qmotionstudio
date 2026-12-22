@@ -21,7 +21,11 @@ import { shareOpenProject, unshareOpenProject } from './TeamDesignsHost';
  * ended team licence, or on a design someone else shared (its Comments
  * button is there instead).
  */
-export function ShareButton({ phone = false }: { phone?: boolean }): React.JSX.Element | null {
+export function ShareButton({ phone = false, row = false }: {
+  phone?: boolean;
+  /** A row of the phone's menu, words and all (D-231): where a narrow phone's bar has no room for it. */
+  row?: boolean;
+}): React.JSX.Element | null {
   const account = useCloudAccount();
   const projectId = useEditor((s) => s.project.id);
   const link = useTeamLink(projectId);
@@ -63,6 +67,21 @@ export function ShareButton({ phone = false }: { phone?: boolean }): React.JSX.E
   };
 
   const words = shared ? 'Shared' : busy ? 'Sharing…' : 'Share';
+  if (row) {
+    return (
+      <button
+        type="button"
+        onClick={press}
+        disabled={busy && !shared}
+        aria-haspopup={shared ? 'menu' : undefined}
+        data-share-row={shared ? 'shared' : 'share'}
+        className="ui-menu-item flex min-h-11 w-full items-center justify-between gap-3 px-2 py-2.5 text-left text-[15px] hover:bg-sunk active:bg-sunk"
+      >
+        <span>{shared ? 'Shared with your team' : busy ? 'Sharing…' : 'Share with your team'}</span>
+        <span className="shrink-0 text-[13px] text-ink-faint">{shared ? 'Options' : 'Everyone on it can comment'}</span>
+      </button>
+    );
+  }
   return (
     <button
       type="button"

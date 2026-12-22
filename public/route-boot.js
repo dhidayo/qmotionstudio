@@ -48,10 +48,16 @@
 // `ms.home` mark now means "the landing page on purpose": the site's links
 // to its sections (`/#how` from the footer) leave it, so a signed-in person
 // can still read them; opening Home or the studio clears it.
+//
+// D-231: Help, `/help`, opens the same way. An address this app does not
+// have stays as it was typed and the site's code draws "Page not found"
+// there (src/landing/NotFoundPage.tsx), signed in or not. It used to open
+// the studio for someone signed in, which made a new design from a typing
+// mistake, and to become `/` without a word for anyone else.
 (function () {
   var EDITOR_PARAMS = ['template', 'scene', 'aspect', 'frozen', 'thumb', 'perf', 'duration'];
   var SIGNED_IN_MARK = 'ms.account';
-  var SITE_PAGES = ['/home', '/pricing', '/order', '/team', '/admin', '/account', '/inbox'];
+  var SITE_PAGES = ['/home', '/pricing', '/order', '/team', '/admin', '/account', '/inbox', '/help'];
   var SITE_SECTIONS = ['/team/'];
   var HOME_MARK = 'ms.home';
   var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
@@ -93,13 +99,12 @@
       // Signed in, `/` is Home (D-213), in a browser and in the installed app.
       route = 'landing';
       history.replaceState(history.state, '', '/home' + location.hash);
-    } else if (linked || signedIn) {
+    } else if (linked) {
       route = 'studio';
       history.replaceState(history.state, '', '/studio' + location.search + location.hash);
-    } else if (path !== '/' && path !== '/index.html') {
-      // An address this app does not have is the landing page, not a blank one.
-      history.replaceState(history.state, '', '/' + location.hash);
     }
+    // Anything else is the site's code: the landing page at `/`, and "Page
+    // not found" at an address this app does not have, kept as typed (D-231).
   } catch (error) {
     route = 'landing';
   }

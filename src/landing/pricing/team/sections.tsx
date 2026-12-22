@@ -67,7 +67,7 @@ export function MemberOverview({ membership: m }: { readonly membership: Members
           <h3 className="of-legend">Your role</h3>
           <p className="of-reference of-role-name">{ROLE_LABELS[m.role]}</p>
           <p className="of-hint">{ROLE_DESCRIPTIONS[m.role]} Only the team’s owner and admins can change roles.</p>
-          <div className="lp-actions mt-4"><a href="/studio" className="ui-btn ui-btn--primary">Open the studio</a></div>
+          <div className="lp-actions mt-4"><a href="/studio" className="ui-btn ui-btn--primary">Open Studio</a></div>
         </div>
         <div className="of-card">
           <h3 className="of-legend">Your plan</h3>
@@ -288,7 +288,7 @@ export function TeamDesigns({ canShare = true }: { readonly canShare?: boolean }
                 : 'When someone on the team shares a design, it shows here. You can open it and leave comments on it.'}
             </p>
             <div className="lp-actions mt-4">
-              <a href="/studio" className="ui-btn ui-btn--primary" data-team-designs-open-studio>Open the studio</a>
+              <a href="/studio" className="ui-btn ui-btn--primary" data-team-designs-open-studio>Open Studio</a>
             </div>
           </div>
         )
