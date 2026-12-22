@@ -9,7 +9,9 @@ import { createStore, del, get, keys, set } from 'idb-keyval';
  * - `s:<account>:<projectId>`: the version this device last saved or opened,
  *   and when, which a save sends as the version it last saw;
  * - `t:<account>:<projectId>`: a team design's space and the person's role
- *   in it (D-202).
+ *   in it (D-202);
+ * - `p:<account>:<projectId>`: when the design's picture the account has was
+ *   drawn (D-221), so a picture is sent only when it changed.
  *
  * Never anything that grants access: the server checks every request itself.
  */
@@ -49,11 +51,20 @@ export async function forgetSyncMark(account: string, projectId: string): Promis
   await del(`s:${account}:${projectId}`, cloudStore);
 }
 
+/** When the picture last sent to the account was drawn (D-221), or null when none has been sent from here. */
+export async function readPictureMark(account: string, projectId: string): Promise<number | null> {
+  return (await get<number>(`p:${account}:${projectId}`, cloudStore)) ?? null;
+}
+
+export async function writePictureMark(account: string, projectId: string, at: number): Promise<void> {
+  await set(`p:${account}:${projectId}`, at, cloudStore);
+}
+
 /** After the account is deleted: what this device remembered about it. */
 export async function forgetAccountMarks(account: string): Promise<void> {
   for (const key of await keys(cloudStore)) {
     const text = typeof key === 'string' ? key : '';
-    if (text.startsWith(`u:${account}:`) || text.startsWith(`s:${account}:`) || text.startsWith(`t:${account}:`)) await del(key, cloudStore);
+    if (text.startsWith(`u:${account}:`) || text.startsWith(`s:${account}:`) || text.startsWith(`t:${account}:`) || text.startsWith(`p:${account}:`)) await del(key, cloudStore);
   }
 }
 

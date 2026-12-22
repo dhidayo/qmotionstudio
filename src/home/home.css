@@ -295,6 +295,20 @@
   /* Follows the picture, not the box: a pale design stays apart from the box behind it. */
   filter: drop-shadow(0 1px 3px rgb(40 25 10 / 0.18));
 }
+/* The kind and shape on an account's or this device's picture (D-221): small, in the corner, legible on any design. */
+.hm-thumb-tag {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--c-panel) 92%, transparent);
+  box-shadow: 0 0 0 1px var(--c-edge);
+  color: var(--c-ink);
+  font-size: 11.5px;
+  font-weight: 650;
+  line-height: 1.5;
+}
 .hm-placeholder {
   display: flex;
   flex-direction: column;

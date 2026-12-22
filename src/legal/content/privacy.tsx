@@ -103,8 +103,10 @@ export function privacyDoc(company: Company): LegalDoc {
                 <strong>Your projects and their media</strong>: while you are signed in, each project you work on is saved
                 to your account as you edit, with the photos, videos and sounds it uses, so it opens on your other
                 devices. We keep the latest versions of each project (5 on Free, 30 on Pro and Team) so you can go back
-                to an earlier one. Each file is stored once, however many projects use it. Fonts you upload stay on your
-                device. We do not look at your projects or files, except where the law requires it or you ask us to help
+                to an earlier one. Each file is stored once, however many projects use it. Each design’s small picture
+                is stored with your account too, so your list of designs shows it on every device; it is shown only to
+                you and, while a design is shared, to your team, and it is deleted with the design. Fonts you upload stay
+                on your device. We do not look at your projects or files, except where the law requires it or you ask us to help
                 with a problem.
               </li>
               <li>

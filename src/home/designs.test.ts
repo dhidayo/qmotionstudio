@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { DesignSummary } from '@/persist/summaries';
 import type { CloudProjectSummary } from '@/cloud/rules';
-import { designHref, designsToBackUp, mergeDesigns, teamDesignHref } from './designs';
+import { designHref, designsToBackUp, mergeDesigns, teamAccountLook, teamDesignHref } from './designs';
 
 const summary = (id: string, savedAt: number): DesignSummary => ({
   id, name: `Design ${id}`, mode: 'showcase', aspect: '1:1', scenes: 1, createdAt: 0, savedAt,
@@ -50,5 +50,26 @@ describe('mergeDesigns (D-216)', () => {
   it('links each design into the studio by its address', () => {
     expect(designHref('prj_1')).toBe('/studio?project=prj_1');
     expect(teamDesignHref('m1', 'prj_2')).toBe('/studio?design=m1.prj_2');
+  });
+});
+
+describe('accountLook (D-221)', () => {
+  it('says the account’s kind, shape and picture, and where the picture is', () => {
+    const merged = mergeDesigns({
+      signedIn: true,
+      device: [summary('a', 100)],
+      account: [{ ...cloud('a', 100), mode: 'motionAd', aspect: '9:16', picture: 'f'.repeat(64) }, { ...cloud('b', 50) }],
+      synced: new Map([['a', 100]]),
+      shared: new Set(),
+    });
+    expect(merged.find((d) => d.id === 'a')?.account).toEqual({ mode: 'motionAd', aspect: '9:16', picture: { address: '/api/cloud/projects/a/picture', hash: 'f'.repeat(64) } });
+    expect(merged.find((d) => d.id === 'b')?.account).toEqual({ mode: null, aspect: null, picture: null });
+  });
+
+  it('reads a team design’s picture through the team’s address', () => {
+    expect(teamAccountLook({
+      ownerId: 'u2', ownerName: 'Ada', projectId: 'p 1', name: 'Board', updatedAt: 1, currentVersion: 1, sharedAt: 1, openThreads: 0, unread: 0,
+      mode: 'showcase', aspect: '4:5', picture: 'a'.repeat(64),
+    }).picture?.address).toBe('/api/cloud/team/u2/p%201/picture');
   });
 });
