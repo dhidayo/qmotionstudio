@@ -16,6 +16,7 @@ import {
   abandonUpload, deleteProjectRows, getMedia, getProject, getVersion, listProjects, listVersions, mediaKey, recordMedia,
   saveVersion, storedHashes, sweepOrphans, trimVersions,
 } from './store';
+import { carryStars, starDesign, unstarDesign, withStars } from './library';
 import {
   createComment, deleteComment, editComment, emailText, listComments, markRead, mentionsOf, refusalFor, resolveThread, shareDesign,
   teamDesigns, teamSpace, unshareDesign, type Notify, type TeamNeed, type TeamSpace,
@@ -31,6 +32,7 @@ import {
  *   GET    /api/cloud/projects/:id[?version=n]                a project's document, current or a version
  *   PUT    /api/cloud/projects/:id                            save (with the version last seen)
  *   DELETE /api/cloud/projects/:id                            delete it, its versions and media no other uses
+ *   POST, DELETE /api/cloud/projects/:id/star, POST /stars     star designs (D-219, ./library.ts)
  *   GET    /api/cloud/projects/:id/versions                   its versions, newest first
  *   POST   /api/cloud/projects/:id/versions/:v/restore        make a version current again (as a new version)
  *   HEAD   /api/cloud/media/:hash                             whether the account has this file
@@ -190,7 +192,8 @@ const usage: Handler = async (call) => {
   return json({ usedBytes: a.usedBytes, limitBytes: a.limitBytes, canUpload: a.canUpload, canRead: a.canRead, versionsKept: a.versionsKept });
 };
 
-const projects: Handler = async (call) => json({ projects: await listProjects(call.deps.db, call.space) });
+// With each design's star (D-219, ./library.ts).
+const projects: Handler = async (call) => json({ projects: await withStars(call.deps.db, call.space, await listProjects(call.deps.db, call.space)) });
 
 const readProject: Handler = async (call) => {
   const [id = ''] = call.params;
@@ -548,6 +551,10 @@ const ROUTES: readonly Route[] = [
   { method: 'POST', pattern: new RegExp(`${PROJECT}/share$`), limit: API_LIMITS.team, handler: share },
   // Stopping: the sharer from their own space or from the team's; the owner and admins from the team's.
   { method: 'DELETE', pattern: new RegExp(`${PROJECT}/share$`), limit: API_LIMITS.team, handler: unshare, team: 'view' },
+  // Starred designs (D-219, ./library.ts): the caller's own space only.
+  { method: 'POST', pattern: new RegExp(`${PROJECT}/star$`), limit: API_LIMITS.cloudWrite, handler: starDesign },
+  { method: 'DELETE', pattern: new RegExp(`${PROJECT}/star$`), limit: API_LIMITS.cloudWrite, handler: unstarDesign },
+  { method: 'POST', pattern: /^\/stars$/, limit: API_LIMITS.cloudWrite, handler: carryStars, body: 'json' },
   { method: 'GET', pattern: /^\/team$/, limit: API_LIMITS.cloudRead, handler: team },
   { method: 'GET', pattern: /^\/mentions$/, limit: API_LIMITS.cloudRead, handler: mentions },
   { method: 'GET', pattern: new RegExp(`${PROJECT}/comments$`), limit: API_LIMITS.cloudRead, handler: comments, team: 'view', teamOnly: true },
