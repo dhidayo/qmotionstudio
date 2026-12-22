@@ -260,11 +260,56 @@ export async function deleteEverything(db: D1Database, bucket: R2Bucket | undefi
   return { projects: projects?.n ?? 0, media: media.length, bytes };
 }
 
+export type TrimPlan = {
+  /** The projects the trim keeps, newest first. */
+  readonly kept: readonly CloudProjectSummary[];
+  /** The projects the trim deletes, newest first. */
+  readonly removed: readonly CloudProjectSummary[];
+};
+
+/**
+ * The owner's rule for a lapsed trial or plan (D-189, D-195), worked out
+ * without deleting anything: keep the most recently changed projects that fit
+ * in `keepBytes` (their versions and the media they use, each file counted
+ * once), and once one does not fit, that one and every older one go. Nothing
+ * is removed when everything already fits. `deleteAbove` below deletes what
+ * this says, and the storage panel (server/cloud/storage.ts, D-223) shows it
+ * in advance, so the two can never disagree.
+ */
+export async function planTrim(db: D1Database, userId: string, keepBytes: number): Promise<TrimPlan> {
+  const projects = await listProjects(db, userId);
+  if (await usedBytes(db, [userId]) <= keepBytes) return { kept: projects, removed: [] };
+  const kept: CloudProjectSummary[] = [];
+  const removed: CloudProjectSummary[] = [];
+  const keptHashes = new Set<string>();
+  let total = 0;
+  let full = false;
+  for (const project of projects) {
+    if (full) { removed.push(project); continue; }
+    const { results: versions } = await db.prepare('SELECT COALESCE(SUM(size), 0) AS size FROM cloud_version WHERE owner_id = ? AND project_id = ?')
+      .bind(userId, project.id).all<{ size: number }>();
+    const { results: hashes } = await db
+      .prepare('SELECT DISTINCT v.hash, m.bytes FROM cloud_version_media v JOIN cloud_media m ON m.owner_id = v.owner_id AND m.hash = v.hash WHERE v.owner_id = ? AND v.project_id = ?')
+      .bind(userId, project.id).all<{ hash: string; bytes: number }>();
+    const extra = (versions[0]?.size ?? 0) + hashes.filter((h) => !keptHashes.has(h.hash)).reduce((sum, h) => sum + h.bytes, 0);
+    if (total + extra <= keepBytes) {
+      total += extra;
+      for (const h of hashes) keptHashes.add(h.hash);
+      kept.push(project);
+    } else {
+      full = true;
+      removed.push(project);
+    }
+  }
+  return { kept, removed };
+}
+
 /**
  * The plans' daily job's view of cloud storage (server/plans/storage.ts),
- * now that it exists. `deleteAbove` keeps the most recently changed projects
- * that fit in `keepBytes` (their versions and media), and deletes the rest,
- * oldest first, as the owner's rule for lapsed trials and plans says.
+ * now that it exists. `deleteAbove` deletes what `planTrim` says: it keeps
+ * the most recently changed projects that fit in `keepBytes` (their versions
+ * and media), and deletes the rest, oldest first, as the owner's rule for
+ * lapsed trials and plans says.
  */
 export function r2CloudStorage(db: D1Database, bucket: R2Bucket, clock: () => number = Date.now): CloudStorage {
   return {
@@ -272,25 +317,8 @@ export function r2CloudStorage(db: D1Database, bucket: R2Bucket, clock: () => nu
     deleteAbove: async (userId, keepBytes) => {
       const before = await usedBytes(db, [userId]);
       if (before <= keepBytes) return { deletedBytes: 0 };
-      const projects = await listProjects(db, userId);
-      const kept = new Set<string>();
-      let total = 0;
-      let full = false;
-      for (const project of projects) {
-        const { results: versions } = await db.prepare('SELECT COALESCE(SUM(size), 0) AS size FROM cloud_version WHERE owner_id = ? AND project_id = ?')
-          .bind(userId, project.id).all<{ size: number }>();
-        const { results: hashes } = await db
-          .prepare('SELECT DISTINCT v.hash, m.bytes FROM cloud_version_media v JOIN cloud_media m ON m.owner_id = v.owner_id AND m.hash = v.hash WHERE v.owner_id = ? AND v.project_id = ?')
-          .bind(userId, project.id).all<{ hash: string; bytes: number }>();
-        const extra = (versions[0]?.size ?? 0) + hashes.filter((h) => !kept.has(h.hash)).reduce((sum, h) => sum + h.bytes, 0);
-        if (!full && total + extra <= keepBytes) {
-          total += extra;
-          for (const h of hashes) kept.add(h.hash);
-        } else {
-          full = true;
-          await deleteProjectRows(db, userId, project.id);
-        }
-      }
+      const { removed } = await planTrim(db, userId, keepBytes);
+      for (const project of [...removed].reverse()) await deleteProjectRows(db, userId, project.id);
       await sweepOrphans(db, bucket, userId, clock(), 0);
       const after = await usedBytes(db, [userId]);
       return { deletedBytes: Math.max(0, before - after) };

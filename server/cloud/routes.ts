@@ -12,6 +12,7 @@ import type { AppConfig } from '../config';
 import type { D1Database, R2Bucket, R2UploadedPart } from '../env';
 import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { cloudAccess, fits, type CloudAccess } from './access';
+import { storageReport } from './storage';
 import {
   abandonUpload, deleteProjectRows, getMedia, getProject, getVersion, listProjects, listVersions, mediaKey, recordMedia,
   saveVersion, storedHashes, sweepOrphans, trimVersions,
@@ -27,6 +28,7 @@ import {
  * browser can only ever name something of its own.
  *
  *   GET    /api/cloud/usage                                   bytes stored, the allowance, versions kept
+ *   GET    /api/cloud/storage                                 the storage panel: largest designs, designs at risk (D-223)
  *   GET    /api/cloud/projects                                the account's projects
  *   GET    /api/cloud/projects/:id[?version=n]                a project's document, current or a version
  *   PUT    /api/cloud/projects/:id                            save (with the version last seen)
@@ -189,6 +191,9 @@ const usage: Handler = async (call) => {
   const a = await access(call);
   return json({ usedBytes: a.usedBytes, limitBytes: a.limitBytes, canUpload: a.canUpload, canRead: a.canRead, versionsKept: a.versionsKept });
 };
+
+/** The storage panel (D-223): read-only, the caller's own space only. */
+const storage: Handler = async (call) => json(await storageReport(call.deps.db, { id: call.userId, paidPlan: call.paidPlan }, call.deps.now));
 
 const projects: Handler = async (call) => json({ projects: await listProjects(call.deps.db, call.space) });
 
@@ -539,6 +544,7 @@ const COMMENT_ID = '([A-Za-z0-9-]{1,64})';
 
 const ROUTES: readonly Route[] = [
   { method: 'GET', pattern: /^\/usage$/, limit: API_LIMITS.cloudRead, handler: usage },
+  { method: 'GET', pattern: /^\/storage$/, limit: API_LIMITS.cloudRead, handler: storage },
   { method: 'GET', pattern: /^\/projects$/, limit: API_LIMITS.cloudRead, handler: projects },
   { method: 'GET', pattern: new RegExp(`${PROJECT}$`), limit: API_LIMITS.cloudRead, handler: readProject, team: 'view' },
   { method: 'PUT', pattern: new RegExp(`${PROJECT}$`), limit: API_LIMITS.cloudWrite, handler: putProject, body: 'json', team: 'edit' },
