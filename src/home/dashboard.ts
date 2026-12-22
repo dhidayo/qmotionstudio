@@ -75,7 +75,8 @@ export function recentItems(
   }
   const mode = chip === 'images' ? 'showcase' : chip === 'videos' ? 'motionAd' : null;
   return designs
-    .filter((design) => mode === null || design.summary?.mode === mode)
+    // The kind from this device, else from the account (D-221).
+    .filter((design) => mode === null || (design.summary?.mode ?? design.account?.mode) === mode)
     .slice(0, limit)
     .map((design) => ({ kind: 'own', design }));
 }

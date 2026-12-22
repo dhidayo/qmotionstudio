@@ -122,6 +122,16 @@ export async function writePicture(id: string, picture: DesignPicture): Promise<
   return kept;
 }
 
+/** A design's picture on this device, or null when it has none yet (D-221 sends it to the account). Never throws. */
+export async function readPicture(id: string): Promise<DesignPicture | null> {
+  try {
+    const summary = await get<unknown>(id, summaryStore());
+    return isSummary(summary) ? summary.picture ?? null : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * Every design on this device, newest savedAt first, read from small summary records only.
  * Those in the Bin (D-220) only when asked for (`includeBinned`).

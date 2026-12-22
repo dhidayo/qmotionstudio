@@ -13,7 +13,7 @@ const summary = (id: string, over: Partial<DesignSummary> = {}): DesignSummary =
 });
 
 const home = (id: string, name: string, at: number, s: DesignSummary | null = summary(id)): HomeDesign => ({
-  id, name, at, where: s === null ? 'account' : 'device-only', summary: s,
+  id, name, at, where: s === null ? 'account' : 'device-only', summary: s, account: null,
 });
 
 const cloud = (id: string, starredAt: number | null = null): CloudProjectSummary => ({ id, name: id, updatedAt: 1, size: 1, currentVersion: 3, starredAt });

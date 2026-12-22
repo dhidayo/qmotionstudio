@@ -209,14 +209,22 @@ function whenIdle(run: () => void, ms: number): () => void {
   };
 }
 
-/** The studio's one scheduler, drawing with the open design's media. */
-export function studioPictures(media: MediaStore): PictureScheduler {
+/**
+ * The studio's one scheduler, drawing with the open design's media.
+ * `kept`: after a picture is kept on this device, so cloud save can send it
+ * on (D-221); given by the studio, so this file never imports cloud save.
+ */
+export function studioPictures(media: MediaStore, kept: (id: string) => void = () => undefined): PictureScheduler {
   return pictureScheduler({
     draw: (project) => drawPicture(project, media).catch((error: unknown) => {
       console.warn('Design picture: could not be drawn.', error);
       return null;
     }),
-    keep: writePicture,
+    keep: async (id, picture) => {
+      const done = await writePicture(id, picture);
+      if (done) kept(id);
+      return done;
+    },
     clock: () => Date.now(),
     later: whenIdle,
   });

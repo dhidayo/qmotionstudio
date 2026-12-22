@@ -8,9 +8,10 @@ import { isBundledMediaId } from '@/media/sounds';
 import type { MediaStore } from '@/media/store';
 import { isBinnedOnDevice, writeBinMark } from '@/persist/bin';
 import { readMedia, readProject, writeMedia, writeProject } from '@/persist/db';
+import { readPicture } from '@/persist/summaries';
 import { cloudApi, isOffline, teamDesignApi, type CloudApi, type CloudFailure } from './api';
 import {
-  forgetUploaded, knownUploaded, markUploaded, readHash, readSyncMark, sha256Hex, writeHash, writeSyncMark,
+  forgetUploaded, knownUploaded, markUploaded, readHash, readPictureMark, readSyncMark, sha256Hex, writeHash, writePictureMark, writeSyncMark,
   type StoredTeamLink, type SyncMark,
 } from './meta';
 import { cloudTypeOf, type CloudDocument, type CloudMediaRef } from './rules';
@@ -146,6 +147,7 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
     const result = await api.save(projectId, { baseVersion: mark?.version ?? null, schemaVersion: stored.schemaVersion, project: stored.project, media: refs });
     if (result.ok) {
       await writeSyncMark(account, projectId, { version: result.data.version, at: stored.savedAt });
+      if (!theirs) await sendPicture(account, projectId);
       return 'saved';
     }
     if (result.code === 'CONFLICT') {
@@ -177,6 +179,49 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
     return outcomeOf(result);
   }
   return 'failed';
+}
+
+/* ── The design's picture (D-221) ──────────────────────────────────────── */
+
+/** Pictures being sent now, so one drawn while its design saves is not sent twice. */
+const sendingPictures = new Set<string>();
+
+/**
+ * Sends the person's own design's picture to the account, only when it is
+ * not the one last sent from here: the picture is drawn at most every 30
+ * seconds (src/persist/picture.ts), and a save sends nothing new when the
+ * picture has not changed. Quiet: a picture that cannot go now goes with a
+ * later save. A team design someone else shared is never sent: only its
+ * owner sends its picture.
+ */
+async function sendPicture(account: string, projectId: string): Promise<void> {
+  if (sendingPictures.has(projectId)) return;
+  sendingPictures.add(projectId);
+  try {
+    const picture = await readPicture(projectId);
+    if (picture === null || await readPictureMark(account, projectId) === picture.at) return;
+    const sent = await cloudApi.sendPicture(projectId, new Blob([picture.bytes], { type: picture.type }));
+    if (sent.ok) await writePictureMark(account, projectId, picture.at);
+  } catch {
+    // Only a picture: the design itself is saved.
+  } finally {
+    sendingPictures.delete(projectId);
+  }
+}
+
+/**
+ * After the studio has drawn and kept a design's picture: sent at once when
+ * the design is already in the account, so the last picture of a session
+ * does not wait for the next edit. A design not in the account yet sends
+ * its picture with its first save.
+ */
+export async function cloudAfterPicture(projectId: string): Promise<void> {
+  const account = cloudAccount();
+  if (account === null) return;
+  const link = teamLinkOf(projectId);
+  if (link !== null && link.ownerId !== account) return;
+  if (await readSyncMark(account, projectId) === null) return;
+  await sendPicture(account, projectId);
 }
 
 /* ── Backing up from Home ───────────────────────────────────────────────── */

@@ -7,7 +7,7 @@ import { CHIP_LABEL, EMPTY, chipsFor, designsLink, forYouStrip, greeting, partOf
 
 const summary = (id: string, mode: DesignSummary['mode']): DesignSummary => ({ id, name: id, mode, aspect: '1:1', scenes: 1, createdAt: 0, savedAt: 0 });
 const own = (id: string, at: number, mode: DesignSummary['mode'] | null): HomeDesign => ({
-  id, name: id, at, where: 'account', summary: mode === null ? null : summary(id, mode),
+  id, name: id, at, where: 'account', summary: mode === null ? null : summary(id, mode), account: null,
 });
 const team = (projectId: string, updatedAt: number): TeamDesignSummary => ({
   ownerId: 'm1', ownerName: 'Ada Example', projectId, name: projectId, updatedAt, currentVersion: 1, sharedAt: 0, openThreads: 0, unread: 0,

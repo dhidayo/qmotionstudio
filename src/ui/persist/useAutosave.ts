@@ -10,7 +10,7 @@ import { studioPictures, type PictureScheduler } from '@/persist/picture';
 import { useEditor } from '@/state/store';
 import type { SaveState } from './saveState';
 import { mediaSaveFailureMessage, saveFailureMessage } from '@/ui/shell/failures';
-import { cloudAfterSave } from '@/cloud/sync';
+import { cloudAfterPicture, cloudAfterSave } from '@/cloud/sync';
 
 /**
  * §13's autosave: "Reloading the tab must not lose work."
@@ -44,10 +44,10 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
   const latest = useRef({ project, media });
   useEffect(() => { latest.current = { project, media }; }, [project, media]);
 
-  /** The design's picture for the list of designs (D-214), drawn after saves, throttled. */
+  /** The design's picture for the list of designs (D-214), drawn after saves, throttled, and sent to the account (D-221). */
   const pictures = useRef<{ media: MediaStore; scheduler: PictureScheduler } | null>(null);
   const picturesFor = (store: MediaStore): PictureScheduler => {
-    if (pictures.current?.media !== store) pictures.current = { media: store, scheduler: studioPictures(store) };
+    if (pictures.current?.media !== store) pictures.current = { media: store, scheduler: studioPictures(store, (id) => { void cloudAfterPicture(id); }) };
     return pictures.current.scheduler;
   };
 

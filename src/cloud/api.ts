@@ -83,6 +83,10 @@ function makeApi(paths: Paths) {
     ),
     save: (id: string, body: { baseVersion: number | null } & CloudDocument) => asJson<{ version: number }>(paths.project(id), { method: 'PUT', json: body }),
     remove: (id: string) => asJson<{ ok: true }>(paths.project(id), { method: 'DELETE' }),
+    /** The design's small picture (D-221): the owner's own designs only, so never through a team's address. */
+    sendPicture: (id: string, picture: Blob) => asJson<{ picture: string; changed: boolean }>(`${OWN.project(id)}/picture`, {
+      method: 'PUT', bytes: picture, headers: { 'Content-Type': picture.type },
+    }),
     versions: (id: string) => asJson<{ versions: CloudVersionSummary[]; versionsKept: number }>(`${paths.project(id)}/versions`),
     restore: (id: string, version: number) => asJson<{ version: number; name: string; document: CloudDocument }>(
       `${paths.project(id)}/versions/${String(version)}/restore`, { method: 'POST', json: {} },

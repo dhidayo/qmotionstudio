@@ -1,6 +1,8 @@
 import type { D1Database, R2Bucket } from '../env';
 import type { CloudStorage } from '../plans/storage';
 import type { CloudProjectSummary, CloudVersionSummary } from '../../src/cloud/rules';
+import { lookOf } from '../../src/cloud/pictures';
+import { deleteAllPictures, deletePictures } from './pictures';
 
 /**
  * Cloud save's rows and objects (D-195): D1 holds the projects, their
@@ -28,10 +30,11 @@ function toSummary(row: ProjectRow): CloudProjectSummary {
 }
 
 export async function listProjects(db: D1Database, ownerId: string): Promise<CloudProjectSummary[]> {
+  // With each design's kind, shape and picture (D-221).
   const { results } = await db
-    .prepare('SELECT id, name, updated_at, size, current_version, last_version FROM cloud_project WHERE owner_id = ? ORDER BY updated_at DESC')
-    .bind(ownerId).all<ProjectRow>();
-  return results.map(toSummary);
+    .prepare('SELECT id, name, updated_at, size, current_version, last_version, mode, aspect, picture_hash FROM cloud_project WHERE owner_id = ? ORDER BY updated_at DESC')
+    .bind(ownerId).all<ProjectRow & { mode: string | null; aspect: string | null; picture_hash: string | null }>();
+  return results.map((row) => ({ ...toSummary(row), ...lookOf(row), picture: row.picture_hash }));
 }
 
 export async function getProject(db: D1Database, ownerId: string, id: string): Promise<(CloudProjectSummary & { readonly lastVersion: number }) | null> {
@@ -189,14 +192,15 @@ export async function recordMedia(db: D1Database, ownerId: string, row: MediaRow
     .bind(ownerId, row.hash, row.kind, row.type, row.bytes, now).run();
 }
 
-/** Bytes stored by these accounts: their media and every version kept. */
+/** Bytes stored by these accounts: their media, every version kept and their designs' pictures (D-221). */
 export async function usedBytes(db: D1Database, ownerIds: readonly string[]): Promise<number> {
   if (ownerIds.length === 0) return 0;
   const marks = ownerIds.map(() => '?').join(', ');
   const row = await db
     .prepare(`SELECT (SELECT COALESCE(SUM(bytes), 0) FROM cloud_media WHERE owner_id IN (${marks}))
-                   + (SELECT COALESCE(SUM(size), 0) FROM cloud_version WHERE owner_id IN (${marks})) AS used`)
-    .bind(...ownerIds, ...ownerIds).first<{ used: number }>();
+                   + (SELECT COALESCE(SUM(size), 0) FROM cloud_version WHERE owner_id IN (${marks}))
+                   + (SELECT COALESCE(SUM(picture_bytes), 0) FROM cloud_project WHERE owner_id IN (${marks})) AS used`)
+    .bind(...ownerIds, ...ownerIds, ...ownerIds).first<{ used: number }>();
   return row?.used ?? 0;
 }
 
@@ -246,6 +250,7 @@ export async function deleteEverything(db: D1Database, bucket: R2Bucket | undefi
   const { results: uploads } = await db.prepare('SELECT id, hash, r2_upload_id FROM cloud_upload WHERE owner_id = ?').bind(ownerId)
     .all<{ id: string; hash: string; r2_upload_id: string }>();
   if (bucket !== undefined) {
+    await deleteAllPictures(db, bucket, ownerId);
     for (let i = 0; i < media.length; i += 500) {
       await bucket.delete(media.slice(i, i + 500).map((row) => mediaKey(ownerId, row.hash)));
     }
@@ -299,7 +304,9 @@ export async function planTrim(db: D1Database, userId: string, keepBytes: number
     const { results: hashes } = await db
       .prepare('SELECT DISTINCT v.hash, m.bytes FROM cloud_version_media v JOIN cloud_media m ON m.owner_id = v.owner_id AND m.hash = v.hash WHERE v.owner_id = ? AND v.project_id = ?')
       .bind(userId, project.id).all<{ hash: string; bytes: number }>();
-    const extra = (versions[0]?.size ?? 0) + hashes.filter((h) => !keptHashes.has(h.hash)).reduce((sum, h) => sum + h.bytes, 0);
+    // Its picture counts too (D-221), as it does towards the account's storage.
+    const picture = await db.prepare('SELECT picture_bytes FROM cloud_project WHERE owner_id = ? AND id = ?').bind(userId, project.id).first<{ picture_bytes: number | null }>();
+    const extra = (versions[0]?.size ?? 0) + (picture?.picture_bytes ?? 0) + hashes.filter((h) => !keptHashes.has(h.hash)).reduce((sum, h) => sum + h.bytes, 0);
     if (total + extra <= keepBytes) {
       total += extra;
       for (const h of hashes) keptHashes.add(h.hash);
@@ -326,7 +333,11 @@ export function r2CloudStorage(db: D1Database, bucket: R2Bucket, clock: () => nu
       const before = await usedBytes(db, [userId]);
       if (before <= keepBytes) return { deletedBytes: 0 };
       const { removed } = await planTrim(db, userId, keepBytes);
-      for (const project of [...removed].reverse()) await deleteProjectRows(db, userId, project.id);
+      for (const project of [...removed].reverse()) {
+        await deleteProjectRows(db, userId, project.id);
+        // Its picture goes with it (D-221).
+        await deletePictures(bucket, userId, [project.id]);
+      }
       await sweepOrphans(db, bucket, userId, clock(), 0);
       const after = await usedBytes(db, [userId]);
       return { deletedBytes: Math.max(0, before - after) };

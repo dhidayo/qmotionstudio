@@ -1,5 +1,7 @@
 import type { DesignSummary } from '@/persist/summaries';
 import type { CloudProjectSummary } from '@/cloud/rules';
+import { picturePath, type DesignLook } from '@/cloud/pictures';
+import type { TeamDesignSummary } from '@/cloud/teamDesigns';
 import { needsBackUp, whereSaved, type WhereSaved } from './where';
 
 /**
@@ -20,7 +22,34 @@ export type HomeDesign = {
   readonly where: WhereSaved;
   /** On this device: its summary (mode, shape, picture). Null when only in the account. */
   readonly summary: DesignSummary | null;
+  /** What the account says of it (D-221): kind, shape and picture. Null when the account has not listed it. */
+  readonly account: AccountLook | null;
 };
+
+/**
+ * A design as the account lists it (D-221): its kind and shape, and where
+ * its picture is with the picture's SHA-256 (so a new picture is fetched
+ * again), or null when the account has none.
+ */
+export type AccountLook = DesignLook & { readonly picture: { readonly address: string; readonly hash: string } | null };
+
+/** From the account's list of the person's own designs. */
+export function accountLook(entry: Pick<CloudProjectSummary, 'id' | 'mode' | 'aspect' | 'picture'>): AccountLook {
+  return {
+    mode: entry.mode ?? null,
+    aspect: entry.aspect ?? null,
+    picture: typeof entry.picture === 'string' && entry.picture !== '' ? { address: picturePath(entry.id), hash: entry.picture } : null,
+  };
+}
+
+/** From the team's list (D-202): the picture is read through the team's address, in its sharer's space. */
+export function teamAccountLook(design: TeamDesignSummary): AccountLook {
+  return {
+    mode: design.mode ?? null,
+    aspect: design.aspect ?? null,
+    picture: typeof design.picture === 'string' && design.picture !== '' ? { address: picturePath(design.projectId, design.ownerId), hash: design.picture } : null,
+  };
+}
 
 export type DesignFacts = {
   readonly signedIn: boolean;
@@ -50,6 +79,7 @@ export function mergeDesigns(facts: DesignFacts): HomeDesign[] {
         shared: facts.shared.has(summary.id),
       }),
       summary,
+      account: cloud === undefined ? null : accountLook(cloud),
     };
   });
   if (facts.signedIn) {
@@ -62,6 +92,7 @@ export function mergeDesigns(facts: DesignFacts): HomeDesign[] {
         at: cloud.updatedAt,
         where: whereSaved({ signedIn: true, savedAt: null, syncedAt: null, inAccountList: true, shared: facts.shared.has(cloud.id) }),
         summary: null,
+        account: accountLook(cloud),
       });
     }
   }

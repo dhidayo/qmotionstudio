@@ -5176,6 +5176,29 @@ Rejected:
 - Purging from the account in the request that lists the Bin: deletion belongs to one daily job that can be audited.
 - Clearing files by the editor's own list of media fields: an older document, or a field added later, would lose its photos.
 
+## D-221 — design pictures, kind and shape kept in the account
+
+Package 2.4 of the dashboard plan (F17). A design opened on another device showed an empty card on Home, with no kind or shape: the small picture (D-214) was kept on the device only, and the account's list had only the name, times and size.
+
+**What the account keeps.** Each design's kind (Image or Video) and shape, copied by the server from the document at every save or restore that becomes current, so a team member's save fills them in too and no device has to send them separately. Migration `0960_design_pictures.sql` adds the columns and fills in kind and shape for designs saved before it, from their current version. And one small picture a design, in R2 at `p/<owner>/<project>`, apart from the media, with its SHA-256, type, size and time on the design's row (`server/cloud/pictures.ts`).
+
+**Sending it.** Only the owner, only from the site, at most 512 KB, and only a WebP, JPEG or PNG by its own first bytes (the profile picture's `sniffImage`), whatever the request says. It counts towards the account's storage. The studio sends it after a save, and when it draws a new one for a design already in the account, but only when it is not the picture last sent from this device (`p:<account>:<project>` in cloud save's own database): the picture is drawn at most every 30 seconds, and most saves send nothing new. A team copy of someone else's design never sends one.
+
+**Seeing it.** The owner at `/api/cloud/projects/:id/picture`; the team at `/api/cloud/team/:owner/:project/picture`, only while the design is shared with them, by the same checks as the design itself. Anyone else is told there is nothing there, as for a design with no picture. It is served `private, no-cache` with its SHA-256 as the ETag, `Vary: Cookie` and `nosniff`: the browser keeps a copy for itself and asks each time, and the server checks who is asking before it answers 304. `finish` (server/app.ts) keeps that caching for these addresses only.
+
+**Home.** A card shows this device's picture first, then the account's (fetched with the person's sign-in, shown from an object URL that is given back when the card goes), then the design's shape drawn with its kind. A picture carries a small "Video · 9:16" tag; screen readers hear "Video, 9 by 16" with the card's details. The box keeps its size whichever shows, so nothing moves when a picture arrives. The same for the designs shared with the team.
+
+**Deleting.** The picture goes with the design however it goes: deleted by its owner, trimmed by the plans' daily job (`deleteAbove`, which now counts pictures in what it keeps) and with the account (`deleteEverything`). A picture arriving while its design is deleted is deleted at once. Any new way of deleting a design (the Bin's purge) must call `deletePictures` too.
+
+**Privacy policy.** One sentence under "Your projects and their media": pictures are kept with the account so the list shows them on every device, shown only to the person and, while shared, their team, and deleted with the design. The "no analytics, advertising or tracking" promise is unchanged.
+
+Rejected:
+- Sending the picture inside the save's JSON: every save would carry it, and the document's size limit and versions would hold copies of it.
+- Storing the picture as a media file by its hash: media is kept per version and swept when no version uses it, so an old picture would linger or vanish on the wrong schedule, and a team viewer could ask for it by hash.
+- A long `immutable` cache, as the profile picture has: a design that stops being shared must stop showing at once, so every view is checked.
+- The device sending kind and shape: the server already has the document, and a team member's save would otherwise leave them stale.
+- Checking the plan's read-only month before each picture: a card's picture is not the design's content, and it would cost several queries a card.
+
 ## D-223 — Storage on the account page, a calm warning when a plan lapses, and "Can't find a design?"
 
 The dashboard plan's package 2.6 (F20, F22): people need to see how much of their allowance is used and which designs take the room; to learn, before the 30-day trim after a lapsed trial or plan (D-189), which designs it would remove; and to find a design that is not where they looked.

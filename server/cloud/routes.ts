@@ -14,6 +14,7 @@ import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { cloudAccess, fits, type CloudAccess } from './access';
 import { BIN_ROUTES, binnedIds, binnedRefusal } from './bin';
 import { storageReport } from './storage';
+import { deletePictures, putPicture, readPicture, recordLook } from './pictures';
 import {
   abandonUpload, deleteProjectRows, getMedia, getProject, getVersion, listProjects, listVersions, mediaKey, recordMedia,
   saveVersion, storedHashes, sweepOrphans, trimVersions,
@@ -38,6 +39,7 @@ import {
  *   POST, DELETE /api/cloud/projects/:id/star, POST /stars     star designs (D-219, ./library.ts)
  *   GET    /api/cloud/projects/:id/versions                   its versions, newest first
  *   GET, POST /api/cloud/bin…, POST …/projects/:id/bin…        the Bin (D-220, ./bin.ts)
+ *   GET, PUT /api/cloud/projects/:id/picture                  its small picture (D-221, ./pictures.ts); sending it, the owner only
  *   POST   /api/cloud/projects/:id/versions/:v/restore        make a version current again (as a new version)
  *   HEAD   /api/cloud/media/:hash                             whether the account has this file
  *   GET    /api/cloud/media/:hash                             the file
@@ -56,6 +58,7 @@ import {
  *   /api/cloud/team/:owner/:project…                         a team design in its sharer's space:
  *          GET, PUT                                           read it (?version=n), save it (editors)
  *          GET  …/versions, POST …/versions/:v/restore        its versions, restore one (editors)
+ *          GET  …/picture                                     its picture, while it is shared (D-221)
  *          DELETE …/share                                     stop sharing (the sharer, the owner, admins)
  *          HEAD, GET, PUT …/media/:hash and …/uploads…        its media; adding needs an editor
  *          GET, POST …/comments                               the comments; a new one or a reply
@@ -269,6 +272,7 @@ const putProject: Handler = async (call) => {
     ownerId: call.space, projectId: id, name: parsed.name, schemaVersion: parsed.schemaVersion, document, hashes,
     baseVersion: parsed.baseVersion, savedBy: call.userId, now: call.deps.now,
   });
+  if (result.outcome === 'saved') await recordLook(call.deps.db, call.space, id, parsed.project);
   await trimVersions(call.deps.db, call.space, id, a.versionsKept);
   await sweepOrphans(call.deps.db, call.bucket, call.space, call.deps.now);
   if (result.outcome === 'conflict') {
@@ -284,6 +288,7 @@ const deleteProject: Handler = async (call) => {
   const [id = ''] = call.params;
   const gone = await deleteProjectRows(call.deps.db, call.userId, id);
   if (!gone) return notFound();
+  await deletePictures(call.bucket, call.userId, [id]);
   const freed = await sweepOrphans(call.deps.db, call.bucket, call.userId, call.deps.now, 0);
   await recordAudit(call.deps.db, { action: 'cloud.project.deleted', actorId: call.userId, targetType: 'cloud_project', targetId: id, detail: { freedBytes: freed }, ip: call.deps.ip }, call.deps.now);
   return json({ ok: true });
@@ -311,6 +316,7 @@ const restore: Handler = async (call) => {
     ownerId: call.space, projectId: id, name: version.name, schemaVersion: version.schemaVersion, document: version.document,
     hashes: (doc.media ?? []).map((m) => m.hash), baseVersion: project.currentVersion, kind: 'restore', savedBy: call.userId, now: call.deps.now,
   });
+  if (result.outcome === 'saved') await recordLook(call.deps.db, call.space, id, (doc as { project?: unknown }).project);
   await trimVersions(call.deps.db, call.space, id, a.versionsKept);
   await recordAudit(call.deps.db, {
     action: 'cloud.version.restored', actorId: call.userId, targetType: 'cloud_project', targetId: id,
@@ -560,6 +566,10 @@ const ROUTES: readonly Route[] = [
   { method: 'DELETE', pattern: new RegExp(`${PROJECT}$`), limit: API_LIMITS.cloudWrite, handler: deleteProject },
   { method: 'GET', pattern: new RegExp(`${PROJECT}/versions$`), limit: API_LIMITS.cloudRead, handler: versions, team: 'view' },
   { method: 'POST', pattern: new RegExp(`${PROJECT}/versions/([1-9][0-9]{0,8})/restore$`), limit: API_LIMITS.cloudWrite, handler: restore, team: 'edit' },
+  // The design's picture (D-221): the owner sends and reads it; the team reads it only while it is shared with them.
+  { method: 'GET', pattern: new RegExp(`${PROJECT}/picture$`), limit: API_LIMITS.cloudRead, handler: readPicture },
+  { method: 'PUT', pattern: new RegExp(`${PROJECT}/picture$`), limit: API_LIMITS.cloudWrite, handler: putPicture, body: 'bytes' },
+  { method: 'GET', pattern: new RegExp(`${PROJECT}/picture$`), limit: API_LIMITS.cloudRead, handler: readPicture, team: 'view', teamOnly: true },
   { method: 'POST', pattern: new RegExp(`${PROJECT}/share$`), limit: API_LIMITS.team, handler: share },
   // Stopping: the sharer from their own space or from the team's; the owner and admins from the team's.
   { method: 'DELETE', pattern: new RegExp(`${PROJECT}/share$`), limit: API_LIMITS.team, handler: unshare, team: 'view' },
@@ -591,12 +601,12 @@ const TEAM_PATH = new RegExp(`^/team/${ID}/${ID}(/.*)?$`);
 
 /**
  * A path under /team/:owner/:project as the route it stands for, with the
- * project in the address: `''` is the project, `/versions…`, `/share` and
- * `/comments…` are under it, `/media/…` is the space's media. Null for
+ * project in the address: `''` is the project, `/versions…`, `/share`,
+ * `/comments…` and `/picture` are under it, `/media/…` is the space's media. Null for
  * anything else.
  */
 function teamInner(project: string, sub: string): string | null {
-  if (sub === '' || /^\/(versions|share|comments)(\/|$)/.test(sub)) return `/projects/${project}${sub}`;
+  if (sub === '' || /^\/(versions|share|comments|picture)(\/|$)/.test(sub)) return `/projects/${project}${sub}`;
   if (sub.startsWith('/media/')) return sub;
   return null;
 }

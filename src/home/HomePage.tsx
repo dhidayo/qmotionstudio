@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { BRAND } from '@/brand';
 import { requestSignIn } from '@/account/signIn';
 import { firstName } from '@/account/identity';
@@ -15,8 +15,9 @@ import type { InboxItem } from '@/messages/rules';
 import { AppShell, useShell } from '@/shell/AppShell';
 import { FileIcon, ImageIcon, VideoIcon } from '@/shell/icons';
 import './home.css';
-import { designHref, designsToBackUp, teamDesignHref, type HomeDesign } from './designs';
+import { designHref, designsToBackUp, teamAccountLook, teamDesignHref, type AccountLook, type HomeDesign } from './designs';
 import { CHIP_LABEL, EMPTY, RECENT_LIMIT, chipsFor, designsLink, forYouStrip, greeting, recentItems, type RecentChip, type RecentItem } from './dashboard';
+import { useAccountPicture } from './accountPicture';
 import { forYouHref, forYouItems, forYouPlace, forYouWhat } from './forYou';
 import { restNotice, restingNotices, whichNotice, type NoticeKind } from './notice';
 import { StorageRiskNotice } from './StorageRiskNotice';
@@ -295,25 +296,56 @@ function ProtectNotice({ data, say }: { readonly data: HomeData; readonly say: (
 
 /* ── Recent designs ────────────────────────────────────────────────────── */
 
-function Placeholder({ summary }: { readonly summary: DesignSummary | null }): React.JSX.Element {
-  if (summary === null) {
+/** A design's kind and shape: this device's summary first, else what the account says (D-221). Null when neither knows. */
+type Look = { readonly mode: DesignSummary['mode']; readonly aspect: DesignSummary['aspect'] };
+
+function lookOf(summary: DesignSummary | null, account: AccountLook | null): Look | null {
+  if (summary !== null) return { mode: summary.mode, aspect: summary.aspect };
+  if (account?.mode != null && account.aspect != null) return { mode: account.mode, aspect: account.aspect };
+  return null;
+}
+
+/** "Video · 9:16", on the card's picture or its drawn shape. */
+const lookWords = (look: Look): string => `${MODE_LABEL[look.mode]} · ${look.aspect}`;
+
+/** The same for screen readers, said plainly: "Video, 9 by 16". */
+const spokenLook = (look: Look): string => `${MODE_LABEL[look.mode]}, ${look.aspect.replace(':', ' by ')}`;
+
+function Placeholder({ look }: { readonly look: Look | null }): React.JSX.Element {
+  if (look === null) {
     return <span className="hm-placeholder" data-home-placeholder="account"><span className="hm-placeholder-word">Design</span></span>;
   }
-  const [w, h] = summary.aspect.split(':').map(Number) as [number, number];
+  const [w, h] = look.aspect.split(':').map(Number) as [number, number];
   const ratio = w / h;
   return (
-    <span className="hm-placeholder" data-home-placeholder={summary.mode}>
+    <span className="hm-placeholder" data-home-placeholder={look.mode}>
       <span className="hm-placeholder-shape" style={{ aspectRatio: `${String(w)} / ${String(h)}`, width: ratio >= 1 ? '46%' : undefined, height: ratio < 1 ? '58%' : undefined }} />
-      <span className="hm-placeholder-word">{MODE_LABEL[summary.mode]} · {summary.aspect}</span>
+      <span className="hm-placeholder-word">{lookWords(look)}</span>
     </span>
   );
 }
 
-function Picture({ summary }: { readonly summary: DesignSummary | null }): React.JSX.Element {
-  const url = usePictureUrl(summary?.picture);
+/**
+ * The card's picture: this device's own, else the account's (D-221), else
+ * the design's shape drawn with its kind. The box keeps its size whichever
+ * shows, so a picture arriving from the account moves nothing; with a
+ * picture, a small tag in its corner still says the kind and shape.
+ */
+function Picture({ summary, account }: { readonly summary: DesignSummary | null; readonly account: AccountLook | null }): React.JSX.Element {
+  const own = usePictureUrl(summary?.picture);
+  const fromAccount = useAccountPicture(summary?.picture === undefined ? account?.picture ?? null : null);
+  const url = own ?? fromAccount;
+  const look = lookOf(summary, account);
   return (
     <span className="hm-thumb" aria-hidden>
-      {url !== null ? <img src={url} alt="" /> : <Placeholder summary={summary} />}
+      {url !== null
+        ? (
+          <>
+            <img src={url} alt="" data-home-picture={own !== null ? 'device' : 'account'} />
+            {look !== null && <span className="hm-thumb-tag" data-home-look>{lookWords(look)}</span>}
+          </>
+        )
+        : <Placeholder look={look} />}
     </span>
   );
 }
@@ -323,11 +355,15 @@ function Picture({ summary }: { readonly summary: DesignSummary | null }): React
  * and where it is saved (WCAG 2.5.3): no aria-label that says less than it shows.
  */
 function DesignCard({ design, now, labels }: { readonly design: HomeDesign; readonly now: number; readonly labels: boolean }): React.JSX.Element {
+  const look = lookOf(design.summary, design.account);
+  const spoken = useId();
   return (
     <li>
-      <a href={designHref(design.id)} className="hm-card" data-home-design={design.id}>
-        <Picture summary={design.summary} />
+      {/* The kind and shape in words (D-221) describe the card; its name stays its visible words (D-229). */}
+      <a href={designHref(design.id)} className="hm-card" aria-describedby={look !== null ? spoken : undefined} data-home-design={design.id}>
+        <Picture summary={design.summary} account={design.account} />
         <span className="hm-card-name">{design.name}</span>
+        {look !== null && <span id={spoken} hidden>{spokenLook(look)}.</span>}
         <span className="hm-card-meta">
           <span>edited {ago(design.at, now)}</span>
           {labels && <span className={`hm-where hm-where--${design.where}`} data-where={design.where}>{WHERE_WORDS[design.where]}</span>}
@@ -345,14 +381,18 @@ function TeamCard({ design, now, mine, viewer, summary }: {
   readonly summary: DesignSummary | null;
 }): React.JSX.Element {
   const unread = design.unread;
+  const account = teamAccountLook(design);
+  const look = lookOf(summary, account);
+  const spoken = useId();
   return (
     <li>
-      <a href={teamDesignHref(design.ownerId, design.projectId)} className="hm-card" data-home-team-design={`${design.ownerId}.${design.projectId}`}>
-        <Picture summary={summary} />
+      <a href={teamDesignHref(design.ownerId, design.projectId)} className="hm-card" aria-describedby={look !== null ? spoken : undefined} data-home-team-design={`${design.ownerId}.${design.projectId}`}>
+        <Picture summary={summary} account={account} />
         <span className="hm-card-name">
           {unread > 0 && <span className="hm-dot" aria-hidden data-home-unread-dot />}
           {design.name}
         </span>
+        {look !== null && <span id={spoken} hidden>{spokenLook(look)}.</span>}
         <span className="hm-card-meta">
           <span>Shared by {mine ? 'you' : design.ownerName}</span>
           <span>updated {ago(design.updatedAt, now)}</span>
