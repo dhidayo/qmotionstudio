@@ -41,7 +41,10 @@ export const SIZE_ORDER: readonly Aspect[] = ['9:16', '4:5', '1:1', '16:9', '4:3
 
 export type CaptionPlatform = 'X' | 'Instagram' | 'TikTok' | 'LinkedIn';
 
-/** The longest caption each platform takes, in characters, strictest first. */
+/**
+ * The longest caption each platform takes, in characters, strictest first.
+ * Each limit's source is noted beside `SHARE_TARGETS` in `src/share/targets.ts` (D-225).
+ */
 export const CAPTION_LIMITS: Readonly<Record<CaptionPlatform, number>> = {
   X: 280,
   Instagram: 2_200,
