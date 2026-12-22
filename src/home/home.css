@@ -76,6 +76,35 @@
   margin-left: auto;
 }
 
+/* The quick switcher's button (D-222): a quiet pill with its keys, which a touch screen has no use for. */
+.hm .hm-find {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color var(--t-fast) ease, border-color var(--t-fast) ease;
+}
+.hm .hm-find:hover { background: var(--c-sunk); }
+.hm-find-keys {
+  padding: 1px 6px;
+  border: 1px solid var(--c-edge);
+  border-radius: 6px;
+  color: var(--c-ink-muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+}
+@media (pointer: coarse) {
+  .hm-find-keys { display: none; }
+}
+
 /* ── Create ── */
 .hm-create {
   display: flex;

@@ -24,6 +24,11 @@ describe('help per device (D-161)', () => {
     expect(all).toContain('⌘⇧Z');
   });
 
+  it('lists the quick switcher: Ctrl+K, or ⌘K on Apple (D-222)', () => {
+    expect(text(shortcutGroups(false, false))).toContain('Ctrl+K');
+    expect(text(shortcutGroups(true, false))).toContain('⌘K');
+  });
+
   it('mentions a long press only where the screen can be touched', () => {
     expect(text(shortcutGroups(false, false))).not.toMatch(/hold on touch/);
     expect(text(shortcutGroups(false, true))).toMatch(/hold on touch/);

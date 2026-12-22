@@ -11,6 +11,9 @@ import { can } from '@/orders/teamRoles';
 import { messagesApi } from '@/messages/api';
 import { refreshUnread } from '@/messages/unread';
 import { openInbox } from '@/messages/inboxWindowState';
+import { SiteSwitcher } from '@/switcher/SiteSwitcher';
+import { openSwitcher } from '@/switcher/switcherState';
+import { chord, isApplePlatform } from '@/ui/shell/platform';
 import type { InboxItem } from '@/messages/rules';
 import '@/landing/landing.css';
 import './home.css';
@@ -65,6 +68,8 @@ export function HomePage(): React.JSX.Element {
         <StorageLine usage={data.usage} />
       </main>
       <Footer page="portal" />
+      {/* Ctrl+K, or ⌘K on a Mac: find a design, signed in or not (D-222). */}
+      <SiteSwitcher />
     </div>
   );
 }
@@ -429,7 +434,10 @@ function ContinueSection({ data, now }: { readonly data: HomeData; readonly now:
   const more = (designs?.length ?? 0) - shown.length;
   return (
     <section className="hm-section" aria-labelledby="hm-continue-title" data-home-continue aria-busy={designs === null || waitingForAccount}>
-      <h2 id="hm-continue-title" className="hm-h2">Continue editing</h2>
+      <div className="hm-section-head">
+        <h2 id="hm-continue-title" className="hm-h2">Continue editing</h2>
+        <FindButton />
+      </div>
       <ul className="hm-grid">
         {shown.map((design) => <DesignCard key={design.id} design={design} now={now} labels={data.viewer.status !== 'checking' || data.ownLabels} />)}
         {designs === null && <SkeletonCards count={4} />}
@@ -442,6 +450,27 @@ function ContinueSection({ data, now }: { readonly data: HomeData; readonly now:
         </p>
       )}
     </section>
+  );
+}
+
+/** The quick switcher's button (D-222): every design by name, and its keys for next time. */
+function FindButton(): React.JSX.Element {
+  const apple = isApplePlatform();
+  return (
+    <button
+      type="button"
+      className="hm-find hm-head-link"
+      onClick={() => { openSwitcher(); }}
+      aria-keyshortcuts={apple ? 'Meta+K' : 'Control+K'}
+      data-home-find
+    >
+      <svg aria-hidden width={16} height={16} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">
+        <circle cx="11" cy="11" r="6.5" />
+        <path d="m16 16 4 4" />
+      </svg>
+      Find a design
+      <kbd className="hm-find-keys" aria-hidden>{chord('mod+K', apple)}</kbd>
+    </button>
   );
 }
 
