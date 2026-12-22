@@ -1,4 +1,5 @@
 import { can, type TeamRole } from '../orders/teamRoles';
+import type { DesignLook } from './pictures';
 
 /**
  * Team designs and their comments (D-202): the rules the studio and the
@@ -124,6 +125,11 @@ export type TeamDesignSummary = {
    * its comments, plus, when they shared it, unread comments by others.
    */
   readonly unread: number;
+  /** Its kind and shape (D-221), null when not known yet. */
+  readonly mode?: DesignLook['mode'];
+  readonly aspect?: DesignLook['aspect'];
+  /** Its picture's SHA-256 (D-221), null until one has arrived. */
+  readonly picture?: string | null;
 };
 
 export type TeamDesignsAnswer = {

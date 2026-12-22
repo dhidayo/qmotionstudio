@@ -7,6 +7,7 @@ import { avatarSource } from '../../src/account/profileRules';
 import { lapsedTeamDesignMessage } from '../../src/orders/teamLapse';
 import type { D1Database } from '../env';
 import { teamContextOf, type TeamContext } from '../orders/team';
+import { lookOf } from '../../src/cloud/pictures';
 import { getProject } from './store';
 
 /**
@@ -157,7 +158,7 @@ export async function teamDesigns(db: D1Database, actorId: string, now: number):
   const context = await teamContextOf(db, actorId, now);
   if (context === null) return { team: null, designs: [] };
   const { results } = await db.prepare(`
-      SELECT d.project_owner_id, d.project_id, d.shared_at, p.name, p.updated_at, p.current_version, u.name AS owner_name, u.email AS owner_email,
+      SELECT d.project_owner_id, d.project_id, d.shared_at, p.name, p.updated_at, p.current_version, p.mode, p.aspect, p.picture_hash, u.name AS owner_name, u.email AS owner_email,
              (SELECT COUNT(*) FROM design_comment c WHERE c.project_owner_id = d.project_owner_id AND c.project_id = d.project_id
                 AND c.parent_id IS NULL AND c.deleted_at IS NULL AND c.resolved_at IS NULL) AS open_threads,
              (SELECT COUNT(*) FROM design_comment_mention m
@@ -177,7 +178,7 @@ export async function teamDesigns(db: D1Database, actorId: string, now: number):
          AND (d.project_owner_id = ?1 OR EXISTS (SELECT 1 FROM team_member m WHERE m.user_id = d.project_owner_id AND m.owner_id = ?1))
        ORDER BY p.updated_at DESC LIMIT 200`)
     .bind(context.ownerId, actorId, now)
-    .all<{ project_owner_id: string; project_id: string; shared_at: number; name: string; updated_at: number; current_version: number; owner_name: string | null; owner_email: string | null; open_threads: number; unread: number }>();
+    .all<{ project_owner_id: string; project_id: string; shared_at: number; name: string; updated_at: number; current_version: number; mode: string | null; aspect: string | null; picture_hash: string | null; owner_name: string | null; owner_email: string | null; open_threads: number; unread: number }>();
   const designs: TeamDesignSummary[] = results.map((r) => ({
     ownerId: r.project_owner_id,
     ownerName: r.owner_name !== null && r.owner_name !== '' ? r.owner_name : r.owner_email ?? '',
@@ -188,6 +189,9 @@ export async function teamDesigns(db: D1Database, actorId: string, now: number):
     sharedAt: r.shared_at,
     openThreads: r.open_threads,
     unread: context.active ? r.unread : 0,
+    // Its kind, shape and picture (D-221), as the sharer's list says them.
+    ...lookOf(r),
+    picture: r.picture_hash,
   }));
   return { team: { ownerId: context.ownerId, role: context.role, active: context.active, endsAt: context.endsAt }, designs };
 }

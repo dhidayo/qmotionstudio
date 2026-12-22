@@ -1,4 +1,5 @@
 import type { MediaKind } from '../media/store';
+import type { DesignLook } from './pictures';
 
 /**
  * Cloud save's rules (D-195), in one place for the studio and the Worker.
@@ -84,6 +85,11 @@ export type CloudProjectSummary = {
   readonly updatedAt: number;
   readonly size: number;
   readonly currentVersion: number;
+  /** Its kind and shape (D-221), absent or null when the account does not know them yet. */
+  readonly mode?: DesignLook['mode'];
+  readonly aspect?: DesignLook['aspect'];
+  /** Its picture's SHA-256 (D-221), null until one has arrived: `picturePath` fetches it. */
+  readonly picture?: string | null;
 };
 
 export type CloudVersionSummary = {

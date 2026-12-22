@@ -1,6 +1,7 @@
 import { apiHeaders } from '../deploy/securityHeaders';
 import { effectivePlan } from '../src/entitlements/plan';
 import { PLANS_API } from '../src/plans/api';
+import { PICTURE_PATH_PATTERN } from '../src/cloud/pictures';
 import { PASSKEY_REQUIRED, Refusal, isAdmin, requireAdmin } from './admin';
 import { ADMIN_PASSKEYS_WANTED, adminSecurityEmail, passkeysOf, readSignInMethod, type SecurityEvent } from './adminSecurity';
 import { handleAdminApi } from './adminApi';
@@ -63,7 +64,8 @@ export function json(body: unknown, status = 200, extra: Record<string, string> 
 /**
  * Every `/api` answer carries the API's security headers and is never cached,
  * but for a profile picture (D-204): each has an address of its own that is
- * never reused, so it keeps its own private, long caching.
+ * never reused, so it keeps its own private, long caching; and for a
+ * design's picture (D-221), which a browser may keep for itself only.
  */
 function finish(response: Response, path = ''): Response {
   // Better Auth's answers can have immutable headers (a redirect); copy them first.
@@ -74,6 +76,8 @@ function finish(response: Response, path = ''): Response {
   for (const [name, value] of Object.entries(apiHeaders())) out.headers.set(name, value);
   if (own !== null) out.headers.set('Content-Security-Policy', own);
   if (response.status === 200 && cache !== null && isAvatarPath(path)) out.headers.set('Cache-Control', cache);
+  // A design's picture (D-221): private, asked for again each time with its ETag (server/cloud/pictures.ts).
+  if ((response.status === 200 || response.status === 304) && cache !== null && PICTURE_PATH_PATTERN.test(path)) out.headers.set('Cache-Control', cache);
   return out;
 }
 
@@ -291,7 +295,7 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
         }));
       },
     });
-    if (cloud) return finish(cloud);
+    if (cloud) return finish(cloud, path);
     // The profile (D-204): the display name and the picture.
     const account = await handleAccountApi(request, path, {
       db: env.DB,
