@@ -7,6 +7,7 @@ import { writeLastOpened, writeProject } from '@/persist/db';
 import { useEditor } from '@/state/store';
 import { MODE_COPY } from '@/ui/shell/modeLabels';
 import { isQuotaError } from '@/ui/shell/failures';
+import { cleanName } from '@/document/designName';
 
 /**
  * Everything that saves, copies, renames or starts a project (D-099).
@@ -26,13 +27,8 @@ import { isQuotaError } from '@/ui/shell/failures';
  * a confirmation.
  */
 
-export const MAX_NAME = 80;
-
-/** Trimmed, bounded, and never empty — a nameless project cannot be found again. */
-export function cleanName(name: string, fallback = 'Untitled design'): string {
-  const trimmed = name.trim().slice(0, MAX_NAME);
-  return trimmed.length > 0 ? trimmed : fallback;
-}
+// The name rules live with the document (D-219), so the library at `/designs` cleans names the same way.
+export { cleanName, MAX_NAME } from '@/document/designName';
 
 export function useProjectActions(): {
   rename: (name: string) => Promise<void>;

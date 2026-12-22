@@ -1,6 +1,7 @@
 import type { Aspect, Palette } from '@/core/types';
 import { summaryFor } from '@/templates/manifest';
 import { designSamples } from '@/templates/samplePhotos';
+import { defaultDesignName } from './designName';
 import {
   SCHEMA_VERSION,
   type LogoSettings,
@@ -251,12 +252,15 @@ export function createProject(options?: {
   const timestamp = Date.now();
   const scene = createScene(options?.templateId ?? DEFAULT_TEMPLATE_ID, DEFAULT_SCENE_MS, options?.photoCount);
   const look = options?.look;
+  const mode = options?.mode ?? 'showcase';
+  const aspect = options?.aspect ?? '9:16';
   return {
     schemaVersion: SCHEMA_VERSION,
     id: id('prj'),
-    name: options?.name ?? 'Untitled image',
-    mode: options?.mode ?? 'showcase',
-    aspect: options?.aspect ?? '9:16',
+    // "Story, 19 Dec" (D-219): what it is and when it was started.
+    name: options?.name ?? defaultDesignName(mode, aspect, timestamp),
+    mode,
+    aspect,
     scenes: [look === undefined ? scene : { ...scene, inputs: { ...scene.inputs, look } }],
     overlays: [],
     audio: [],

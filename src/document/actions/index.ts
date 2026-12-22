@@ -14,6 +14,7 @@ import { projectPhotos } from '../select/media';
 import { VIDEO_VOLUME_MAX_DB, VIDEO_VOLUME_MIN_DB } from '../select/videoSound';
 import { layersInSpan, placeAmong } from '../select/sceneLayers';
 import { MODE_LABEL } from '../modeNames';
+import { copyName } from '../designName';
 import { LOGO_KEY } from '../types';
 import type { ElementColor, ShapeOverride } from '../types';
 import { listEntries, withListItem } from '@/templates/_shared/numbering';
@@ -1739,8 +1740,7 @@ export function applyAdTemplate(scenes: readonly Scene[], sourceAdTemplateId: st
  * media store is keyed by `mediaId` across projects rather than per project.
  */
 export function duplicateProject(project: Project): Project {
-  const copy = `${project.name} copy`.slice(0, 80);
-  return { ...project, id: newId('prj'), name: copy, createdAt: Date.now(), updatedAt: Date.now() };
+  return { ...project, id: newId('prj'), name: copyName(project.name), createdAt: Date.now(), updatedAt: Date.now() };
 }
 
 export function setMode(mode: ProjectMode): Action {

@@ -1,6 +1,7 @@
 import type { Aspect } from '@/core/types';
 import type { Project } from '@/document/types';
 import { createProject } from '@/document/defaults';
+import { isDefaultName } from '@/document/designName';
 import { designLook } from '@/templates/looks';
 import { WORKSPACE_IDS, WORKSPACES, type WorkspaceId } from '@/templates/workspaces';
 
@@ -30,10 +31,16 @@ function canonical(value: unknown): string {
   });
 }
 
-/** A project's content without what differs between two copies of the same starter. */
+/**
+ * A project's content without what differs between two copies of the same
+ * starter: the ids, the times, and the name it was given when it started
+ * ("Story, 19 Dec", D-219), which differs from day to day. A name the person
+ * typed is content.
+ */
 function content(project: Project): string {
-  const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = project;
-  return canonical({ ...rest, scenes: rest.scenes.map(({ id: _scene, ...scene }) => scene) });
+  const { id: _id, createdAt, updatedAt: _updated, ...rest } = project;
+  const name = isDefaultName(rest.name, createdAt) ? '' : rest.name;
+  return canonical({ ...rest, name, scenes: rest.scenes.map(({ id: _scene, ...scene }) => scene) });
 }
 
 export function sameContent(a: Project, b: Project): boolean {
@@ -58,7 +65,7 @@ export function untouchedStarterOf(project: Project): WorkspaceId | null {
  * the person's saved images (D-140, D-155) — and no layers.
  */
 export function emptyVideo(aspect: Aspect): Project {
-  return createProject({ name: 'Untitled video', aspect, mode: 'motionAd', templateId: 'blank', photoCount: 0 });
+  return createProject({ aspect, mode: 'motionAd', templateId: 'blank', photoCount: 0 });
 }
 
 /**
