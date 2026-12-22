@@ -97,7 +97,9 @@ and reload.
     `legacy-site` before anything merges into `main`.
   - Day 90: before the old address forwards, give the old site a last update
     whose service worker removes itself, and leave `/sw.js` out of the
-    redirect (D-233 explains why).
+    redirect (D-233 explains why). Built and tested on branch `legacy-final`;
+    the banner itself is on `legacy-site`. Neither is published. Check
+    `legacy-final` once on a private Pages preview before day 90.
   - Keep Access on the test version as it is.
 - **Owner's own tasks:** register stovida.com (stovida.app later), the social
   handles, the Nigerian trademark search, UK classes 9 and 42 (and possibly
