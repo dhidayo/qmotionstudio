@@ -5129,3 +5129,29 @@ Rejected:
 - Hiding parts of the bar behind a "More" menu: Share, Comments and Messages are used often, and an icon with its name for screen readers keeps each one press away.
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
+
+## D-224 — Folders: My folders and Team folders, kept in the account
+
+Package 2.7 of the dashboard plan (F24): "My folders" for a person's own designs and "Team folders" for the designs shared with their team, one level deep, kept in the account so they look the same on every device. Everyone signed in has My folders; Team folders come with the Team plan.
+
+**What a folder is.** Only where a design is filed. The design stays where it was (its owner's space, D-195), and Recent and All designs show every design whatever its folder: the library's view is narrowed only when a folder is chosen (`filterByFolder` with a view of null returns every design). A design is in at most one of its owner's folders and, while it is shared, at most one of its team's; the key of `design_folder_item` (kind, the design's owner, the design) holds that. Names are one line of 1 to 60 characters, with control and invisible characters (those that reorder or hide text) taken out; two folders of one kind cannot share a name in any case. At most 200 folders of a person's own and 200 a team.
+
+**Who may do what** (`src/library/folderRules.ts`, read by the studio and the Worker alike):
+
+- My folders: their owner, and nobody else. Only designs saved to the account can be filed; one only on this device is asked to be backed up first.
+- Team folders: the owner and admins make, rename and delete them and file any team design; editors file the team designs they can change (all of them, D-202); the person who shared a design may always file it, whatever their role now; viewers see them and change nothing. On a team whose licence has ended nothing changes, and the folders stay readable, as team designs do (D-203).
+
+**Who will see it.** A design goes into a Team folder only after a second step in the window that names the team and how many people are on it ("Grace's team: 6 people"). For a design not yet shared, the step says that putting it there shares it with the whole team, what they can do with it, and that sharing can be stopped; the button reads "Share and move". The server holds the same line: the caller's own unshared design goes into a Team folder only with `share: true`, and is then shared by the same `shareDesign` as Share, audited as `team.design.shared`.
+
+**Staying right.** Deleting a folder deletes its filings, so its designs are in No folder. Deleting a design, or the account, removes its filings (and the account's folders, and its team's if it owned one); stopping sharing, leaving the team or being removed takes the design out of Team folders. And every list checks again as it reads: a personal filing only while the design is in the account, a team filing only while the design is shared with that team by someone still on it, so a filing any clean-up missed is never shown.
+
+**The API.** `/api/folders` (`server/cloud/folders.ts`, `server/cloud/folderRoutes.ts`), on its own path so cloud save's routes are untouched: list, make, rename, delete, and `PUT /items` to file or take out. Every call checks the session; changes need our origin, JSON and a body of at most 4 KB, and count against cloud save's read and write limits. Team folders' changes are audited without their names. Migration `0950_folders.sql`.
+
+**The parts.** `FolderRail` (a rail on a computer; on a phone a "Folder: …" button that opens the same list in a sheet), with All designs, then My folders and Team folders, each with No folder and its folders by name and how many designs each holds; new, rename and delete by the "More" menu or by keyboard (arrows, Home and End move; F2 renames; Delete asks, saying no design is deleted). `MoveToFolderDialog` with a choice for each kind. The library page (built alongside) places them; until then they are tried on a harness page served by the dev server only (`tests/harness/folders.html`).
+
+Rejected:
+- Folders inside folders: the plan says one level, and two levels need a tree that is hard to use on a phone.
+- Keeping folders on the device: they would differ between the phone and the computer.
+- Letting editors make Team folders: a shared space's names and shape are for the people who run the team, as groups are (D-211).
+- Filing a design into a Team folder silently sharing it, or refusing an unshared design outright: the first surprises people with who can see their work; the second makes them find Share first.
+- Database triggers for the clean-up: simpler, but the clean-up would live away from the code that deletes and unshares, and a stray filing is already hidden by the checks as it is read.
