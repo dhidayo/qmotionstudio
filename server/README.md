@@ -203,6 +203,27 @@ replace, on removal and when the account is deleted (`auth.ts`).
 | `DELETE /api/account/avatar` | signed in | removes the picture; the initials show again |
 | `GET /api/account/avatar/:userId/:file` | the person, their teammates, admins | the current picture, with its stored type, `nosniff` and a year's private cache; 404 to anyone else and for an old one |
 
+## Posting to social media (D-226), switched off
+
+`social/`. Every `/api/social` address is 404 until `SOCIAL_POSTING` is `on`,
+`SOCIAL_TOKEN_KEY` is set and a platform has both its keys; while
+`SOCIAL_TESTERS` is set, only those addresses get further. One connector a
+platform in `social/connectors/`, none yet tried against the live APIs.
+Tokens are sealed with AES-GCM; files to post live in R2 under `social/` for
+an hour unused and a day at most. Migration `0970_social_accounts.sql`. The
+owner's steps and the keys: `docs/social-posting.md`.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/social/status` | signed in | `{ on, platforms }` |
+| `GET /api/social/accounts` | signed in | the person's connected accounts: names only |
+| `POST /api/social/connect/:platform` | signed in | `{ url }` to the platform, with state (and PKCE where taken) |
+| `GET /api/social/callback/:platform` | signed in, same session | back from the platform; redirects to `/account?social=…` |
+| `DELETE /api/social/accounts/:id` | its owner | withdraw access where possible, delete the tokens |
+| `POST /api/social/media`, `PUT …/:id/parts/:n`, `POST …/:id/complete`, `DELETE …/:id` | its owner | send an exported file in 8 MB parts |
+| `GET /api/social/media/:id/file?e=&s=` | anyone with the signed address | the file, for two hours, for a platform to fetch |
+| `POST /api/social/posts`, `GET …/:id` | its owner | post a file to up to six accounts; how each is going |
+
 ## Files
 
 | File | What it does |
