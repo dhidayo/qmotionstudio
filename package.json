@@ -32,6 +32,7 @@
     "rename:check": "tsx scripts/rename-check.ts"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.24.0",
     "@better-auth/passkey": "1.7.30",
     "@mediabunny/aac-encoder": "^1.58.1",
     "better-auth": "1.7.30",

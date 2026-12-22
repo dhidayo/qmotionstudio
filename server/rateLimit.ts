@@ -51,6 +51,8 @@ export const API_LIMITS = {
   profile: { name: 'profile', windowMs: 10 * 60_000, max: 30 },
   /** Pictures shown in headers and team lists: six hundred an account a minute. */
   avatarRead: { name: 'avatar-read', windowMs: 60_000, max: 600 },
+  /** AI design and captions (D-230): ten an account a minute; each also takes monthly credits. */
+  aiDesign: { name: 'ai-design', windowMs: 60_000, max: 10 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {
