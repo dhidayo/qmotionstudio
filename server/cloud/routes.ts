@@ -12,6 +12,7 @@ import type { AppConfig } from '../config';
 import type { D1Database, R2Bucket, R2UploadedPart } from '../env';
 import { API_LIMITS, takeApiAllowance, type ApiLimit } from '../rateLimit';
 import { cloudAccess, fits, type CloudAccess } from './access';
+import { BIN_ROUTES, binnedIds, binnedRefusal } from './bin';
 import {
   abandonUpload, deleteProjectRows, getMedia, getProject, getVersion, listProjects, listVersions, mediaKey, recordMedia,
   saveVersion, storedHashes, sweepOrphans, trimVersions,
@@ -32,6 +33,7 @@ import {
  *   PUT    /api/cloud/projects/:id                            save (with the version last seen)
  *   DELETE /api/cloud/projects/:id                            delete it, its versions and media no other uses
  *   GET    /api/cloud/projects/:id/versions                   its versions, newest first
+ *   GET, POST /api/cloud/bin…, POST …/projects/:id/bin…        the Bin (D-220, ./bin.ts)
  *   POST   /api/cloud/projects/:id/versions/:v/restore        make a version current again (as a new version)
  *   HEAD   /api/cloud/media/:hash                             whether the account has this file
  *   GET    /api/cloud/media/:hash                             the file
@@ -190,7 +192,11 @@ const usage: Handler = async (call) => {
   return json({ usedBytes: a.usedBytes, limitBytes: a.limitBytes, canUpload: a.canUpload, canRead: a.canRead, versionsKept: a.versionsKept });
 };
 
-const projects: Handler = async (call) => json({ projects: await listProjects(call.deps.db, call.space) });
+const projects: Handler = async (call) => {
+  // Designs in the Bin (D-220) are listed by GET /bin instead.
+  const binned = await binnedIds(call.deps.db, call.space);
+  return json({ projects: (await listProjects(call.deps.db, call.space)).filter((p) => !binned.has(p.id)) });
+};
 
 const readProject: Handler = async (call) => {
   const [id = ''] = call.params;
@@ -564,6 +570,8 @@ const ROUTES: readonly Route[] = [
   { method: 'PUT', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}/([1-9][0-9]{0,4})$`), limit: API_LIMITS.cloudUpload, handler: putPart, body: 'bytes', team: 'edit' },
   { method: 'POST', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}/complete$`), limit: API_LIMITS.cloudUpload, handler: completeUpload, body: 'json', team: 'edit' },
   { method: 'DELETE', pattern: new RegExp(`^/media/${HASH}/uploads/${ID.replace('64', '36')}$`), limit: API_LIMITS.cloudUpload, handler: cancelUpload, team: 'edit' },
+  // The Bin (D-220, server/cloud/bin.ts): the caller's own designs only.
+  ...BIN_ROUTES,
 ];
 
 const TEAM_PATH = new RegExp(`^/team/${ID}/${ID}(/.*)?$`);
@@ -621,7 +629,8 @@ export async function handleCloudApi(request: Request, path: string, deps: Cloud
     return json({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests. Wait a minute, then try again.' }, 429, { 'Retry-After': String(verdict.retryAfterSeconds) });
   }
   const own = { request, deps, userId: account.id, paidPlan: account.paidPlan, bucket: deps.bucket, params, space: account.id, spacePlan: account.paidPlan, team: null };
-  if (teamAddress === null || route.team === undefined) return route.handler(own);
+  // A design in the Bin (D-220) cannot be opened, saved or shared until it is restored.
+  if (teamAddress === null || route.team === undefined) return await binnedRefusal(deps.db, account.id, request.method, rest) ?? route.handler(own);
   // Whose space, and whether the caller may do this there: from the caller's team now, never from the address alone.
   const space = await teamSpace(deps.db, account.id, teamAddress.owner, teamAddress.project, deps.now);
   if (space === null) return refuse(404, 'NOT_SHARED', 'That design is not shared with your team.');
@@ -630,7 +639,7 @@ export async function handleCloudApi(request: Request, path: string, deps: Cloud
   const refusal = refusalFor(space, route.team);
   if (refusal !== null) return refuse(refusal.status, refusal.code, refusal.message);
   const spacePlan = space.sharer ? account.paidPlan : await paidPlanOf(deps.db, space.ownerId, deps.now);
-  return route.handler({ ...own, space: space.ownerId, spacePlan, team: space });
+  return await binnedRefusal(deps.db, space.ownerId, request.method, rest) ?? route.handler({ ...own, space: space.ownerId, spacePlan, team: space });
 }
 
 /** The plan a space's owner is on now, for its allowance and versions kept. */
