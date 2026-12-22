@@ -10,6 +10,7 @@ import { can } from '@/orders/teamRoles';
 import { messagesApi } from '@/messages/api';
 import { refreshUnread } from '@/messages/unread';
 import { openInbox } from '@/messages/inboxWindowState';
+import { FindHelp } from '@/library/FindHelp';
 import type { InboxItem } from '@/messages/rules';
 import { AppShell, useShell } from '@/shell/AppShell';
 import { FileIcon, ImageIcon, VideoIcon } from '@/shell/icons';
@@ -18,6 +19,7 @@ import { designHref, designsToBackUp, teamDesignHref, type HomeDesign } from './
 import { CHIP_LABEL, EMPTY, RECENT_LIMIT, chipsFor, designsLink, forYouStrip, greeting, recentItems, type RecentChip, type RecentItem } from './dashboard';
 import { forYouHref, forYouItems, forYouPlace, forYouWhat } from './forYou';
 import { restNotice, restingNotices, whichNotice, type NoticeKind } from './notice';
+import { StorageRiskNotice } from './StorageRiskNotice';
 import { ago } from './time';
 import { WHERE_WORDS } from './where';
 import { useHome, type HomeData, type Remote } from './useHome';
@@ -72,6 +74,8 @@ function Dashboard({ data }: { readonly data: HomeData }): React.JSX.Element {
           <span aria-hidden className="dash-strip-go">›</span>
         </a>
       )}
+      {/* A plan that has lapsed, or ends within a week, and designs that would not fit in Free (D-223). */}
+      <StorageRiskNotice signedIn={data.viewer.status === 'signed-in'} />
       <ProtectNotice data={data} say={say} />
       {/* A prompt box will go here, above the tiles, once there is one: the start area keeps room for it. */}
       <div className="dash-start">
@@ -83,6 +87,8 @@ function Dashboard({ data }: { readonly data: HomeData }): React.JSX.Element {
         )}
         <CreateTiles />
       </div>
+      {/* "Can't find a design?" (D-223), when Home has none to show. */}
+      {empty && data.viewer.status !== 'checking' && <FindHelp place="home" />}
       <div className="dash-cols">
         {!empty && <RecentSection data={data} now={now} onTeam={onTeam} />}
         {side && (

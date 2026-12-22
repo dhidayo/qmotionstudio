@@ -5176,6 +5176,28 @@ Rejected:
 - Purging from the account in the request that lists the Bin: deletion belongs to one daily job that can be audited.
 - Clearing files by the editor's own list of media fields: an older document, or a field added later, would lose its photos.
 
+## D-223 — Storage on the account page, a calm warning when a plan lapses, and "Can't find a design?"
+
+The dashboard plan's package 2.6 (F20, F22): people need to see how much of their allowance is used and which designs take the room; to learn, before the 30-day trim after a lapsed trial or plan (D-189), which designs it would remove; and to find a design that is not where they looked.
+
+**What a design's size counts.** Every version kept of it, plus the photos, videos and sounds only it uses. A file two designs share is counted in neither, so each size is what deleting that one design would free. The same figure is used for the largest designs and for the designs at risk. Units are in thousands, as the allowances are (1 GB is 1,000,000,000 bytes, `formatBytes` in `src/cloud/storage.ts`), so "1.4 GB of 1 GB" adds up.
+
+**The server.** `GET /api/cloud/storage` (`server/cloud/storage.ts`): read-only, signed in only, the caller's own space only, every query keyed by the account's id first, and under the cloud reads' rate limit. It answers the space used and the allowance (`cloudAccess`, the figures uploads are held to), whether a team shares it, the account's own bytes, the ten largest designs, and the designs at risk. Those come from `planTrim` (`server/cloud/store.ts`), the rule taken out of `deleteAbove`, which now deletes exactly what `planTrim` lists, so the panel and the trim cannot disagree; the date is `lapsedSchedule(end).deleteAt`, the rule the daily jobs' steps follow. Designs at risk are listed for a paid plan from 7 days before it ends (as its renewal reminders) until its grace is closed, and for a trial from its day-5 reminder until its grace is closed; only for the account that bought the plan or had the trial, since the jobs trim only that account. Nothing is listed when what is stored fits in Free's allowance.
+
+**The account page.** A Storage panel under the profile, at `/account#storage`: "0.8 GB of 1 GB used (80%)", or past the allowance "1.4 GB of 1 GB used (400 MB over)" so the overrun is never hidden, with a bar (ink, the accent only once the allowance is passed; the bar is hidden from screen readers, the words say it all), the largest designs with links into the studio, and, when something is at risk, "Designs that don't fit in Free": when the plan ends or ended, what Free keeps, which designs and how much, the date, that the most recently edited are kept first and that copies on devices are not touched, then three ways to keep them: renew (a team's owner at `/team/plan`, anyone else from `/pricing`, or order Pro after a trial; `renewLink`), save a design file of each, or delete designs until the rest fits.
+
+**Home.** A notice only when something is at risk: "Your plan has ended" (or "ends on …"), how many designs would be removed and when, with See which designs, the same renew link and Not now. Not now puts it away for a day, kept as a time beside the other Home notice's under `ms.homeNotice`, so nothing new is stored; the cookie page says so. No notice in the studio: it has no natural place for a second plan notice beside the trial's, and Home and the emails (D-189) already say it.
+
+**"Can't find a design?"** `src/library/FindHelp.tsx`, a folded disclosure: it may be in the Bin (kept 30 days); a teammate may have shared it (Shared); it may be on another device and not backed up yet; or another account: it says which account is signed in (the name and email the account menu already shows), or offers Sign in. `place` leaves out the reason about the page it is on, and in the Bin says that after 30 days a design has gone for good. Home shows it when there are no designs; the library and the Bin import it.
+
+Tests: `server/cloudStorage.test.ts` (signed in only, read-only, own designs only, sizes with a shared file, ten at most, no list more than a week before a plan ends, the list in its last week equal to what `deleteAbove` then deletes, during and after the 30 days, a trial from day 5, nothing when it fits), `src/cloud/storage.test.ts`, `src/home/storageNotice.test.ts`, and `tests/visual/storage.spec.ts` (the panel, the notice and its day's rest, the help from the keyboard, signed out, axe in light and dark, a computer and a phone).
+
+Rejected:
+- Counting shared media in every design that uses it: the sizes would add up to more than is stored, and deleting the "largest" might free nothing.
+- Working out the at-risk list in the panel's own code: a second copy of the rule could drift from the one that deletes.
+- Warning for a whole paid period or a whole trial: a notice that is always there stops being read; a week before matches the renewal emails.
+- A new browser key for the notice's rest: the existing one holds times already.
+
 ## D-224 — Folders: My folders and Team folders, kept in the account
 
 Package 2.7 of the dashboard plan (F24): "My folders" for a person's own designs and "Team folders" for the designs shared with their team, one level deep, kept in the account so they look the same on every device. Everyone signed in has My folders; Team folders come with the Team plan.

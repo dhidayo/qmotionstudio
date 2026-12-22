@@ -7,6 +7,7 @@ import '@/landing/pricing/order.css';
 import './profile.css';
 import { updateAccount, useAccount, type Account } from './account';
 import { Avatar } from './Avatar';
+import { StoragePanel } from './StoragePanel';
 import { requestSignIn } from './signIn';
 import { avatarFromFile, pictureSource, removeAvatar, saveName, uploadAvatar } from './profileApi';
 import { AVATAR_URL_PATTERN, NAME_MAX, checkName } from './profileRules';
@@ -68,6 +69,7 @@ function Profile({ account }: { readonly account: Account }): React.JSX.Element 
           <EmailCard account={account} />
         </div>
       </div>
+      <StoragePanel />
     </>
   );
 }
