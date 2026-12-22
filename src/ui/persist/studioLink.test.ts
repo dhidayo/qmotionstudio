@@ -89,4 +89,13 @@ describe('finding a linked design', () => {
     // Their own shared design is theirs.
     expect((await findLinkedDesign('s', deps({ onDevice: ['s'], links: { s: 'me' } }))).where).toBe('device');
   });
+
+  it('says a design is in the Bin rather than opening it (D-220)', async () => {
+    const inBin = (id: string): Promise<{ name: string; binnedAt: number } | null> => Promise.resolve(id === 'b' ? { name: 'Poster', binnedAt: 5 } : null);
+    expect(await findLinkedDesign('b', deps({ onDevice: ['b'], inAccount: [summary('b')], inBin }))).toEqual({ where: 'bin', name: 'Poster', binnedAt: 5 });
+    expect(await findLinkedDesign('b', deps({ account: () => Promise.resolve(null), onDevice: ['b'], inBin }))).toEqual({ where: 'bin', name: 'Poster', binnedAt: 5 });
+    // Someone else's team design is still not found, Bin or not.
+    expect(await findLinkedDesign('b', deps({ onDevice: ['b'], links: { b: 'teammate' }, inBin }))).toEqual({ where: 'missing' });
+    expect((await findLinkedDesign('a', deps({ onDevice: ['a'], inBin }))).where).toBe('device');
+  });
 });

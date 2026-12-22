@@ -1,6 +1,7 @@
 import { createStore, del, get, keys, set } from 'idb-keyval';
 import type { Project } from '@/document/types';
 import type { MediaKind } from '@/media/store';
+import { binnedOnDevice } from './bin';
 import { deleteNotes } from './notes';
 import { deleteSummary, writeSummary } from './summaries';
 
@@ -96,12 +97,25 @@ export async function writeStorageAskedAt(at: number): Promise<void> {
   await set('storageAskedAt', at, metaStore);
 }
 
-export async function listProjects(): Promise<readonly StoredProject[]> {
-  const ids = await keys(projectStore);
-  const entries = await Promise.all(ids.map((id) => get<StoredProject>(id, projectStore)));
+/** The designs on this device, newest saved first; those in the Bin (D-220) only when asked for. */
+export async function listProjects(options: { readonly includeBinned?: boolean } = {}): Promise<readonly StoredProject[]> {
+  const [ids, binned] = await Promise.all([keys(projectStore), options.includeBinned === true ? new Set<string>() : binnedOnDevice()]);
+  const entries = await Promise.all(ids.filter((id) => typeof id !== 'string' || !binned.has(id)).map((id) => get<StoredProject>(id, projectStore)));
   return entries
     .filter((entry): entry is StoredProject => entry !== undefined)
     .sort((a, b) => b.savedAt - a.savedAt);
+}
+
+/** The ids of every design on this device, binned ones included (D-220), without reading the documents. */
+export async function projectIds(): Promise<string[]> {
+  return (await keys(projectStore)).map(String);
+}
+
+/** How many bytes a stored file takes on this device, or null when it is not here (D-220). */
+export async function mediaSize(id: string): Promise<number | null> {
+  const record = await get<MediaRecord | LegacyMediaRecord>(id, mediaStore);
+  if (!record) return null;
+  return 'bytes' in record ? record.bytes.byteLength : record.blob.size;
 }
 
 /**

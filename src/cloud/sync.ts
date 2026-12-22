@@ -6,6 +6,7 @@ import { migrate } from '@/document/migrate';
 import { SCHEMA_VERSION, type Project } from '@/document/types';
 import { isBundledMediaId } from '@/media/sounds';
 import type { MediaStore } from '@/media/store';
+import { isBinnedOnDevice, writeBinMark } from '@/persist/bin';
 import { readMedia, readProject, writeMedia, writeProject } from '@/persist/db';
 import { cloudApi, isOffline, teamDesignApi, type CloudApi, type CloudFailure } from './api';
 import {
@@ -130,6 +131,8 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
   if (account === null) return 'signed-out';
   const stored = await readProject(projectId);
   if (stored === null) return 'saved';
+  // A design in the Bin (D-220) is never sent: a save would bring it back on every device.
+  if (await isBinnedOnDevice(projectId)) return 'saved';
   // A team design someone else shared goes to their space, and a view-only one nowhere (D-202).
   const link = teamLinkOf(projectId);
   const theirs = link !== null && link.ownerId !== account;
@@ -152,6 +155,12 @@ export async function sendProject(projectId: string): Promise<SyncOutcome> {
         ? `“${stored.project.name}” was also changed by someone else on your team. Both are kept: theirs is current, and yours is in its version history.`
         : `“${stored.project.name}” was also changed on another device. Both are kept: yours is in its version history.`);
       return 'conflict';
+    }
+    if (result.code === 'IN_BIN') {
+      // Binned on another device since this one last heard: it goes in the Bin here too, and nothing more is sent.
+      const at = Number(result.body['binnedAt']);
+      await writeBinMark({ id: projectId, name: stored.project.name, binnedAt: Number.isFinite(at) ? at : Date.now() });
+      return 'saved';
     }
     if (result.code === 'MISSING_MEDIA' && attempt === 0) {
       // This device thought the account had a file it no longer has: send it again.

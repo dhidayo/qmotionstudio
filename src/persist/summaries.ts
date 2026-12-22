@@ -1,5 +1,6 @@
 import { createStore, del, get, keys, update, values, type UseStore } from 'idb-keyval';
 import type { Project } from '@/document/types';
+import { binnedOnDevice } from './bin';
 
 /**
  * A small record for each design on this device (D-214), so a list of them
@@ -123,16 +124,19 @@ export async function writePicture(id: string, picture: DesignPicture): Promise<
 
 /**
  * Every design on this device, newest savedAt first, read from small summary records only.
+ * Those in the Bin (D-220) only when asked for (`includeBinned`).
  *
  * Designs saved before summaries existed have none: each is built once from
  * its document (without a picture) and written, and from then on only the
  * summaries are read. The documents' keys are read every time, which is
  * cheap, so a summary left behind by a design deleted elsewhere is dropped.
  */
-export async function listSummaries(): Promise<DesignSummary[]> {
-  const [ids, found] = await Promise.all([
+export async function listSummaries(options: { readonly includeBinned?: boolean } = {}): Promise<DesignSummary[]> {
+  const [ids, found, binned] = await Promise.all([
     keys(projectStore()),
     values<unknown>(summaryStore()),
+    // Designs in the Bin (D-220) are left out of every list but the Bin's own.
+    options.includeBinned === true ? new Set<string>() : binnedOnDevice(),
   ]);
   const present = new Set(ids.map(String));
   const byId = new Map<string, DesignSummary>();
@@ -150,5 +154,5 @@ export async function listSummaries(): Promise<DesignSummary[]> {
     // Kept unless a write came first, which is newer.
     await update<DesignSummary | undefined>(id, (old) => old ?? built, summaryStore()).catch(() => undefined);
   }
-  return [...byId.values()].sort((a, b) => b.savedAt - a.savedAt);
+  return [...byId.values()].filter((summary) => !binned.has(summary.id)).sort((a, b) => b.savedAt - a.savedAt);
 }
