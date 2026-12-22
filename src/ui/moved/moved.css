@@ -1,0 +1,51 @@
+/* The "has moved" notice (D-233): a quiet full-width strip, tinted with the accent's clay. */
+.moved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 14px;
+  flex-shrink: 0;
+  padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px));
+  border-bottom: 1px solid var(--c-edge);
+  background: color-mix(in srgb, var(--p-clay-400) 14%, var(--c-panel));
+  color: var(--c-ink);
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: center;
+}
+.moved-text {
+  margin: 0;
+  max-width: 72ch;
+}
+.moved-link {
+  color: var(--c-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.moved-link:hover {
+  text-decoration-thickness: 2px;
+}
+.moved-link:focus-visible {
+  outline: 2px solid var(--c-ink);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+/* At the top of the landing and legal pages it is the first thing under the notch. */
+.moved--page {
+  padding-top: max(8px, env(safe-area-inset-top, 0px));
+}
+/* One line on a wide screen, so it stays a thin strip above the studio. */
+@media (min-width: 1100px) {
+  .moved-text {
+    max-width: none;
+  }
+}
+@media (max-width: 640px) {
+  .moved {
+    font-size: 12.5px;
+    gap: 2px 12px;
+  }
+}

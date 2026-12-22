@@ -7,6 +7,7 @@ import { Suspense, useMemo } from 'react';
 import { MediaStore } from '@/media/store';
 import { MediaProvider } from '@/ui/media/MediaProvider';
 import { LegalLinks } from '@/ui/shell/LegalLinks';
+import { MovedBanner } from '@/ui/moved/MovedBanner';
 
 export default function App(): React.JSX.Element {
   // A phone has its own top bar and its own one-line notice (D-109), and its own chunk (D-173).
@@ -27,6 +28,8 @@ export default function App(): React.JSX.Element {
     <Suspense fallback={<BootScreen />}>
     <div className="flex h-full flex-col">
       {!phone && <WIDE_TOP_BAR.Component />}
+      {/* Under the top bar on a computer; the phone's is under its own (PhoneLayout). D-233. */}
+      {!phone && <MovedBanner />}
       <DurationUpsell />
       <AppShell media={media} layout={layout} />
       {/*

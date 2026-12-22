@@ -4,6 +4,7 @@ import { COMPANY, formatDate, type Company } from './company';
 import { LEGAL_PAGES, type LegalPageInfo } from './pages';
 import { SiteFooter } from './SiteFooter';
 import { BRAND } from '@/brand';
+import { MovedBanner } from '@/ui/moved/MovedBanner';
 
 /**
  * One legal page (D-194): the same frame for the privacy policy, the terms,
@@ -64,6 +65,7 @@ export function LegalPage({ doc, company = COMPANY }: { doc: LegalDoc; company?:
   return (
     <div className="lp lg">
       <a href="#main" className="lp-skip">Skip to content</a>
+      <MovedBanner page />
       <header className="lp-header">
         <nav className="lp-nav glass" aria-label="Main">
           <a href="/" className="lp-brand" aria-label={`${BRAND.name}, home`}>

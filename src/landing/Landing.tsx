@@ -9,6 +9,7 @@ import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
 import { BRAND } from '@/brand';
+import { MovedBanner } from '@/ui/moved/MovedBanner';
 
 /**
  * The landing page (D-175), in Soft editorial · Clay at full warmth (D-174).
@@ -36,6 +37,7 @@ export function Landing(): React.JSX.Element {
   return (
     <div className="lp">
       <a href="#main" className="lp-skip">Skip to content</a>
+      <MovedBanner page />
       <Header />
       <main id="main" tabIndex={-1}>
         <Hero />

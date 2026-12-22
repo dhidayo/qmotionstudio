@@ -25,6 +25,7 @@ import { useSceneReorder } from '@/ui/timeline/useSceneReorder';
 import { useSceneStills } from '@/ui/timeline/useSceneStills';
 import { anyMotion } from '@/ui/timeline/timelineRows';
 import * as actions from '@/document/actions';
+import { MovedBanner } from '@/ui/moved/MovedBanner';
 
 /**
  * The editor on a phone (D-109): a layout of its own, not the desktop one
@@ -74,6 +75,7 @@ export function PhoneLayout({
   return (
     <div className="flex h-full min-h-0 flex-1 flex-col" data-layout="phone">
       <PhoneTopBar />
+      <MovedBanner compact />
       {/*
         * Upright, one column: Purpose, the picture, then the controls under it.
         * Turned sideways (D-193), the picture takes the left and the controls
