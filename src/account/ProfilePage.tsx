@@ -9,6 +9,7 @@ import './profile.css';
 import { updateAccount, useAccount, type Account } from './account';
 import { Avatar } from './Avatar';
 import { requestSignIn } from './signIn';
+import { ConnectedAccounts } from '@/social/ConnectedAccounts';
 import { avatarFromFile, pictureSource, removeAvatar, saveName, uploadAvatar } from './profileApi';
 import { AVATAR_URL_PATTERN, NAME_MAX, checkName } from './profileRules';
 
@@ -71,6 +72,8 @@ function Profile({ account }: { readonly account: Account }): React.JSX.Element 
           <EmailCard account={account} />
         </div>
       </div>
+      {/* Posting to social media (D-226): draws nothing unless the server says it is on for this person. */}
+      <ConnectedAccounts />
     </>
   );
 }
