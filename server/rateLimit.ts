@@ -51,6 +51,16 @@ export const API_LIMITS = {
   profile: { name: 'profile', windowMs: 10 * 60_000, max: 30 },
   /** Pictures shown in headers and team lists: six hundred an account a minute. */
   avatarRead: { name: 'avatar-read', windowMs: 60_000, max: 600 },
+  /** Posting to social media (D-226): reads, polled while a post is processing, one hundred and twenty a minute. */
+  socialRead: { name: 'social-read', windowMs: 60_000, max: 120 },
+  /** Connecting an account and its return: twenty an account in ten minutes. */
+  socialConnect: { name: 'social-connect', windowMs: 10 * 60_000, max: 20 },
+  /** Disconnecting, and starting, finishing or deleting a file: sixty in ten minutes. */
+  socialWrite: { name: 'social-write', windowMs: 10 * 60_000, max: 60 },
+  /** File parts: three hundred in ten minutes (about 2.4 GB in 8 MB parts). */
+  socialUpload: { name: 'social-upload', windowMs: 10 * 60_000, max: 300 },
+  /** Posts: twenty an account an hour, each to up to six accounts. */
+  socialPost: { name: 'social-post', windowMs: 60 * 60_000, max: 20 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {
