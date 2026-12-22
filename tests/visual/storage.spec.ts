@@ -45,7 +45,7 @@ async function fakeStorage(page: Page, risk: boolean): Promise<void> {
     usedBytes: 1_400_000_000, limitBytes: GB, ownBytes: 1_400_000_000, sharedAllowance: false, designCount: 4,
     largest: designs,
     risk: risk
-      ? { kind: 'plan', ended: true, endsAt: ENDED, trimAt: TRIM, keepBytes: GB, designs: [designs[1], designs[3]], bytes: 480_000_000 }
+      ? { kind: 'plan', plan: 'pro', ended: true, endsAt: ENDED, trimAt: TRIM, keepBytes: GB, designs: [designs[1], designs[3]], bytes: 480_000_000 }
       : null,
   }));
 }
@@ -65,7 +65,7 @@ for (const [where, viewport] of [['computer', DESKTOP], ['phone', PHONE]] as con
       await fakeStorage(page, true);
       await page.goto('/account');
       const panel = page.locator('[data-storage-panel]');
-      await expect(panel.locator('[data-storage-used]')).toHaveText('1.4 GB of 1 GB used (100%)', { timeout: 15_000 });
+      await expect(panel.locator('[data-storage-used]')).toHaveText('1.4 GB of 1 GB used (400 MB over)', { timeout: 15_000 });
       await expect(panel.getByRole('heading', { name: 'Storage', level: 2 })).toBeVisible();
 
       const largest = panel.locator('[data-storage-list="large"]');

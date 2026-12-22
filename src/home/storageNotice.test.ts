@@ -16,7 +16,7 @@ function fakeStorage(): Map<string, string> {
 afterEach(() => { vi.unstubAllGlobals(); });
 
 const risk: StorageRisk = {
-  kind: 'plan', ended: true, endsAt: 1, trimAt: 2, keepBytes: 1, bytes: 5,
+  kind: 'plan', plan: 'pro', ended: true, endsAt: 1, trimAt: 2, keepBytes: 1, bytes: 5,
   designs: [{ id: 'd1', name: 'Poster', updatedAt: 1, bytes: 5 }],
 };
 

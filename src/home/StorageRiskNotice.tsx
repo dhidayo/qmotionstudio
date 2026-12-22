@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { fetchStorageReport } from '@/cloud/storageApi';
-import { formatBytes, longDate, type StorageRisk } from '@/cloud/storage';
+import { formatBytes, longDate, renewLink, type StorageRisk } from '@/cloud/storage';
 import { restStorageNotice, showStorageNotice, storageNoticeResting } from './storageNotice';
 
 /**
@@ -27,9 +27,7 @@ export function StorageRiskNotice({ signedIn }: { readonly signedIn: boolean }):
   const count = risk.designs.length;
   const designs = count === 1 ? '1 design' : `${String(count)} designs`;
   const what = risk.kind === 'trial' ? 'Your Pro trial' : 'Your plan';
-  const renew = risk.kind === 'trial'
-    ? { href: '/order?plan=pro&billing=monthly', words: 'Order Pro' }
-    : { href: '/pricing', words: 'Renew your plan' };
+  const renew = renewLink(risk);
   return (
     <section className="hm-notice" aria-labelledby="hm-storage-title" data-home-notice="storage">
       <div className="hm-notice-words">

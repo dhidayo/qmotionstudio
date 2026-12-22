@@ -46,7 +46,7 @@ export async function designSizes(db: D1Database, ownerId: string): Promise<Map<
   return sizes;
 }
 
-type LapseWindow = { readonly kind: StorageRisk['kind']; readonly ended: boolean; readonly endsAt: number; readonly trimAt: number };
+type LapseWindow = { readonly kind: StorageRisk['kind']; readonly plan: StorageRisk['plan']; readonly ended: boolean; readonly endsAt: number; readonly trimAt: number };
 
 /**
  * Whether the account's own files face the lapsed-plan trim, and when. The
@@ -67,12 +67,12 @@ async function lapseWindow(db: D1Database, owner: Owner, now: number): Promise<L
         .first<{ plan: string | null; planEndsAt: string | number | null }>();
       // The plan was changed since (an admin, or a renewal): this order no longer decides it.
       const stillThisPlan = user !== null && toMs(user.planEndsAt) === ends && effectivePlan(user.plan, user.planEndsAt, now) !== 'free';
-      if (stillThisPlan && ends - now <= LAPSE_NOTICE_DAYS * DAY_MS) return { kind: 'plan', ended: false, endsAt: ends, trimAt };
+      if (stillThisPlan && ends - now <= LAPSE_NOTICE_DAYS * DAY_MS) return { kind: 'plan', plan: order.plan, ended: false, endsAt: ends, trimAt };
       return null;
     }
     // Ended: the job has not dealt with it yet, or its files are in their 30 days.
     if (owner.paidPlan === 'free' && (order.lapseSettledAt === null || order.lapseReadOnlyUntil !== null)) {
-      return { kind: 'plan', ended: true, endsAt: ends, trimAt };
+      return { kind: 'plan', plan: order.plan, ended: true, endsAt: ends, trimAt };
     }
   }
   if (owner.paidPlan !== 'free') return null;
@@ -82,8 +82,8 @@ async function lapseWindow(db: D1Database, owner: Owner, now: number): Promise<L
     .first<{ ended_at: number | null; read_only_until: number | null; grace_closed_at: number | null }>();
   if (grace === null || grace.grace_closed_at !== null) return null;
   const trimAt = lapsedSchedule(trial.endsAt).deleteAt;
-  if (now < trial.endsAt) return reminderDue(trial, now) ? { kind: 'trial', ended: false, endsAt: trial.endsAt, trimAt } : null;
-  if (grace.ended_at === null || grace.read_only_until !== null) return { kind: 'trial', ended: true, endsAt: trial.endsAt, trimAt };
+  if (now < trial.endsAt) return reminderDue(trial, now) ? { kind: 'trial', plan: 'pro', ended: false, endsAt: trial.endsAt, trimAt } : null;
+  if (grace.ended_at === null || grace.read_only_until !== null) return { kind: 'trial', plan: 'pro', ended: true, endsAt: trial.endsAt, trimAt };
   return null;
 }
 

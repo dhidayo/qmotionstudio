@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { isOffline } from '@/cloud/api';
 import { fetchStorageReport } from '@/cloud/storageApi';
-import { formatBytes, longDate, usedPercent, type StorageReport, type StorageRisk, type StoredDesign } from '@/cloud/storage';
+import { formatBytes, longDate, renewLink, usedNote, usedPercent, type StorageReport, type StorageRisk, type StoredDesign } from '@/cloud/storage';
 import { designHref } from '@/home/designs';
 
 /**
@@ -68,7 +68,7 @@ function Report({ report }: { readonly report: StorageReport }): React.JSX.Eleme
     <>
       <p className="pf-storage-figure" data-storage-used>
         <strong>{formatBytes(report.usedBytes)}</strong> of {formatBytes(report.limitBytes)} used
-        <span className="pf-storage-percent"> ({String(percent)}%)</span>
+        <span className="pf-storage-percent"> ({usedNote(report.usedBytes, report.limitBytes)})</span>
       </p>
       <div className={`pf-bar${over ? ' pf-bar--over' : ''}`} aria-hidden>
         <span className="pf-bar-fill" style={{ width: `${String(percent)}%` }} />
@@ -130,9 +130,7 @@ function Risk({ risk }: { readonly risk: StorageRisk }): React.JSX.Element {
   const id = useId();
   const count = risk.designs.length;
   const these = count === 1 ? 'This design does' : `These ${String(count)} designs do`;
-  const renew = risk.kind === 'trial'
-    ? { href: '/order?plan=pro&billing=monthly', words: 'Order Pro' }
-    : { href: '/pricing', words: 'Renew your plan' };
+  const renew = renewLink(risk);
   return (
     <div className="pf-storage-part pf-risk" role="region" aria-labelledby={id} data-storage-risk={risk.ended ? 'ended' : 'ending'}>
       <h3 id={id} className="pf-storage-h3">Designs that don’t fit in Free</h3>

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { GB } from '@/plans/catalogue';
-import { formatBytes, parseStorageReport, usedPercent } from './storage';
+import { formatBytes, parseStorageReport, renewLink, usedNote, usedPercent } from './storage';
 
 const design = { id: 'd1', name: 'Poster', updatedAt: 1_000, bytes: 2_500_000 };
 const report = {
   usedBytes: 800_000_000, limitBytes: GB, ownBytes: 800_000_000, sharedAllowance: false, designCount: 1,
   largest: [design],
-  risk: { kind: 'plan', ended: false, endsAt: 5_000, trimAt: 9_000, keepBytes: GB, designs: [design], bytes: 2_500_000 },
+  risk: { kind: 'plan', plan: 'pro', ended: false, endsAt: 5_000, trimAt: 9_000, keepBytes: GB, designs: [design], bytes: 2_500_000 },
 };
 
 describe('the storage panel’s answer (D-223)', () => {
@@ -22,6 +22,7 @@ describe('the storage panel’s answer (D-223)', () => {
     expect(parseStorageReport({ ...report, largest: [{ ...design, bytes: null }] })).toBeNull();
     expect(parseStorageReport({ ...report, risk: { ...report.risk, kind: 'other' } })).toBeNull();
     expect(parseStorageReport({ ...report, risk: { ...report.risk, designs: 'all' } })).toBeNull();
+    expect(parseStorageReport({ ...report, risk: { ...report.risk, plan: 'gold' } })).toBeNull();
   });
 
   it('writes sizes in the thousands the allowances use, so 1 GB is the allowance’s 1 GB', () => {
@@ -33,6 +34,19 @@ describe('the storage panel’s answer (D-223)', () => {
     expect(formatBytes(GB)).toBe('1 GB');
     expect(formatBytes(1_254_000_000)).toBe('1.25 GB');
     expect(formatBytes(20 * GB)).toBe('20 GB');
+  });
+
+  it('says by how much the allowance is passed, never a capped 100%', () => {
+    expect(usedNote(800_000_000, GB)).toBe('80%');
+    expect(usedNote(GB, GB)).toBe('100%');
+    expect(usedNote(1_400_000_000, GB)).toBe('400 MB over');
+    expect(usedNote(23 * GB, 20 * GB)).toBe('3 GB over');
+  });
+
+  it('sends a team’s owner to renew the team, anyone else to the plans, and a trial to Pro', () => {
+    expect(renewLink({ kind: 'plan', plan: 'team' })).toEqual({ href: '/team/plan', words: 'Renew your team' });
+    expect(renewLink({ kind: 'plan', plan: 'pro' })).toEqual({ href: '/pricing', words: 'Renew your plan' });
+    expect(renewLink({ kind: 'trial', plan: 'pro' })).toEqual({ href: '/order?plan=pro&billing=monthly', words: 'Order Pro' });
   });
 
   it('fills the bar from 0 to 100 and no further', () => {

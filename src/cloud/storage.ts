@@ -31,6 +31,8 @@ export type StoredDesign = {
 export type StorageRisk = {
   /** A 7-day trial, or a paid plan. */
   readonly kind: 'trial' | 'plan';
+  /** The plan that ends or ended: Pro for a trial; for a paid plan, the one bought (a team's owner bought Team). */
+  readonly plan: 'pro' | 'team';
   /** Whether it has ended already, or is about to. */
   readonly ended: boolean;
   /** When the trial or plan ends or ended (ms). */
@@ -85,9 +87,9 @@ function parseRisk(value: unknown): StorageRisk | null | undefined {
   if (typeof value !== 'object') return undefined;
   const v = value as Record<string, unknown>;
   const designs = parseDesigns(v['designs']);
-  if ((v['kind'] !== 'trial' && v['kind'] !== 'plan') || typeof v['ended'] !== 'boolean' || designs === null
+  if ((v['kind'] !== 'trial' && v['kind'] !== 'plan') || (v['plan'] !== 'pro' && v['plan'] !== 'team') || typeof v['ended'] !== 'boolean' || designs === null
     || !isNumber(v['endsAt']) || !isNumber(v['trimAt']) || !isNumber(v['keepBytes']) || !isNumber(v['bytes'])) return undefined;
-  return { kind: v['kind'], ended: v['ended'], endsAt: v['endsAt'], trimAt: v['trimAt'], keepBytes: v['keepBytes'], designs, bytes: v['bytes'] };
+  return { kind: v['kind'], plan: v['plan'], ended: v['ended'], endsAt: v['endsAt'], trimAt: v['trimAt'], keepBytes: v['keepBytes'], designs, bytes: v['bytes'] };
 }
 
 /** The server's answer, checked; null when it is not one. */
@@ -123,6 +125,24 @@ export function formatBytes(n: number): string {
 
 function trimmed(value: number, places: number): string {
   return String(Number(value.toFixed(places)));
+}
+
+/**
+ * Where to keep everything: after a trial, order Pro; a team's owner renews
+ * the team on its own page; anyone else chooses from the plans.
+ */
+export function renewLink(risk: Pick<StorageRisk, 'kind' | 'plan'>): { readonly href: string; readonly words: string } {
+  if (risk.kind === 'trial') return { href: '/order?plan=pro&billing=monthly', words: 'Order Pro' };
+  if (risk.plan === 'team') return { href: '/team/plan', words: 'Renew your team' };
+  return { href: '/pricing', words: 'Renew your plan' };
+}
+
+/**
+ * The words after "1.4 GB of 1 GB used": the share used, or, past the
+ * allowance, by how much, so the overrun is never hidden behind "100%".
+ */
+export function usedNote(used: number, limit: number): string {
+  return used > limit ? `${formatBytes(used - limit)} over` : `${String(usedPercent(used, limit))}%`;
 }
 
 /** How full, as a whole percentage from 0 to 100, for the bar. */

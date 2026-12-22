@@ -128,10 +128,10 @@ async function report(env: TestEnv, cookie: string): Promise<StorageReport> {
 }
 
 /** A paid Pro plan for the account, ending at `ends`. */
-async function paidPlan(env: TestEnv, email: string, ends: number, lapse: { settled?: number; readOnlyUntil?: number | null; closed?: number } = {}): Promise<void> {
+async function paidPlan(env: TestEnv, email: string, ends: number, lapse: { settled?: number; readOnlyUntil?: number | null; closed?: number } = {}, plan: 'pro' | 'team' = 'pro'): Promise<void> {
   const id = userId(env, email);
   const order = await insertOrder(env.DB, {
-    userId: id, plan: 'pro', seats: null, billing: 'monthly', extraStorageBlocks: 0, storageGb: 20, quoteId: null, usdCents: 1000,
+    userId: id, plan, seats: plan === 'team' ? 3 : null, billing: 'monthly', extraStorageBlocks: 0, storageGb: 20, quoteId: null, usdCents: 1000,
     currency: 'USD', currencyAmount: 10, rate: 1, rateFetchedAt: Date.now(), buyerName: 'Storage User', buyerEmail: email,
     organisation: null, country: 'GB', note: null, consentVersion: 'test', consentNews: false,
   }, Date.now() - 40 * DAY_MS);
@@ -139,7 +139,7 @@ async function paidPlan(env: TestEnv, email: string, ends: number, lapse: { sett
                            lapse_read_only_until = ?, lapse_closed_at = ? WHERE id = ?`)
     .run(ends - 30 * DAY_MS, ends, lapse.settled ?? null, lapse.readOnlyUntil ?? null, lapse.closed ?? null, order.id);
   const now = Date.now();
-  env.DB.sqlite.prepare('UPDATE "user" SET plan = ?, planEndsAt = ? WHERE id = ?').run(ends > now ? 'pro' : 'free', new Date(ends).toISOString(), id);
+  env.DB.sqlite.prepare('UPDATE "user" SET plan = ?, planEndsAt = ? WHERE id = ?').run(ends > now ? plan : 'free', new Date(ends).toISOString(), id);
 }
 
 /** Three designs of 600 MB each: more than Free's 1 GB, so a lapse would trim two of them. */
@@ -227,7 +227,7 @@ describe('the storage panel: designs at risk when a plan lapses', () => {
     const ends = Date.now() + 3 * DAY_MS;
     await paidPlan(env, USER, ends);
     const risk = (await report(env, cookie)).risk;
-    expect(risk).toMatchObject({ kind: 'plan', ended: false, endsAt: ends, trimAt: lapsedSchedule(ends).deleteAt, keepBytes: GB });
+    expect(risk).toMatchObject({ kind: 'plan', plan: 'pro', ended: false, endsAt: ends, trimAt: lapsedSchedule(ends).deleteAt, keepBytes: GB });
     expect(risk?.designs.map((d) => d.id)).toEqual(['middle', 'oldest']);
     expect(risk?.bytes).toBe((risk?.designs ?? []).reduce((sum, d) => sum + d.bytes, 0));
 
@@ -249,6 +249,15 @@ describe('the storage panel: designs at risk when a plan lapses', () => {
 
     env.DB.sqlite.prepare("UPDATE plan_order SET lapse_closed_at = ?, lapse_outcome = 'renewed'").run(Date.now());
     expect((await report(env, cookie)).risk).toBeNull();
+  });
+
+  it('says a team plan’s owner bought Team, so the panel can send them to renew the team', async () => {
+    const env = devEnv();
+    const cookie = await signIn(env, USER);
+    await threeLarge(env, cookie);
+    const ends = Date.now() - 2 * DAY_MS;
+    await paidPlan(env, USER, ends, { settled: ends + 1000, readOnlyUntil: lapsedSchedule(ends).deleteAt }, 'team');
+    expect((await report(env, cookie)).risk).toMatchObject({ kind: 'plan', plan: 'team', ended: true });
   });
 
   it('says nothing when what is stored fits in Free’s allowance', async () => {
@@ -278,7 +287,7 @@ describe('the storage panel: designs at risk when a plan lapses', () => {
     env.DB.sqlite.prepare('UPDATE plan_trial SET started_at = ?, ends_at = ?, ended_at = ?, read_only_until = ? WHERE user_id = ?')
       .run(ends - 7 * DAY_MS, ends, ends, lapsedSchedule(ends).deleteAt, id);
     const risk = (await report(env, cookie)).risk;
-    expect(risk).toMatchObject({ kind: 'trial', ended: true, trimAt: lapsedSchedule(ends).deleteAt });
+    expect(risk).toMatchObject({ kind: 'trial', plan: 'pro', ended: true, trimAt: lapsedSchedule(ends).deleteAt });
     expect(risk?.designs.map((d) => d.id)).toEqual(['middle', 'oldest']);
 
     // Closed: deleted already, or upgraded.
