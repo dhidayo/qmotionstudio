@@ -5,12 +5,11 @@ import { requestSignIn } from '@/account/signIn';
 import { effectivePlan } from '@/entitlements/plan';
 import { acceptInvite, fetchTeam, previewInvite, type InvitePreview, type ReturnPlan, type TeamAnswer } from '@/orders/api';
 import { ROLE_DESCRIPTIONS, ROLE_LABELS, can, type MemberRole } from '@/orders/teamRoles';
-import { Footer } from '../Landing';
 import '../landing.css';
 import './pricing.css';
 import './order.css';
 import { BRAND } from '@/brand';
-import { SiteHeader } from './SiteHeader';
+import { AppShell } from '@/shell/AppShell';
 import { TeamConsole } from './team/TeamConsole';
 import { article, day, returnWords } from './team/shared';
 import './team/team.css';
@@ -35,17 +34,15 @@ export function TeamPage(): React.JSX.Element {
   const token = useMemo(() => new URLSearchParams(location.search).get('invite'), []);
   useEffect(() => { document.title = `Your team · ${BRAND.name}`; }, []);
   return (
-    <div className="lp pr" data-team-page>
-      <a href="#main" className="lp-skip">Skip to content</a>
-      <SiteHeader page="team" />
-      <main id="main" tabIndex={-1}>
+    // Inside the app shell (D-229).
+    <AppShell page="team">
+      <div className="pr" data-team-page>
         <section className="lp-wrap pr-hero of" aria-labelledby="team-title">
           <p className="lp-eyebrow">Team</p>
           {token !== null ? <Invitation token={token} /> : <TeamView />}
         </section>
-      </main>
-      <Footer page="team" />
-    </div>
+      </div>
+    </AppShell>
   );
 }
 

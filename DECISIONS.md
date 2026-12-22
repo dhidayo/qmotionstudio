@@ -5155,6 +5155,22 @@ Rejected:
 
 **`STOVIDA_VITE_CACHE`.** Worktrees that share one node_modules shared Vite's dependency cache, and one server re-bundling it gave the others "504 Outdated Optimize Dep". When the variable is set, `vite.config.ts` keeps the cache there and `playwright.config.ts` gives each port a folder of its own under it; unset, nothing changes.
 
+## D-229 — an app shell for the signed-in pages, and Home as a dashboard
+
+The owner, on Home: "just one page and users need to scroll to understand, no navigation, no proper or intelligent arrangement of elements or views, no filters or organisation", and every page should have navigation that takes people where they expect. Published guidance (NN/g, Material 3, Carbon, Atlassian, GOV.UK, Polaris) and the design tools people already know agree on a persistent, labelled left navigation on a computer, a rail on a tablet and a bottom tab bar on a phone.
+
+**The shell (`src/shell/`).** Home, the Inbox, the profile, the team console and the admin console are drawn inside `AppShell`; pricing, ordering and the legal pages keep the site's bar. Across the top: the logo ("Stovida, Home", to `/home`), "Search designs" with its Ctrl+K (⌘K on a Mac) hint, which sends `stovida:open-switcher` for the quick switcher to open, the theme, and the account (the Inbox button and the profile, or Sign in). From 1024 pixels: a labelled sidebar of about 240 pixels with Create (New image, New video, Open a design file), Home, Designs, Inbox with its unread count, and Team (or "Create a team", to the Team plan); at its foot the storage meter (decimal units, as the plans count them, linked to `/account#storage`), Upgrade on Free or Plan and billing otherwise, Help (`/help`) and Collapse sidebar. Folded, it is a rail of about 76 pixels, an icon over a short word, remembered on this device (`ms.shellRail`). From 600 to 1023 pixels, the rail only. Under 600, a tab bar of five (Home, Designs, Create, Inbox, You), each at least 44 pixels; Create and You open sheets, You with the account menu's own places, Plan and billing, Pricing, Help, the legal pages, the theme and Sign out. The navigation is one `nav` named Main at each width, the open page is `aria-current`, and the sheets are modal windows that give focus back.
+
+**Home.** A greeting by the local hour ("Good morning, Grace") and three Create tiles of about 96 pixels; the start area keeps room above them for a prompt box later, with no placeholder now. Then two columns: "Recent designs" with chips (All, Images, Videos, and Shared with team for someone on a team), two rows of four, and "See all in Designs" to the library at the same filter (`?kind=image`, `?kind=video`, `?view=shared`); beside it, about 320 pixels, For you (up to five mentions and comments, Open Inbox) and, on a team, the three latest shared designs. Each chip has its own empty state with one action; a first-time person sees the tiles and a short welcome, not empty sections. Protect your work is a slim, dismissible line shown only while designs are on this device alone or not backed up. On a 1280 by 800 laptop all of it is above the fold. On a phone: the greeting, a strip such as "2 new mentions" to the Inbox, a row of three Create buttons, chips that scroll sideways, six cards in two columns, and See all.
+
+**Kept.** The same data (`useHome`, `mergeDesigns`, the Inbox's mentions, the team's designs), the studio links by address, the signed-out Home, the seven-day rest for the notice, and nothing about the visit counted or sent. A design kept only in the account has no kind on this device, so it shows under All but not under Images or Videos. A card's name is its visible words, the design's name first (WCAG 2.5.3).
+
+Rejected:
+- A hamburger menu on phones: it hides the places people use most; five labelled tabs keep them one press away.
+- Tabs for the chips: they filter one list rather than switching panels, so they are pressed-or-not buttons.
+- Starred as a chip now: favourites are not on this branch; `src/home/dashboard.ts` marks where it joins.
+- Binding Ctrl+K in the shell: the quick switcher binds it itself, and two listeners would open it twice.
+
 ## D-231 — every page has a way on: "Page not found", Help, one bar for the site and one name for each place
 **Builds on D-175, D-194, D-204, D-205, D-208, D-213, D-215, D-216, D-217 and D-218. Revises D-175 (unknown addresses), D-194 (the legal pages' bar) and D-215 (the logo on a computer and on a small phone).**
 
