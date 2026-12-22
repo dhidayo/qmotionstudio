@@ -29,8 +29,8 @@ describe('the Recent designs chips', () => {
   const designs = [own('img1', 5, 'showcase'), own('vid1', 4, 'motionAd'), own('cloud', 3, null), own('img2', 2, 'showcase')];
 
   it('offers Shared with team only on a team', () => {
-    expect(chipsFor(false)).toEqual(['all', 'images', 'videos']);
-    expect(chipsFor(true)).toEqual(['all', 'images', 'videos', 'shared']);
+    expect(chipsFor(false)).toEqual(['all', 'starred', 'images', 'videos']);
+    expect(chipsFor(true)).toEqual(['all', 'starred', 'images', 'videos', 'shared']);
     expect(CHIP_LABEL.shared).toBe('Shared with team');
   });
 
@@ -44,6 +44,12 @@ describe('the Recent designs chips', () => {
     expect(recentItems('videos', designs, []).map((item) => item.design.name)).toEqual(['vid1']);
   });
 
+  it('Starred keeps the person’s starred designs, newest first', () => {
+    const ids = new Set(designs.filter((d) => d.name === 'img2' || d.name === 'vid1').map((d) => d.id));
+    expect(recentItems('starred', designs, [], 8, ids).map((item) => item.design.name)).toEqual(['vid1', 'img2']);
+    expect(recentItems('starred', designs, [])).toEqual([]);
+  });
+
   it('Shared with team is the team’s shared designs, newest first', () => {
     const items = recentItems('shared', designs, [team('old', 1), team('new', 9)]);
     expect(items.map((item) => [item.kind, item.design.name])).toEqual([['team', 'new'], ['team', 'old']]);
@@ -51,6 +57,7 @@ describe('the Recent designs chips', () => {
 
   it('See all opens the library at the same filter', () => {
     expect(designsLink('all')).toBe('/designs');
+    expect(designsLink('starred')).toBe('/designs?view=starred');
     expect(designsLink('images')).toBe('/designs?kind=image');
     expect(designsLink('videos')).toBe('/designs?kind=video');
     expect(designsLink('shared')).toBe('/designs?view=shared');
@@ -59,6 +66,7 @@ describe('the Recent designs chips', () => {
   it('each chip has its own empty state with one action', () => {
     expect(EMPTY.videos).toEqual({ words: 'No videos yet.', action: 'New video', href: '/studio?new=video' });
     expect(EMPTY.images.href).toBe('/studio?new=image');
+    expect(EMPTY.shared.action).toBe('Open Studio');
   });
 });
 

@@ -5,6 +5,7 @@ import {
   clearUnusedMedia, deleteForever, emptyBin, findUnusedMedia, listBin, restoreFromBin,
   type BinnedDesign, type UnusedMedia,
 } from './binActions';
+import { shareAgain } from './shareAgain';
 
 /**
  * The Bin's page (D-220), at `/designs?view=bin` in the library: the
@@ -61,6 +62,8 @@ export default function BinView(): React.JSX.Element {
   const [problem, setProblem] = useState<string | null>(null);
   const [asking, setAsking] = useState<Asking | null>(null);
   const [unused, setUnused] = useState<UnusedMedia | null>(null);
+  /** A restored design that was shared before it went to the Bin: offered, never done by itself. */
+  const [reshare, setReshare] = useState<BinnedDesign | null>(null);
 
   const refresh = useCallback(async (): Promise<void> => {
     try {
@@ -77,6 +80,7 @@ export default function BinView(): React.JSX.Element {
   /** Says what happened, and puts focus somewhere sensible when the row that had it is gone. */
   const tell = (words: string): void => {
     setSaid(words);
+    setReshare(null);
     setProblem(null);
     requestAnimationFrame(() => {
       if (document.activeElement === document.body || document.activeElement === null) document.getElementById('bin-heading')?.focus();
@@ -88,7 +92,8 @@ export default function BinView(): React.JSX.Element {
     try {
       const result = await restoreFromBin(design.id);
       if (!result.ok) { setProblem(result.message); return; }
-      tell(`Restored “${design.name}”. It is back with your designs${result.wasShared === true ? ', no longer shared with your team: share it again from its menu if you want to' : ''}.`);
+      tell(`Restored “${design.name}”. It is back with your designs${result.wasShared === true ? ', no longer shared with your team' : ''}.`);
+      if (result.wasShared === true) setReshare(design);
       await refresh();
     } finally {
       setBusy(null);
@@ -179,7 +184,24 @@ export default function BinView(): React.JSX.Element {
       </div>
 
       {/* One polite region for every result; failures read out at once. */}
-      <p role="status" aria-live="polite" className="text-[13px] empty:hidden" data-bin-said>{said}</p>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 empty:hidden">
+        <p role="status" aria-live="polite" className="text-[13px] empty:hidden" data-bin-said>{said}</p>
+        {reshare !== null && (
+          <button
+            type="button"
+            className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
+            disabled={busy !== null}
+            data-bin-share-again
+            onClick={() => {
+              const design = reshare;
+              setBusy(design.id);
+              void shareAgain(design.id).then(({ words }) => { tell(words); }).finally(() => { setBusy(null); });
+            }}
+          >
+            Share with the team again
+          </button>
+        )}
+      </div>
       {problem !== null && <p role="alert" className="text-[13px] text-danger">{problem}</p>}
 
       {designs === null && <p className="ui-empty" role="status">Reading…</p>}

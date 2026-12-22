@@ -105,6 +105,8 @@ export type LibraryDesign = {
   readonly mine: boolean;
   /** A teammate's design: who shared it. Null for the person's own. */
   readonly ownerName: string | null;
+  /** Whose account the design is in: the person's own id (null signed out), or the teammate's. For its folders (D-224). */
+  readonly ownerId: string | null;
   /** Shared with the team, by the person or a teammate. */
   readonly shared: boolean;
   readonly starred: boolean;
@@ -166,6 +168,7 @@ export function buildLibrary(facts: LibraryFacts): LibraryDesign[] {
       aspect: design.summary?.aspect ?? design.account?.aspect ?? null,
       mine: true,
       ownerName: null,
+      ownerId: facts.me,
       shared: facts.sharedIds.has(design.id),
       starred,
       where: design.where,
@@ -190,6 +193,7 @@ export function buildLibrary(facts: LibraryFacts): LibraryDesign[] {
         aspect: summary?.aspect ?? design.aspect ?? null,
         mine: false,
         ownerName: design.ownerName,
+        ownerId: design.ownerId,
         shared: true,
         starred: false,
         where: null,

@@ -205,7 +205,8 @@ describe('validatePlan', () => {
   });
 
   it('skips entries that are not objects: a null variation, scene or text never throws (D-232)', () => {
-    const scene = plan().scenes[0]!;
+    const scene = plan().scenes[0];
+    if (scene === undefined) throw new Error('The sample plan has a scene.');
     const odd = { variations: [null, plan({ scenes: [null, { ...scene, texts: [null, 'words', [], ...scene.texts] }] } as unknown as Partial<DesignPlan>), 'plan', 7] } as unknown as Parameters<typeof validatePlans>[0];
     const plans = validatePlans(odd, ctx);
     expect(plans).toHaveLength(1);

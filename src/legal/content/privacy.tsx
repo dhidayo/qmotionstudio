@@ -234,8 +234,9 @@ export function privacyDoc(company: Company): LegalDoc {
             <p>
               If you have no account, we hold no personal data about you beyond our host&apos;s short-lived logs. Your work
               is on your own device, where you can delete it at any time by clearing the site&apos;s data in your browser.
-              If you have an account, you can delete a design from your account in Manage designs (Find a design, in the studio&apos;s menu),
-              and delete the account itself from the account menu. Deleting the account deletes every design, version and file saved
+              If you have an account, you can delete a design from your account on the Designs page: choose Move to Bin, then
+              Delete forever in the Bin, or leave it in the Bin and it is deleted for good after 30 days. You can delete the account
+              itself from the account menu. Deleting the account deletes every design, version and file saved
               to it at the same time; copies on your devices stay there.
             </p>
             <p>

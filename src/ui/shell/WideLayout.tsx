@@ -4,7 +4,6 @@ import { ScrubBar } from '@/ui/artboard/ScrubBar';
 import { LibraryRail } from '@/ui/library/LibraryRail';
 import { Inspector } from '@/ui/inspector/Inspector';
 import { PerfOverlay } from '@/dev/PerfOverlay';
-import { renderParams } from '@/dev/renderParams';
 import { PhonePanelsPart } from '@/ui/mobile/phonePanelsPart';
 import { PartBoundary } from './Boundaries';
 import { Sheet } from './Sheet';
@@ -48,7 +47,8 @@ export function WideLayout({ project, clock, rig, media, layout }: LayoutProps &
           {/* Notices sit at the foot of this, over the stage, never over a control (D-176). */}
           <div className="relative min-h-0 flex-1" data-toast-anchor>
             <Artboard project={project} clock={clock} rig={rig} media={media} />
-            {(import.meta.env.DEV || renderParams().perf) && <PerfOverlay rig={rig} />}
+            {/* The frame-rate and memory readout: the development server only, never a production build (D-232). */}
+            {import.meta.env.DEV && <PerfOverlay rig={rig} />}
           </div>
           {/*
             * One row of actions under the picture, in the timeline's header or

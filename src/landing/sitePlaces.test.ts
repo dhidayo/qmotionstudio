@@ -4,9 +4,10 @@ import { brandLink } from './brandLink';
 import { HELP_PATH, notFoundPlaces } from './sitePlaces';
 
 describe('the ways on from "Page not found" (D-231)', () => {
-  it('offers Home, Pricing and Help to someone signed in', () => {
+  it('offers Home, Designs, Pricing and Help to someone signed in', () => {
     expect(notFoundPlaces(true).map((p) => [p.label, p.href])).toEqual([
       ['Home', '/home'],
+      ['Designs', '/designs'],
       ['Pricing', '/pricing'],
       ['Help', HELP_PATH],
     ]);
@@ -15,7 +16,7 @@ describe('the ways on from "Page not found" (D-231)', () => {
   it('offers the landing page, Designs, Pricing and Help to someone signed out', () => {
     expect(notFoundPlaces(false).map((p) => [p.label, p.href])).toEqual([
       [BRAND.name, '/'],
-      ['Designs', '/home'],
+      ['Designs', '/designs'],
       ['Pricing', '/pricing'],
       ['Help', HELP_PATH],
     ]);
@@ -29,11 +30,11 @@ describe('the ways on from "Page not found" (D-231)', () => {
 });
 
 describe('the logo’s link and name (D-231)', () => {
-  it('goes to Home, named "Stovida, Home", signed in', () => {
+  it(`goes to Home, named "${BRAND.name}, Home", signed in`, () => {
     expect(brandLink(true)).toEqual({ href: '/home', label: `${BRAND.name}, Home` });
   });
 
-  it('goes to the landing page, named "Stovida", signed out', () => {
+  it(`goes to the landing page, named "${BRAND.name}", signed out`, () => {
     const link = brandLink(false);
     expect(link.href).toBe('/');
     expect(link.label).toBe(BRAND.name);

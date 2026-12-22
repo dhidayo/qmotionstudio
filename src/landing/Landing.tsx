@@ -248,7 +248,7 @@ export function Header({ page = 'home', create }: {
   const viewer = useNavViewer();
   const signedIn = viewer.status === 'signed-in';
   // Signed in, the logo is Home (D-213); on the page the logo names, the top of it.
-  // Elsewhere, "Stovida, Home" to Home signed in and "Stovida" to the landing page signed out (D-231).
+  // Elsewhere, "<name>, Home" to Home signed in and the name alone to the landing page signed out (D-231).
   const brand = page === 'home' || (page === 'portal' && signedIn)
     ? { href: '#main', label: `${BRAND.name}, top of the page` }
     : brandLink(signedIn);

@@ -4,8 +4,8 @@ import { BRAND } from '@/brand';
 /**
  * Where the logo goes and what it is called (D-231): one rule for the site's
  * bar, its footer and the admin console. Signed in, it goes to Home and is
- * named "Stovida, Home"; signed out, it goes to the landing page and is
- * named "Stovida", the words it shows.
+ * named "<name>, Home"; signed out, it goes to the landing page and is
+ * named with the product name alone, the words it shows.
  */
 export type BrandLink =
   | { readonly href: '/home'; readonly label: string }

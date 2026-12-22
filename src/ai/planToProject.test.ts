@@ -85,6 +85,15 @@ describe('buildProject', () => {
     expect(project.photoLibrary).toBeUndefined();
   });
 
+  it('uses the person’s own photos in every spot when they have some, never unrelated samples (D-232)', async () => {
+    const valid = validatePlan(plan({ scenes: [{ ...must(plan({}).scenes[0]), photos: 'samples', photoCount: 3 }] }), ctx);
+    const project = buildProject(valid, await loadPlanTemplates(valid), { kit: null, photoIds: own });
+    const ids = must(project.scenes[0]).inputs.photos.map((photo) => photo.mediaId);
+    expect(ids.length).toBeGreaterThan(0);
+    expect(ids.every((id) => own.includes(id))).toBe(true);
+    expect(project.photoLibrary).toEqual(own);
+  });
+
   it('makes a video scene by scene, with transitions and music under it', async () => {
     const valid = validatePlan(plan({
       mode: 'video', purpose: 'Announcements', musicId: 'lofi-haze', lookId: 'navy', fontHeadline: 'sys:impact',

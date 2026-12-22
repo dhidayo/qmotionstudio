@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
-  addClip, BAND, centreColour, decodedBand, DROPPED_AT_MS, nearestBand, openProAd, scrubTo, SOUND_FIXTURE,
+  addClip, BAND, decodedBand, DROPPED_AT_MS, openProAd, scrubTo, SOUND_FIXTURE,
 } from '../support/customMedia';
 
 /**
@@ -66,8 +66,8 @@ test.describe('custom media (§9)', () => {
     await openProAd(page, DROPPED_AT_MS);
     await addClip(page);
 
-    // Dropped at the playhead, so the clip is at its own first band here.
-    expect(nearestBand(await centreColour(page))).toBe('red');
+    // Dropped at the playhead, so the clip is at its own first band here, once its frame is decoded.
+    expect(await decodedBand(page)).toBe('red');
   });
 
   test('the frame follows the playhead through the clip', async ({ page }) => {

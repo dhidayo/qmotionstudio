@@ -16,6 +16,7 @@ import { cloudApi } from '@/cloud/api';
 import type { CloudProjectSummary } from '@/cloud/rules';
 import { cloudAccount, flushCloud, useCloudAccount } from '@/cloud/sync';
 import { teamApi } from '@/cloud/teamApi';
+import { refreshFolders } from '@/library/shareAgain';
 import { canEditTeamDesign } from '@/cloud/teamDesigns';
 import { applyTeamAnswer, isTeamCopy, useTeam } from '@/cloud/teamLinks';
 import { moveToBin, removableFromDevice, removeFromDevice, restoreFromBin } from '@/library/binActions';
@@ -109,6 +110,7 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       const result = shared ? await teamApi.unshare(account, id) : await teamApi.share(id);
       if (!result.ok) { setError(result.message !== '' ? result.message : 'Could not change sharing. Try again.'); return; }
       showToast(shared ? `“${name}” is no longer shared with your team.` : `“${name}” is shared with your team.`);
+      void refreshFolders();
       await refresh();
     } finally {
       setBusy(null);

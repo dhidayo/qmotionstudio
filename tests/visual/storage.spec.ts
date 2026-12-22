@@ -65,13 +65,13 @@ for (const [where, viewport] of [['computer', DESKTOP], ['phone', PHONE]] as con
       await fakeStorage(page, true);
       await page.goto('/account');
       const panel = page.locator('[data-storage-panel]');
-      await expect(panel.locator('[data-storage-used]')).toHaveText('1.4 GB of 1 GB used (400 MB over)', { timeout: 15_000 });
+      await expect(panel.locator('[data-storage-used]')).toHaveText('1.4 GB of 1 GB used (400.0 MB over)', { timeout: 15_000 });
       await expect(panel.getByRole('heading', { name: 'Storage', level: 2 })).toBeVisible();
 
       const largest = panel.locator('[data-storage-list="large"]');
       await expect(largest).toHaveCount(4);
       await expect(largest.first().getByRole('link', { name: 'Launch teaser' })).toHaveAttribute('href', '/studio?project=prj_launch');
-      await expect(largest.first()).toContainText('610 MB');
+      await expect(largest.first()).toContainText('610.0 MB');
 
       const risk = panel.locator('[data-storage-risk="ended"]');
       await expect(risk).toContainText(`Your plan ended on ${longDate(ENDED)}.`);

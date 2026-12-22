@@ -4,6 +4,7 @@ import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 import { DAY, DESIGNS, HOUR, fakeCloud, fakeTeam, noSidewaysScroll, seedDesigns, signedIn, type Seed } from '../support/home';
 import { fakeTeamOwner } from '../support/fakeTeam';
 import { fakeMessages } from '../support/fakeMessages';
+import { BRAND } from '../../src/brand';
 
 /**
  * The app shell (D-229) around the signed-in site pages: on a computer the
@@ -72,7 +73,7 @@ test.describe('on a computer', () => {
     await expect(links).toHaveCount(4);
     for (const [i, name] of ['Home', 'Designs', /^Inbox ?, 4 unread$/, 'Team'].entries()) await expect(links.nth(i)).toHaveAccessibleName(name);
     await expect(nav.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
-    await expect(page.locator('[data-site-brand]')).toHaveAccessibleName('Stovida, Home');
+    await expect(page.locator('[data-site-brand]')).toHaveAccessibleName(`${BRAND.name}, Home`);
     await expect(page.locator('[data-shell-search]')).toHaveAccessibleName(/Search designs/);
     await expect(page.locator('[data-home-greeting]')).toHaveText(/^Good (morning|afternoon|evening), Grace$/);
     // Everything that matters is above the fold.

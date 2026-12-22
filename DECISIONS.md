@@ -5434,3 +5434,42 @@ Rejected:
 - Moving the site's bar out of `Landing.tsx` so the legal chunk does not carry it: a large move in a file the app shell work also changes. The legal pages now load the landing page's module, which every other site page already does.
 - Sending an unknown address to the landing page with a notice: the address would change, and Back would not undo the mistake.
 - A server 404 status for unknown addresses: the hosts serve the page for every address (`not_found_handling`), and an installed app opens offline; the page says it, and asks not to be listed.
+
+## D-232 — the December release: twelve branches together, wired up, and the security review's fixes
+
+The release branch `home-release` brings together test-upkeep (D-228), groups-leave (D-227), nav-fixes (D-231), dash-shell (D-229), p2-library (D-219), p2-bin (D-220), p2-folders (D-224), p2-storage (D-223), p2-pictures (D-221), p2-switcher (D-222), share-device (D-225), social-posting (D-226) and ai-design (D-230), merged in that order. Where two branches did the same thing differently, both behaviours were kept; where they truly competed, the later branch won. Every migration is kept under its own number (0930, 0940, 0950, 0960, 0970, 0990).
+
+**Choices made in the merges.**
+- Home's cards keep their name as their visible words (D-229) and say their kind and shape ("Video, 9 by 16.") through a hidden description, rather than an `aria-label` that would hide the name.
+- When a lapsed plan's storage must shrink (D-223), designs in the Bin go first, then the oldest; each removed design takes its small picture with it (D-221).
+- The studio's Manage designs (D-222) keeps p2-bin's Move to Bin with Undo and Remove from this device; it has no permanent Delete. Deleting for good is the Bin's alone.
+- Home has no separate "Find a design" button: the shell's Search designs and Ctrl+K (⌘K) open the switcher.
+- The app shell's "You" sheet uses the account menu's own places (`MorePlaces`), so the phone and the menu list the same things.
+
+**The wiring.**
+- `/designs` is drawn inside the app shell, with the sidebar's Designs current. The shell mounts the quick switcher itself, signed in or out; the account menu's switcher stays for the pages outside the shell, and only the first on a page answers (`switcherState`), so Search designs and Ctrl+K each open one window, once.
+- The Bin is the library's `?view=bin`. The library's Move to Bin moves a design there at once with an Undo notice; nothing is deleted from the list. Restoring a design that was shared says it is no longer shared and offers "Share with the team again"; it never shares it by itself. Home and the library bring the Bin into line with the account as they open (`syncBin`), so the 30 days and a deletion on another device are kept. Emptying the Bin and the daily purge delete each design's picture where they delete its row, as Delete forever already did.
+- Signed in to the account, the folders sit beside the designs on a computer and in a picker on a phone, and each of the person's own cards has "Move to folder…". A teammate's design still offers Open only. Sharing, stopping sharing and a move ask for the folders again.
+- On a phone the library's Sort, Kind, Shape and Whose fold behind one "Filter and sort" button, which says how many choices are made; the search, the views and Grid or List stay in sight. A card's "More" button sits beside its name, under the picture, so it never covers the shape or picture, and its menu opens upwards.
+- "Can't find a design?" is under the library, opened under an empty search, and under the Bin with the Bin's own reason.
+- Home's chips gain Starred (the person's starred designs, from the account or this device) and "See all in Designs" follows the chip. Home's last "Open the studio" is "Open Studio". "Page not found" offers Designs beside Home when signed in, and its signed-out Designs goes to `/designs`.
+- Sizes are in decimal units everywhere they are shown (1 GB is 1,000,000,000 bytes): the account's Storage panel says "312.0 MB of 1 GB", like the shell's meter; the studio's device storage, the export sizes and a refused file's size follow. The upload limits themselves are unchanged (they are binary megabytes the server also checks, and changing them would refuse files already saved).
+- AI design previews (D-230) never show the bundled sample photos, which belong to other designs (a bag, a trainer and a watch on a bakery's poster): with photos of their own, the person's photos fill every spot; without, the preview shows a plain "Your photo here" frame (`src/ai/placeholder.ts`), drawn in memory and never written into a design. The design opened from it starts with its template's starting photos, as any template does.
+- The frame-rate readout is shown only by the development server, never in a production build, `?perf=1` included.
+
+**The security review of social posting and AI design.** Both stay switched off on staging.
+- H1. Credits for AI design were refunded whenever the answer could not be used, so a request built to be declined cost nothing and could be repeated. Now the credits are kept once the model has answered. They are refunded only when the service could not answer: no connection, a 429, or a 5xx (including overloaded). A 400 or other 4xx keeps them, as the request reached the model's service and was refused for what it asked. The one retry is kept for a refusal and a schema failure, not for running out of tokens; after it, the starting designs are offered without a refund, as they are for an empty answer. The AI privacy draft and the picker no longer promise "no credits were used".
+- M1. `SOCIAL_TESTERS` failed open: unset or empty meant everyone. Now unset, empty or a list that names no one keeps posting off; only exactly `*` opens it to everyone signed in.
+- M2. Two status checks at once could each publish a processed video. A check now claims the post (`status = 'publishing'`, only from `processing`) and only the request that changed the row publishes; the others answer with the post as it is, shown as processing. Whatever happens next moves it out of `publishing` (posted, failed or back to processing). A claim left by a request that died is taken again after 15 minutes.
+- L1. `validatePlans` skips variations, scenes and texts that are not objects instead of throwing.
+- L2. The limit of ten waiting files is one `INSERT … SELECT … WHERE (SELECT COUNT(*) …) < 10`; a request over it gives up the upload it began.
+- L3. A LinkedIn picture is uploaded with the bearer token only to `https://www.linkedin.com` or `https://api.linkedin.com`, with no port or user name in the address. The video parts send no token and are not checked. Pictures for posting are held to 8 MB.
+- L4. A finished upload's first bytes must be a JPEG, PNG or MP4, as its declared type says; anything else is deleted and refused (415).
+- Instagram's token exchange still sends the app secret in a GET query, as Meta documents; `docs/social-posting.md` says so.
+
+**Tests.** `bin.spec` runs against `/designs?view=bin` and its stand-in page is gone. The specs that opened the studio's old "All designs" open Manage designs through Find a design; the accounts suite's teamDesigns spec has one menu item of each name. `customMedia`'s "an uploaded clip decodes and draws" waits for the decoded frame (`decodedBand`).
+
+Rejected:
+- Writing the "Your photo here" frame into the opened design: it would be a file no device has, which every save, export and copy would have to know about.
+- Refunding AI credits on a 4xx: a request the service refused for its content is one the model's provider has already handled.
+- Moving the folder rail's choice into the address with the other choices: the rail's picker is its own component (D-224), shared with its own tests; a later change can add it.

@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { SIGNED_IN, SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 import { fakeTeamMember, fakeTeamOwner } from '../support/fakeTeam';
+import { BRAND } from '../../src/brand';
 
 /**
  * Navigation that takes people where they expect (D-231).
@@ -43,9 +44,9 @@ test.describe('Page not found', () => {
       await expectNotFound(page, '/no-such-page');
       const places = page.getByRole('navigation', { name: 'Where to go next' });
       const links = await places.locator('[data-not-found-place]').evaluateAll((all) => all.map((a) => [a.getAttribute('data-not-found-place'), a.getAttribute('href')]));
-      expect(links).toEqual([['landing', '/'], ['designs', '/home'], ['pricing', '/pricing'], ['help', '/help']]);
+      expect(links).toEqual([['landing', '/'], ['designs', '/designs'], ['pricing', '/pricing'], ['help', '/help']]);
       // The logo goes to the landing page, named for what it shows.
-      await expect(page.locator('[data-site-brand]')).toHaveAccessibleName('Stovida');
+      await expect(page.locator('[data-site-brand]')).toHaveAccessibleName(BRAND.name);
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     });
 
@@ -56,9 +57,9 @@ test.describe('Page not found', () => {
       await page.goto('/studoi?project=prj_typo');
       await expectNotFound(page, '/studoi');
       await expect(page.locator('[data-profile-button]').first()).toBeVisible({ timeout: 15_000 });
-      await expect(page.locator('[data-site-brand]')).toHaveAccessibleName('Stovida, Home');
+      await expect(page.locator('[data-site-brand]')).toHaveAccessibleName(`${BRAND.name}, Home`);
       const links = await page.locator('[data-not-found-place]').evaluateAll((all) => all.map((a) => a.getAttribute('href')));
-      expect(links).toEqual(['/home', '/pricing', '/help']);
+      expect(links).toEqual(['/home', '/designs', '/pricing', '/help']);
       // Nothing was saved as a design: the studio's store was never opened.
       const stores = await page.evaluate(async () => (await indexedDB.databases()).map((d) => d.name));
       expect(stores.filter((name) => name !== undefined && /project|design/i.test(name))).toEqual([]);
@@ -119,7 +120,7 @@ test.describe('Help and the legal pages', () => {
   test('Help has the site’s bar and footer, the shortcuts and how to get in touch', async ({ page }) => {
     await page.setViewportSize(DESKTOP);
     await page.goto('/help');
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText('Help with Stovida', { timeout: 15_000 });
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(`Help with ${BRAND.name}`, { timeout: 15_000 });
     await expect(page.locator('#keys dt').first()).toHaveText('Click');
     await expect(page.locator('[data-help-contact]')).toContainText('Our contact email address will be listed here soon.');
     await expect(page.locator('[data-site-footer] a[href="/help"]')).toBeVisible();
@@ -143,7 +144,7 @@ test.describe('Help and the legal pages', () => {
     await page.goto('/privacy');
     await expect(page.locator('[data-profile-button]').first()).toBeVisible({ timeout: 15_000 });
     const logo = page.locator('header [data-site-brand]');
-    await expect(logo).toHaveAccessibleName('Stovida, Home');
+    await expect(logo).toHaveAccessibleName(`${BRAND.name}, Home`);
     await expect(logo).toHaveAttribute('href', '/home');
   });
 

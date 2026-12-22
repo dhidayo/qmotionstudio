@@ -4,12 +4,11 @@ import { expect, test, type Page } from '@playwright/test';
  * The Bin (D-220), signed out on this device: the studio's list moves a
  * design to the Bin with Undo, and the Bin's page lists it with the days
  * left, restores it, deletes it forever only after asking, empties, and
- * clears unused photos and videos. The page is shown on its own by a small
- * harness (tests/harness/bin.html) until the library page that holds it
- * lands; it then lives at /designs?view=bin.
+ * clears unused photos and videos. The Bin is a view of the library, at
+ * /designs?view=bin.
  */
 
-const HARNESS = '/tests/harness/bin.html';
+const BIN = '/designs?view=bin';
 
 // Each test opens the studio, and some open it twice, so each gets the time of three ordinary tests.
 test.slow();
@@ -20,10 +19,12 @@ async function openStudio(page: Page): Promise<void> {
   await page.waitForTimeout(2_500);
 }
 
+/** The studio's Manage designs, from Find a design in the menu (D-222). */
 async function openList(page: Page): Promise<void> {
   await page.locator('[data-app-menu]').click();
-  await page.getByRole('menuitem', { name: 'All designs' }).click();
-  await expect(page.getByRole('dialog', { name: 'All designs' })).toBeVisible();
+  await page.getByRole('menuitem', { name: /^Find a design/ }).click();
+  await page.getByRole('dialog', { name: 'Find a design' }).getByRole('option', { name: /^Manage designs/ }).click();
+  await expect(page.getByRole('dialog', { name: 'Manage designs' })).toBeVisible();
 }
 
 const rows = (page: Page) => page.locator('[data-project]');
@@ -44,7 +45,7 @@ async function binACopy(page: Page): Promise<void> {
 
 test('the Bin lists a binned design with its days left, and Restore puts it back', async ({ page }) => {
   await binACopy(page);
-  await page.goto(HARNESS);
+  await page.goto(BIN);
   const bin = page.locator('[data-bin-view]');
   await expect(bin.getByRole('heading', { name: 'Bin' })).toBeVisible();
   await expect(page.locator('[data-bin-rule]')).toContainText('stay here for 30 days, then they are deleted for good');
@@ -65,7 +66,7 @@ test('the Bin lists a binned design with its days left, and Restore puts it back
 
 test('Delete forever asks first, and only then deletes', async ({ page }) => {
   await binACopy(page);
-  await page.goto(HARNESS);
+  await page.goto(BIN);
   await page.getByRole('button', { name: 'Delete Poster copy forever' }).click();
   const ask = page.getByRole('dialog', { name: 'Delete this design for good?' });
   await expect(ask).toBeVisible();
@@ -89,7 +90,7 @@ test('Delete forever asks first, and only then deletes', async ({ page }) => {
 
 test('Empty Bin asks first; clearing unused photos and videos says what it found', async ({ page }) => {
   await binACopy(page);
-  await page.goto(HARNESS);
+  await page.goto(BIN);
   await page.locator('[data-empty-bin]').click();
   const ask = page.getByRole('dialog', { name: 'Empty the Bin?' });
   await expect(ask).toContainText('The design in the Bin will be deleted for good');
@@ -106,7 +107,7 @@ test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
   test('fits without scrolling sideways, with buttons a thumb can press', async ({ page }) => {
-    await page.goto(HARNESS);
+    await page.goto(BIN);
     await expect(page.locator('[data-bin-view]')).toBeVisible();
     // A design binned yesterday, written as the studio writes it (the development server serves the source).
     await page.evaluate(async ({ dbAt, binAt }) => {

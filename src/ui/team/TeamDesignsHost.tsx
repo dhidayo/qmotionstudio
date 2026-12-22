@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { cloudAccount, flushCloud, pullTeamDesign, sendProject, useCloudAccount } from '@/cloud/sync';
 import { teamApi } from '@/cloud/teamApi';
+import { refreshFolders } from '@/library/shareAgain';
 import { parseDesignLink } from '@/cloud/teamDesigns';
 import { applyTeamAnswer, linkFor, loadTeamLinks } from '@/cloud/teamLinks';
 import { referencedMedia } from '@/document/select/media';
@@ -86,6 +87,7 @@ export async function shareOpenProject(): Promise<void> {
   const answer = await teamApi.designs();
   if (answer.ok) await applyTeamAnswer(answer.data);
   showToast(`“${project.name}” is shared with your team. Everyone on it can open it and comment.`);
+  void refreshFolders();
 }
 
 /** Stops sharing the open project (the sharer, from the menu). */
@@ -99,4 +101,5 @@ export async function unshareOpenProject(ownerId: string): Promise<void> {
   showToast(ownerId === cloudAccount()
     ? `“${project.name}” is no longer shared with your team. It stays in your designs.`
     : `“${project.name}” is no longer shared with your team. Whoever shared it keeps it.`);
+  void refreshFolders();
 }

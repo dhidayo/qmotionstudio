@@ -19,7 +19,7 @@ export function SiteFooter({ links, home = false }: {
   /** On the home page itself the name is not a link back to it. */
   readonly home?: boolean;
 }): React.JSX.Element {
-  // The same logo rule as the bar's (D-231): "Stovida, Home" to Home signed in, "Stovida" to the landing page signed out.
+  // The same logo rule as the bar's (D-231): "<name>, Home" to Home signed in, the name alone to the landing page signed out.
   const { label, ...link } = brandLink(useAccount().status === 'signed-in');
   const brand = (
     <>

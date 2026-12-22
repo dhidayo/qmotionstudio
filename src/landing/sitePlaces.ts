@@ -25,11 +25,15 @@ export function notFoundPlaces(signedIn: boolean): readonly SitePlace[] {
     { id: 'help', label: 'Help', hint: 'Getting started, shortcuts and how to reach us', href: HELP_PATH },
   ];
   if (signedIn) {
-    return [{ id: 'home', label: 'Home', hint: 'Your designs and what needs you', href: '/home' }, ...shared];
+    return [
+      { id: 'home', label: 'Home', hint: 'Your recent designs and what needs you', href: '/home' },
+      { id: 'designs', label: 'Designs', hint: 'Every design you can open, with search and folders', href: '/designs' },
+      ...shared,
+    ];
   }
   return [
     { id: 'landing', label: BRAND.name, hint: `What ${BRAND.name} does and how it works`, href: '/' },
-    { id: 'designs', label: 'Designs', hint: 'The designs kept in this browser', href: '/home' },
+    { id: 'designs', label: 'Designs', hint: 'The designs kept in this browser', href: '/designs' },
     ...shared,
   ];
 }

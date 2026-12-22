@@ -72,6 +72,17 @@ export function useHome(): HomeData {
   const [revision, setRevision] = useState(0);
   const refresh = useCallback(() => { setRevision((n) => n + 1); }, []);
 
+  // The Bin (D-220) brought into line with the account, when Home or the library opens and when someone signs in:
+  // designs binned or deleted on another device leave this one, and the 30 days are kept. Then read again.
+  useEffect(() => {
+    let alive = true;
+    void import('@/library/binActions')
+      .then(({ syncBin }) => syncBin())
+      .then((answer) => { if (alive && answer !== null) refresh(); })
+      .catch((error: unknown) => { console.warn('Could not bring the Bin up to date.', error); });
+    return () => { alive = false; };
+  }, [serverId, refresh]);
+
   // This device: at once, and again whenever the tab comes back (a design may have changed in the studio).
   const [device, setDevice] = useState<{ readonly list: readonly DesignSummary[]; readonly teamCopies: ReadonlySet<string>; readonly synced: ReadonlyMap<string, number> } | null>(null);
   useEffect(() => {

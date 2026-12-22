@@ -28,16 +28,12 @@ export function greeting(hour: number, first: string): string {
 
 /* ── Recent designs and its chips ──────────────────────────────────────── */
 
-/*
- * Starred designs (favourites) are not on this branch. When they land, add
- * 'starred' to RecentChip and CHIP_LABEL ("Starred"), to `chipsFor` after
- * 'all', to `designsLink` as `?view=starred`, to EMPTY, and a case in
- * `recentItems` that keeps the person's starred designs.
- */
-export type RecentChip = 'all' | 'images' | 'videos' | 'shared';
+/* Starred (D-219's stars): the person's own designs they have starred, in the account or on this device. */
+export type RecentChip = 'all' | 'starred' | 'images' | 'videos' | 'shared';
 
 export const CHIP_LABEL: Readonly<Record<RecentChip, string>> = {
   all: 'All',
+  starred: 'Starred',
   images: 'Images',
   videos: 'Videos',
   shared: 'Shared with team',
@@ -48,7 +44,7 @@ export const RECENT_LIMIT = 8;
 
 /** The chips this person has: "Shared with team" only for someone on a team. */
 export function chipsFor(onTeam: boolean): RecentChip[] {
-  return onTeam ? ['all', 'images', 'videos', 'shared'] : ['all', 'images', 'videos'];
+  return onTeam ? ['all', 'starred', 'images', 'videos', 'shared'] : ['all', 'starred', 'images', 'videos'];
 }
 
 export type RecentItem =
@@ -60,12 +56,14 @@ export type RecentItem =
  * designs whose kind this device knows; a design kept only in the account
  * has no summary here, so its kind is unknown and it shows under All only.
  * Shared with team is the team's shared designs, the person's own included.
+ * Starred is the person's own designs whose ids are in `starred`.
  */
 export function recentItems(
   chip: RecentChip,
   designs: readonly HomeDesign[],
   team: readonly TeamDesignSummary[],
   limit = RECENT_LIMIT,
+  starred: ReadonlySet<string> = new Set(),
 ): RecentItem[] {
   if (chip === 'shared') {
     return [...team]
@@ -75,6 +73,7 @@ export function recentItems(
   }
   const mode = chip === 'images' ? 'showcase' : chip === 'videos' ? 'motionAd' : null;
   return designs
+    .filter((design) => chip !== 'starred' || starred.has(design.id))
     // The kind from this device, else from the account (D-221).
     .filter((design) => mode === null || (design.summary?.mode ?? design.account?.mode) === mode)
     .slice(0, limit)
@@ -85,6 +84,7 @@ export function recentItems(
 export function designsLink(chip: RecentChip): string {
   switch (chip) {
     case 'all': return '/designs';
+    case 'starred': return '/designs?view=starred';
     case 'images': return '/designs?kind=image';
     case 'videos': return '/designs?kind=video';
     case 'shared': return '/designs?view=shared';
@@ -94,9 +94,10 @@ export function designsLink(chip: RecentChip): string {
 /** Each chip's empty state: what is missing, and the one thing to do about it. */
 export const EMPTY: Readonly<Record<RecentChip, { readonly words: string; readonly action: string; readonly href: string }>> = {
   all: { words: 'No designs yet.', action: 'New image', href: '/studio?new=image' },
+  starred: { words: 'No starred designs yet. Star a design from its menu in Designs.', action: 'Open Designs', href: '/designs' },
   images: { words: 'No images yet.', action: 'New image', href: '/studio?new=image' },
   videos: { words: 'No videos yet.', action: 'New video', href: '/studio?new=video' },
-  shared: { words: 'Nothing is shared with your team yet. Share a design from its menu in the studio.', action: 'Open the studio', href: '/studio' },
+  shared: { words: 'Nothing is shared with your team yet. Share a design from its menu in the studio.', action: 'Open Studio', href: '/studio' },
 };
 
 /* ── The phone's strip ─────────────────────────────────────────────────── */

@@ -209,23 +209,43 @@ test.describe('the library on a computer', () => {
     await expect(cards(page)).toHaveCount(6);
     await expect(card(page, 'Spring sale copy')).toBeVisible();
 
-    page.once('dialog', (asked) => { void asked.accept(); });
+    // Into the Bin at once, with Undo: nothing is deleted from here (D-220).
     await (await openMenu(page, 'Launch teaser')).getByRole('menuitem', { name: 'Move to Bin' }).click();
     await expect(card(page, 'Launch teaser')).toHaveCount(0);
     await expect(cards(page)).toHaveCount(5);
     await expect(page.getByRole('heading', { level: 1, name: 'Designs' })).toBeFocused();
-
-    // Said no: nothing changes.
-    page.once('dialog', (asked) => { void asked.dismiss(); });
-    await (await openMenu(page, 'Weekend story')).getByRole('menuitem', { name: 'Move to Bin' }).click();
-    await expect(cards(page)).toHaveCount(5);
+    const notice = page.locator('[data-library-notice]');
+    await expect(notice).toContainText('Moved “Launch teaser” to the Bin.');
+    await notice.getByRole('button', { name: 'Undo' }).click();
+    await expect(card(page, 'Launch teaser')).toBeVisible();
+    await expect(cards(page)).toHaveCount(6);
+    await expect(page.locator('[data-library-notice]')).toContainText('“Launch teaser” is back where it was.');
   });
 
-  test('shows the Bin’s place, and Home links here', async ({ page }) => {
+  test('the Bin is a view of the library: a binned design waits there, and only there can it be deleted for good', async ({ page }) => {
     await seedDesigns(page, DESIGNS);
+    await expect(cards(page)).toHaveCount(5, { timeout: 15_000 });
+    await (await openMenu(page, 'Weekend story')).getByRole('menuitem', { name: 'Move to Bin' }).click();
+    await expect(cards(page)).toHaveCount(4);
     await page.locator('[data-library-view-link="bin"]').click();
     await expect(page).toHaveURL(/\/designs\?view=bin$/);
-    await expect(page.locator('[data-library-bin]')).toContainText('The Bin is coming soon');
+    await expect(page.locator('[data-bin-design]')).toContainText('Weekend story');
+    await expect(page.getByRole('button', { name: 'Delete Weekend story forever' })).toBeVisible();
+    await expect(page.locator('[data-find-help="bin"]')).toBeVisible();
+    await page.getByRole('button', { name: 'Restore Weekend story' }).click();
+    await expect(page.locator('[data-bin-said]')).toContainText('Restored “Weekend story”.');
+    // Restoring a design that was never shared offers nothing more.
+    await expect(page.locator('[data-bin-share-again]')).toHaveCount(0);
+    await page.locator('[data-library-view-link="all"]').click();
+    await expect(cards(page)).toHaveCount(5);
+    // Delete forever is the Bin's alone.
+    await (await openMenu(page, 'Spring sale')).getByRole('menuitem').last().waitFor();
+    await expect(page.getByRole('menuitem', { name: /forever|^Delete/ })).toHaveCount(0);
+    await page.keyboard.press('Escape');
+  });
+
+  test('Home links here', async ({ page }) => {
+    await seedDesigns(page, DESIGNS);
     await page.goto('/home');
     await page.locator('[data-home-see-all]').click();
     await expect(page).toHaveURL(/\/designs$/);

@@ -34,9 +34,10 @@ test('a design’s picture made on one device shows on Home on another, to its o
   await openStudio(first, '/studio?template=pop-float&aspect=9:16&frozen=1500');
   // An edit, so the design is saved to the account and its picture drawn and sent.
   await first.locator('[data-app-menu]').click();
-  await first.getByRole('menuitem', { name: 'All designs' }).click();
+  await first.getByRole('menuitem', { name: /^Find a design/ }).click();
+  await first.getByRole('dialog', { name: 'Find a design' }).getByRole('option', { name: /^Manage designs/ }).click();
   await first.getByLabel('Design name').fill(name);
-  await first.getByRole('button', { name: 'Close All designs' }).click();
+  await first.getByRole('button', { name: 'Close Manage designs' }).click();
   let listed: Listed | undefined;
   await expect.poll(async () => {
     const answer = await (await first.request.get('/api/cloud/projects')).json() as { projects: Listed[] };

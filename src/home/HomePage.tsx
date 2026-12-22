@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { BRAND } from '@/brand';
 import { requestSignIn } from '@/account/signIn';
 import { firstName } from '@/account/identity';
@@ -11,6 +11,7 @@ import { messagesApi } from '@/messages/api';
 import { refreshUnread } from '@/messages/unread';
 import { openInbox } from '@/messages/inboxWindowState';
 import { FindHelp } from '@/library/FindHelp';
+import { useDeviceStars } from '@/library/stars';
 import type { InboxItem } from '@/messages/rules';
 import { AppShell, useShell } from '@/shell/AppShell';
 import { FileIcon, ImageIcon, VideoIcon } from '@/shell/icons';
@@ -420,7 +421,13 @@ function RecentSection({ data, now, onTeam }: { readonly data: HomeData; readonl
   const chips = chipsFor(onTeam);
   const designs = data.designs;
   const team = data.team?.state === 'ready' ? data.team.data.designs : [];
-  const items = recentItems(chip, designs ?? [], team);
+  const deviceStars = useDeviceStars();
+  const cloudList = data.cloud.state === 'ready' ? data.cloud.data : null;
+  const starred = useMemo(() => new Set([
+    ...deviceStars.keys(),
+    ...(cloudList ?? []).filter((entry) => (entry.starredAt ?? null) !== null).map((entry) => entry.id),
+  ]), [deviceStars, cloudList]);
+  const items = recentItems(chip, designs ?? [], team, RECENT_LIMIT, starred);
   const signedIn = data.viewer.status === 'signed-in';
   const me = signedIn ? data.viewer.account.id : null;
   const role = data.team?.state === 'ready' ? data.team.data.team?.role ?? null : null;

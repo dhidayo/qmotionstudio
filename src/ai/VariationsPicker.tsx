@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Project } from '@/document/types';
 import { ASPECT_RATIO } from '@/core/types';
 import { loadSamples, sampleNamesIn } from '@/media/samples';
+import { loadPlaceholder, usesSamples, withPlaceholders } from './placeholder';
 import { drawPicture } from '@/persist/picture';
 import { useMediaStore } from '@/ui/media/MediaProvider';
 
@@ -38,8 +39,11 @@ export function VariationsPicker({
       for (const project of projects) {
         let picture: Picture = { url: null, failed: true };
         try {
-          await loadSamples(media, { artboardLongestEdge: 1080, names: sampleNamesIn(project) });
-          const drawn = await drawPicture(project, media);
+          // The person's own photos where they have some; otherwise a plain frame, never unrelated sample photos (D-232).
+          const shown = usesSamples(project) ? withPlaceholders(project) : project;
+          if (shown !== project) await loadPlaceholder(media);
+          await loadSamples(media, { artboardLongestEdge: 1080, names: sampleNamesIn(shown) });
+          const drawn = await drawPicture(shown, media);
           if (drawn !== null) {
             const url = URL.createObjectURL(new Blob([drawn.bytes], { type: drawn.type }));
             urls.push(url);

@@ -4,6 +4,7 @@ import { BIN_KEEP_MS, DAY_MS } from '../src/cloud/binRules';
 import { AUTH_BASE_PATH } from './auth';
 import { handleApi, runScheduled } from './app';
 import { purgeBin } from './cloud/bin';
+import { pictureKey } from './cloud/pictures';
 import { mediaKey, r2CloudStorage } from './cloud/store';
 import type { Env } from './env';
 import { applyMigrations, memoryD1 } from './test/d1';
@@ -194,10 +195,13 @@ describe('the Bin: binning and restoring (D-220)', () => {
     await save(env, cookie, 'b', 'B', [common]);
     await save(env, cookie, 'c', 'C', [other]);
     for (const id of ['a', 'c']) await call(env, `/api/cloud/projects/${id}/bin`, { method: 'POST', cookie });
+    // Each design's small picture (D-221), as the studio stores it.
+    for (const id of ['a', 'b', 'c']) await env.MEDIA.put(pictureKey(owner, id), new Uint8Array([1, 2, 3]));
 
     const gone = await call(env, '/api/cloud/projects/c', { method: 'DELETE', cookie });
     expect(gone.status).toBe(200);
     expect(env.MEDIA.objects.has(mediaKey(owner, other))).toBe(false);
+    expect(env.MEDIA.objects.has(pictureKey(owner, 'c'))).toBe(false);
     expect((await bin(env, cookie)).map((d) => d.id)).toEqual(['a']);
 
     const emptied = await call(env, '/api/cloud/bin/empty', { method: 'POST', cookie });
@@ -206,6 +210,9 @@ describe('the Bin: binning and restoring (D-220)', () => {
     expect(await listed(env, cookie)).toEqual(['b']);
     expect(env.MEDIA.objects.has(mediaKey(owner, own))).toBe(false);
     expect(env.MEDIA.objects.has(mediaKey(owner, common))).toBe(true);
+    // Emptying the Bin takes the pictures of what it deleted, and only those (D-232).
+    expect(env.MEDIA.objects.has(pictureKey(owner, 'a'))).toBe(false);
+    expect(env.MEDIA.objects.has(pictureKey(owner, 'b'))).toBe(true);
   });
 
   it('stops sharing a shared design, says so, and does not share it again on restore', async () => {
@@ -249,6 +256,7 @@ describe('the Bin: the daily job (D-220)', () => {
     // "old" was binned 31 days ago.
     env.DB.sqlite.prepare('UPDATE cloud_project SET binned_at = ? WHERE owner_id = ? AND id = ?').run(now - 31 * DAY_MS, owner, 'old');
     env.DB.sqlite.prepare('UPDATE cloud_media SET created_at = ? WHERE owner_id = ?').run(now - 31 * DAY_MS, owner);
+    for (const id of ['old', 'recent', 'live']) await env.MEDIA.put(pictureKey(owner, id), new Uint8Array([1, 2, 3]));
 
     const purged = await purgeBin(env.DB, env.MEDIA, now);
     expect(purged).toEqual({ designs: 1, freedBytes: 1024 });
@@ -256,6 +264,10 @@ describe('the Bin: the daily job (D-220)', () => {
     expect(await listed(env, cookie)).toEqual(['live']);
     expect(env.MEDIA.objects.has(mediaKey(owner, old))).toBe(false);
     expect(env.MEDIA.objects.has(mediaKey(owner, kept))).toBe(true);
+    // The purge takes the design's picture with it (D-232); the others keep theirs.
+    expect(env.MEDIA.objects.has(pictureKey(owner, 'old'))).toBe(false);
+    expect(env.MEDIA.objects.has(pictureKey(owner, 'recent'))).toBe(true);
+    expect(env.MEDIA.objects.has(pictureKey(owner, 'live'))).toBe(true);
     expect(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM cloud_version WHERE owner_id = ? AND project_id = ?').get(owner, 'old')).toEqual({ n: 0 });
 
     // The scheduled run does the same, and reports it.

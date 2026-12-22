@@ -7,8 +7,15 @@ import type { DesignSummary } from '@/persist/summaries';
 import { ago } from '@/home/time';
 import { WHERE_WORDS } from '@/home/where';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
+import { useLayout } from '@/ui/shell/useLayout';
 import { copyDesign, renameDesign } from './actions';
-import { moveToBin } from './binActions';
+import { moveToBin, restoreFromBin } from './binActions';
+import { FindHelp } from './FindHelp';
+import { FolderRail } from './FolderRail';
+import { filterByFolder, folderCounts, folderIndex, type FolderDesign, type FolderView } from './folderRules';
+import { useFolderSync, useFolders } from './folders';
+import { MoveToFolderDialog } from './MoveToFolderDialog';
+import { shareAgain } from './shareAgain';
 import {
   applyQuery, isNarrowed, MAX_SEARCH, readQuery, SHAPES, viewCounts, writeQuery,
   type KindFilter, type LibraryDesign, type LibraryQuery, type LibrarySort, type LibraryView as ViewId, type OwnerFilter,
@@ -28,8 +35,11 @@ import { useLibrary, type LibraryData } from './useLibrary';
  * drawn a page at a time as it scrolls into view (PAGE), and the filtering
  * itself is a few milliseconds (model.test.ts).
  *
- * Each card has a menu to open, rename, copy, star or move a design to the
- * Bin without opening it. Nothing about the visit is counted or sent.
+ * Each card has a menu to open, rename, copy, star, file in a folder or
+ * move a design to the Bin without opening it; a teammate's design offers
+ * Open only. Signed in, the folders (D-224) sit beside the designs on a
+ * computer and in a picker on a phone. Nothing about the visit is counted
+ * or sent.
  */
 
 const BinView = lazy(() => import('./BinView'));
@@ -41,6 +51,12 @@ const VIEW_NAMES: Readonly<Record<ViewId, string>> = { all: 'All designs', starr
 const SORT_NAMES: Readonly<Record<LibrarySort, string>> = { edited: 'Last edited', created: 'Date created', name: 'Name, A to Z' };
 const KIND_NAMES: Readonly<Record<KindFilter, string>> = { any: 'All kinds', image: 'Images', video: 'Videos' };
 const OWNER_NAMES: Readonly<Record<OwnerFilter, string>> = { any: 'Anyone’s', mine: 'Mine', shared: 'Shared with the team' };
+
+/** A design as the folders know it (D-224): whose it is, and whether the team has it. */
+const folderDesign = (design: LibraryDesign): FolderDesign => ({ ownerId: design.ownerId ?? '', projectId: design.id, onTeam: design.shared });
+
+/** A short note over the page, with one thing to do (Undo, Share with the team again); gone after a while. */
+type Notice = { readonly words: string; readonly action?: { readonly label: string; readonly run: () => void } };
 
 function plural(n: number, one: string, many = `${one}s`): string {
   return `${n.toLocaleString('en-GB')} ${n === 1 ? one : many}`;
@@ -95,6 +111,28 @@ export function LibraryView(): React.JSX.Element {
   const views: readonly ViewId[] = onTeam || view === 'shared' ? ['all', 'starred', 'shared', 'bin'] : ['all', 'starred', 'bin'];
   const countOf = (id: ViewId): number | null => (id === 'bin' || data.designs === null ? null : counts[id]);
 
+  // The folders (D-224): signed in to the account only. Choosing one narrows the view as the other choices do.
+  const signedIn = data.home.viewer.status === 'signed-in' && data.home.viewer.server;
+  useFolderSync(signedIn);
+  const folderData = useFolders((state) => state.data);
+  const [folder, setFolder] = useState<FolderView>(null);
+  const index = useMemo(() => folderIndex(folderData), [folderData]);
+  const shownFolder = signedIn ? folder : null;
+  const inFolder = useMemo(
+    () => (results === null || shownFolder === null ? results : filterByFolder(results, shownFolder, index, folderDesign)),
+    [results, shownFolder, index],
+  );
+  const folderTotals = useMemo(() => folderCounts(data.designs ?? [], index, folderDesign), [data.designs, index]);
+  const [moving, setMoving] = useState<LibraryDesign | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  useEffect(() => {
+    if (notice === null) return undefined;
+    const timer = window.setTimeout(() => { setNotice(null); }, notice.action === undefined ? 6000 : 10_000);
+    return () => { window.clearTimeout(timer); };
+  }, [notice]);
+  const { refresh } = data.home;
+  const tellNotice = useCallback((next: Notice) => { setNotice(next); say(next.words); }, [say]);
+
   return (
     <div className="lib" data-library data-library-view={view}>
       <div className="lib-head">
@@ -126,30 +164,62 @@ export function LibraryView(): React.JSX.Element {
         </ul>
       </nav>
       {/*
-        Folders (2.7) go here: a picker row under the views on a phone, and a
-        list beside the designs on a computer (the `lib-folders` area of the
-        grid in library.css, empty until then).
+        The folders (D-224): a list beside the designs on a computer, a
+        picker under the views on a phone (library.css's `lib-folders`).
       */}
+      {signedIn && view !== 'bin' && (
+        <div className="lib-folders" data-library-folders>
+          <FolderRail view={folder} onView={setFolder} counts={folderTotals} />
+        </div>
+      )}
       <div className="lib-body">
         {view === 'bin'
-          ? <Suspense fallback={<p className="hm-quiet" role="status">Loading the Bin…</p>}><BinView /></Suspense>
+          ? (
+            <>
+              <Suspense fallback={<p className="hm-quiet" role="status">Loading the Bin…</p>}><BinView /></Suspense>
+              <FindHelp place="bin" className="lib-find-help" />
+            </>
+          )
           : (
             <>
               <Toolbar query={query} change={change} onTeam={onTeam} />
               <Results
                 data={data}
                 query={shown}
-                results={results}
+                results={inFolder}
                 now={now}
                 labels={labels}
                 say={say}
+                notify={tellNotice}
                 onTeam={onTeam}
-                clear={() => { change({ ...query, q: '', kind: 'any', shape: 'any', owner: 'any' }); }}
+                canFile={signedIn}
+                onMove={setMoving}
+                clear={() => { change({ ...query, q: '', kind: 'any', shape: 'any', owner: 'any' }); setFolder(null); }}
                 afterRemove={focusHeading}
               />
+              <FindHelp place={query.view === 'shared' ? 'shared' : 'library'} className="lib-find-help" />
             </>
           )}
       </div>
+      {moving !== null && (
+        <MoveToFolderDialog
+          design={{ ownerId: moving.ownerId ?? '', projectId: moving.id, name: moving.name, onTeam: moving.shared, saved: moving.inAccount || !moving.mine }}
+          onClose={() => { setMoving(null); }}
+          // A Team folder may have shared it: the team's designs are asked again.
+          onMoved={(words) => { if (words !== '') tellNotice({ words }); refresh(); }}
+        />
+      )}
+      {notice !== null && (
+        <div className="ui-toast lib-notice" data-library-notice>
+          <span>{notice.words}</span>
+          {notice.action !== undefined && (
+            <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" data-library-notice-action onClick={() => { const run = notice.action?.run; setNotice(null); run?.(); }}>
+              {notice.action.label}
+            </button>
+          )}
+          <button type="button" className="ui-btn ui-btn--quiet ui-btn--sm" aria-label="Close" onClick={() => { setNotice(null); }}>✕</button>
+        </div>
+      )}
       <p role="status" className="sr-only" data-library-status>{said}</p>
     </div>
   );
@@ -205,8 +275,38 @@ function Choice<T extends string>({ label, value, options, names, onChange, data
 
 function Toolbar({ query, change, onTeam }: { readonly query: LibraryQuery; readonly change: (next: LibraryQuery) => void; readonly onTeam: boolean }): React.JSX.Element {
   const shapes: readonly ('any' | Aspect)[] = ['any', ...SHAPES];
+  // A phone folds the choices behind one button, so the designs start near the top; the search and the views stay.
+  const phone = useLayout() === 'phone';
+  const [unfolded, setUnfolded] = useState(false);
+  const panel = useId();
+  const chosen = (query.sort !== 'edited' ? 1 : 0) + (query.kind !== 'any' ? 1 : 0) + (query.shape !== 'any' ? 1 : 0) + (query.owner !== 'any' ? 1 : 0);
+  const layoutSwitch = (
+    <div className="hm-switch lib-layout" role="group" aria-label="Show as">
+      {(['grid', 'list'] as const).map((layout) => (
+        <button key={layout} type="button" aria-pressed={query.layout === layout} data-library-layout={layout} onClick={() => { change({ ...query, layout }); }}>
+          {layout === 'grid' ? 'Grid' : 'List'}
+        </button>
+      ))}
+    </div>
+  );
+  if (phone && !unfolded) {
+    return (
+      <div className="lib-toolbar lib-toolbar--folded" data-library-toolbar="folded">
+        <button type="button" className="ui-btn ui-btn--secondary lib-filter-button" aria-expanded={false} aria-controls={panel} data-library-filter-button onClick={() => { setUnfolded(true); }}>
+          Filter and sort{chosen > 0 && <span className="lib-count" aria-label={`, ${plural(chosen, 'choice')} made`}>{chosen}</span>}
+        </button>
+        {layoutSwitch}
+      </div>
+    );
+  }
   return (
     <div className="lib-toolbar" data-library-toolbar>
+      {phone && (
+        <button type="button" className="ui-btn ui-btn--secondary lib-filter-button" aria-expanded aria-controls={panel} data-library-filter-button onClick={() => { setUnfolded(false); }}>
+          Hide filter and sort
+        </button>
+      )}
+      <div id={panel} className="contents">
       <Choice label="Sort by" value={query.sort} options={['edited', 'created', 'name'] as const} names={(s) => SORT_NAMES[s]} onChange={(sort) => { change({ ...query, sort }); }} data="sort" />
       <Choice label="Kind" value={query.kind} options={['any', 'image', 'video'] as const} names={(k) => KIND_NAMES[k]} onChange={(kind) => { change({ ...query, kind }); }} data="kind" />
       <Choice
@@ -220,13 +320,8 @@ function Toolbar({ query, change, onTeam }: { readonly query: LibraryQuery; read
       {onTeam && query.view === 'all' && (
         <Choice label="Whose" value={query.owner} options={['any', 'mine', 'shared'] as const} names={(o) => OWNER_NAMES[o]} onChange={(owner) => { change({ ...query, owner }); }} data="owner" />
       )}
-      <div className="hm-switch lib-layout" role="group" aria-label="Show as">
-        {(['grid', 'list'] as const).map((layout) => (
-          <button key={layout} type="button" aria-pressed={query.layout === layout} data-library-layout={layout} onClick={() => { change({ ...query, layout }); }}>
-            {layout === 'grid' ? 'Grid' : 'List'}
-          </button>
-        ))}
       </div>
+      {layoutSwitch}
     </div>
   );
 }
@@ -251,14 +346,18 @@ function useWindow(total: number, reset: unknown): { readonly limit: number; rea
   return { limit: Math.min(limit, total), end };
 }
 
-function Results({ data, query, results, now, labels, say, onTeam, clear, afterRemove }: {
+function Results({ data, query, results, now, labels, say, notify, onTeam, canFile, onMove, clear, afterRemove }: {
   readonly data: LibraryData;
   readonly query: LibraryQuery;
   readonly results: readonly LibraryDesign[] | null;
   readonly now: number;
   readonly labels: boolean;
   readonly say: (words: string) => void;
+  readonly notify: (notice: Notice) => void;
   readonly onTeam: boolean;
+  /** Signed in to the account: a design can be filed in a folder. */
+  readonly canFile: boolean;
+  readonly onMove: (design: LibraryDesign) => void;
   readonly clear: () => void;
   readonly afterRemove: () => void;
 }): React.JSX.Element {
@@ -271,7 +370,8 @@ function Results({ data, query, results, now, labels, say, onTeam, clear, afterR
 
   const { toggleStar } = data;
   const { refresh } = data.home;
-  const act = useCallback(async (design: LibraryDesign, action: 'copy' | 'star' | 'bin') => {
+  const act = useCallback(async (design: LibraryDesign, action: CardAction) => {
+    if (action === 'move') { onMove(design); return; }
     if (action === 'star') { say(await toggleStar(design)); return; }
     if (action === 'copy') {
       const result = await copyDesign(design);
@@ -279,17 +379,31 @@ function Results({ data, query, results, now, labels, say, onTeam, clear, afterR
       if (result.ok) refresh();
       return;
     }
+    // Into the Bin (D-220), never deleted from here: Undo puts it back, and the Bin keeps it for 30 days.
     try {
-      if (!await moveToBin(design)) return;
-      say(`Deleted “${design.name}”.`);
+      const result = await moveToBin(design);
+      if (!result.ok) { notify({ words: result.message }); return; }
+      const undo = async (): Promise<void> => {
+        const back = await restoreFromBin(design.id);
+        if (!back.ok) { notify({ words: back.message }); return; }
+        refresh();
+        // Restoring never shares it again by itself (D-220): the person chooses.
+        notify(back.wasShared === true || result.unshared === true
+          ? { words: `“${design.name}” is back, no longer shared with your team.`, action: { label: 'Share with the team again', run: () => { void shareAgain(design.id).then(notify).then(refresh); } } }
+          : { words: `“${design.name}” is back where it was.` });
+      };
+      notify({
+        words: `Moved “${design.name}” to the Bin.${result.unshared === true ? ' It is no longer shared with your team.' : ''}`,
+        action: { label: 'Undo', run: () => { void undo(); } },
+      });
       refresh();
       afterRemove();
     } catch (error: unknown) {
-      console.error('Could not delete the design.', error);
-      say(error instanceof Error && error.message !== '' ? error.message : 'Could not delete that design. Try again.');
+      console.error('Could not move the design to the Bin.', error);
+      notify({ words: 'Could not move that design to the Bin. Try again.' });
       refresh();
     }
-  }, [toggleStar, refresh, say, afterRemove]);
+  }, [toggleStar, refresh, say, notify, onMove, afterRemove]);
 
   return (
     <section className="lib-results" aria-labelledby="lib-results-title" aria-busy={results === null || waitingForAccount} data-library-results>
@@ -302,7 +416,7 @@ function Results({ data, query, results, now, labels, say, onTeam, clear, afterR
       {results !== null && total > 0 && (
         <ul className={query.layout === 'list' ? 'lib-list' : 'hm-grid lib-grid'} data-library-cards>
           {results.slice(0, limit).map((design) => (
-            <Card key={design.key} design={design} now={now} labels={labels} onRename={setRenaming} onAct={act} />
+            <Card key={design.key} design={design} now={now} labels={labels} canFile={canFile} onRename={setRenaming} onAct={act} />
           ))}
         </ul>
       )}
@@ -342,7 +456,7 @@ function Empty({ query, narrowed, onTeam, waiting, clear }: {
         <p className="lib-empty-title">{query.q.trim() !== '' ? `No designs match “${query.q.trim()}”` : 'No designs match these choices'}</p>
         <p className="hm-quiet">Check the spelling, or show every kind and shape.</p>
         <button type="button" className="ui-btn ui-btn--secondary lib-clear" onClick={clear} data-library-clear>Clear the search and choices</button>
-        {/* "Can't find a design?" (2.6, src/library/FindHelp.tsx) goes here, under an empty search. */}
+        <FindHelp place="search" open />
       </div>
     );
   }
@@ -402,12 +516,15 @@ function StarGlyph({ filled }: { readonly filled: boolean }): React.JSX.Element 
 }
 
 /** Drawn again only when its own design changes, so typing in the search never redraws every card. */
-const Card = memo(function Card({ design, now, labels, onRename, onAct }: {
+type CardAction = 'copy' | 'star' | 'bin' | 'move';
+
+const Card = memo(function Card({ design, now, labels, canFile, onRename, onAct }: {
   readonly design: LibraryDesign;
   readonly now: number;
   readonly labels: boolean;
+  readonly canFile: boolean;
   readonly onRename: (design: LibraryDesign) => void;
-  readonly onAct: (design: LibraryDesign, action: 'copy' | 'star' | 'bin') => Promise<void>;
+  readonly onAct: (design: LibraryDesign, action: CardAction) => Promise<void>;
 }): React.JSX.Element {
   const meta = useId();
   return (
@@ -427,7 +544,7 @@ const Card = memo(function Card({ design, now, labels, onRename, onAct }: {
           {design.viewOnly && <span className="hm-where">View and comment</span>}
         </span>
       </a>
-      <CardMenu design={design} onRename={onRename} onAct={onAct} />
+      <CardMenu design={design} canFile={canFile} onRename={onRename} onAct={onAct} />
     </li>
   );
 });
@@ -446,10 +563,11 @@ function MoreGlyph(): React.JSX.Element {
  * closes it and focus goes back to the button; Tab or a press elsewhere
  * closes it too.
  */
-function CardMenu({ design, onRename, onAct }: {
+function CardMenu({ design, canFile, onRename, onAct }: {
   readonly design: LibraryDesign;
+  readonly canFile: boolean;
   readonly onRename: (design: LibraryDesign) => void;
-  readonly onAct: (design: LibraryDesign, action: 'copy' | 'star' | 'bin') => Promise<void>;
+  readonly onAct: (design: LibraryDesign, action: CardAction) => Promise<void>;
 }): React.JSX.Element {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -494,7 +612,7 @@ function CardMenu({ design, onRename, onAct }: {
     else if (event.key === 'End') move(items.length - 1);
   };
 
-  const run = (action: 'copy' | 'star' | 'bin'): void => {
+  const run = (action: CardAction): void => {
     close(true);
     setBusy(true);
     void onAct(design, action).finally(() => { setBusy(false); });
@@ -525,6 +643,7 @@ function CardMenu({ design, onRename, onAct }: {
               <button type="button" role="menuitem" className="ui-menu-item lib-menu-item" data-library-action="rename" onClick={() => { close(true); onRename(design); }}>Rename…</button>
               <button type="button" role="menuitem" className="ui-menu-item lib-menu-item" data-library-action="copy" onClick={() => { run('copy'); }}>Make a copy</button>
               <button type="button" role="menuitem" className="ui-menu-item lib-menu-item" data-library-action="star" onClick={() => { run('star'); }}>{design.starred ? 'Remove star' : 'Star'}</button>
+              {canFile && <button type="button" role="menuitem" className="ui-menu-item lib-menu-item" data-library-action="move" onClick={() => { close(false); void onAct(design, 'move'); }}>Move to folder…</button>}
               <div role="separator" className="ui-menu-rule lib-menu-rule" />
               <button type="button" role="menuitem" className="ui-menu-item lib-menu-item" data-danger="" data-library-action="bin" onClick={() => { run('bin'); }}>Move to Bin</button>
             </>

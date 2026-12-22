@@ -13,6 +13,7 @@ import { useUnread } from '@/messages/unread';
 import { LEGAL_PAGES } from '@/legal/pages';
 import { Mark, ThemeButton } from '@/landing/chrome';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
+import { SiteSwitcher } from '@/switcher/SiteSwitcher';
 import { chord, isApplePlatform } from '@/ui/shell/platform';
 import type { Remote } from '@/home/useHome';
 import '@/landing/landing.css';
@@ -109,7 +110,7 @@ function useMedia(query: string): boolean {
 
 const PLACE: Readonly<Record<ShellPage, AccountPlace>> = {
   home: 'home',
-  designs: 'other',
+  designs: 'designs',
   inbox: 'inbox',
   account: 'profile',
   team: 'team',
@@ -214,6 +215,11 @@ export function AppShell({ page, usage, children }: {
             <YouChoices account={account} page={page} onClose={() => { setSheet(null); }} />
           </Sheet>
         )}
+        {/*
+          The quick switcher (D-222), signed in or out: "Search designs" above and Ctrl+K (⌘K)
+          open it. The account menu mounts one too; only the first on the page answers (switcherState).
+        */}
+        <SiteSwitcher />
       </div>
     </ShellContext.Provider>
   );

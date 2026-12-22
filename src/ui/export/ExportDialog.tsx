@@ -996,7 +996,7 @@ function Finished({
 }): React.JSX.Element {
   const caption = useEditor((s) => s.project.caption ?? '');
   const hasCaption = caption.trim() !== '';
-  const mb = (bytes: number): string => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+  const mb = (bytes: number): string => `${(bytes / 1_000_000).toFixed(1)} MB`;
   const first = made[0];
 
   return (
@@ -1008,7 +1008,7 @@ function Finished({
         kind === 'video' ? (
           <p className="mb-3 text-[11.5px] leading-relaxed text-ink-muted">
             Saved <strong className="text-ink">{first.file.name}</strong> —{' '}
-            {(first.file.size / 1024 / 1024).toFixed(1)}MB in {(took ?? 0).toFixed(1)}s.
+            {(first.file.size / 1_000_000).toFixed(1)} MB in {(took ?? 0).toFixed(1)}s.
           </p>
         ) : (
           <p className="mb-3 text-[11.5px] leading-relaxed text-ink-muted" data-image-done>
@@ -1083,7 +1083,7 @@ function SaveToPhotos({ kind, made, caption }: { kind: 'video' | 'image'; made: 
   return (
     <div className="mb-3" data-save-to-photos>
       <p className="mb-2 text-[12px] leading-relaxed text-ink-muted">
-        {nouns} ready{made.length === 1 && made[0] !== undefined ? ` · ${(made[0].file.size / 1024 / 1024).toFixed(1)} MB` : ''}.{' '}
+        {nouns} ready{made.length === 1 && made[0] !== undefined ? ` · ${(made[0].file.size / 1_000_000).toFixed(1)} MB` : ''}.{' '}
         {apple
           ? <>Tap <strong className="text-ink">Save to Photos</strong>, then <strong className="text-ink">{kind === 'video' ? 'Save Video' : 'Save Image'}</strong>.</>
           : made.length === 1 ? 'Save it to your gallery or send it straight to an app.' : 'Save them to your gallery or send them straight to an app.'}

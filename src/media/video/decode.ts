@@ -42,7 +42,7 @@ export async function decodeVideo(
 ): Promise<MediaEntry> {
   if (blob.size > MAX_VIDEO_BYTES) {
     throw new UnsupportedVideoError(
-      `"${options.name}" is ${(blob.size / 1024 / 1024).toFixed(0)}MB. ` +
+      `"${options.name}" is ${(blob.size / 1_000_000).toFixed(0)} MB. ` +
       `Custom media is capped at ${MAX_VIDEO_BYTES / 1024 / 1024}MB — trim the clip first.`,
     );
   }

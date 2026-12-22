@@ -1,27 +1,23 @@
 import { useEffect } from 'react';
 import { BRAND } from '@/brand';
-import { Footer, Header } from '@/landing/Landing';
-import '@/landing/landing.css';
+import { AppShell } from '@/shell/AppShell';
 import '@/home/home.css';
 import './library.css';
 import { LibraryView } from './LibraryView';
 
 /**
  * The library page, `/designs` (D-219), drawn by the site's code without the
- * editor: the site's bar and footer around the library's body
- * (./LibraryView.tsx), which a shared frame of signed-in pages can later
- * hold in their place.
+ * editor, inside the frame of signed-in pages (src/shell/AppShell.tsx): its
+ * top bar with Search designs, the sidebar or the phone's tab bar, and the
+ * footer, around the library's body (./LibraryView.tsx).
  */
 export function LibraryPage(): React.JSX.Element {
   useEffect(() => { document.title = `Designs · ${BRAND.name}`; }, []);
   return (
-    <div className="lp hm" data-library-page>
-      <a href="#main" className="lp-skip">Skip to content</a>
-      <Header page="designs" />
-      <main id="main" tabIndex={-1} className="lp-wrap lib-main">
+    <AppShell page="designs">
+      <div className="hm lib-main" data-library-page>
         <LibraryView />
-      </main>
-      <Footer page="designs" />
-    </div>
+      </div>
+    </AppShell>
   );
 }

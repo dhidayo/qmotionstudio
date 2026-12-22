@@ -30,7 +30,8 @@ describe('the storage panel’s answer (D-223)', () => {
     expect(formatBytes(300)).toBe('1 KB');
     expect(formatBytes(12_400)).toBe('12 KB');
     expect(formatBytes(3_420_000)).toBe('3.4 MB');
-    expect(formatBytes(800_000_000)).toBe('800 MB');
+    expect(formatBytes(800_000_000)).toBe('800.0 MB');
+    expect(formatBytes(312_000_000)).toBe('312.0 MB');
     expect(formatBytes(GB)).toBe('1 GB');
     expect(formatBytes(1_254_000_000)).toBe('1.25 GB');
     expect(formatBytes(20 * GB)).toBe('20 GB');
@@ -39,7 +40,7 @@ describe('the storage panel’s answer (D-223)', () => {
   it('says by how much the allowance is passed, never a capped 100%', () => {
     expect(usedNote(800_000_000, GB)).toBe('80%');
     expect(usedNote(GB, GB)).toBe('100%');
-    expect(usedNote(1_400_000_000, GB)).toBe('400 MB over');
+    expect(usedNote(1_400_000_000, GB)).toBe('400.0 MB over');
     expect(usedNote(23 * GB, 20 * GB)).toBe('3 GB over');
   });
 

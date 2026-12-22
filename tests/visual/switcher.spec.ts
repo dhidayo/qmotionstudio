@@ -106,7 +106,7 @@ test.describe('in the studio', () => {
     await expect(dialog(page)).toHaveCount(0);
   });
 
-  test('works while typing in a field, and Manage designs keeps renaming, copying and deleting', async ({ page }) => {
+  test('works while typing in a field, and Manage designs keeps renaming, copying and moving to the Bin', async ({ page }) => {
     await page.goto('/studio');
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);
@@ -120,7 +120,9 @@ test.describe('in the studio', () => {
     await expect(manage).toBeVisible();
     await expect(manage.getByLabel('Design name')).toBeVisible();
     await expect(manage.getByRole('button', { name: /^Make a copy of/ })).toBeVisible();
-    await expect(manage.getByRole('button', { name: /^Delete / })).toBeVisible();
+    await expect(manage.getByRole('button', { name: /^Move .* to the Bin$/ })).toBeVisible();
+    // Deleting for good is the Bin's alone (D-220).
+    await expect(manage.getByRole('button', { name: /^Delete / })).toHaveCount(0);
     // Ctrl+K leaves another window be.
     await page.keyboard.press('ControlOrMeta+k');
     await expect(dialog(page)).toHaveCount(0);
@@ -210,10 +212,10 @@ test.describe('on Home', () => {
     await page.waitForURL(/\/studio\?project=prj_menu$/);
   });
 
-  test('the Find a design button opens it, and focus comes back to the button', async ({ page }) => {
+  test('the top bar’s Search designs opens it once, and focus comes back to the button', async ({ page }) => {
     await seed(page);
-    const button = page.locator('[data-home-find]');
-    await expect(button).toHaveAccessibleName(/Find a design/);
+    const button = page.locator('[data-shell-search]');
+    await expect(button).toHaveAccessibleName(/Search designs/);
     await button.click();
     await expect(box(page)).toBeFocused();
     await box(page).fill('new image');

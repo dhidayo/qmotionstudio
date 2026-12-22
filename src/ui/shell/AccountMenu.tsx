@@ -107,11 +107,11 @@ function PersonGlyph(): React.JSX.Element {
   );
 }
 
-/** "12.4 MB", for the storage this device holds. */
+/** "12.4 MB", for the storage this device holds: decimal units, as everywhere else (1 GB is 1,000,000,000 bytes). */
 function bytes(n: number): string {
-  if (n < 1024 * 1024) return `${Math.max(1, Math.round(n / 1024))} KB`;
-  if (n < 1024 * 1024 * 1024) return `${(n / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(n / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (n < 1_000_000) return `${String(Math.max(1, Math.round(n / 1_000)))} KB`;
+  if (n < 1_000_000_000) return `${(n / 1_000_000).toFixed(1)} MB`;
+  return `${(n / 1_000_000_000).toFixed(1)} GB`;
 }
 
 function useStorageUsed(): string | null {

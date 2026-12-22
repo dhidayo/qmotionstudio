@@ -15,7 +15,7 @@ import { ASPECTS, type Aspect } from '@/core/types';
  *   ?frozen=<ms>     park the playhead at an exact time
  *   ?duration=<ms>   the scene's length, for a still taken on the design's own timing (D-181)
  *   ?thumb=<px>      cap the preview's short edge, for thumbnail capture
- *   ?perf=1          show the frame-rate readout in a production build too (D-154)
+ *   ?perf=1          show the frame-rate readout on a phone, on the development server only (D-154, D-232)
  */
 export type RenderParams = {
   readonly template: string | null;

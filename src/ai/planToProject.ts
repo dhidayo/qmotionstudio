@@ -7,7 +7,6 @@ import { totalDurationMs } from '@/document/select/timeline';
 import type { FontId, LookSettings, PhotoInput, Project, Scene, TextStyle } from '@/document/types';
 import { designLook } from '@/templates/looks';
 import { loadTemplate } from '@/templates/registry';
-import { beatSamples, designSamples } from '@/templates/samplePhotos';
 import { lookPreset, withLookPreset } from '@/templates/_shared/look';
 import type { AdTemplate, SceneTemplate, Template } from '@/templates/schema';
 import { AI_MUSIC } from './catalogue';
@@ -89,9 +88,10 @@ export function buildProject(plan: ValidPlan, templates: ReadonlyMap<string, Tem
     const template = sceneTemplate(templates, step.templateId);
     const beat = film?.scenes[index];
     let photos: PhotoInput[];
-    if (step.photos === 'mine' && options.photoIds.length > 0) {
-      const samples = film ? beatSamples(film.id, step.templateId) : designSamples(step.templateId);
-      photos = dealPhotos(options.photoIds, step.photoCount, cursor, samples);
+    // The person's own photos wherever they have some (D-232): every spot, even where the plan
+    // asked for samples, and repeated rather than filled with unrelated sample photos.
+    if (options.photoIds.length > 0) {
+      photos = dealPhotos(options.photoIds, step.photoCount, cursor, options.photoIds);
       const used = Math.min(step.photoCount, options.photoIds.length);
       cursor += used === options.photoIds.length ? 1 : used;
     } else {
@@ -120,7 +120,7 @@ export function buildProject(plan: ValidPlan, templates: ReadonlyMap<string, Tem
   });
 
   const base = createProject({ name: plan.name, aspect: plan.aspect, mode: plan.mode === 'image' ? 'showcase' : 'motionAd' });
-  const usesOwn = plan.scenes.some((scene) => scene.photos === 'mine') && options.photoIds.length > 0;
+  const usesOwn = plan.scenes.some((scene) => scene.photoCount > 0) && options.photoIds.length > 0;
   let project: Project = {
     ...base,
     scenes,

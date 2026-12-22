@@ -91,7 +91,8 @@ export function PhoneLayout({
         <main ref={stage} id="studio-main" tabIndex={-1} className="phone-stage relative min-h-0 flex-1 touch-none bg-stage outline-none" data-toast-anchor data-phone-stage>
           <Artboard project={project} clock={clock} rig={rig} media={media} padding={12} />
           {/* §14's readout on a phone too, when asked for with ?perf=1 (D-171); never by default, even in development. */}
-          {renderParams().perf && <PerfOverlay rig={rig} />}
+          {/* On a phone only when asked (?perf=1), and only on the development server (D-232). */}
+          {import.meta.env.DEV && renderParams().perf && <PerfOverlay rig={rig} />}
         </main>
         <div className="phone-side contents" data-phone-side>
           {/* A test release is open to anyone with the link, so it says what it is, on one line in its own strip under

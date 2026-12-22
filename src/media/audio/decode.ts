@@ -52,7 +52,7 @@ export async function decodeAudio(
 ): Promise<MediaEntry> {
   if (blob.size > MAX_AUDIO_BYTES) {
     throw new UnsupportedAudioError(
-      `"${options.name}" is ${(blob.size / 1024 / 1024).toFixed(0)}MB. ` +
+      `"${options.name}" is ${(blob.size / 1_000_000).toFixed(0)} MB. ` +
       `Audio is capped at ${MAX_AUDIO_BYTES / 1024 / 1024}MB — a compressed MP3 or M4A will be well under it.`,
     );
   }

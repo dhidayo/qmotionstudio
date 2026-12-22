@@ -15,6 +15,37 @@
   grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
+/* Signed in, the folders sit beside the designs on a computer (D-224) and above them on a phone, as FolderRail's picker. */
+.lib-folders { grid-area: folders; min-width: 0; }
+@media (min-width: 1024px) {
+  .lib:has(> .lib-folders) {
+    grid-template-areas: 'head head' 'views views' 'folders body';
+    grid-template-columns: 220px minmax(0, 1fr);
+    column-gap: 28px;
+  }
+  .lib-folders { align-self: start; position: sticky; top: 76px; }
+}
+.lib-find-help { margin-top: 8px; }
+
+/* Undo and Share with the team again: a short note at the foot of the screen, above a phone's tab bar. */
+.lib-notice {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + var(--sh-tabbar, 0px));
+  z-index: 57;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: min(520px, calc(100% - 32px));
+  padding: 10px 12px 10px 16px;
+  font-size: 14px;
+  transform: translateX(-50%);
+}
+@media (max-width: 599px) {
+  .lib-notice { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
+
 .lib-head { grid-area: head; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 .lib-views { grid-area: views; }
 .lib-body { grid-area: body; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -114,8 +145,12 @@
   background-repeat: no-repeat;
 }
 .lib-layout { margin-left: auto; }
+/* A phone's "Filter and sort": one button, with the grid or list switch beside it. */
+.lib-filter-button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; }
+.lib-toolbar--folded { display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; }
 @media (max-width: 640px) {
-  .lib-toolbar { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lib-toolbar:not(.lib-toolbar--folded) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lib-toolbar .lib-filter-button { grid-column: 1 / -1; justify-self: start; }
   .lib-select { width: 100%; }
   .lib-layout { margin-left: 0; justify-self: start; grid-column: 1 / -1; }
 }
@@ -129,7 +164,10 @@
 .lib-item { position: relative; min-width: 0; }
 .lib-star { display: inline-flex; flex: none; color: var(--c-pro); }
 .lib-name { overflow: hidden; text-overflow: ellipsis; }
-.lib-menu-wrap { position: absolute; top: 14px; right: 14px; }
+/* Beside the name, under the picture, so it never covers the design's shape or picture. */
+.lib-menu-wrap { position: absolute; right: 6px; bottom: 8px; }
+.lib-grid .lib-card .hm-card-name,
+.lib-grid .lib-card .hm-card-meta { padding-right: 44px; }
 .lib-menu-button {
   display: grid;
   place-items: center;
@@ -157,6 +195,8 @@
   color: var(--c-ink);
 }
 .lib-menu--start { right: auto; left: 0; }
+/* From the foot of a card, the menu opens upwards, over the card's own picture. */
+.lib-grid .lib-menu { top: auto; bottom: calc(100% + 6px); }
 .lib-menu-item {
   display: flex;
   align-items: center;

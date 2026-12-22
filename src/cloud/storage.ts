@@ -119,7 +119,8 @@ export function parseStorageReport(value: unknown): StorageReport | null {
 export function formatBytes(n: number): string {
   const bytes = Math.max(0, n);
   if (bytes < 1_000_000) return `${String(Math.max(bytes === 0 ? 0 : 1, Math.round(bytes / 1000)))} KB`;
-  if (bytes < 1_000_000_000) return `${trimmed(bytes / 1_000_000, 1)} MB`;
+  // One decimal place, as the storage meter shows it (D-232): "312.0 MB of 1 GB".
+  if (bytes < 1_000_000_000) return `${(bytes / 1_000_000).toFixed(1)} MB`;
   return `${trimmed(bytes / 1_000_000_000, 2)} GB`;
 }
 

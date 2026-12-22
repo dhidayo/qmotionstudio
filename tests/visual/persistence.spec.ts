@@ -243,7 +243,7 @@ test.describe('the project list (§13)', () => {
     await page.getByRole('button', { name: 'Move Original copy to the Bin', exact: true }).click();
     await expect(rows(page)).toHaveCount(1);
     await expect(page.getByLabel('Design name')).toHaveValue('Original');
-    await page.getByRole('button', { name: 'Close All designs' }).click();
+    await page.getByRole('button', { name: 'Close Manage designs' }).click();
     await page.reload();
     await page.waitForSelector('canvas');
     await page.waitForTimeout(2_000);

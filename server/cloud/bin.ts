@@ -2,6 +2,7 @@ import { BIN_KEEP_DAYS, BIN_KEEP_MS, purgeAt, type CloudBinnedDesign } from '../
 import { recordAudit } from '../audit';
 import type { D1Database, R2Bucket } from '../env';
 import { API_LIMITS, type ApiLimit } from '../rateLimit';
+import { deletePictures } from './pictures';
 import { deleteProjectRows, sweepOrphans } from './store';
 
 /**
@@ -132,7 +133,11 @@ const restoreFromBin = async (call: BinCall): Promise<Response> => {
 const emptyBin = async (call: BinCall): Promise<Response> => {
   const { db, now } = call.deps;
   const ids = [...await binnedIds(db, call.userId)];
-  for (const id of ids) await deleteProjectRows(db, call.userId, id);
+  for (const id of ids) {
+    await deleteProjectRows(db, call.userId, id);
+    // Its small picture goes with it, as on Delete forever (D-221, D-232).
+    await deletePictures(call.bucket, call.userId, [id]);
+  }
   const freed = ids.length === 0 ? 0 : await sweepOrphans(db, call.bucket, call.userId, now, 0);
   if (ids.length > 0) {
     await recordAudit(db, { action: 'cloud.bin.emptied', actorId: call.userId, targetType: 'user', targetId: call.userId, detail: { designs: ids.length, freedBytes: freed }, ip: call.deps.ip }, now);
@@ -179,7 +184,7 @@ export type BinPurge = { readonly designs: number; readonly freedBytes: number }
 
 /**
  * Deletes for good every design binned 30 days ago or more, in every
- * account: its rows, versions and comments, and then the media no remaining
+ * account: its rows, versions, comments and picture, and then the media no remaining
  * version needs (the same sweep a deletion uses, with its usual grace, so a
  * file arriving for a save that is under way is never taken).
  */
@@ -190,6 +195,7 @@ export async function purgeBin(db: D1Database, bucket: R2Bucket, now: number): P
   const owners = new Set<string>();
   for (const row of results) {
     await deleteProjectRows(db, row.owner_id, row.id);
+    await deletePictures(bucket, row.owner_id, [row.id]);
     owners.add(row.owner_id);
     await recordAudit(db, { action: 'cloud.project.purged', actorId: null, targetType: 'cloud_project', targetId: row.id, detail: { owner: row.owner_id } }, now);
   }
