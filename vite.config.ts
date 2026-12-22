@@ -157,7 +157,17 @@ function preloadOpeners(): Plugin {
   };
 }
 
+/*
+ * Where Vite keeps its pre-bundled dependencies (D-228). By default that is
+ * node_modules/.vite, so several checkouts sharing one node_modules share one
+ * cache: one server re-bundling it answers the others' pages with "504
+ * Outdated Optimize Dep", and the editor never loads. STOVIDA_VITE_CACHE gives
+ * each server a folder of its own; unset, Vite's default stands.
+ */
+const viteCache = process.env['STOVIDA_VITE_CACHE'];
+
 export default defineConfig({
+  ...(viteCache !== undefined && viteCache !== '' ? { cacheDir: viteCache } : {}),
   plugins: [
     brandHtml(),
     react(),

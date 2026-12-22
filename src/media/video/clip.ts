@@ -162,11 +162,13 @@ export class VideoClip {
     const collected: VideoSample[] = [];
 
     try {
-      // A seek backwards lands mid-GOP, so the first sample at or before the
-      // target comes from getSample; the iterator then walks forward cheaply.
-      const anchor = await this.#sink.getSample(startS);
-      if (anchor) collected.push(anchor);
-
+      /*
+       * One pass. The iterator's first sample is the last one at or before
+       * the target, decoded forward from the keyframe before it (D-228). A
+       * `getSample` for that frame first decoded the same run a second time,
+       * from a second decoder: twice the work for every seek, which on a busy
+       * machine kept the picture on its placeholder for seconds.
+       */
       for await (const sample of this.#sink.samples(startS, startS + WINDOW_S)) {
         collected.push(sample);
         if (collected.length >= RING_SIZE) break;
