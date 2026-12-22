@@ -15,11 +15,11 @@ import { unreadWords } from '@/messages/rules';
  */
 
 /**
- * `home` is the landing page at `/`; `portal` is Home at `/home` (D-213).
- * `legal` is any of the legal pages, `help` Help and `notfound` "Page not
- * found" (D-231).
+ * `home` is the landing page at `/`; `portal` is Home at `/home` (D-213);
+ * `designs` is the library at `/designs` (D-219). `legal` is any of the legal
+ * pages, `help` Help and `notfound` "Page not found" (D-231).
  */
-export type SitePage = 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'account' | 'inbox' | 'legal' | 'help' | 'notfound';
+export type SitePage = 'home' | 'portal' | 'designs' | 'pricing' | 'order' | 'team' | 'account' | 'inbox' | 'legal' | 'help' | 'notfound';
 
 export type NavViewer =
   | { readonly status: 'signed-out' }

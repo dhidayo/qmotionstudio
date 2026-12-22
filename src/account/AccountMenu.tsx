@@ -43,7 +43,7 @@ import { firstName } from './identity';
  * to the button.
  */
 
-export type AccountPlace = 'studio' | 'home' | 'profile' | 'team' | 'inbox' | 'admin' | 'other';
+export type AccountPlace = 'studio' | 'home' | 'designs' | 'profile' | 'team' | 'inbox' | 'admin' | 'other';
 
 /** Leaves the page for `url`: the studio saves the project first; elsewhere a plain visit. */
 export type Leave = (url: string) => void;
@@ -302,6 +302,8 @@ export function AccountPlaces({ account, current, leave, onNavigate, phone = fal
         <PlaceLink {...common} href="/studio" label={current === 'studio' ? 'Studio' : 'Open Studio'} current={current === 'studio'} data="studio" />
         {/* Home (D-213): recent designs, what teammates need, and where each design is saved. */}
         <PlaceLink {...common} href="/home" label="Home" hint="Your designs and what needs you" current={current === 'home'} data="home" />
+        {/* The library (D-219): every design, with search, stars and the team's. */}
+        <PlaceLink {...common} href="/designs" label="Designs" hint="All your designs, starred and shared" current={current === 'designs'} data="designs" />
         {/* One entry for the profile (D-231): "Add your name" while the account has none (D-205), "Your profile" after. */}
         <PlaceLink
           {...common}

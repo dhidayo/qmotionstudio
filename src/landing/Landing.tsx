@@ -273,11 +273,11 @@ export function Header({ page = 'home', create }: {
           {create ?? <OpenStudio tone="ink" />}
           {/* The account is the last thing in the bar (D-205), as in the studio's: Messages and the profile button, or Sign in. */}
           <SiteAccountMenu
-            current={page === 'portal' ? 'home' : page === 'team' ? 'team' : page === 'account' ? 'profile' : page === 'inbox' ? 'inbox' : 'other'}
+            current={page === 'portal' ? 'home' : page === 'designs' ? 'designs' : page === 'team' ? 'team' : page === 'account' ? 'profile' : page === 'inbox' ? 'inbox' : 'other'}
             signedOut={(
               <button type="button" data-sign-in onClick={() => {
                 // On Home, signing in stays on Home (D-213); elsewhere it opens the studio, as before.
-                if (page === 'portal') void requestSignIn({ returnTo: '/home' });
+                if (page === 'portal' || page === 'designs') void requestSignIn({ returnTo: page === 'portal' ? '/home' : '/designs' });
                 // On Help, a legal page or "Page not found", signing in stays on the page being read (D-231).
                 else if (page === 'help' || page === 'legal' || page === 'notfound') void requestSignIn({ returnTo: `${location.pathname}${location.search}` });
                 else signInAndOpenStudio();

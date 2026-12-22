@@ -84,6 +84,8 @@ export type CloudProjectSummary = {
   readonly updatedAt: number;
   readonly size: number;
   readonly currentVersion: number;
+  /** When the owner starred it (D-219), or null. Absent from a server older than stars. */
+  readonly starredAt?: number | null;
 };
 
 export type CloudVersionSummary = {

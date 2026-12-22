@@ -5130,6 +5130,32 @@ Rejected:
 - A side panel for the Inbox, as Comments has: the conversations and the open conversation side by side need more width than a side panel gives.
 - The accent for the switch's outline: the studio spends it only on Export (D-176).
 
+## D-219 — the library of designs at `/designs`: search, sort, filters, stars and a card menu
+
+The dashboard plan's 2.1 and 2.2 (F13, F14, F18, F21): one place that lists every design the person can open, finds one as they type, and lets them rename, copy, star or remove a design without opening it.
+
+**The page.** `/designs`, drawn by the site's code without the editor (`public/route-boot.js`, `sitePage`), signed in or not. The body is `src/library/LibraryView.tsx`, which `LibraryPage.tsx` wraps in the site's bar and footer, so the shared frame of signed-in pages can hold it as it is. Four views: All designs, Starred, Shared with team (team accounts) and the Bin (`?view=bin`, drawn by `src/library/BinView.tsx`, a placeholder until the Bin arrives). A search, a sort (last edited, date created, name), Kind (images or videos), Shape and, on a team, Whose (mine, or shared with the team), as a grid or a list. Every choice is in the address (`?view=starred&q=sale&sort=name&kind=video&shape=9x16`): a view, sort or filter is a new history entry, so Back undoes it; typing replaces the entry, so Back does not walk back through every letter. Folders (2.7) have a marked place under the views, and "Can't find a design?" (2.6) under an empty search.
+
+**The list.** Home's own gathering (`useHome`, `mergeDesigns`): this device's designs at once, the account's and the team's after, so the two pages always agree. A teammate's shared design is listed once, with who shared it; one the person shared is their own. The rules (search, filters, sort, address) are pure functions in `src/library/model.ts` with their tests. The search folds case, accents and spaces and needs every word, in the name or the sharer's name. A filter on kind or shape leaves out a design whose kind or shape is not known here (only in the account, until 2.4 adds them to the account's list).
+
+**A thousand designs.** Filtering and sorting a thousand takes well under a millisecond each (model.test.ts). The page draws 48 cards and 48 more as the end of the list nears (an IntersectionObserver), and a card is drawn again only when its own design changes, so typing never redraws the list. Measured in the browser with 1,000 designs on a heavily loaded test machine: opened in about 2 seconds (most of it loading the page and reading the device), six letters typed and the list narrowed in about 0.6 seconds, a new sort in about 0.1 seconds.
+
+**Stars.** Signed out, kept on this device (`ms.stars`: ids and times only). Signed in, kept in the account, on the design's own row (`cloud_project.starred_at`, migration `0930_library.sql`), so they match on every device and go with the design when it is deleted. `POST`/`DELETE /api/cloud/projects/:id/star` and `POST /api/cloud/stars` (in `server/cloud/library.ts`) name the signed-in account first, are the caller's own space only (never under `/team`), check the site's Origin and the ids' form, take at most 500 ids and 64 KB, and share the cloud write allowance. The account's list carries `starredAt`. On signing in, this device's stars for designs now in the account are carried there in one request and forgotten here; a star for a design not in the account yet stays on the device until it arrives. A change shows at once and is put back, with a message, if the account refuses it.
+
+**The card menu.** A button on each card named "More for <design>", a `ui-menu` with Open, Rename…, Make a copy, Star or Remove star, and Move to Bin; the arrows, Home and End move, Escape closes and focus goes back to the button. A teammate's design offers Open only. Rename is a small window (`useDialogFocus`) and cleans the name by the studio's rules: trimmed, at most 80 characters, never empty (`src/document/designName.ts`, which the studio now uses too). Rename and Make a copy work on this device's copy, fetching a design only in the account (or newer there) first, and then send it on as the studio's cloud save does (`backUpDesigns`). Move to Bin calls `moveToBin` in `src/library/binActions.ts`, which for now keeps today's delete behind a question; the Bin replaces that file.
+
+**Names for new designs (F21).** "Story, 19 Dec" for an image and "Story video, 19 Dec" for a video: the shape's own name (`FRAME_SIZES`, now in `src/export/frameSizes.ts`, free of imports so the site can read it) and the day it was started, in British order. Given in `createProject`, so every way of starting a design is covered. A starter opened on an earlier day still counts as untouched: a name that is still the one it was given is left out of the comparison.
+
+**Elsewhere.** Home's Continue editing has "All designs", its "more designs" line says "See all designs", and its team section has "See all" (to Shared with team). The account menu lists Designs after Home. The team console's Team designs no longer repeats the list: it says how many are shared and links to Shared with team, or how to share the first one.
+
+Rejected:
+- A list drawn by position (a virtual list with absolute rows): cards differ in height between grid, list and phone, and a growing list keeps the page's own scrolling, find-in-page for what is drawn, and plain keyboard order.
+- Stars in a table of their own: a column on the design's row goes with the design when it is deleted, with nothing to tidy up.
+- Starring a teammate's design: its row is the sharer's; a star there would be theirs, not the person's.
+- Keeping the search in history with every letter: Back would undo one letter at a time.
+- A left rail of views inside the page: the shared frame of signed-in pages will have a left rail of its own; the views are a row of tabs above the list.
+- "Untitled image" with a number ("Untitled image 3"): it says nothing about which design it is.
+
 ## D-227 — leaving a group yourself
 **Builds on D-211.**
 

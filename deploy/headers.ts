@@ -35,7 +35,7 @@ export const CONTENT_SECURITY_POLICY = contentSecurityPolicy(ROUTE_BOOT_HASH);
  * the profile (D-204); the Inbox, and `/mentions`, which it replaces (D-206);
  * Home (D-213); Help (D-231).
  */
-export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', '/help', ...LEGAL_PATHS];
+export const PAGE_PATHS: readonly string[] = ['/', '/studio', '/home', '/designs', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', '/help', ...LEGAL_PATHS];
 
 /**
  * Pages search engines must not list (D-189): the admin console, and Home
@@ -111,6 +111,8 @@ export function cloudflareRedirects(): string {
     '/studio/* / 200',
     // Home (D-213): recent designs, the team's and where each is saved; the same page again.
     '/home / 200',
+    // The library of designs (D-219), the same page again.
+    '/designs / 200',
     // The pricing and order pages (D-188) are the same page, drawn by the landing page's code.
     '/pricing / 200',
     '/order / 200',

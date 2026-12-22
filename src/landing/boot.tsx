@@ -42,6 +42,9 @@ export function bootLanding(host: HTMLElement): void {
           : page === 'inbox'
             // Team messages (D-206).
             ? import('@/messages/InboxPage').then(({ InboxPage }) => <InboxPage />)
+            : page === 'designs'
+              // The library of designs (D-219): its own chunk, without the editor.
+              ? import('@/library/LibraryPage').then(({ LibraryPage }) => <LibraryPage />)
             : page === 'portal'
               // Home (D-213): its own chunk, without the editor.
               ? import('@/home/HomePage').then(({ HomePage }) => <HomePage />)
@@ -67,7 +70,7 @@ export function bootLanding(host: HTMLElement): void {
  * Home at `/home` (D-213). `help` is Help (D-231); any other address is
  * `notfound`, "Page not found" (D-231).
  */
-export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' | 'help' | 'notfound' {
+export function sitePage(pathname: string): 'home' | 'portal' | 'designs' | 'pricing' | 'order' | 'team' | 'admin' | 'account' | 'inbox' | 'help' | 'notfound' {
   const path = pathname.replace(/\/+$/, '');
   if (path === '' || path === '/index.html') return 'home';
   if (path === '/home') return 'portal';
@@ -77,6 +80,7 @@ export function sitePage(pathname: string): 'home' | 'portal' | 'pricing' | 'ord
   if (path === '/admin') return 'admin';
   if (path === '/account') return 'account';
   if (path === '/inbox') return 'inbox';
+  if (path === '/designs') return 'designs';
   if (path === '/help') return 'help';
   return 'notfound';
 }

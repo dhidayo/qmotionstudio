@@ -65,6 +65,12 @@ describe('the address decides the page (D-175)', () => {
     expect(run('/home').stored.has(SESSION_KEY)).toBe(false);
   });
 
+  it('opens the library at /designs with the site’s code, signed in or out, its choices kept (D-219)', () => {
+    expect(run('/designs')).toMatchObject({ route: 'landing', url: '/designs' });
+    expect(run('/designs?view=starred&q=sale', SIGNED_IN)).toMatchObject({ route: 'landing', url: '/designs?view=starred&q=sale' });
+    expect(cloudflareRedirects()).toContain('/designs / 200');
+  });
+
   it('keeps deep links in the studio when signed in: a design, a comment, a template', () => {
     for (const url of ['/studio?project=prj_1', '/studio?design=m1.prj_2&comment=c1', '/studio?new=image', '/?template=pop-float']) {
       const result = run(url, SIGNED_IN);
@@ -233,7 +239,7 @@ describe('the address decides the page (D-175)', () => {
 
 describe('every host serves the page at /studio (D-175)', () => {
   it('names every page: the studio, the landing site’s own pages, the team console and profile, and the legal pages (D-188, D-189, D-190, D-194, D-204)', () => {
-    expect(PAGE_PATHS).toEqual(['/', '/studio', '/home', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', '/help', ...LEGAL_PATHS]);
+    expect(PAGE_PATHS).toEqual(['/', '/studio', '/home', '/designs', '/pricing', '/order', '/team', ...TEAM_SECTION_PATHS, '/admin', '/account', '/inbox', '/mentions', '/help', ...LEGAL_PATHS]);
   });
 
   it('serves each legal page as the page itself, never cached', () => {

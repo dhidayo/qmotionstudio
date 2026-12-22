@@ -157,7 +157,8 @@ test.describe('the project, named at the top (D-099)', () => {
     await page.getByRole('button', { name: /^Design: .*Click to rename/ }).click();
     await page.getByLabel('Rename design').fill('Not this');
     await page.getByLabel('Rename design').press('Escape');
-    await expect(page.getByRole('button', { name: /^Design: Untitled image/ })).toBeVisible();
+    // A new design's name is its shape and the day it was started (D-219), "Story, 19 Dec".
+    await expect(page.getByRole('button', { name: /^Design: (Story|Portrait|Square|Wide|Classic), \d{1,2} [A-Z][a-z]{2}\./ })).toBeVisible();
   });
 
   test('Save as opens a renamed copy and leaves the original alone', async ({ page }) => {
@@ -207,7 +208,7 @@ test.describe('the project, named at the top (D-099)', () => {
     await page.getByRole('button', { name: 'Menu', exact: true }).click();
     await page.getByRole('menuitem', { name: /^New video/ }).click();
 
-    await expect(page.getByRole('button', { name: /^Design: Untitled video/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Design: (Story|Portrait|Square|Wide|Classic) video, \d{1,2} [A-Z][a-z]{2}\./ })).toBeVisible();
     await expect(sceneClips(page)).toHaveCount(1);
     await expect(sceneClips(page).first()).toHaveText(/1\. Blank/);
     // And the tools for building on it are right there.

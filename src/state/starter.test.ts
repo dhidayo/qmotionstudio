@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ASPECTS } from '@/core/types';
 import { createProject, createScene, DEFAULT_TEMPLATE_ID } from '@/document/defaults';
+import { defaultDesignName } from '@/document/designName';
 import { migrate } from '@/document/migrate';
 import * as actions from '@/document/actions';
 import { designLook } from '@/templates/looks';
@@ -22,9 +23,20 @@ describe('starter projects (D-149)', () => {
     expect(plain.scenes[0]?.templateId).toBe('depth-parallax');
     expect(plain.aspect).toBe('9:16');
     expect(plain.mode).toBe('showcase');
-    expect(plain.name).toBe('Untitled image');
+    // Named for its shape and the day it was started (D-219).
+    expect(plain.name).toBe(defaultDesignName('showcase', '9:16', plain.createdAt));
     // Parallax Depth's own three planes (D-185), not a blanket four.
     expect(plain.scenes[0]?.inputs.photos).toHaveLength(3);
+  });
+
+  it('a starter opened on an earlier day, with the name it was given then, is still untouched (D-219)', () => {
+    const yesterday = Date.now() - 86_400_000;
+    const project = starterProject('both');
+    const older = { ...project, createdAt: yesterday, name: defaultDesignName(project.mode, project.aspect, yesterday) };
+    expect(untouchedStarterOf(older)).toBe('both');
+    const video = emptyVideo('16:9');
+    expect(hasWork({ ...video, createdAt: yesterday, name: defaultDesignName('motionAd', '16:9', yesterday) })).toBe(false);
+    expect(hasWork({ ...video, name: 'Launch film' })).toBe(true);
   });
 
   it('social opens the polaroid gallery at 4:5 with seven photos, or the frame asked for', () => {
