@@ -169,6 +169,14 @@ export default defineConfig({
      * bundled, the media is in IndexedDB, and the encoders are the browser's.
      */
     VitePWA({
+      /*
+       * The old address's last version (D-233, day 90). The service worker
+       * built now removes itself: it takes over at once, deletes the offline
+       * copy, unregisters and reloads any open page, which public/_worker.js
+       * then forwards to the new address. Without it, devices that installed
+       * the old site would go on opening it from their offline copy.
+       */
+      selfDestroying: true,
       // A new version waits until the person reloads, offered by a notice (src/pwa.ts, D-171).
       registerType: 'prompt',
       // Registered by the app once the editor is up and idle (src/pwa.ts), not
