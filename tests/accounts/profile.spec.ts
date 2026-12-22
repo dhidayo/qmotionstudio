@@ -73,10 +73,10 @@ test('a person sets their name and picture, sees them in the header and the team
   expect((await stranger.page.request.get(src)).status()).toBe(404);
   await stranger.context.close();
 
-  // Home, by the logo: still signed in, with the picture.
+  // Home, by the logo: still signed in, with the picture (the logo goes to Home signed in, D-231).
   await page.locator('[data-site-brand]').first().click();
-  await expect(page).toHaveURL(`${ORIGIN}/`);
-  await expect(page.locator('.lp-hero')).toBeVisible();
+  await expect(page).toHaveURL(`${ORIGIN}/home`);
+  await expect(page.locator('[data-home-page]')).toBeVisible();
   await expect(page.locator('[data-profile-button] [data-avatar="picture"]').first()).toHaveAttribute('src', src);
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toHaveCount(0);
 

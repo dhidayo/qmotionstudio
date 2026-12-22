@@ -217,7 +217,8 @@ test('the owner shares a design; an editor changes it, a viewer comments, and th
   const link = boss.page.locator('[data-inbox-mentions] [data-mention-link]').first();
   await expect(link).toContainText(`${name} v2`);
   await link.click();
-  await expect(boss.page).toHaveURL(/\/studio$/, { timeout: 30_000 });
+  // The owner's own design: the address names it, so a reload opens it again (D-214).
+  await expect(boss.page).toHaveURL(new RegExp(`/studio\\?project=${projectId}$`), { timeout: 30_000 });
   await expect(boss.page.locator('[data-project-title]')).toHaveText(`${name} v2`, { timeout: 30_000 });
   const ownerPanel = boss.page.locator('[data-comments-panel]');
   await expect(ownerPanel).toBeVisible({ timeout: 20_000 });

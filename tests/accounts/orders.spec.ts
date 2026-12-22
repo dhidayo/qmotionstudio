@@ -129,7 +129,7 @@ test('order a team, mark it paid, invite, accept and remove', async ({ browser }
   await admin.page.goto('/admin#orders');
   await expect(admin.page.locator('[data-orders-list]')).toBeVisible({ timeout: 20_000 });
   await admin.page.locator('[data-order-search]').fill(reference);
-  await admin.page.getByRole('button', { name: 'Search' }).click();
+  await admin.page.getByRole('button', { name: 'Search orders' }).click();
   const row = admin.page.locator(`[data-order-row="${reference}"]`);
   await expect(row).toContainText('Team of 3');
   await expect(row).toContainText('£');

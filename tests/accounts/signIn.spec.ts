@@ -47,9 +47,9 @@ test('signs in with a code from the email, through the sheet, and the cookie is 
   expect(session?.user.plan).toBe('free');
   expect(session?.user.role).toBe('user');
 
-  // A reload keeps the session, and `/` goes straight to the studio.
+  // A reload keeps the session, and `/` goes straight to Home (D-213).
   await page.goto('/');
-  await expect(page).toHaveURL(/\/studio/);
+  await expect(page).toHaveURL(/\/home$/);
 });
 
 test('a new account is asked what to call it, and the name is saved to the account (D-205)', async ({ page }) => {
@@ -142,7 +142,7 @@ test('Delete my account warns, checks it is you with a fresh code, and deletes',
   const confirm = page.locator('[data-confirm-dialog="delete-account"]');
   await expect(confirm).toBeVisible();
   await expect(confirm).toContainText('It cannot be undone.');
-  await expect(confirm).toContainText('Projects on this device stay on this device.');
+  await expect(confirm).toContainText('Designs on this device stay on this device.');
   await confirm.getByRole('button', { name: 'Delete my account' }).click();
 
   // The check: a code to the account's own address, no Google.

@@ -5,8 +5,46 @@
  */
 
 .lib-main {
-  padding-top: clamp(20px, 3.4vw, 40px);
-  padding-bottom: 48px;
+  width: 100%;
+  max-width: 1280px;
+  margin-inline: auto;
+  padding: clamp(20px, 3.4vw, 40px) max(24px, env(safe-area-inset-right, 0px)) 48px max(24px, env(safe-area-inset-left, 0px));
+}
+@media (max-width: 599px) {
+  .lib-main { padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+}
+
+/*
+ * Home's Grid and List switch and its dashed empty box, which the library
+ * kept using after Home's dashboard dropped them (D-229, D-232).
+ */
+.hm-empty {
+  padding: 18px 20px;
+  border: 1px dashed var(--c-edge-strong);
+  border-radius: var(--r-xl);
+}
+.hm-switch {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-pill);
+  background: var(--c-panel);
+}
+.hm-switch button {
+  min-height: 38px;
+  padding-inline: 14px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--c-ink-muted);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.hm-switch button[aria-pressed='true'] {
+  background: var(--c-ink);
+  color: var(--c-panel);
 }
 .lib {
   display: grid;

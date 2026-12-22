@@ -122,7 +122,7 @@ async function member(page: Page, label: string): Promise<string> {
 async function openUser(page: Page, email: string): Promise<void> {
   await page.locator('[data-admin-nav="users"]').click();
   await page.locator('[data-user-search]').fill(email);
-  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('button', { name: 'Search accounts' }).click();
   const row = page.locator(`[data-user-row="${email}"]`);
   await expect(row).toBeVisible();
   await row.getByRole('link', { name: email }).click();
@@ -146,9 +146,14 @@ test('the admin, signed in with a passkey, goes from the account menu straight i
       await page.locator(`[data-admin-nav="${section}"]`).click();
       await expect(page.locator(`[data-admin-section="${section}"]`)).toBeVisible();
     }
-    // The way back to the studio: the same account menu as everywhere else (D-204).
-    await page.locator('[data-profile-button]').click();
-    await page.locator('[data-site-account-menu] [data-account-place="studio"]').click();
+    // The way back to the studio: the same account menu as everywhere else (D-204); on a phone, the app shell's You tab holds it (D-229).
+    if (viewport.width < 600) {
+      await page.locator('[data-shell-tab="you"]').click();
+      await page.locator('.sh-you [data-account-place="studio"]').click();
+    } else {
+      await page.locator('[data-profile-button]').click();
+      await page.locator('[data-site-account-menu] [data-account-place="studio"]').click();
+    }
     await expect(page).toHaveURL(/\/studio/);
     await context.close();
   }
@@ -266,7 +271,7 @@ test('delete asks for the email typed out, then deletes the account', async ({ p
 
   await admin.page.locator('[data-admin-nav="users"]').click();
   await admin.page.locator('[data-user-search]').fill(email);
-  await admin.page.getByRole('button', { name: 'Search' }).click();
+  await admin.page.getByRole('button', { name: 'Search accounts' }).click();
   await expect(admin.page.locator('[data-user-count]')).toHaveText('No accounts match.');
   await admin.context.close();
 });

@@ -98,7 +98,7 @@ function OrderList(): React.JSX.Element {
           <span>Reference, name, email or organisation</span>
           <input id={searchId} type="search" className="ui-field" value={query} onChange={(e) => { setQuery(e.target.value); }} autoComplete="off" data-order-search />
         </label>
-        <button type="submit" className="ui-btn ui-btn--primary">Search</button>
+        <button type="submit" className="ui-btn ui-btn--primary">Search orders</button>
       </form>
       {problem !== null && <Problem text={problem} />}
       {data === null && problem === null && <Loading />}

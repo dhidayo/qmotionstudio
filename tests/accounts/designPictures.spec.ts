@@ -32,7 +32,9 @@ test('a design’s picture made on one device shows on Home on another, to its o
   await first.goto('/');
   await signInByApi(first, email);
   await openStudio(first, '/studio?template=pop-float&aspect=9:16&frozen=1500');
-  // An edit, so the design is saved to the account and its picture drawn and sent.
+  // An edit, so the design is saved to the account and its picture drawn and sent. Manage designs
+  // lists what is saved on this device, so it waits for the first save.
+  await expect(first.locator('[data-save-state="saved"]')).toBeVisible({ timeout: 20_000 });
   await first.locator('[data-app-menu]').click();
   await first.getByRole('menuitem', { name: /^Find a design/ }).click();
   await first.getByRole('dialog', { name: 'Find a design' }).getByRole('option', { name: /^Manage designs/ }).click();

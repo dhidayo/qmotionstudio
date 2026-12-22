@@ -54,7 +54,7 @@ export function UsersSection(): React.JSX.Element {
           <span>Email or name</span>
           <input id={searchId} type="search" className="ui-field" value={query} onChange={(e) => { setQuery(e.target.value); }} autoComplete="off" data-user-search />
         </label>
-        <button type="submit" className="ui-btn ui-btn--primary">Search</button>
+        <button type="submit" className="ui-btn ui-btn--primary">Search accounts</button>
       </form>
       {problem !== null && <Problem text={problem} />}
       {data === null && problem === null && <Loading />}
