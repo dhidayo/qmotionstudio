@@ -161,12 +161,14 @@ test.describe('undo has a floor', () => {
 });
 
 test.describe('the project list (§13)', () => {
-  const dialog = (page: Page) => page.getByRole('dialog', { name: 'All designs' });
+  // Renaming, copying and deleting are in Manage designs, which Find a design opens (D-222).
+  const dialog = (page: Page) => page.getByRole('dialog', { name: 'Manage designs' });
   const rows = (page: Page) => page.locator('[data-project]');
 
   async function openList(page: Page): Promise<void> {
     await page.locator('[data-app-menu]').click();
-    await page.getByRole('menuitem', { name: 'All designs' }).click();
+    await page.getByRole('menuitem', { name: /^Find a design/ }).click();
+    await page.getByRole('dialog', { name: 'Find a design' }).getByRole('option', { name: /^Manage designs/ }).click();
     await expect(dialog(page)).toBeVisible();
   }
 
@@ -182,7 +184,7 @@ test.describe('the project list (§13)', () => {
     await expect(page.getByLabel('Design name')).toHaveValue('Autumn campaign');
 
     // The name is document state, so it survives a reload like anything else.
-    await page.getByRole('button', { name: 'Close All designs' }).click();
+    await page.getByRole('button', { name: 'Close Manage designs' }).click();
     await settled(page);
     await page.reload();
     await page.waitForSelector('canvas');
@@ -198,9 +200,12 @@ test.describe('the project list (§13)', () => {
     await setOverlayText(page, MARKER);
     await settled(page);
 
-    await openList(page);
-    await page.getByRole('button', { name: 'New image' }).click();
-    await expect(dialog(page)).toHaveCount(0);
+    // New image is in Find a design now (D-222).
+    await page.locator('[data-app-menu]').click();
+    await page.getByRole('menuitem', { name: /^Find a design/ }).click();
+    const find = page.getByRole('dialog', { name: 'Find a design' });
+    await find.getByRole('option', { name: /^New image/ }).click();
+    await expect(find).toHaveCount(0);
 
     // The new one has none of the old one's work …
     await expect(page.getByTitle(MARKER)).toHaveCount(0);

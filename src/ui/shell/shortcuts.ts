@@ -37,6 +37,8 @@ export function shortcutGroups(apple: boolean, touchToo: boolean): readonly Help
         ['Space', 'Play / pause'],
         ['← →', 'Step one frame'],
         [k('mod+E'), 'Export'],
+        // The quick switcher (D-222), on Home and the site's pages too.
+        [k('mod+K'), 'Find a design, or start one'],
         ['?', 'This list'],
       ],
     },

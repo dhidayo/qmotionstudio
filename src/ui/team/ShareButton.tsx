@@ -55,7 +55,7 @@ export function ShareButton({ phone = false, row = false }: {
       items: [
         {
           label: 'Stop sharing',
-          hint: 'It stays in All designs; the team’s comments on it go with it',
+          hint: 'It stays in your designs; the team’s comments on it go with it',
           danger: true,
           onSelect: () => {
             setBusy(true);

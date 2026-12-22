@@ -34,6 +34,7 @@ import { useCloudAccount } from '@/cloud/sync';
 import { openVersionHistory } from '@/ui/cloud/VersionHistory';
 import { BRAND } from '@/brand';
 import { goHome } from '@/ui/shell/goHome';
+import { openSwitcher } from '@/switcher/switcherState';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
 
@@ -207,7 +208,6 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const mode = useEditor((s) => s.project.mode);
   const theme = useEditor((s) => s.theme);
   const setTheme = useEditor((s) => s.setTheme);
-  const setProjectsOpen = useEditor((s) => s.setProjectsOpen);
   const { rename, saveAs, makeCopy, startNew } = useProjectActions();
   const file = useProjectFile();
   const cloud = useCloudAccount();
@@ -262,7 +262,8 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
       <div className="mt-4 border-y border-edge py-1">
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
-        {row('All designs', () => { onClose(); setProjectsOpen(true); })}
+        {/* The quick switcher (D-222): find a design and open it; Manage designs is in it. */}
+        {row('Find a design', () => { onClose(); openSwitcher(); })}
         {/* Home (D-213, D-215): also the logo in the bar, on every phone and plan (D-231). */}
         {row('Home', () => { onClose(); goHome(); })}
         {/* The Inbox, and Share on a narrow phone, for someone on a team (D-231). */}

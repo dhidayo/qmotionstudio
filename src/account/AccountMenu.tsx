@@ -6,6 +6,7 @@ import { inboxLabel } from '@/landing/siteNav';
 import { useUnread } from '@/messages/unread';
 import { openInbox } from '@/messages/inboxWindowState';
 import { InboxWindowHost } from '@/messages/InboxWindowHost';
+import { SiteSwitcher } from '@/switcher/SiteSwitcher';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { forgetAccount, isDevAccount, useAccount, wasSignedIn, type Account } from './account';
 import { effectivePlan } from '@/entitlements/plan';
@@ -517,6 +518,8 @@ export function SiteAccountMenu({ current, signedOut = null, size = 32 }: {
       <InboxButton account={account} className="grid size-11 place-items-center rounded-full text-ink-muted hover:bg-sunk hover:text-ink" />
       {/* Where Messages opens the Inbox, over this page (D-218). */}
       <InboxWindowHost account={account} />
+      {/* Ctrl+K, or ⌘K on a Mac: find a design from any page of the site (D-222). */}
+      <SiteSwitcher />
       <ProfileButton
         account={account}
         size={size}
