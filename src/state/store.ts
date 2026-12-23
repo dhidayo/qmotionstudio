@@ -5,8 +5,11 @@ import type { SaveState } from '@/ui/persist/saveState';
 import {
   createProject, DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID,
 } from '@/document/defaults';
-import { starterProject } from './starter';
+import { emptyVideo, starterProject } from './starter';
+import { FIRST_VIDEO_ASPECT, plainOpeners } from './plainOpeners';
+import { markUntouched } from '@/document/untouched';
 import { readWorkspace } from './workspace';
+import { WORKSPACES } from '@/templates/workspaces';
 import { totalDurationMs } from '@/document/select/timeline';
 import type { SceneTemplate } from '@/templates/schema';
 import { prepareTemplateChange } from './templateChange';
@@ -266,6 +269,27 @@ export function pendingAdTemplateId(): string | null {
   return summaryFor(wanted)?.kind === 'ad' ? wanted : null;
 }
 
+/**
+ * What the studio shows for the moment before the restore opens the real
+ * design (D-234): the last one worked on, a linked one, or a new one picked
+ * at random, which can take a second to load. An empty frame in the mode it
+ * will most likely be, Video unless the address asks for a new image, so the
+ * studio does not show one design, play it and jump to another. Marked
+ * untouched: it is never saved, named in the address or taken for a pick.
+ *
+ * The browser tests' plain openers keep the workspace's own starter (D-149),
+ * which their first visit stays on.
+ */
+function placeholderProject(aspect: Aspect | null): Project {
+  if (plainOpeners()) return starterProject(readWorkspace(), { aspect: aspect ?? undefined });
+  const newImage = typeof location !== 'undefined' && new URLSearchParams(location.search).get('new') === 'image';
+  const project = newImage
+    ? createProject({ mode: 'showcase', templateId: 'blank', photoCount: 0, aspect: aspect ?? WORKSPACES[readWorkspace()].opener.aspect })
+    : emptyVideo(aspect ?? FIRST_VIDEO_ASPECT);
+  markUntouched(project);
+  return project;
+}
+
 /** See dev/renderParams for the full list of steering parameters. */
 function initialProject(): Project {
   const params = renderParams();
@@ -277,8 +301,7 @@ function initialProject(): Project {
   else if (pendingAd !== null) templateId = PLACEHOLDER_TEMPLATE_ID;
   else if (params.template) templateId = params.template;
 
-  // A plain visit opens on the design picked for this person's workspace (D-149).
-  if (templateId === undefined) return starterProject(readWorkspace(), { aspect: params.aspect ?? undefined });
+  if (templateId === undefined) return placeholderProject(params.aspect);
 
   /*
    * The eager manifest knows every template's slot range without loading its

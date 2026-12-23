@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { PreviewClock } from '@/core/time/clock';
 import { createRenderRig, disposeRenderRig } from '@/core/render/rig';
 import { pendingAdTemplateId, useEditor } from '@/state/store';
@@ -13,7 +13,7 @@ import type { Layout } from './useLayout';
 import type { MediaStore } from '@/media/store';
 import { loadSamples, sampleNamesIn, type SampleName } from '@/media/samples';
 import { loadSounds, soundIdsIn } from '@/media/sounds';
-import { loadTemplate } from '@/templates/registry';
+import { loadTemplate, peekTemplate } from '@/templates/registry';
 import { artGroupLoaded, artMisses } from '@/core/art/load';
 import { DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID } from '@/document/defaults';
 import { renderParams } from '@/dev/renderParams';
@@ -195,9 +195,33 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
    * compare a preview frame against an exported one at identical times, which
    * is the only way "matches the preview" can actually be asserted.
    */
+  /*
+   * Not before the design is open and can be drawn, though (D-234): the
+   * studio shows an empty frame until the restore has opened the real design,
+   * whose first scene can need a moment more to load. Playing in the meantime
+   * moved the playhead over nothing and then jumped to the design. An image
+   * is left to usePlayOnce, which plays it to its picture moment.
+   */
+  const restore = useRestore(media);
+  const autoplayed = useRef(false);
   useEffect(() => {
-    if (renderParams().frozenMs === null) clock.play();
-    // Mount only. Autoplay is a decision about how the editor *opens*, not a
+    if (autoplayed.current || restore.phase !== 'ready' || renderParams().frozenMs !== null) return undefined;
+    let handle = 0;
+    const playWhenDrawn = (): void => {
+      const { project: open } = useEditor.getState();
+      const id = open.scenes[0]?.templateId ?? '';
+      const drawable = id === '' || id === DEMO_TEMPLATE_ID || id === PLACEHOLDER_TEMPLATE_ID || peekTemplate(id) !== null;
+      if (!drawable) {
+        handle = requestAnimationFrame(playWhenDrawn);
+        return;
+      }
+      autoplayed.current = true;
+      const image = open.mode === 'showcase' && renderParams().thumbShortEdge === null;
+      if (!image && !clock.playing) clock.play();
+    };
+    playWhenDrawn();
+    return () => { cancelAnimationFrame(handle); };
+    // Once only. Autoplay is a decision about how the editor *opens*, not a
     // rule to be re-imposed: re-running this on every duration change meant
     // that pausing the preview and then touching anything that alters the
     // timeline's length — adding music, dragging a music clip past the end of
@@ -205,7 +229,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
     // play underneath the user. Making the lane span the whole track turned
     // that from occasional into constant, because now every music gesture
     // moves the duration.
-  }, [clock]);
+  }, [clock, restore.phase]);
 
   useEffect(() => {
     const frozen = renderParams().frozenMs;
@@ -421,7 +445,6 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
    */
   const projectsOpen = useEditor((s) => s.projectsOpen);
   const setProjectsOpen = useEditor((s) => s.setProjectsOpen);
-  const restore = useRestore(media);
   useAutosave(project, media, restore.phase === 'ready');
   // Cloud save (D-195): only does anything while someone is signed in.
   useEffect(() => {

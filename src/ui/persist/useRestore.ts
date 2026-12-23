@@ -8,7 +8,7 @@ import { restoreMedia } from '@/persist/media';
 import { renderParams } from '@/dev/renderParams';
 import { useEditor } from '@/state/store';
 import { hasWork } from '@/state/starter';
-import { freshDesign, plainOpeners } from '@/state/freshDesign';
+import { FIRST_VIDEO_ASPECT, freshDesign, plainOpeners } from '@/state/freshDesign';
 import { isUntouchedNew } from '@/document/untouched';
 import { getAccountState, subscribeAccount } from '@/account/account';
 import { cloudApi, isOffline } from '@/cloud/api';
@@ -53,9 +53,6 @@ function decidedAccount(): Promise<string | null> {
 }
 
 const NOT_FOUND = 'We couldn’t find that design.';
-
-/** The frame of the video a first visit opens on: upright, as most social video is (D-234). */
-const FIRST_VIDEO_ASPECT = '9:16';
 
 /** Says which photos could not be reopened (§16: never silently). */
 function tellMissing(missing: readonly string[]): void {
