@@ -5531,9 +5531,13 @@ The owner asked for six changes on 23 December 2026: land in Video rather than I
 - *Who can open one.* Exactly the people who can read what carries it: the conversation's people for a message, the design's team for a comment, and only the uploader before it is sent. Anyone else gets "not found", so a file's existence is not given away.
 - *Safety.* The type is read from the file's own first bytes, never from its name or the browser's word, and only the types above are kept; SVG, HTML and PDF are refused because a browser can run them. Files are served with their own type, `nosniff`, a sandboxing content-security policy and same-origin resource policy, from the team's own address. Names lose their folders and awkward characters. Uploads have the message rate limit and a cap of 24 waiting files a person.
 - *Storage.* Files count towards the team's storage, and an upload is refused when the team is full.
-- *Database.* Migration `1000_attachments.sql` adds the `attachment` table. It is not yet applied to the test or the live database.
+- *Database.* Migration `1000_attachments.sql` adds the `attachment` table. Applied to the test database and recorded in its `d1_migrations` on 23 December 2026; not yet applied to the live database, which needs it before its first deploy.
 
-**Privacy policy.** The policy covers team messages but not comments on team designs (a gap from D-202) or files. Wording is drafted for the owner's approval; nothing on the legal pages has changed.
+**Privacy policy.** The policy covered team messages but not comments on team designs (a gap from D-202) or files. The owner approved the new wording on 23 December 2026: files on messages, a new entry for comments on team designs (with files, and that Only me notes never leave the device), the purpose of comments, and how long attached files are kept. The policy's date is now 23 December 2026.
+
+**The quick start.** The design step changed to fit the random opener: the design the studio opens, or swaps in when a purpose is chosen, is not the person's pick; a different design after it is, and so is a design already picked when the tour appears.
+
+**The browser tests.** About twenty browser test files open the studio with nothing saved and expect the same design every time. On the development server only, a browser that keeps `ms.opener` = `plain` gets the plain openers of before: a first visit keeps the workspace's own starter, and a new design opens without a template picked at random (`plainOpeners` in `src/state/freshDesign.ts`). The tests' seeded storage sets it; `tests/visual/opener.spec.ts` leaves it out to test the real behaviour. A production build never reads the key (checked by the storage audit, as for the development account), so the cookie policy need not list it. New designs are still not saved until changed, with or without it.
 
 Rejected:
 - Saving a new design and deleting it later if untouched: it would still appear on other devices in between, and a crash would leave it behind.

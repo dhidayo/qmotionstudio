@@ -19,12 +19,20 @@ export const SIGNED_IN: StoredEntry = { name: 'ms.account', value: '1' };
 /** A development build's account without a server (src/account/account.ts). */
 export const DEV_ACCOUNT: StoredEntry = { name: 'ms.devAccount', value: '{"email":"tester@example.test","plan":"free"}' };
 
+/**
+ * Plain openers (D-234), development server only: the same starting design
+ * every time, not one picked at random. tests/visual/opener.spec.ts leaves it
+ * out to test the real first visit.
+ */
+export const PLAIN_OPENER: StoredEntry = { name: 'ms.opener', value: 'plain' };
+
 export const SEEDED_STORAGE: readonly StoredEntry[] = [
   SIGNED_IN,
   DEV_ACCOUNT,
   { name: 'ms.quickstart', value: 'done' },
   { name: 'ms.workspace', value: 'both' },
   { name: 'ms.timeline', value: 'open' },
+  PLAIN_OPENER,
 ];
 
 /**
@@ -34,6 +42,17 @@ export const SEEDED_STORAGE: readonly StoredEntry[] = [
 export const SIGNED_OUT_STORAGE: readonly StoredEntry[] = SEEDED_STORAGE.filter(
   (entry) => entry.name !== SIGNED_IN.name && entry.name !== DEV_ACCOUNT.name,
 );
+
+/**
+ * A first visit with nothing stored but the plain openers, on whichever
+ * server this run uses: `test.use({ storageState: firstVisit })`.
+ */
+export const firstVisit = async (
+  { baseURL }: { baseURL: string | undefined },
+  use: (state: ReturnType<typeof seededState>) => Promise<void>,
+): Promise<void> => {
+  await use(seededState([PLAIN_OPENER], baseURL ?? 'http://localhost:5173'));
+};
 
 export function seededState(
   entries: readonly StoredEntry[],

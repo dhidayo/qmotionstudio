@@ -7,7 +7,7 @@ import type { Tier } from '@/entitlements/plan';
 import { templatesForMode, type TemplateSummary } from '@/templates/manifest';
 import { purposeOf } from '@/templates/purpose';
 import { WORKSPACES, type WorkspaceId } from '@/templates/workspaces';
-import { emptyVideo } from './starter';
+import { emptyVideo, starterProject } from './starter';
 import { prepareTemplateChange } from './templateChange';
 import { readWorkspace } from './workspace';
 
@@ -75,7 +75,27 @@ function remember(id: string): void {
  * A new design in this mode and frame, on a design picked at random, marked
  * untouched. Never throws: a design that will not load leaves the plain start.
  */
+/** The browser key that asks for plain openers; see `plainOpeners`. */
+export const PLAIN_OPENERS_KEY = 'ms.opener';
+
+/**
+ * Plain openers, as before D-234, for the browser tests: on the development
+ * server only, when this browser keeps `ms.opener` = `plain`, a first visit
+ * opens the workspace's own starter and a new design opens without a template
+ * picked at random, so a test sees the same design every time. A build never
+ * reads the key.
+ */
+export function plainOpeners(): boolean {
+  if (!import.meta.env.DEV) return false;
+  try { return localStorage.getItem(PLAIN_OPENERS_KEY) === 'plain'; } catch { return false; }
+}
+
 export async function freshDesign(mode: NewMode, aspect: Aspect): Promise<Project> {
+  if (plainOpeners()) {
+    const plain = mode === 'motionAd' ? emptyVideo(aspect) : starterProject(readWorkspace(), { aspect });
+    markUntouched(plain);
+    return plain;
+  }
   const base = mode === 'motionAd' ? emptyVideo(aspect) : createProject({ aspect, mode: 'showcase' });
   const opener = pickOpener(openerChoices(mode, aspect, getTier(), readWorkspace()), recent);
   let project = base;

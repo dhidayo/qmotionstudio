@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEditor } from '@/state/store';
+import { isUntouchedNew } from '@/document/untouched';
+import { untouchedStarterOf } from '@/state/starter';
+import type { Project } from '@/document/types';
 import { projectPhotos } from '@/document/select/media';
 import { useLayout } from '@/ui/shell/useLayout';
 import { useStoredWorkspace, useWorkspace } from '@/state/workspace';
@@ -30,15 +33,33 @@ export function QuickStart(): React.JSX.Element | null {
 
 type Step = { readonly target: string; readonly title: string; readonly body: string; readonly done: boolean };
 
+/** Which design a document is: its first scene's template, and the video template it came from. */
+function designOf(project: Project): { readonly template: string; readonly ad: string | undefined } {
+  return { template: project.scenes[0]?.templateId ?? '', ad: project.sourceAdTemplateId };
+}
+
 function Tour(): React.JSX.Element | null {
   const phone = useLayout() === 'phone';
-  // The design that was open when the tour began: a different one means step one is done.
-  const startedOn = useRef(useEditor.getState().project.scenes[0]?.templateId ?? '');
-  const designChosen = useEditor((s) => (s.project.scenes[0]?.templateId ?? '') !== startedOn.current || s.project.sourceAdTemplateId !== undefined);
   // Worked out when the document changes, not in the selector: the store
   // changes every frame while the picture plays, and each change ran it (D-154).
   const project = useEditor((s) => s.project);
   const photosAdded = useMemo(() => projectPhotos(project).length > 0, [project]);
+  /*
+   * Step one is done once the person picks a design. The baseline is the
+   * design the studio opened for them, untouched (D-234): a first visit's
+   * design picked at random, or the one swapped in when they choose a purpose.
+   * Neither is their pick; a different design after it is.
+   */
+  const [baseline, setBaseline] = useState(() => designOf(useEditor.getState().project));
+  // A design already picked when the tour appears (reopened after a reload, say) counts as picked.
+  const [pickedBefore] = useState(() => {
+    const open = useEditor.getState().project;
+    return !isUntouchedNew(open) && untouchedStarterOf(open) === null;
+  });
+  const opener = useMemo(() => isUntouchedNew(project), [project]);
+  const current = useMemo(() => designOf(project), [project]);
+  if (opener && (current.template !== baseline.template || current.ad !== baseline.ad)) setBaseline(current);
+  const designChosen = pickedBefore || (!opener && (current.template !== baseline.template || current.ad !== baseline.ad));
   const exporting = useEditor((s) => s.exporting);
   const [exported, setExported] = useState(false);
   if (exporting && !exported) setExported(true);

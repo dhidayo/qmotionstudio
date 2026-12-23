@@ -8,7 +8,7 @@ import { restoreMedia } from '@/persist/media';
 import { renderParams } from '@/dev/renderParams';
 import { useEditor } from '@/state/store';
 import { hasWork } from '@/state/starter';
-import { freshDesign } from '@/state/freshDesign';
+import { freshDesign, plainOpeners } from '@/state/freshDesign';
 import { isUntouchedNew } from '@/document/untouched';
 import { getAccountState, subscribeAccount } from '@/account/account';
 import { cloudApi, isOffline } from '@/cloud/api';
@@ -111,9 +111,12 @@ export function useRestore(media: MediaStore): RestoreState {
 
       if (!stored) {
         // Nothing to reopen: the studio lands in Video, on a design picked at random (D-234).
-        const fresh = await freshDesign('motionAd', FIRST_VIDEO_ASPECT);
-        if (!stillWanted()) return;
-        openProject(fresh);
+        // (The browser tests ask for the plain starter instead, which is already open.)
+        if (!plainOpeners()) {
+          const fresh = await freshDesign('motionAd', FIRST_VIDEO_ASPECT);
+          if (!stillWanted()) return;
+          openProject(fresh);
+        }
         setState({ phase: 'ready', missing: [] });
         return;
       }

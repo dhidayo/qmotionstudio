@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { seededState } from '../support/storage';
+import { PLAIN_OPENER, seededState } from '../support/storage';
 import { choosePurpose } from '../support/workspace';
 import { WORKSPACES } from '../../src/templates/workspaces';
 
@@ -14,7 +14,7 @@ const quickStartDone = async (
   { baseURL }: { baseURL: string | undefined },
   use: (state: ReturnType<typeof seededState>) => Promise<void>,
 ): Promise<void> => {
-  await use(seededState([{ name: 'ms.quickstart', value: 'done' }], baseURL ?? ORIGIN));
+  await use(seededState([{ name: 'ms.quickstart', value: 'done' }, PLAIN_OPENER], baseURL ?? ORIGIN));
 };
 
 async function open(page: Page): Promise<void> {

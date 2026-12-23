@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { seededState } from '../support/storage';
+import { firstVisit, PLAIN_OPENER, seededState } from '../support/storage';
 import { choosePurpose } from '../support/workspace';
 import { WORKSPACES, START_HERE } from '../../src/templates/workspaces';
 import { aspectPicker, chooseAspect } from '../support/aspect';
@@ -13,14 +13,13 @@ import { aspectPicker, chooseAspect } from '../support/aspect';
 test.use({ viewport: { width: 1500, height: 1003 } });
 
 const ORIGIN = process.env['PW_PROD'] === '1' ? 'http://localhost:4173' : 'http://localhost:5173';
-const EMPTY = { cookies: [], origins: [] };
 /** The quick start seen and, unless null, a purpose chosen — on whichever server this run uses. */
 const seeded = (workspace: string | null) => async (
   { baseURL }: { baseURL: string | undefined },
   use: (state: ReturnType<typeof seededState>) => Promise<void>,
 ): Promise<void> => {
   await use(seededState(
-    [{ name: 'ms.quickstart', value: 'done' }, ...(workspace === null ? [] : [{ name: 'ms.workspace', value: workspace }])],
+    [{ name: 'ms.quickstart', value: 'done' }, PLAIN_OPENER, ...(workspace === null ? [] : [{ name: 'ms.workspace', value: workspace }])],
     baseURL ?? ORIGIN,
   ));
 };
@@ -40,7 +39,8 @@ const groupHeader = (page: Page, name: string): Locator => rail(page).locator(`[
 const current = (page: Page, id: string): Locator => rail(page).locator(`[data-featured-card="${id}"], [data-design-card="${id}"]`).first();
 
 test.describe('a first visit', () => {
-  test.use({ storageState: EMPTY });
+  // The plain openers (D-234): the purpose's own starting design, not a random one.
+  test.use({ storageState: firstVisit });
 
   test('opens on Social: no question in the way, galleries first, a gallery at 4:5', async ({ page }) => {
     await open(page);

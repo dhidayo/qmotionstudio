@@ -28,9 +28,9 @@ Written for the next session. It replaces the "where things stand" parts of
 
 ## The test version's services
 
-- **Database:** D1 `qms-accounts-staging`. Migrations 0001 to 0990 are applied
+- **Database:** D1 `qms-accounts-staging`. Migrations 0001 to 1000 are applied
   and listed in its `d1_migrations` table (0930 to 0990 on 22 December 2026,
-  for the December release, D-232). To apply a new one, send the
+  for the December release, D-232; 1000 on 23 December 2026, D-234). To apply a new one, send the
   migration file to the D1 query API
   (`/accounts/<account>/d1/database/<id>/query`), then record it with
   `INSERT INTO d1_migrations (name) VALUES ('<file>')`. Apply it before the
@@ -78,13 +78,12 @@ and reload.
   again, ask for the time and read the Worker's request logs.
 - **D-234 (23 December 2026):** Video first, a design picked at random for
   each new design, no empty designs from Home, Move to Bin on Home's cards, a
-  compact Inbox, and files on messages and comments. Built and checked on
-  `home-release`; not yet on the test version. Before it goes there, apply
-  `server/migrations/1000_attachments.sql` to the test database
-  (`qms-accounts-staging`) the same way as earlier migrations, and to the live
-  database before its first deploy. The privacy policy needs wording for
-  comments and files on team designs and messages: drafted for the owner,
-  not published.
+  compact Inbox, and files on messages and comments. Approved by the owner
+  and published to the test version on 23 December 2026, with the approved
+  privacy wording for comments and attached files. Migration
+  `1000_attachments.sql` is applied to the test database; apply it to the live
+  database before its first deploy. Browser tests seed `ms.opener` = `plain`
+  (development server only) so the studio opens the same design every time.
 - **The live release (D-233):** the plan is the Claude Doc "Stovida live
   release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
   settled its seven decisions on 22 December 2026. Live address stovida.com;

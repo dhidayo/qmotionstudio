@@ -27,10 +27,11 @@ const RETIRED = new Set(['ms.library.groupBy', 'ms.session']);
 
 /**
  * Development builds only: an account to be signed in as without a server
- * (src/account/account.ts). The code that reads it is removed from a
- * production build, so the live site never keeps it.
+ * (src/account/account.ts), and the browser tests' plain openers
+ * (src/state/freshDesign.ts, D-234). The code that reads them is removed from
+ * a production build, so the live site never keeps them.
  */
-const DEV_ONLY = new Set(['ms.devAccount']);
+const DEV_ONLY = new Set(['ms.devAccount', 'ms.opener']);
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
@@ -60,6 +61,8 @@ describe('the storage the policy lists (D-194)', () => {
   it('keeps the development account out of the live site', () => {
     const source = readFileSync(new URL('../account/account.ts', import.meta.url), 'utf8');
     expect(source).toContain('if (!import.meta.env.DEV) return null;');
+    const openers = readFileSync(new URL('../state/freshDesign.ts', import.meta.url), 'utf8');
+    expect(openers).toContain('if (!import.meta.env.DEV) return false;');
   });
 
   it('lists nothing that is not strictly necessary, so nothing needs consent', () => {

@@ -198,7 +198,8 @@ test.describe('on a phone', () => {
 
     await nav.locator('[data-shell-tab="create"]').click();
     const create = page.getByRole('dialog', { name: 'Create' });
-    await expect(create.getByRole('link')).toHaveText(['New image', 'New video']);
+    // Video first (D-234).
+    await expect(create.getByRole('link')).toHaveText(['New video', 'New image']);
     await expect(create.getByRole('button', { name: /Open a design file/ })).toBeVisible();
     await shot(page, '6-phone-create-sheet');
     await page.keyboard.press('Escape');

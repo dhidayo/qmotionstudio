@@ -1,4 +1,5 @@
 import { choosePurpose } from '../support/workspace';
+import { firstVisit } from '../support/storage';
 import { expect, test, type Page } from '@playwright/test';
 
 /**
@@ -151,7 +152,8 @@ test.describe('on a phone', () => {
 });
 
 test.describe('a first visit', () => {
-  test.use({ storageState: { cookies: [], origins: [] } });
+  // The plain openers (D-234): the purpose's own starting design, not a random one.
+  test.use({ storageState: firstVisit });
 
   test('the quick start points at each step in turn, and stays closed once skipped (D-148)', async ({ page }) => {
     // The studio's own address (D-175): `/` is now the landing page on a first visit.

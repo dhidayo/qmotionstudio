@@ -185,7 +185,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.ib-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--c-accent); }
+.ib-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--c-accent); }
 .ib-setting .ib-quiet { font-size: 12px; }
 
 /* The open conversation fills the panel's right side. */

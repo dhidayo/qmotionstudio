@@ -210,10 +210,11 @@ test.describe('the project list (§13)', () => {
     // The new one has none of the old one's work …
     await expect(page.getByTitle(MARKER)).toHaveCount(0);
 
-    // … and the old one is still there to go back to.
-    await settled(page);
+    // … it is not saved until it is changed (D-234), so the list holds only the old one, still there to go back to.
+    await page.waitForTimeout(1_200);
+    await expect(saveState(page)).toHaveAttribute('data-save-state', 'idle');
     await openList(page);
-    await expect(rows(page)).toHaveCount(2);
+    await expect(rows(page)).toHaveCount(1);
   });
 
   test('copies, and moves a design to the Bin with Undo (D-220)', async ({ page }) => {
