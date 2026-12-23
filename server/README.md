@@ -278,6 +278,9 @@ stovida.com. Its D1 database `stovida` and R2 bucket `stovida-media` exist (in
 Western Europe), with migrations 0001 to 0990 applied and recorded in
 `d1_migrations`. A new migration is applied to the live database the same way
 as on the test version (see the handover notes), before the code that needs it.
+`1000_attachments.sql` (files on team messages and comments, D-234) is the
+first one waiting: apply it to the test database before the test version gets
+D-234, and to the live database before its first deploy.
 
 Still needed before the first deploy, once stovida.com is in Cloudflare:
 

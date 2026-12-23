@@ -9,6 +9,7 @@ import type { D1Database } from '../env';
 import { teamContextOf, type TeamContext } from '../orders/team';
 import { lookOf } from '../../src/cloud/pictures';
 import { getProject } from './store';
+import { attachmentsOf, claimAttachments, dropAttachments, pendingAttachments } from '../attachmentStore';
 
 /**
  * Team designs and comments (D-202), on top of cloud save (D-195) and team
@@ -226,6 +227,8 @@ export async function listComments(db: D1Database, space: TeamSpace, actorId: st
                                                  WHERE m.user_id = ? AND m.read_at IS NULL AND c.project_owner_id = ? AND c.project_id = ?`)
     .bind(actorId, space.ownerId, space.projectId).all<{ comment_id: string }>();
   const unreadIds = new Set(unread.map((r) => r.comment_id));
+  // Files on the comments (D-234); none on a deleted one.
+  const files = await attachmentsOf(db, 'comment', results.filter((r) => r.deleted_at === null).map((r) => r.id));
   const withReplies = new Set(results.filter((r) => r.parent_id !== null && r.deleted_at === null).map((r) => r.parent_id));
   const comments: DesignComment[] = results
     // A deleted comment is kept only as the head of a thread that still has replies.
@@ -244,6 +247,7 @@ export async function listComments(db: D1Database, space: TeamSpace, actorId: st
       resolvedAt: r.resolved_at,
       resolvedByName: r.resolved_by === null ? null : displayName(byId.get(r.resolved_by)),
       unread: unreadIds.has(r.id),
+      attachments: r.deleted_at === null ? files.get(r.id) ?? [] : [],
     }));
   const role: TeamRole = context?.role ?? 'owner';
   return {
@@ -261,7 +265,7 @@ export async function listComments(db: D1Database, space: TeamSpace, actorId: st
 /** Someone to email about a mention. */
 export type Notify = { readonly userId: string; readonly email: string; readonly name: string };
 
-export type CommentInput = { readonly body?: unknown; readonly parentId?: unknown; readonly sceneIndex?: unknown; readonly timeMs?: unknown };
+export type CommentInput = { readonly body?: unknown; readonly parentId?: unknown; readonly sceneIndex?: unknown; readonly timeMs?: unknown; readonly attachmentIds?: unknown };
 
 type Written = { readonly ok: true; readonly id: string; readonly notify: readonly Notify[]; readonly people: readonly TeamPerson[] } | ({ readonly ok: false } & Refusal);
 
@@ -310,7 +314,12 @@ function pin(value: unknown, max: number): number | null | undefined {
 
 /** A new comment, or a reply. The caller has `comment` on the space. */
 export async function createComment(db: D1Database, space: TeamSpace, actorId: string, input: CommentInput, now: number): Promise<Written> {
-  const cleaned = cleanBody(input.body);
+  // Files sent up first (D-234): the caller's own, in this design's team. A comment may be files alone.
+  const files = space.context === null ? { ok: true as const, ids: [] as readonly string[] } : await pendingAttachments(db, actorId, space.context.ownerId, input.attachmentIds);
+  if (!files.ok) return bad(files.message);
+  if (space.context === null && input.attachmentIds !== undefined && input.attachmentIds !== null) return bad('Files can be shared on a team’s designs only.');
+  const bare = files.ids.length > 0 && (input.body === undefined || input.body === null || (typeof input.body === 'string' && input.body.trim() === ''));
+  const cleaned = bare ? { ok: true as const, body: '' } : cleanBody(input.body);
   if (!cleaned.ok) return bad(cleaned.message);
   const sceneIndex = pin(input.sceneIndex, 999);
   const timeMs = pin(input.timeMs, 24 * 60 * 60_000);
@@ -330,6 +339,7 @@ export async function createComment(db: D1Database, space: TeamSpace, actorId: s
   await db.prepare(`INSERT INTO design_comment (id, project_owner_id, project_id, author_id, parent_id, body, scene_index, time_ms, created_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(id, space.ownerId, space.projectId, actorId, parentId, cleaned.body, sceneIndex, timeMs, now).run();
+  await claimAttachments(db, files.ids, 'comment', id);
   // A reply reopens nothing by itself; it does keep the thread's place by its own time.
   const notify = await mention(db, space, id, actorId, ids, people, now);
   return { ok: true, id, notify, people };
@@ -364,6 +374,7 @@ export async function deleteComment(db: D1Database, space: TeamSpace, actorId: s
     return { ok: false, status: 403, code: 'FORBIDDEN', message: 'Only the person who wrote it, the team owner and admins can delete a comment.' };
   }
   await db.prepare("UPDATE design_comment SET body = '', deleted_at = ? WHERE id = ?").bind(now, commentId).run();
+  await dropAttachments(db, 'comment', [commentId], now);
   await db.prepare('DELETE FROM design_comment_mention WHERE comment_id = ?').bind(commentId).run();
   return { ok: true };
 }

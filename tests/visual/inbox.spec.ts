@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 import { SIGNED_OUT_STORAGE, seededState } from '../support/storage';
 import { fakeTeamOwner } from '../support/fakeTeam';
@@ -87,6 +88,35 @@ test.describe('the Inbox on a computer', () => {
     await expect(page.locator('[data-conversation="c-ada"] [data-message-id="a2"]')).toContainText('It reads much better on a phone now.');
     await expect(page.locator('[data-conversation-link="c-ada"] [data-unread-count]')).toHaveCount(0, { timeout: 15_000 });
     await shot(page, 'inbox-computer-direct-message');
+  });
+
+  test('attaches a picture, shows it in the message, and offers Save (D-234)', async ({ page }) => {
+    await asGrace(page);
+    await page.goto('/inbox');
+    const pane = page.locator('[data-conversation="c-team"]');
+    await expect(pane).toBeVisible({ timeout: 15_000 });
+    // A picture, chosen through the paperclip.
+    const picture = readFileSync('public/thumbs/social-weekend-recap.webp');
+    await expect(pane.locator('[data-attach-button]')).toHaveAccessibleName('Attach a picture, video or sound');
+    await pane.locator('[data-attach-input]').setInputFiles({ name: 'cover photo.webp', mimeType: 'image/webp', buffer: picture });
+    await expect(pane.locator('[data-attach-draft="ready"]')).toContainText('cover photo.webp');
+    // A file the studio cannot use is turned away before it is sent, with the reason.
+    await pane.locator('[data-attach-input]').setInputFiles({ name: 'notes.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7') });
+    await expect(pane.locator('[data-attach-draft="failed"]')).toContainText('cannot be attached');
+    await pane.locator('[data-attach-draft="failed"] button').click();
+    await expect(pane.locator('[data-attach-draft="failed"]')).toHaveCount(0);
+    // A picture alone can be sent: no words needed.
+    await expect(pane.locator('[data-send-message]')).toBeEnabled();
+    await shot(page, 'inbox-attach-draft');
+    await pane.locator('[data-send-message]').click();
+    const sent = pane.locator('[data-message-id]').last();
+    await expect(sent.locator('[data-attachment] img')).toHaveAttribute('alt', 'cover photo.webp');
+    // It loads, and the conversation stays with it at the bottom.
+    await expect.poll(() => sent.locator('[data-attachment] img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(1);
+    await expect(sent.locator('[data-attachment-save]')).toBeInViewport();
+    await expect(sent.locator('[data-attachment-save]')).toHaveAttribute('href', /\/api\/team\/attachments\/[^?]+\?download=1$/);
+    await expect(pane.locator('[data-attach-drafts]')).toHaveCount(0);
+    await shot(page, 'inbox-attach-sent');
   });
 
   test('lists mentions and comments, and a new message to a teammate', async ({ page }) => {

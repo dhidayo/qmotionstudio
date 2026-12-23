@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MESSAGE_MAX } from './rules';
+import { AttachButton, DraftList, useDrafts } from './Attachments';
 import { decodeMentions, encodeMentions, labelOf, mentionQuery, type MentionPerson } from './mentionText';
 
 /**
@@ -13,15 +14,17 @@ import { decodeMentions, encodeMentions, labelOf, mentionQuery, type MentionPers
 /** A touch screen: Enter makes a new line there, as people expect of a phone's keyboard. */
 const coarse = (): boolean => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-export function Composer({ people, meId, initial = '', label, placeholder, submitLabel = 'Send', onSubmit, onCancel, autoFocus = false, disabledReason = null }: {
+export function Composer({ people, meId, initial = '', label, placeholder, submitLabel = 'Send', onSubmit, onCancel, autoFocus = false, disabledReason = null, attach = false }: {
   readonly people: readonly MentionPerson[];
   readonly meId: string;
   readonly initial?: string;
   readonly label: string;
   readonly placeholder: string;
   readonly submitLabel?: string;
-  /** Null when sent; the reason it was not, otherwise. */
-  readonly onSubmit: (body: string) => Promise<string | null>;
+  /** Null when sent; the reason it was not, otherwise. With the files attached (D-234), when `attach` is on. */
+  readonly onSubmit: (body: string, attachmentIds: readonly string[]) => Promise<string | null>;
+  /** Pictures, clips and sound can go with it (D-234). */
+  readonly attach?: boolean;
   readonly onCancel?: () => void;
   readonly autoFocus?: boolean;
   /** Why nothing can be written here, or null. */
@@ -36,6 +39,7 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  const files = useDrafts();
 
   useEffect(() => { if (autoFocus) box.current?.focus(); }, [autoFocus]);
 
@@ -78,16 +82,18 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
   const submit = async (): Promise<void> => {
     if (busy) return;
     const body = encodeMentions(text.trim(), picked);
-    if (body.length === 0) { setProblem('Write a message first.'); return; }
+    if (files.busy) { setProblem('Wait for your files to finish attaching.'); return; }
+    if (body.length === 0 && files.ids.length === 0) { setProblem('Write a message first.'); return; }
     if (over) { setProblem(`A message can be up to ${MESSAGE_MAX.toLocaleString('en-GB')} characters.`); return; }
     setBusy(true);
     setProblem(null);
-    const failed = await onSubmit(body);
+    const failed = await onSubmit(body, files.ids);
     setBusy(false);
-    // Not sent: the words stay where they were, with the reason.
+    // Not sent: the words and files stay where they were, with the reason.
     if (failed !== null) { setProblem(failed); return; }
     setText('');
     setPicked(new Map());
+    files.clear();
     box.current?.focus();
   };
 
@@ -98,8 +104,10 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
   return (
     <form className="ib-composer" data-message-composer onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label htmlFor={`${id}-text`} className="sr-only">{label}</label>
+      {attach && <DraftList drafts={files.drafts} onRemove={files.remove} />}
       {/* One row, like a phone's messages (D-234): the box, and Send beside it. */}
       <div className="ib-composer-row">
+      {attach && <AttachButton onFiles={files.add} disabled={busy} />}
       <div className="ib-composer-field">
         <textarea
           ref={box}
@@ -116,6 +124,13 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
           data-message-input
           onChange={(event) => { setText(event.target.value); look(event.target.value, event.target.selectionStart); setProblem(null); }}
           onClick={(event) => { look(text, event.currentTarget.selectionStart); }}
+          // A picture pasted in is attached (D-234), as in other messengers.
+          onPaste={(event) => {
+            const pasted = [...event.clipboardData.files];
+            if (!attach || pasted.length === 0) return;
+            event.preventDefault();
+            files.add(pasted);
+          }}
           onKeyDown={(event) => {
             if (listOpen) {
               if (event.key === 'ArrowDown') { event.preventDefault(); setActive((active + 1) % matches.length); return; }
@@ -153,7 +168,7 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
         <div className="ib-composer-actions">
           {onCancel !== undefined && <button type="button" onClick={onCancel} className="ui-btn ui-btn--secondary ui-btn--sm ib-btn">Cancel</button>}
           {submitLabel === 'Send' ? (
-            <button type="submit" disabled={busy || text.trim() === ''} className="ib-send" aria-label={busy ? 'Sending…' : 'Send'} title="Send" data-send-message>
+            <button type="submit" disabled={busy || files.busy || (text.trim() === '' && files.ids.length === 0)} className="ib-send" aria-label={busy ? 'Sending…' : 'Send'} title="Send" data-send-message>
               <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                 <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
               </svg>

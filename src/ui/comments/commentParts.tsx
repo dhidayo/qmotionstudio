@@ -4,6 +4,7 @@ import { DEMO_TEMPLATE_ID, PLACEHOLDER_TEMPLATE_ID } from '@/document/defaults';
 import { useEditor } from '@/state/store';
 import { peekTemplate } from '@/templates/registry';
 import { usePreviewClock } from '@/ui/shell/ClockProvider';
+import { AttachButton, DraftList, useDrafts } from '@/messages/Attachments';
 
 /**
  * What team comments (D-202) and private notes (D-210) share: the writing
@@ -102,14 +103,16 @@ function decode(body: string, people: readonly TeamPerson[]): { text: string; pi
   return { text, picked };
 }
 
-export function Composer({ people, meId, initial = '', label, here, submitLabel, onSubmit, onCancel, autoFocus = false, mentions = true, mentionHint = SHARE_HINT }: {
+export function Composer({ people, meId, initial = '', label, here, submitLabel, onSubmit, onCancel, autoFocus = false, mentions = true, mentionHint = SHARE_HINT, attach = false }: {
   people: readonly TeamPerson[];
   meId: string;
   initial?: string;
   label: (pin: Pin) => string;
   here: () => Pin;
   submitLabel: string;
-  onSubmit: (body: string, pin: Pin) => Promise<string | null>;
+  onSubmit: (body: string, pin: Pin, attachmentIds: readonly string[]) => Promise<string | null>;
+  /** Pictures, clips and sound can go with it (D-234): team comments, never private notes. */
+  attach?: boolean;
   onCancel?: () => void;
   autoFocus?: boolean;
   /** False for a private note (D-210): typing @ says how to tag people (share the design) instead of listing them. */
@@ -128,6 +131,7 @@ export function Composer({ people, meId, initial = '', label, here, submitLabel,
   const [problem, setProblem] = useState<string | null>(null);
   const box = useRef<HTMLTextAreaElement>(null);
   const id = useId();
+  const files = useDrafts();
 
   useEffect(() => { if (autoFocus) box.current?.focus(); }, [autoFocus]);
 
@@ -166,16 +170,18 @@ export function Composer({ people, meId, initial = '', label, here, submitLabel,
 
   const submit = async (): Promise<void> => {
     const body = encode(text.trim(), picked);
-    if (body.length === 0) { setProblem(`Write a ${noun} first.`); return; }
+    if (files.busy) { setProblem('Wait for your files to finish attaching.'); return; }
+    if (body.length === 0 && files.ids.length === 0) { setProblem(`Write a ${noun} first.`); return; }
     if (over) { setProblem(`A ${noun} can be up to ${COMMENT_MAX.toLocaleString('en-GB')} characters.`); return; }
     setBusy(true);
     setProblem(null);
     const where = here();
-    const failed = await onSubmit(body, where);
+    const failed = await onSubmit(body, where, files.ids);
     setBusy(false);
     if (failed !== null) { setProblem(failed); return; }
     setText('');
     setPicked(new Map());
+    files.clear();
     // The button pressed is now disabled, with nothing to post: focus stays in the panel, in the box.
     box.current?.focus();
   };
@@ -205,6 +211,13 @@ export function Composer({ people, meId, initial = '', label, here, submitLabel,
           onFocus={() => { setPin(here()); }}
           onChange={(event) => { setText(event.target.value); look(event.target.value, event.target.selectionStart); setProblem(null); }}
           onClick={(event) => { look(text, event.currentTarget.selectionStart); }}
+          // A picture pasted in is attached (D-234).
+          onPaste={(event) => {
+            const pasted = [...event.clipboardData.files];
+            if (!attach || pasted.length === 0) return;
+            event.preventDefault();
+            files.add(pasted);
+          }}
           onKeyDown={(event) => {
             if (listOpen) {
               if (event.key === 'ArrowDown') { event.preventDefault(); setActive((active + 1) % matches.length); return; }
@@ -255,11 +268,13 @@ export function Composer({ people, meId, initial = '', label, here, submitLabel,
         <span className={over ? 'text-danger' : ''}>{length.toLocaleString('en-GB')} / {COMMENT_MAX.toLocaleString('en-GB')}</span>
       </p>
       {problem !== null && <p role="alert" className="m-0 text-[12px] text-danger">{problem}</p>}
-      <div className="flex justify-end gap-1.5">
+      {attach && <DraftList drafts={files.drafts} onRemove={files.remove} />}
+      <div className="flex items-center justify-end gap-1.5">
+        {attach && <span className="mr-auto"><AttachButton onFiles={files.add} disabled={busy} /></span>}
         {onCancel !== undefined && (
           <button type="button" onClick={onCancel} className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11">Cancel</button>
         )}
-        <button type="submit" disabled={busy || text.trim() === ''} className="ui-btn ui-btn--primary ui-btn--sm pointer-coarse:min-h-11" data-post-comment>
+        <button type="submit" disabled={busy || files.busy || (text.trim() === '' && files.ids.length === 0)} className="ui-btn ui-btn--primary ui-btn--sm pointer-coarse:min-h-11" data-post-comment>
           {busy ? (mentions ? 'Posting…' : 'Saving…') : submitLabel}
         </button>
       </div>

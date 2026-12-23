@@ -12,6 +12,7 @@ import { Composer, ago, labelOf, usePins, type Pin } from './commentParts';
 import { openThreadCount, useComments } from './commentsState';
 import { NOT_KEPT, openNoteCount, useNotes } from './notesState';
 import { Audience, NoteItem, NotesBody, type Who } from './PrivateNotes';
+import { AttachmentList } from '@/messages/Attachments';
 
 /**
  * Comments on a team design (D-202).
@@ -280,7 +281,8 @@ function CommentsBody(): React.JSX.Element {
           label={(pin) => `New comment at ${pinWords(pin.sceneIndex, pin.timeMs)}`}
           here={here}
           submitLabel="Comment"
-          onSubmit={async (body, pin) => add({ body, sceneIndex: pin.sceneIndex, timeMs: pin.timeMs })}
+          attach
+          onSubmit={async (body, pin, attachmentIds) => add({ body, sceneIndex: pin.sceneIndex, timeMs: pin.timeMs, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) })}
         />
       ) : (
         <Composer
@@ -368,9 +370,10 @@ function Thread({ head, replies, data, onJump, here }: {
           here={here}
           submitLabel="Reply"
           autoFocus
+          attach
           onCancel={() => { setReplying(false); }}
-          onSubmit={async (body) => {
-            const failed = await add({ body, parentId: head.id, sceneIndex: head.sceneIndex, timeMs: head.timeMs });
+          onSubmit={async (body, _pin, attachmentIds) => {
+            const failed = await add({ body, parentId: head.id, sceneIndex: head.sceneIndex, timeMs: head.timeMs, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) });
             if (failed === null) setReplying(false);
             return failed;
           }}
@@ -444,11 +447,17 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
           />
         </div>
       ) : (
-        <p className="m-0 mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink [overflow-wrap:anywhere]" data-comment-body>
-          {bodyParts(comment.body).map((part, i) => (part.kind === 'text'
-            ? <span key={i}>{part.text}</span>
-            : <span key={i} className="rounded-sm bg-sunk px-0.5 font-semibold" data-mention={part.id}>@{nameOf(part.id)}</span>))}
-        </p>
+        <>
+          {(comment.body !== '' || (comment.attachments ?? []).length === 0) && (
+            <p className="m-0 mt-1 whitespace-pre-wrap text-[13px] leading-snug text-ink [overflow-wrap:anywhere]" data-comment-body>
+              {bodyParts(comment.body).map((part, i) => (part.kind === 'text'
+                ? <span key={i}>{part.text}</span>
+                : <span key={i} className="rounded-sm bg-sunk px-0.5 font-semibold" data-mention={part.id}>@{nameOf(part.id)}</span>))}
+            </p>
+          )}
+          {/* Files on the comment (D-234). */}
+          <AttachmentList attachments={comment.attachments} />
+        </>
       )}
       {problem !== null && <p role="alert" className="m-0 mt-1 text-[12px] text-danger">{problem}</p>}
       {!editing && me.canComment && (mine || canDeleteComment(me.role, mine)) && (

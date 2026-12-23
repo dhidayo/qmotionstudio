@@ -1,4 +1,5 @@
 import type { TeamRole } from '../orders/teamRoles';
+import type { Attachment } from './attachmentRules';
 
 /**
  * Team messaging (D-206): the rules the Inbox and the Worker both read, so
@@ -173,6 +174,8 @@ export type TeamMessage = {
   readonly canDelete: boolean;
   /** A line the app wrote in a group (D-211), drawn as words between the messages; null for a message. */
   readonly event: MessageEvent | null;
+  /** Files on it (D-234), in the order they were attached; none once it is deleted. */
+  readonly attachments: readonly Attachment[];
 };
 
 export type MessagesAnswer = {

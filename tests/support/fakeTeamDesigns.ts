@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { Page, Route } from '@playwright/test';
 import type { CommentsAnswer, DesignComment, MentionSummary, TeamDesignSummary, TeamDesignsAnswer, TeamPerson } from '../../src/cloud/teamDesigns';
 
@@ -76,6 +77,8 @@ export async function fakeTeamDesigns(page: Page, { role = 'viewer' }: { role?: 
     user: { id: 'm3', email: 'joan@freelance.example.test', name: 'Joan Example', plan: 'team', planEndsAt: new Date(now + 30 * DAY).toISOString(), planSeats: 6, role: 'user' },
   }));
   await page.route('**/api/plans/**', (route) => json(route, 200, { status: null }));
+  // Files on comments (D-234): any reads back as a sample picture.
+  await page.route('**/api/team/attachments/**', (route) => route.fulfill({ status: 200, contentType: 'image/webp', body: readFileSync('public/thumbs/social-weekend-recap.webp') }));
   await page.route('**/api/cloud/**', async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace('/api/cloud', '');
@@ -100,7 +103,11 @@ export async function fakeTeamDesigns(page: Page, { role = 'viewer' }: { role?: 
       // One comment from Grace that mentions Joan, not read yet.
       const base = { editedAt: null, deleted: false, resolvedAt: null, resolvedByName: null };
       const answer: CommentsAnswer = {
-        comments: [{ ...base, id: 'o1', parentId: null, authorId: 'owner', authorName: 'Grace Example', body: '<@m3> love this. Can the logo be larger?', sceneIndex: 0, timeMs: 0, createdAt: now - 60_000, unread: true }],
+        comments: [{
+          ...base, id: 'o1', parentId: null, authorId: 'owner', authorName: 'Grace Example', body: '<@m3> love this. Can the logo be larger?', sceneIndex: 0, timeMs: 0, createdAt: now - 60_000, unread: true,
+          // A picture on it (D-234).
+          attachments: [{ id: 'f-logo', name: 'larger logo.webp', type: 'image/webp', bytes: 29_000 }],
+        }],
         people: PEOPLE,
         me: { id: 'm3', role, canComment: true, canEdit: true },
       };

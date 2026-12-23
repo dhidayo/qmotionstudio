@@ -5511,3 +5511,33 @@ Rejected:
 - Both addresses for good: two addresses to support, a split brand, and passkeys and Google sign-in at one address only.
 - A banner that can be dismissed: remembering that needs new browser storage, which the cookie policy would have to list.
 - Reusing the test version's database or bucket for the live site: test accounts and files would become live ones.
+
+## D-234 — the studio opens in Video on a design picked at random; Home makes no empty designs and can delete; a compact Inbox; files on messages and comments
+
+The owner asked for six changes on 23 December 2026: land in Video rather than Image, since most people will find video editing more interesting; show a different design each time a new one opens, to help people find templates; stop Home from filling the dashboard with empty designs; let people delete designs from the dashboard; make the Inbox compact and clean, like a phone messenger; and let people attach pictures and media to messages and to comments, to use in their designs.
+
+**Video first.** A first visit, New design and the Create menu open Video before Image. The first visit opens an upright 9:16 video, as most social video is.
+
+**A design picked at random.** Every new design opens on a template picked at random (`src/state/freshDesign.ts`): free unless the person is on Pro, made for the frame being used, and from the first half of their workspace's purposes (so a café sees café designs first), falling back to every usable template when that leaves nothing. The last six picks are skipped, so opening several new designs in a row shows different ones. Choosing a workspace on a design nobody has touched yet swaps it for one that matches.
+
+**No more empty designs.** The cause: a new design was saved the moment it opened, and Home saved the open design again on the way out. Now a new design is marked untouched (`src/document/untouched.ts`) and is not saved, listed or named in the address until its first change. The mark is one-way: the first change clears it, and an undo back to the starting point still saves. Empty designs already saved on a device are not removed automatically; they can now be deleted from Home.
+
+**Delete from Home.** Each design card on Home has a More menu with Open and Move to Bin. The Bin keeps it for 30 days (D-220), and a notice offers Undo for 8 seconds.
+
+**A compact Inbox.** The page heading is one line. The list and the conversation share one bordered panel that fills the window. Messages are bubbles: yours on the right in the accent colour; someone else's on the left with a small picture, shown once for a run of messages from the same person within five minutes. Edit and Delete appear beside a bubble on hover, or on a phone after tapping it, instead of under every message. The box is one rounded line that grows as you type, with a round Send button. Every target is at least 44 pixels on a phone.
+
+**Files on messages and comments.** On the Team plan, a message, a group message, a direct message, a comment on a team design or a reply can carry up to four pictures (JPEG, PNG, WebP, GIF, up to 15 MB each), videos (MP4, MOV, WebM, up to 50 MB) or sounds (MP3, M4A, WAV, up to 20 MB). Pictures show in the conversation, videos and sounds play in place, and each has Save, which downloads it so it can be added to a design. A file can be pasted as well as chosen. A message or comment may be files alone. Private notes (D-210) cannot carry files, since they never leave the device.
+- *How it works.* A file is sent first (`POST /api/team/attachments`), kept against its uploader, and then claimed by the message or comment that carries it. One not sent within a day is deleted by the daily job, as are the files of a deleted message, comment, design or account (`sweepAttachments`).
+- *Who can open one.* Exactly the people who can read what carries it: the conversation's people for a message, the design's team for a comment, and only the uploader before it is sent. Anyone else gets "not found", so a file's existence is not given away.
+- *Safety.* The type is read from the file's own first bytes, never from its name or the browser's word, and only the types above are kept; SVG, HTML and PDF are refused because a browser can run them. Files are served with their own type, `nosniff`, a sandboxing content-security policy and same-origin resource policy, from the team's own address. Names lose their folders and awkward characters. Uploads have the message rate limit and a cap of 24 waiting files a person.
+- *Storage.* Files count towards the team's storage, and an upload is refused when the team is full.
+- *Database.* Migration `1000_attachments.sql` adds the `attachment` table. It is not yet applied to the test or the live database.
+
+**Privacy policy.** The policy covers team messages but not comments on team designs (a gap from D-202) or files. Wording is drafted for the owner's approval; nothing on the legal pages has changed.
+
+Rejected:
+- Saving a new design and deleting it later if untouched: it would still appear on other devices in between, and a crash would leave it behind.
+- A random template from the whole library: a café would be shown wedding and gym designs first; the workspace's purposes keep the pick relevant without hiding the rest.
+- Files of any type: documents and archives add risk (a browser can run some of them) without helping anyone design; they can be shared another way.
+- Linking files straight from the file store: anyone with the link could open them, and access could not follow the conversation.
+- "Use in design" from a message straight into the studio: worth doing next, but it needs the studio's media library to take a file from the account; Save covers it for now.

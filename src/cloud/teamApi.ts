@@ -8,7 +8,11 @@ import type { CommentsAnswer, MentionSummary, TeamDesignsAnswer } from './teamDe
 
 const design = (ownerId: string, projectId: string): string => `/team/${encodeURIComponent(ownerId)}/${encodeURIComponent(projectId)}`;
 
-export type NewComment = { readonly body: string; readonly parentId?: string | null; readonly sceneIndex: number | null; readonly timeMs: number | null };
+export type NewComment = {
+  readonly body: string; readonly parentId?: string | null; readonly sceneIndex: number | null; readonly timeMs: number | null;
+  /** Files sent up first (D-234). */
+  readonly attachmentIds?: readonly string[];
+};
 
 export const teamApi = {
   designs: (): Promise<CloudOutcome<TeamDesignsAnswer>> => asJson<TeamDesignsAnswer>('/team'),

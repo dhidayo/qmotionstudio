@@ -21,6 +21,8 @@ import { handleFoldersApi } from './cloud/folderRoutes';
 import { handleAiApi } from './ai/routes';
 import { claudeModel } from './ai/model';
 import { handleMessagesApi } from './messages/routes';
+import { handleAttachmentsApi, sweepAttachments } from './attachments';
+import { ATTACHMENTS_API } from '../src/messages/attachmentRules';
 import { r2CloudStorage } from './cloud/store';
 import { purgeBin, type BinPurge } from './cloud/bin';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
@@ -89,6 +91,13 @@ function finish(response: Response, path = ''): Response {
   if (response.status === 200 && cache !== null && isAvatarPath(path)) out.headers.set('Cache-Control', cache);
   // A design's picture (D-221): private, asked for again each time with its ETag (server/cloud/pictures.ts).
   if ((response.status === 200 || response.status === 304) && cache !== null && PICTURE_PATH_PATTERN.test(path)) out.headers.set('Cache-Control', cache);
+  // A file on a message or comment (D-234): private, never changes, and served as itself, never as a page.
+  if (response.status === 200 && path.startsWith(`${ATTACHMENTS_API}/`)) {
+    for (const name of ['Cache-Control', 'Content-Security-Policy', 'Content-Disposition']) {
+      const value = response.headers.get(name);
+      if (value !== null) out.headers.set(name, value);
+    }
+  }
   return out;
 }
 
@@ -353,6 +362,18 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       fetch: (input, init) => fetch(input, init),
     });
     if (social) return finish(social);
+    // Files on team messages and comments (D-234), before the team's own routes too.
+    const attachments = await handleAttachmentsApi(request, path, {
+      db: env.DB,
+      bucket: env.MEDIA,
+      config: made.config,
+      now: Date.now(),
+      account: async () => {
+        const account = await plansAccount(made.auth, request, Date.now());
+        return account === null ? null : { id: account.id };
+      },
+    });
+    if (attachments) return finish(attachments, path);
     // Team messages (D-206), before the team's own routes, which answer the rest of /api/team.
     const messages = await handleMessagesApi(request, path, {
       db: env.DB,
@@ -439,6 +460,8 @@ export async function runScheduled(env: Env, runtime: Runtime, now: number = Dat
   const bin = env.MEDIA === undefined ? { designs: 0, freedBytes: 0 } : await purgeBin(env.DB, env.MEDIA, now);
   // Files sent up to be posted to social media (D-226): gone after posting, an hour unused, or a day at most.
   const social = await runDailySocialJobs(env.DB, env.MEDIA, now);
-  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders, ...social, bin })}`);
-  return { ...report, ...orders, ...social, bin };
+  // Files on deleted messages and comments, and uploads never sent (D-234).
+  const files = await sweepAttachments(env.DB, env.MEDIA, now);
+  console.log(`Daily plan jobs: ${JSON.stringify({ ...report, ...orders, ...social, bin, ...files })}`);
+  return { ...report, ...orders, ...social, bin, ...files };
 }

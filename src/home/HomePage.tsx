@@ -526,10 +526,10 @@ function BinNotice({ notice, onClose }: { readonly notice: Notice; readonly onCl
     return () => { clearTimeout(timer); };
   }, [notice, onClose]);
   return (
-    <div className="ui-toast dash-toast" role="status" data-home-notice>
+    <div className="ui-toast dash-toast" role="status" data-home-bin-notice>
       <span>{notice.words}</span>
       {notice.action !== undefined && (
-        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" data-home-notice-action onClick={() => { const run = notice.action?.run; onClose(); run?.(); }}>
+        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" data-home-bin-undo onClick={() => { const run = notice.action?.run; onClose(); run?.(); }}>
           {notice.action.label}
         </button>
       )}

@@ -199,8 +199,9 @@ export async function usedBytes(db: D1Database, ownerIds: readonly string[]): Pr
   const row = await db
     .prepare(`SELECT (SELECT COALESCE(SUM(bytes), 0) FROM cloud_media WHERE owner_id IN (${marks}))
                    + (SELECT COALESCE(SUM(size), 0) FROM cloud_version WHERE owner_id IN (${marks}))
-                   + (SELECT COALESCE(SUM(picture_bytes), 0) FROM cloud_project WHERE owner_id IN (${marks})) AS used`)
-    .bind(...ownerIds, ...ownerIds, ...ownerIds).first<{ used: number }>();
+                   + (SELECT COALESCE(SUM(picture_bytes), 0) FROM cloud_project WHERE owner_id IN (${marks}))
+                   + (SELECT COALESCE(SUM(bytes), 0) FROM attachment WHERE uploader_id IN (${marks}) AND deleted_at IS NULL) AS used`)
+    .bind(...ownerIds, ...ownerIds, ...ownerIds, ...ownerIds).first<{ used: number }>();
   return row?.used ?? 0;
 }
 

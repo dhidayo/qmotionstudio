@@ -1,4 +1,6 @@
 import { MENTIONS_MAX, mentionIds, plainBody } from '../../src/cloud/teamDesigns';
+import type { Attachment } from '../../src/messages/attachmentRules';
+import { attachmentsOf, claimAttachments, dropAttachments, dropAttachmentsOf, pendingAttachments } from '../attachmentStore';
 import { lapseDay } from '../../src/orders/teamLapse';
 import type { TeamRole } from '../../src/orders/teamRoles';
 import {
@@ -206,7 +208,7 @@ export async function listConversations(db: D1Database, actorId: string, now: nu
   const nameOf = (id: string): string => { const p = everyone.get(id); return p === undefined ? 'someone' : label(p); };
   const last = new Map(lasts.map((l) => [l.conversation_id, isMessageEvent(l.event)
     ? eventWords(l.event, l.author_gone === 1 ? 'Deleted account' : nameOf(l.author_id), l.body, nameOf)
-    : l.deleted_at === null ? previewOf(l.body, nameOf) : 'Message deleted']));
+    : l.deleted_at !== null ? 'Message deleted' : l.body === '' ? 'Sent a file' : previewOf(l.body, nameOf)]));
   const summary = (row: ConversationRow): ConversationSummary =>
     summarise(row, actorId, everyone, (id) => byId.has(id), { unread: unread.get(row.id) ?? 0, preview: last.get(row.id) ?? '', members: members.get(row.id) ?? null });
   const groups = directs.filter((d) => d.kind === 'group').map(summary).sort(byRecent);
@@ -275,7 +277,9 @@ type MessageRow = {
 
 const MESSAGE_COLUMNS = 'id, author_id, body, created_at, edited_at, deleted_at, deleted_by, author_gone, event';
 
-function toMessage(r: MessageRow, actorId: string, role: TeamRole, kind: ConversationKind, people: ReadonlyMap<string, MessagePerson>): TeamMessage {
+function toMessage(
+  r: MessageRow, actorId: string, role: TeamRole, kind: ConversationKind, people: ReadonlyMap<string, MessagePerson>, attachments: readonly Attachment[] = [],
+): TeamMessage {
   const author = people.get(r.author_id);
   const gone = r.author_gone === 1;
   const deleted = r.deleted_at !== null;
@@ -296,6 +300,8 @@ function toMessage(r: MessageRow, actorId: string, role: TeamRole, kind: Convers
     // A group's own lines are the app's record of who joined and left: nobody changes or deletes them.
     canDelete: event === null && !deleted && (mine || canModerate(role, kind)),
     event,
+    // Files on it (D-234); none once it is deleted.
+    attachments: deleted ? [] : attachments,
   };
 }
 
@@ -319,10 +325,11 @@ export async function listMessages(db: D1Database, actorId: string, conversation
   const otherId = otherIn(reached.row, actorId);
   const everyone = await formerPeople(db, [...page.map((r) => r.author_id), ...(otherId === null ? [] : [otherId])], byId);
   const unread = (await unreadByConversation(db, actorId, reached.context, await baselineOf(db, actorId, reached.context))).get(conversationId) ?? 0;
+  const files = await attachmentsOf(db, 'message', page.filter((r) => r.deleted_at === null && r.event === null).map((r) => r.id));
   return {
     ok: true,
     conversation: summaryOf(reached, actorId, everyone, unread),
-    messages: page.map((r) => toMessage(r, actorId, reached.context.role, reached.row.kind, everyone)),
+    messages: page.map((r) => toMessage(r, actorId, reached.context.role, reached.row.kind, everyone, files.get(r.id) ?? [])),
     more: results.length > MESSAGE_PAGE,
     people: reached.people,
     me: { id: actorId, role: reached.context.role },
@@ -361,17 +368,24 @@ function checkMentions(body: string, reached: Reached, actorId: string): string[
 const closed = (): Failed => refusal(403, 'CONVERSATION_CLOSED', 'This person is no longer on your team, so you cannot write to them here.');
 
 /** A new message from the caller. */
-export async function sendMessage(db: D1Database, actorId: string, conversationId: string, input: { readonly body?: unknown }, now: number): Promise<Sent> {
+export async function sendMessage(
+  db: D1Database, actorId: string, conversationId: string, input: { readonly body?: unknown; readonly attachmentIds?: unknown }, now: number,
+): Promise<Sent> {
   const reached = await reach(db, actorId, conversationId, now);
   if (!reached.ok) return reached;
   if (!reached.canSend) return closed();
-  const cleaned = cleanMessage(input.body);
+  // Files sent up first (D-234): the caller's own, in this team. A message may be files alone.
+  const files = await pendingAttachments(db, actorId, reached.context.ownerId, input.attachmentIds);
+  if (!files.ok) return refusal(400, 'BAD_REQUEST', files.message);
+  const bare = files.ids.length > 0 && (input.body === undefined || input.body === null || (typeof input.body === 'string' && input.body.trim() === ''));
+  const cleaned = bare ? { ok: true as const, body: '' } : cleanMessage(input.body);
   if (!cleaned.ok) return refusal(400, 'BAD_REQUEST', cleaned.message);
   const ids = checkMentions(cleaned.body, reached, actorId);
   if (!Array.isArray(ids)) return { ok: false, ...ids };
   const id = crypto.randomUUID();
   await db.prepare('INSERT INTO team_message (id, conversation_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)')
     .bind(id, conversationId, actorId, cleaned.body, now).run();
+  await claimAttachments(db, files.ids, 'message', id);
   await db.prepare('UPDATE team_conversation SET last_message_at = ? WHERE id = ?').bind(now, conversationId).run();
   for (const mentioned of ids) {
     if (mentioned !== actorId) await db.prepare('INSERT OR IGNORE INTO team_message_mention (message_id, user_id) VALUES (?, ?)').bind(id, mentioned).run();
@@ -381,7 +395,9 @@ export async function sendMessage(db: D1Database, actorId: string, conversationI
   const notify = await whoToEmail(db, reached, actorId, ids, now);
   const byId = new Map(reached.people.map((p) => [p.id, p]));
   const row: MessageRow = { id, author_id: actorId, body: cleaned.body, created_at: now, edited_at: null, deleted_at: null, deleted_by: null, author_gone: 0, event: null };
-  return { ok: true, message: toMessage(row, actorId, reached.context.role, reached.row.kind, byId), notify, people: reached.people, kind: reached.row.kind, title: reached.row.title };
+  return {
+    ok: true, message: toMessage(row, actorId, reached.context.role, reached.row.kind, byId, files.attachments), notify, people: reached.people, kind: reached.row.kind, title: reached.row.title,
+  };
 }
 
 async function messageRow(db: D1Database, conversationId: string, messageId: string): Promise<MessageRow | null> {
@@ -409,9 +425,10 @@ export async function editMessage(db: D1Database, actorId: string, conversationI
     if (mentioned !== actorId) await db.prepare('INSERT OR IGNORE INTO team_message_mention (message_id, user_id) VALUES (?, ?)').bind(messageId, mentioned).run();
   }
   const byId = new Map(reached.people.map((p) => [p.id, p]));
+  const files = await attachmentsOf(db, 'message', [messageId]);
   return {
     ok: true,
-    message: toMessage({ ...row, body: cleaned.body, edited_at: now }, actorId, reached.context.role, reached.row.kind, byId),
+    message: toMessage({ ...row, body: cleaned.body, edited_at: now }, actorId, reached.context.role, reached.row.kind, byId, files.get(messageId) ?? []),
     notify: [],
     people: reached.people,
     kind: reached.row.kind,
@@ -432,6 +449,7 @@ export async function deleteMessage(db: D1Database, actorId: string, conversatio
     return refusal(403, 'FORBIDDEN', 'Only the person who wrote it, the team owner and admins can delete a message in the team chat.');
   }
   await db.prepare("UPDATE team_message SET body = '', deleted_at = ?, deleted_by = ? WHERE id = ?").bind(now, actorId, messageId).run();
+  await dropAttachments(db, 'message', [messageId], now);
   await db.prepare('DELETE FROM team_message_mention WHERE message_id = ?').bind(messageId).run();
   return { ok: true, moderated: !mine, authorId: row.author_id, kind: reached.row.kind };
 }
@@ -864,6 +882,8 @@ export async function forgetMessagesOf(db: D1Database, userId: string, now: numb
   await db.prepare('DELETE FROM team_conversation_read WHERE user_id = ?').bind(userId).run();
   await db.prepare("DELETE FROM team_conversation_member WHERE user_id = ? AND conversation_id IN (SELECT id FROM team_conversation WHERE kind = 'group')").bind(userId).run();
   await db.prepare('DELETE FROM team_message_setting WHERE user_id = ?').bind(userId).run();
+  // Every file they sent, on messages and comments (D-234): marked now, removed by the daily job.
+  await dropAttachmentsOf(db, userId, now);
   await db.prepare('DELETE FROM design_comment_read WHERE user_id = ?').bind(userId).run();
   await db.prepare('DELETE FROM team_message_mention WHERE user_id = ? OR message_id IN (SELECT id FROM team_message WHERE author_id = ?)').bind(userId, userId).run();
   const done = await db.prepare(`UPDATE team_message SET body = '', author_gone = 1, edited_at = NULL, deleted_at = COALESCE(deleted_at, ?), deleted_by = COALESCE(deleted_by, author_id)

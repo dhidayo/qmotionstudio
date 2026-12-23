@@ -8,6 +8,7 @@ import '@/landing/pricing/order.css';
 import './inbox.css';
 import { messagesApi } from './api';
 import { Composer } from './Composer';
+import { AttachmentList } from './Attachments';
 import { GroupDialog, type GroupDialogMode } from './GroupDialog';
 import { leftWords } from './groups';
 import { LeaveGroup } from './LeaveGroup';
@@ -568,6 +569,18 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
     const el = scroller.current;
     if (el !== null && atBottom.current) el.scrollTop = el.scrollHeight;
   }, [newestId]);
+  // A picture or clip (D-234) takes its height only once it loads: stay with the newest as it does.
+  useEffect(() => {
+    const el = scroller.current;
+    if (el === null) return undefined;
+    const grown = (): void => { if (atBottom.current) el.scrollTop = el.scrollHeight; };
+    el.addEventListener('load', grown, true);
+    el.addEventListener('loadedmetadata', grown, true);
+    return () => {
+      el.removeEventListener('load', grown, true);
+      el.removeEventListener('loadedmetadata', grown, true);
+    };
+  }, []);
 
   const earlier = async (): Promise<void> => {
     const oldest = messages?.[messages.length - 1];
@@ -669,8 +682,9 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
           label={`Message ${summary.title}`}
           placeholder={summary.kind === 'team' ? 'Write to your team' : `Write to ${summary.title}`}
           disabledReason={canSend ? null : `${summary.title} is no longer on your team, so you cannot write to them here. Your messages stay.`}
-          onSubmit={async (body) => {
-            const result = await messagesApi.send(summary.id, body);
+          attach
+          onSubmit={async (body, attachmentIds) => {
+            const result = await messagesApi.send(summary.id, body, attachmentIds);
             if (!result.ok) return result.message;
             seen.current?.add(result.data.message.id);
             setMessages((known) => merge(known ?? [], [result.data.message]));
@@ -811,7 +825,10 @@ function MessageItem({ message: m, continued, people, readers, meId, conversatio
             }}
           />
         ) : (
-          <Body body={m.body} people={people} />
+          <>
+            {(m.body !== '' || m.attachments.length === 0) && <Body body={m.body} people={people} />}
+            <AttachmentList attachments={m.attachments} />
+          </>
         )}
         {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
         {!m.deleted && !editing && (m.mine || m.canDelete) && (

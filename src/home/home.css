@@ -405,6 +405,10 @@
   flex-direction: column;
   min-width: 180px;
   padding: 6px;
+  border: 1px solid var(--c-edge);
+  border-radius: var(--r-lg);
+  /* Solid, so the card's words never show through it. */
+  background-color: var(--c-panel);
   box-shadow: var(--shadow-lg);
   color: var(--c-ink);
 }
@@ -431,19 +435,27 @@
 
 /* Undo: a short note at the foot of the screen, above a phone's tab bar. */
 .dash-toast {
+  /* Centred by its two edges, not by a shift: a shifted box only gets half the screen to wrap in. */
   position: fixed;
-  left: 50%;
+  right: 16px;
   bottom: calc(16px + var(--sh-tabbar, 0px));
+  left: 16px;
   z-index: 57;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  max-width: min(520px, calc(100% - 32px));
+  gap: 8px;
+  width: fit-content;
+  max-width: 520px;
+  margin-inline: auto;
   padding: 10px 12px 10px 16px;
+  border-radius: var(--r-lg);
+  background-color: var(--c-panel);
+  box-shadow: var(--shadow-lg);
   font-size: 14px;
-  transform: translateX(-50%);
 }
+/* The words wrap; Undo and ✕ stay beside them. */
+.dash-toast > span { flex: 1 1 auto; min-width: 0; }
+.dash-toast > button { flex: none; }
 @media (max-width: 599px) {
   .dash-toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
 }

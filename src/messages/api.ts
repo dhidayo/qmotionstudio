@@ -49,7 +49,8 @@ export const messagesApi = {
   startDirect: (userId: string): Promise<MessagesOutcome<{ id: string }>> => ask('/conversations/direct', { method: 'POST', json: { userId } }),
   messages: (id: string, before?: { readonly at: number; readonly id: string }): Promise<MessagesOutcome<MessagesAnswer>> =>
     ask(`${conversation(id)}/messages${before === undefined ? '' : `?before=${String(before.at)}&beforeId=${encodeURIComponent(before.id)}`}`),
-  send: (id: string, body: string): Promise<MessagesOutcome<{ message: TeamMessage }>> => ask(`${conversation(id)}/messages`, { method: 'POST', json: { body } }),
+  send: (id: string, body: string, attachmentIds: readonly string[] = []): Promise<MessagesOutcome<{ message: TeamMessage }>> =>
+    ask(`${conversation(id)}/messages`, { method: 'POST', json: attachmentIds.length === 0 ? { body } : { body, attachmentIds } }),
   edit: (id: string, messageId: string, body: string): Promise<MessagesOutcome<{ message: TeamMessage }>> =>
     ask(`${conversation(id)}/messages/${encodeURIComponent(messageId)}`, { method: 'PATCH', json: { body } }),
   remove: (id: string, messageId: string): Promise<MessagesOutcome<{ ok: true }>> =>

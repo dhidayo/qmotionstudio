@@ -76,6 +76,15 @@ and reload.
 - **Owner's testing** of D-204 to D-206 on the test version (sign-in in a
   private window, the Inbox, Share and Comments, People). If sign-in fails
   again, ask for the time and read the Worker's request logs.
+- **D-234 (23 December 2026):** Video first, a design picked at random for
+  each new design, no empty designs from Home, Move to Bin on Home's cards, a
+  compact Inbox, and files on messages and comments. Built and checked on
+  `home-release`; not yet on the test version. Before it goes there, apply
+  `server/migrations/1000_attachments.sql` to the test database
+  (`qms-accounts-staging`) the same way as earlier migrations, and to the live
+  database before its first deploy. The privacy policy needs wording for
+  comments and files on team designs and messages: drafted for the owner,
+  not published.
 - **The live release (D-233):** the plan is the Claude Doc "Stovida live
   release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
   settled its seven decisions on 22 December 2026. Live address stovida.com;

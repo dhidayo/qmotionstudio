@@ -77,7 +77,7 @@ export function DesignMenu({ name, href, onBin }: {
         </svg>
       </button>
       {open && (
-        <div ref={menu} id={menuId} role="menu" aria-label={name} className={`ui-menu glass dash-menu${start ? ' dash-menu--start' : ''}`} onKeyDown={onKey} data-home-menu>
+        <div ref={menu} id={menuId} role="menu" aria-label={name} className={`ui-menu dash-menu${start ? ' dash-menu--start' : ''}`} onKeyDown={onKey} data-home-menu>
           <a role="menuitem" className="ui-menu-item dash-menu-item" href={href} data-home-action="open">Open</a>
           <div role="separator" className="ui-menu-rule dash-menu-rule" />
           <button

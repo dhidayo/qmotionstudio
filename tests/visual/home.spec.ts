@@ -53,7 +53,8 @@ for (const [where, viewport] of [['computer', DESKTOP], ['phone', PHONE]] as con
       await shot(page, `home-signed-out-${where}`);
       if (viewport === DESKTOP) {
         await page.locator('[data-home-create-button]').click();
-        await expect(page.locator('[data-home-create-menu] a').first()).toHaveAttribute('href', '/studio?new=image');
+        // Video first (D-234).
+        await expect(page.locator('[data-home-create-menu] a').first()).toHaveAttribute('href', '/studio?new=video');
         await page.keyboard.press('Escape');
         await expect(page.locator('[data-home-create-menu]')).toBeHidden();
         await expect(page.locator('[data-home-create-button]')).toBeFocused();
@@ -69,6 +70,32 @@ for (const [where, viewport] of [['computer', DESKTOP], ['phone', PHONE]] as con
       await page.reload();
       await expect(cards).toHaveCount(5, { timeout: 15_000 });
       await expect(page.locator('[data-home-notice]')).toHaveCount(0);
+    });
+
+    test('a design moves to the Bin from its card, and Undo brings it back (D-234)', async ({ page }) => {
+      await seedDesigns(page, DESIGNS);
+      const cards = page.locator('[data-home-design]');
+      await expect(cards).toHaveCount(5, { timeout: 15_000 });
+      const more = page.getByRole('button', { name: 'More for Café menu board' });
+      await more.click();
+      const menu = page.getByRole('menu', { name: 'Café menu board' });
+      await expect(menu.getByRole('menuitem', { name: 'Open' })).toHaveAttribute('href', '/studio?project=prj_menu');
+      await expect(menu.getByRole('menuitem').first()).toBeFocused();
+      await shot(page, `home-card-menu-${where}`);
+      await menu.getByRole('menuitem', { name: 'Move to Bin' }).click();
+      const notice = page.locator('[data-home-bin-notice]');
+      await expect(notice).toContainText('Moved “Café menu board” to the Bin.');
+      await expect(cards).toHaveCount(4);
+      await expect(page.locator('[data-home-design][href="/studio?project=prj_menu"]')).toHaveCount(0);
+      await shot(page, `home-moved-to-bin-${where}`);
+      await notice.locator('[data-home-bin-undo]').click();
+      await expect(page.locator('[data-home-bin-notice]')).toContainText('“Café menu board” is back.');
+      await expect(cards).toHaveCount(5);
+      // Escape closes the menu and gives focus back to its button.
+      await more.click();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu', { name: 'Café menu board' })).toHaveCount(0);
+      await expect(more).toBeFocused();
     });
 
     test('signed in on Free: account designs in time order, where each is saved, Back up now and the storage line', async ({ page }) => {

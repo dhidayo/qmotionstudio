@@ -1,5 +1,6 @@
 import { can, type TeamRole } from '../orders/teamRoles';
 import type { DesignLook } from './pictures';
+import type { Attachment } from '../messages/attachmentRules';
 
 /**
  * Team designs and their comments (D-202): the rules the studio and the
@@ -154,6 +155,8 @@ export type DesignComment = {
   readonly resolvedByName: string | null;
   /** This comment mentions the caller, and they have not read it yet. */
   readonly unread: boolean;
+  /** Files on it (D-234); none once it is deleted. Optional so older answers still read. */
+  readonly attachments?: readonly Attachment[];
 };
 
 export type CommentsAnswer = {

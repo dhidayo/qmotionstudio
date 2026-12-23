@@ -44,7 +44,13 @@ test('signed out on a computer: write, keep, resolve and delete a private note',
 
   // Kept on this device in a database of its own, keyed by the project, and never in the project itself.
   const kept = await page.evaluate(async () => {
-    const read = (name: string, store: string): Promise<unknown[]> => new Promise((resolve, reject) => {
+    const read = async (name: string, store: string): Promise<unknown[]> => {
+      // Not made yet: nothing is stored there. An untouched design is not saved (D-234), so this can happen;
+      // opening it here would make an empty database the studio could not use.
+      if (!(await indexedDB.databases()).some((d) => d.name === name)) return [];
+      return readStore(name, store);
+    };
+    const readStore = (name: string, store: string): Promise<unknown[]> => new Promise((resolve, reject) => {
       const open = indexedDB.open(name);
       open.onerror = () => { reject(open.error ?? new Error('open')); };
       open.onsuccess = () => {
@@ -113,9 +119,16 @@ test('on a shared design: Team by default; an Only me note stays on this device,
   const panel = page.locator('[data-comments-panel]');
   await expect(panel.locator('[data-comment-id="o1"]')).toBeVisible({ timeout: 20_000 });
 
+  // A comment's picture shows with Save; a team comment can carry files, a private note cannot (D-234).
+  await expect(panel.locator('[data-comment-id="o1"] [data-attachment] img')).toHaveAttribute('alt', 'larger logo.webp');
+  await expect(panel.locator('[data-comment-id="o1"] [data-attachment-save]')).toHaveAttribute('href', '/api/team/attachments/f-logo?download=1');
+  await expect(panel.locator('[data-comment-composer] [data-attach-button]')).toHaveCount(1);
+  if (process.env['INBOX_SHOTS'] !== undefined) await page.screenshot({ path: `${process.env['INBOX_SHOTS']}/comments-attachment.png` });
+
   const choice = panel.getByRole('group', { name: 'Who can see this' });
   await expect(choice.getByRole('radio', { name: 'Team' })).toBeChecked();
   await choice.getByText('Only me').click();
+  await expect(panel.locator('[data-attach-button]')).toHaveCount(0);
   await expect(choice.getByRole('radio', { name: 'Only me' })).toBeChecked();
 
   const input = panel.locator('[data-comment-input]');

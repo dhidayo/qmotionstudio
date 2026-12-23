@@ -1,5 +1,9 @@
 import type { Page, Route } from '@playwright/test';
 import type { ConversationSummary, ConversationsAnswer, GroupSummary, InboxItem, MessageEvent, MessagePerson, TeamMessage } from '../../src/messages/rules';
+import type { Attachment } from '../../src/messages/attachmentRules';
+
+/** A one-pixel picture, for every file the stand-in is asked for. */
+const TINY_PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 
 /**
  * A stand-in for team messages (D-206), for the specs that run against Vite
@@ -25,7 +29,7 @@ const PEOPLE: MessagePerson[] = [
   { id: 'm3', name: 'Joan Example', email: 'joan@freelance.example.test', image: null },
 ];
 
-type Stored = { id: string; authorId: string; body: string; at: number; edited?: boolean; deleted?: boolean; event?: MessageEvent };
+type Stored = { id: string; authorId: string; body: string; at: number; edited?: boolean; deleted?: boolean; event?: MessageEvent; files?: Attachment[] };
 
 export async function fakeMessages(page: Page, { unread = true }: { readonly unread?: boolean } = {}): Promise<void> {
   const now = Date.now();
@@ -72,6 +76,7 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
     body: m.deleted === true ? '' : m.body.replaceAll('{origin}', origin), createdAt: m.at, editedAt: m.edited === true ? m.at + MIN : null,
     deleted: m.deleted === true, moderated: false, authorGone: false, mine: m.authorId === me, canDelete: m.deleted !== true && m.event === undefined,
     event: m.event ?? null,
+    attachments: m.deleted === true ? [] : m.files ?? [],
   });
   const unreadIn = (id: string): number => (threads.get(id) ?? []).filter((m) => m.authorId !== me && m.deleted !== true && m.event === undefined && m.at > (read.get(id) ?? 0)).length;
   const summary = (id: string): ConversationSummary => {
@@ -95,6 +100,23 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
   ];
   const feedUnread = (): number => feed().filter((i) => i.kind !== 'message-mention' && i.unread).length;
 
+  // Files (D-234): an upload is kept by its id and reads back as itself; any other id reads as a small picture.
+  const uploads = new Map<string, Attachment>();
+  const bytesOf = new Map<string, Buffer>();
+  await page.route('**/api/team/attachments**', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST') {
+      const name = new URL(request.url()).searchParams.get('name') ?? 'file';
+      const body = request.postDataBuffer() ?? Buffer.alloc(0);
+      const made: Attachment = { id: `f${String(uploads.size + 1)}`, name, type: request.headers()['content-type'] ?? 'image/png', bytes: body.byteLength };
+      uploads.set(made.id, made);
+      bytesOf.set(made.id, body);
+      return json(route, 201, { attachment: made });
+    }
+    const id = new URL(request.url()).pathname.split('/').pop() ?? '';
+    const kept = uploads.get(id);
+    return route.fulfill({ status: 200, contentType: kept?.type ?? 'image/png', body: bytesOf.get(id) ?? TINY_PNG });
+  });
   await page.route('**/api/team/messages/**', async (route) => {
     const request = route.request();
     origin = new URL(request.url()).origin;
@@ -155,7 +177,8 @@ export async function fakeMessages(page: Page, { unread = true }: { readonly unr
     const text = typeof body['body'] === 'string' ? body['body'] : '';
     if (method === 'POST') {
       if (text.includes('fail')) return json(route, 503, { code: 'UNAVAILABLE', message: 'We could not send that just now. Your message is still in the box; try again.' });
-      const made: Stored = { id: `n${String(list.length + 1)}`, authorId: me, body: text, at: Date.now() };
+      const ids = Array.isArray(body['attachmentIds']) ? body['attachmentIds'] as string[] : [];
+      const made: Stored = { id: `n${String(list.length + 1)}`, authorId: me, body: text, at: Date.now(), files: ids.map((id) => uploads.get(id)).filter((f): f is Attachment => f !== undefined) };
       list.push(made);
       return json(route, 201, { ok: true, message: toMessage(made) });
     }
