@@ -170,6 +170,23 @@ test.describe('a first visit', () => {
     await page.locator('[data-design-card="type-mask-wipe"]').click();
     await expect(tour).toHaveAttribute('data-quick-step', '3');
 
+    // Next moves on without doing the step (D-234). It is the rightmost button, with Skip tour beside it.
+    const buttons = tour.getByRole('button');
+    await expect(buttons).toHaveText(['Skip tour', 'Next']);
+    const skip = await tour.getByRole('button', { name: 'Skip tour' }).boundingBox();
+    const next = await tour.getByRole('button', { name: 'Next' }).boundingBox();
+    expect((next?.x ?? 0) > (skip?.x ?? 0), 'Next is to the right of Skip tour').toBe(true);
+    await tour.getByRole('button', { name: 'Next' }).click();
+    await expect(tour).toHaveAttribute('data-quick-step', '4');
+    await expect(tour).toContainText('Step 4 of 4');
+    // The last step's own button is Done, and there is nothing left to skip.
+    await expect(tour.getByRole('button')).toHaveText(['Done']);
+    await expect(page.locator('[data-save-state]')).toHaveAttribute('data-save-state', 'saved', { timeout: 10_000 });
+    await page.reload();
+    await page.waitForSelector('canvas');
+    // Passed steps are only for that visit: after a reload the tour is back at the first undone step.
+    await expect(tour).toHaveAttribute('data-quick-step', '3');
+
     await tour.getByRole('button', { name: 'Skip tour' }).click();
     await expect(tour).toHaveCount(0);
     await page.reload();

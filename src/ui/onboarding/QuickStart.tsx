@@ -75,8 +75,11 @@ function Tour(): React.JSX.Element | null {
     ...(tour.skipPhotos ? [] : [{ target: 'photos', title: 'Add your photos', body: tour.photos ?? 'Choose photos or take one. Each takes the place of a sample photo, and they stay in this design for later.', done: photosAdded }]),
     { target: 'export', title: copy.exportStep, body: `${phone ? 'Tap' : 'Click'} any words on the picture to make them yours, then export here.`, done: exported },
   ];
-  const index = steps.findIndex((step) => !step.done);
+  // Next moves past a step without doing it (D-234); only for this visit, so nothing new is stored.
+  const [passed, setPassed] = useState<ReadonlySet<string>>(() => new Set());
+  const index = steps.findIndex((step) => !step.done && !passed.has(step.target));
   const step = steps[index];
+  const last = index === steps.length - 1;
   const rect = useTargetRect(step?.target ?? null);
 
   if (step === undefined) {
@@ -110,9 +113,20 @@ function Tour(): React.JSX.Element | null {
             <p className="mt-0.5 text-[12px] leading-snug text-ink-muted">{step.body}</p>
           </div>
         </div>
-        <div className="mt-2 flex items-center justify-between gap-2">
-          <span className="text-[11px] text-ink-faint">Step {index + 1} of {steps.length}</span>
-          <button type="button" onClick={closeQuickStart} className="rounded-md px-2 py-1 text-[12px] font-semibold text-ink-muted hover:bg-panel-alt">Skip tour</button>
+        <div className="mt-2 flex items-center gap-2">
+          <span className="mr-auto text-[11px] text-ink-faint">Step {index + 1} of {steps.length}</span>
+          {!last && (
+            <button type="button" onClick={closeQuickStart} className="rounded-md px-2 py-1 text-[12px] font-semibold text-ink-muted hover:bg-panel-alt">Skip tour</button>
+          )}
+          {/* Next, on the right: on to the following step, done or not. The last step's is Done, which closes the tour. */}
+          <button
+            type="button"
+            onClick={() => { if (last) closeQuickStart(); else setPassed(new Set(passed).add(step.target)); }}
+            className="rounded-md bg-accent px-3 py-1 text-[12px] font-semibold text-accent-ink hover:bg-accent-hover"
+            data-quick-next
+          >
+            {last ? 'Done' : 'Next'}
+          </button>
         </div>
       </Bubble>
     </>

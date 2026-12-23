@@ -196,7 +196,9 @@ test.describe('the quick start', () => {
     await expect(tour).toHaveAttribute('data-quick-step', '4');
     await expect(tour).toContainText('Export');
 
-    await tour.getByRole('button', { name: 'Skip tour' }).click();
+    // The last step has nothing after it: its one button is Done (D-234).
+    await expect(tour.getByRole('button')).toHaveText(['Done']);
+    await tour.getByRole('button', { name: 'Done' }).click();
     await expect(tour).toHaveCount(0);
     await page.reload();
     await page.waitForSelector('canvas');
