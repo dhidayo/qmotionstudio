@@ -93,7 +93,8 @@ export function designsLink(chip: RecentChip): string {
 
 /** Each chip's empty state: what is missing, and the one thing to do about it. */
 export const EMPTY: Readonly<Record<RecentChip, { readonly words: string; readonly action: string; readonly href: string }>> = {
-  all: { words: 'No designs yet.', action: 'New image', href: '/studio?new=image' },
+  // Video first (D-234): it is what people find most interesting to make.
+  all: { words: 'No designs yet.', action: 'New video', href: '/studio?new=video' },
   starred: { words: 'No starred designs yet. Star a design from its menu in Designs.', action: 'Open Designs', href: '/designs' },
   images: { words: 'No images yet.', action: 'New image', href: '/studio?new=image' },
   videos: { words: 'No videos yet.', action: 'New video', href: '/studio?new=video' },

@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { BRAND } from '@/brand';
 import { requestSignIn } from '@/account/signIn';
 import { firstName } from '@/account/identity';
@@ -25,6 +25,8 @@ import { StorageRiskNotice } from './StorageRiskNotice';
 import { ago } from './time';
 import { WHERE_WORDS } from './where';
 import { useHome, type HomeData, type Remote } from './useHome';
+import { DesignMenu } from './DesignMenu';
+import { moveToBin, restoreFromBin } from '@/library/binActions';
 
 /**
  * Home, `/home` (D-213, D-216, D-229): a dashboard inside the app shell, with
@@ -142,15 +144,15 @@ function CreateTiles(): React.JSX.Element {
       <h2 id="hm-create-title" className="sr-only">Create</h2>
       <ul className="dash-tiles">
         <li>
-          <a href="/studio?new=image" className="dash-tile" data-home-new="image">
-            <span className="dash-tile-icon"><ImageIcon size={22} /></span>
-            <span className="dash-tile-words"><span className="dash-tile-name">New image</span><span className="dash-tile-hint">A post, a cover or a story</span></span>
-          </a>
-        </li>
-        <li>
           <a href="/studio?new=video" className="dash-tile" data-home-new="video">
             <span className="dash-tile-icon"><VideoIcon size={22} /></span>
             <span className="dash-tile-words"><span className="dash-tile-name">New video</span><span className="dash-tile-hint">Scenes, motion and music</span></span>
+          </a>
+        </li>
+        <li>
+          <a href="/studio?new=image" className="dash-tile" data-home-new="image">
+            <span className="dash-tile-icon"><ImageIcon size={22} /></span>
+            <span className="dash-tile-words"><span className="dash-tile-name">New image</span><span className="dash-tile-hint">A post, a cover or a story</span></span>
           </a>
         </li>
         <li>
@@ -355,11 +357,16 @@ function Picture({ summary, account }: { readonly summary: DesignSummary | null;
  * A card's name is its visible words, the design's name first, then the time
  * and where it is saved (WCAG 2.5.3): no aria-label that says less than it shows.
  */
-function DesignCard({ design, now, labels }: { readonly design: HomeDesign; readonly now: number; readonly labels: boolean }): React.JSX.Element {
+function DesignCard({ design, now, labels, onBin }: {
+  readonly design: HomeDesign;
+  readonly now: number;
+  readonly labels: boolean;
+  readonly onBin: (design: HomeDesign) => Promise<void>;
+}): React.JSX.Element {
   const look = lookOf(design.summary, design.account);
   const spoken = useId();
   return (
-    <li>
+    <li className="dash-item">
       {/* The kind and shape in words (D-221) describe the card; its name stays its visible words (D-229). */}
       <a href={designHref(design.id)} className="hm-card" aria-describedby={look !== null ? spoken : undefined} data-home-design={design.id}>
         <Picture summary={design.summary} account={design.account} />
@@ -370,6 +377,7 @@ function DesignCard({ design, now, labels }: { readonly design: HomeDesign; read
           {labels && <span className={`hm-where hm-where--${design.where}`} data-where={design.where}>{WHERE_WORDS[design.where]}</span>}
         </span>
       </a>
+      <DesignMenu name={design.name} href={designHref(design.id)} onBin={() => onBin(design)} />
     </li>
   );
 }
@@ -418,6 +426,9 @@ function SkeletonCards({ count }: { readonly count: number }): React.JSX.Element
 
 function RecentSection({ data, now, onTeam }: { readonly data: HomeData; readonly now: number; readonly onTeam: boolean }): React.JSX.Element {
   const [chip, setChip] = useState<RecentChip>('all');
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const onBin = useBinFromHome(data.refresh, setNotice);
+  const closeNotice = useCallback(() => { setNotice(null); }, []);
   const chips = chipsFor(onTeam);
   const designs = data.designs;
   const team = data.team?.state === 'ready' ? data.team.data.designs : [];
@@ -452,7 +463,7 @@ function RecentSection({ data, now, onTeam }: { readonly data: HomeData; readonl
       {items.length > 0 || waiting ? (
         <ul className="hm-grid dash-grid">
           {items.map((item: RecentItem) => (item.kind === 'own'
-            ? <DesignCard key={item.design.id} design={item.design} now={now} labels={labels} />
+            ? <DesignCard key={item.design.id} design={item.design} now={now} labels={labels} onBin={onBin} />
             : (
               <TeamCard
                 key={`${item.design.ownerId}.${item.design.projectId}`}
@@ -473,7 +484,57 @@ function RecentSection({ data, now, onTeam }: { readonly data: HomeData; readonl
       )}
       {signedIn && chip !== 'shared' && data.cloud.state === 'away' && <p className="hm-quiet" data-home-away="designs">Designs kept only in your account: {NOT_CONNECTED.charAt(0).toLowerCase() + NOT_CONNECTED.slice(1)}</p>}
       <a href={designsLink(chip)} className="hm-link dash-see-all" data-home-see-all>See all in Designs</a>
+      {notice !== null && <BinNotice notice={notice} onClose={closeNotice} />}
     </section>
+  );
+}
+
+/* ── Moving a design to the Bin from Home (D-234) ──────────────────────── */
+
+type Notice = { readonly words: string; readonly action?: { readonly label: string; readonly run: () => void } };
+
+/**
+ * Into the Bin, never deleted from here (D-220), as from the Designs page:
+ * Undo puts it back, and the Bin keeps it for 30 days.
+ */
+function useBinFromHome(refresh: () => void, notify: (notice: Notice) => void): (design: HomeDesign) => Promise<void> {
+  return useCallback(async (design: HomeDesign): Promise<void> => {
+    try {
+      const result = await moveToBin(design);
+      if (!result.ok) { notify({ words: result.message }); return; }
+      const undo = async (): Promise<void> => {
+        const back = await restoreFromBin(design.id);
+        notify({ words: back.ok ? `“${design.name}” is back.` : back.message });
+        refresh();
+      };
+      notify({
+        words: `Moved “${design.name}” to the Bin.${result.unshared === true ? ' It is no longer shared with your team.' : ''}`,
+        action: { label: 'Undo', run: () => { void undo(); } },
+      });
+    } catch (error: unknown) {
+      console.error('Could not move the design to the Bin.', error);
+      notify({ words: 'Could not move that design to the Bin. Try again.' });
+    }
+    refresh();
+  }, [refresh, notify]);
+}
+
+/** A short note at the foot of the screen, read out as it appears; it goes after a while, or when closed. */
+function BinNotice({ notice, onClose }: { readonly notice: Notice; readonly onClose: () => void }): React.JSX.Element {
+  useEffect(() => {
+    const timer = setTimeout(onClose, 8000);
+    return () => { clearTimeout(timer); };
+  }, [notice, onClose]);
+  return (
+    <div className="ui-toast dash-toast" role="status" data-home-notice>
+      <span>{notice.words}</span>
+      {notice.action !== undefined && (
+        <button type="button" className="ui-btn ui-btn--secondary ui-btn--sm" data-home-notice-action onClick={() => { const run = notice.action?.run; onClose(); run?.(); }}>
+          {notice.action.label}
+        </button>
+      )}
+      <button type="button" className="ui-btn ui-btn--quiet ui-btn--sm" aria-label="Close" onClick={onClose}>✕</button>
+    </div>
   );
 }
 

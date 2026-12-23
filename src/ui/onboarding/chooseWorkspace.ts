@@ -1,6 +1,8 @@
 import { renderParams } from '@/dev/renderParams';
 import { useEditor } from '@/state/store';
 import { starterProject, untouchedStarterOf } from '@/state/starter';
+import { freshDesign } from '@/state/freshDesign';
+import { isUntouchedNew } from '@/document/untouched';
 import { readWorkspace, setWorkspace, storedWorkspace } from '@/state/workspace';
 import { WORKSPACES, type WorkspaceId } from '@/templates/workspaces';
 import { openTopGroups } from '@/ui/library/libraryFolds';
@@ -32,6 +34,23 @@ export function chooseWorkspace(next: WorkspaceId): void {
    * but anything that could be redone does, so nothing undone is lost. A
    * team design this person cannot change is never swapped (D-203).
    */
+  if (restoreSettled() && !editor.canRedo() && !viewOnlyNow() && isUntouchedNew(editor.project)) {
+    /*
+     * A new design still as it opened (D-234) gets another random design,
+     * this time from the new purpose's own, in the same mode and frame.
+     */
+    const { project } = editor;
+    setWorkspace(next);
+    openTopGroups(next);
+    void freshDesign(project.mode === 'motionAd' ? 'motionAd' : 'showcase', project.aspect).then((fresh) => {
+      // Only if nothing else has been opened or changed meanwhile.
+      if (useEditor.getState().project !== project) return;
+      useEditor.getState().openProject(fresh);
+      bumpStarterVersion();
+      useEditor.getState().showToast(`${WORKSPACES[next].toast} A matching design is now open.`);
+    });
+    return;
+  }
   if (restoreSettled() && !editor.canRedo() && !viewOnlyNow()) {
     const project = editor.project;
     const from = untouchedStarterOf(project);

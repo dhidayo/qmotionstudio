@@ -4,6 +4,7 @@ import type { MediaKind } from '@/media/store';
 import { binnedOnDevice } from './bin';
 import { deleteNotes } from './notes';
 import { deleteSummary, writeSummary } from './summaries';
+import { isUntouchedNew } from '@/document/untouched';
 
 /**
  * §13's persistence. IndexedDB, never localStorage (§16).
@@ -74,6 +75,8 @@ export async function readProject(id: string): Promise<StoredProject | null> {
  * impurity that makes a component's output depend on when it ran.
  */
 export async function writeProject(entry: Omit<StoredProject, 'savedAt'>): Promise<void> {
+  // A new design nobody has touched is not kept (D-234): it would only add an empty design to Home.
+  if (isUntouchedNew(entry.project)) return;
   const stored: StoredProject = { ...entry, savedAt: Date.now() };
   await set(entry.project.id, stored, projectStore);
   // Its summary for the list of designs (D-214), picture kept; never throws.

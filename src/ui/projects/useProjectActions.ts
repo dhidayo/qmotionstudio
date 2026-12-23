@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
 import * as actions from '@/document/actions';
-import { emptyVideo, starterProject } from '@/state/starter';
-import { readWorkspace } from '@/state/workspace';
+import { freshDesign } from '@/state/freshDesign';
 import { SCHEMA_VERSION, type Project } from '@/document/types';
 import { writeLastOpened, writeProject } from '@/persist/db';
 import { useEditor } from '@/state/store';
@@ -104,22 +103,17 @@ export function useProjectActions(): {
 
   const startNew = useCallback(async (kind: 'template' | 'blank'): Promise<void> => {
     const { aspect } = useEditor.getState().project;
-    const project = kind === 'blank'
-      // A new video starts empty: scenes come from the library or from your
-      // saved images (D-140, D-155), layers from the timeline's own tools.
-      ? emptyVideo(aspect)
-      // A new image opens on this person's starting design (D-149), in the frame in use.
-      : starterProject(readWorkspace(), { aspect });
     try {
       await flush();
-      await write(project);
-      await writeLastOpened(project.id);
+      // A new image or video opens on a design picked at random (D-234), in
+      // the frame in use, and is not saved until the person changes it.
+      const project = await freshDesign(kind === 'blank' ? 'motionAd' : 'showcase', aspect);
       openProject(project);
       showToast(MODE_COPY[kind === 'blank' ? 'motionAd' : 'showcase'].started);
     } catch (error: unknown) {
       fail('start a new design', error);
     }
-  }, [flush, write, openProject, showToast, fail]);
+  }, [flush, openProject, showToast, fail]);
 
   return { rename, saveAs, makeCopy, startNew, flush };
 }

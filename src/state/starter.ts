@@ -1,7 +1,7 @@
 import type { Aspect } from '@/core/types';
 import type { Project } from '@/document/types';
 import { createProject } from '@/document/defaults';
-import { isDefaultName } from '@/document/designName';
+import { isUntouchedNew, sameContent } from '@/document/untouched';
 import { designLook } from '@/templates/looks';
 import { WORKSPACE_IDS, WORKSPACES, type WorkspaceId } from '@/templates/workspaces';
 
@@ -20,31 +20,6 @@ export function starterProject(id: WorkspaceId, options: { readonly aspect?: Asp
     look: designLook(templateId),
   });
   return { ...project, scenes: project.scenes.map((scene) => ({ ...scene, durationMs })) };
-}
-
-/** JSON with keys in a fixed order, so two equal documents compare equal however they were built. */
-function canonical(value: unknown): string {
-  return JSON.stringify(value, (_key, inner: unknown) => {
-    if (inner === null || typeof inner !== 'object' || Array.isArray(inner)) return inner;
-    const record = inner as Record<string, unknown>;
-    return Object.fromEntries(Object.keys(record).sort().map((key) => [key, record[key]]));
-  });
-}
-
-/**
- * A project's content without what differs between two copies of the same
- * starter: the ids, the times, and the name it was given when it started
- * ("Story, 19 Dec", D-219), which differs from day to day. A name the person
- * typed is content.
- */
-function content(project: Project): string {
-  const { id: _id, createdAt, updatedAt: _updated, ...rest } = project;
-  const name = isDefaultName(rest.name, createdAt) ? '' : rest.name;
-  return canonical({ ...rest, name, scenes: rest.scenes.map(({ id: _scene, ...scene }) => scene) });
-}
-
-export function sameContent(a: Project, b: Project): boolean {
-  return content(a) === content(b);
 }
 
 /**
@@ -76,6 +51,10 @@ export function emptyVideo(aspect: Aspect): Project {
  * colour, the name, a scene, a layer, a sound.
  */
 export function hasWork(project: Project): boolean {
+  // A new design still exactly as it opened (D-234), whatever design it opened on.
+  if (isUntouchedNew(project)) return false;
   if (untouchedStarterOf(project) !== null) return false;
   return !sameContent(project, emptyVideo(project.aspect));
 }
+
+export { sameContent };

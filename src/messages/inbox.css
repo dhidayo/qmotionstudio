@@ -1,41 +1,48 @@
 /*
- * The Inbox (D-206), in the team console's look (src/landing/pricing/team/team.css):
- * the conversations on the left in a panel, the open one on the right; on a phone the
- * list, then the conversation over it. Only semantic tokens, so dark mode follows.
- * Your own messages carry "You" and a bar down their side, not only a tint.
+ * The Inbox (D-206), compact like a phone's messages (D-234): one panel, the
+ * conversations down its left and the open one beside them, divided by a
+ * line; on a phone the list, then the conversation over it. Messages are
+ * bubbles: yours on the right in the accent, others' on the left under their
+ * name and picture. Only semantic tokens, so dark mode follows. Your own
+ * messages also say "You" to screen readers, so the side is not the only sign.
  */
 
-.ib-page.pr-hero { padding-bottom: 32px; }
-.ib-lede { margin-bottom: 0; }
+.ib-page { padding-top: 16px; padding-bottom: 16px; }
+.ib-page-title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -0.012em;
+}
 
 .ib-body {
   display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
-  align-items: start;
-  margin-top: 20px;
+  grid-template-columns: 320px minmax(0, 1fr);
+  height: calc(100dvh - 150px);
+  min-height: 480px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-xl);
+  background: var(--c-panel);
+  overflow: hidden;
 }
 .ib-body [hidden] { display: none !important; }
 
 .ib-side {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  position: sticky;
-  top: 96px;
+  min-height: 0;
+  overflow-y: auto;
+  border-right: 1px solid var(--c-edge);
 }
+.ib-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 
-.ib-list,
-.ib-setting {
-  padding: 10px;
-  border: 1px solid var(--c-edge-strong);
-  border-radius: var(--r-2xl);
-  background: var(--c-panel);
-}
+.ib-list { padding: 8px 6px; }
+.ib-setting { margin-top: auto; padding: 10px 14px 12px; border-top: 1px solid var(--c-edge); }
 .ib-list ul {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 0;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -44,28 +51,23 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
-  margin: 12px 4px 6px;
-  padding-top: 10px;
-  border-top: 1px solid var(--c-edge);
+  margin: 10px 8px 2px;
 }
 
 .ib-row {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 6px 10px;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 10px;
   border-radius: var(--r-md);
   color: var(--c-ink);
   text-decoration: none;
 }
 .ib-row:hover { background: var(--c-sunk); }
-.ib-row[aria-current='page'] {
-  background: var(--c-accent-soft);
-  box-shadow: inset 3px 0 0 var(--c-accent);
-}
+.ib-row[aria-current='page'] { background: var(--c-sunk); }
 .ib-row-words {
   display: flex;
   flex-direction: column;
@@ -79,10 +81,11 @@
   white-space: nowrap;
 }
 .ib-row.is-unread .ib-row-title { font-weight: 800; }
+.ib-row.is-unread .ib-row-preview { color: var(--c-ink); font-weight: 600; }
 .ib-row-preview {
   overflow: hidden;
   color: var(--c-ink-muted);
-  font-size: 12.5px;
+  font-size: 13px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -91,13 +94,14 @@
   display: inline-grid;
   flex: none;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 40px;
+  height: 40px;
   border-radius: 999px;
   background: var(--c-sunk);
   color: var(--c-ink);
   font-weight: 800;
 }
+.ib-row[aria-current='page'] .ib-team-mark { background: var(--c-panel); }
 
 .ib-count {
   display: inline-grid;
@@ -116,7 +120,7 @@
 .ib-h2 {
   margin: 0;
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 16px;
   font-weight: 750;
   letter-spacing: -0.012em;
 }
@@ -141,7 +145,8 @@
   color: var(--c-danger);
   font-size: 13px;
 }
-.ib-btn { min-height: 36px; }
+.ib-btn { min-height: 32px; }
+.ib-list-head .ib-btn { min-height: 30px; padding-inline: 10px; font-size: 12.5px; }
 
 /* The picker opens in the flow, under the heading, so it never covers the conversations. */
 .ib-new { display: contents; }
@@ -170,44 +175,43 @@
 }
 .ib-person:hover { background: var(--c-sunk); }
 
-.ib-setting { display: flex; flex-direction: column; gap: 4px; }
+.ib-setting { display: flex; flex-direction: column; gap: 2px; }
 .ib-check {
   display: flex;
   align-items: center;
-  gap: 10px;
-  min-height: 36px;
-  font-size: 13.5px;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
-.ib-check input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--c-accent); }
+.ib-check input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--c-accent); }
+.ib-setting .ib-quiet { font-size: 12px; }
 
-/* The open conversation. */
+/* The open conversation fills the panel's right side. */
 .ib-pane {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  min-height: 520px;
-  height: calc(100dvh - 220px);
-  max-height: 820px;
-  border: 1px solid var(--c-edge-strong);
-  border-radius: var(--r-2xl);
-  background: var(--c-panel);
+  min-height: 0;
   overflow: hidden;
 }
-.ib-empty-pane { padding: 20px; height: auto; min-height: 0; gap: 10px; }
+.ib-empty-pane { padding: 20px; flex: none; gap: 10px; }
 .ib-pane-head {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
+  gap: 10px;
+  min-height: 60px;
+  padding: 8px 16px;
   border-bottom: 1px solid var(--c-edge);
 }
+.ib-pane-head .ib-quiet { font-size: 12px; }
 .ib-pane-words { min-width: 0; }
 .ib-back { padding-left: 8px; padding-right: 12px; }
 .ib-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 12px 18px;
+  padding: 12px 16px;
   overscroll-behavior: contain;
 }
 .ib-scroll:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
@@ -216,52 +220,65 @@
 .ib-messages {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* A message: a bubble, with a small picture beside others' and their name over the first of a run. */
 .ib-message {
   display: flex;
-  gap: 10px;
-  padding: 8px 10px;
-  border-left: 3px solid transparent;
-  border-radius: var(--r-md);
+  align-items: flex-end;
+  gap: 8px;
+  margin-top: 10px;
 }
-.ib-message.is-mine {
-  border-left-color: var(--c-accent);
-  background: var(--c-panel-alt);
+.ib-message.is-continued { margin-top: 0; }
+.ib-message.is-continued .ib-message-avatar { visibility: hidden; }
+.ib-message.is-mine { flex-direction: row-reverse; }
+.ib-message.is-mine .ib-message-avatar { display: none; }
+.ib-message-main {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+  max-width: min(72%, 560px);
 }
-.ib-message-main { flex: 1; min-width: 0; }
+.ib-message.is-mine .ib-message-main { align-items: flex-end; }
 .ib-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: 4px 8px;
-  margin: 0;
-  font-size: 12.5px;
+  gap: 2px 6px;
+  margin: 0 12px 2px;
+  font-size: 12px;
 }
-.ib-author { color: var(--c-ink); font-weight: 700; }
-.ib-you {
-  padding: 0 6px;
-  border: 1px solid var(--c-edge-field);
-  border-radius: 999px;
-  color: var(--c-ink);
-  font-size: 11.5px;
-  font-weight: 700;
-}
-.ib-time, .ib-edited { color: var(--c-ink-muted); font-size: 12px; }
+.ib-author { color: var(--c-ink-muted); font-weight: 650; }
+.ib-you { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.ib-time, .ib-edited { color: var(--c-ink-muted); font-size: 11.5px; }
 .ib-edited { font-style: italic; }
 .ib-text {
-  margin: 2px 0 0;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 18px;
+  background: var(--c-sunk);
   color: var(--c-ink);
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 14.5px;
+  line-height: 1.4;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.ib-deleted { color: var(--c-ink-muted); font-style: italic; }
+.ib-message.is-mine .ib-text { background: var(--c-accent); color: var(--c-accent-ink); }
+.ib-message.is-mine .ib-text .ib-link { color: inherit; }
+.ib-message.is-mine .ib-text .ib-mention { background: color-mix(in srgb, var(--c-accent-ink) 22%, transparent); color: inherit; }
+.ib-deleted,
+.ib-message.is-mine .ib-deleted {
+  border: 1px solid var(--c-edge);
+  background: transparent;
+  color: var(--c-ink-muted);
+  font-style: italic;
+}
+.ib-message-main .ib-composer { width: min(520px, 100%); }
 .ib-mention {
   padding: 0 3px;
   border-radius: var(--r-xs);
@@ -307,38 +324,74 @@
 .ib-design-name { overflow: hidden; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .ib-design-detail { color: var(--c-ink-muted); font-size: 12.5px; }
 .ib-design-open { flex: none; color: var(--c-ink); font-size: 13px; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-.ib-message-actions, .ib-confirm { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+/*
+ * Edit and Delete stay out of the way: with a mouse, beside the bubble when it
+ * is pointed at or tabbed to; on a touch screen, small under it.
+ */
+.ib-message-actions, .ib-confirm { display: flex; flex-wrap: nowrap; gap: 2px; margin: 2px 6px 0; }
+.ib-message-actions .ib-btn { min-height: 26px; padding-inline: 8px; color: var(--c-ink-muted); font-size: 12px; white-space: nowrap; }
+@media (hover: hover) {
+  .ib-message-main { position: relative; }
+  .ib-message-actions { position: absolute; bottom: 0; left: 100%; margin: 0 0 4px 4px; }
+  .ib-message.is-mine .ib-message-actions { right: 100%; left: auto; margin: 0 4px 4px 0; }
+  .ib-message:not(:hover):not(:focus-within) .ib-message-actions { opacity: 0; }
+}
+@media (hover: none) {
+  /* Still there for screen readers; on screen once the message is tapped. */
+  .ib-message:not(.is-picked):not(:focus-within) .ib-message-actions {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .ib-message-actions .ib-btn { min-height: 36px; }
+}
 
-.ib-pane-foot { padding: 12px 18px 14px; border-top: 1px solid var(--c-edge); }
+.ib-pane-foot { padding: 10px 14px 12px; }
 .ib-closed { margin: 0; color: var(--c-ink-muted); font-size: 13.5px; }
 
-/* The composer. */
-.ib-composer { display: flex; flex-direction: column; gap: 6px; }
-.ib-composer-field { position: relative; }
+/* The composer: one rounded box, and a round Send beside it. */
+.ib-composer { display: flex; flex-direction: column; gap: 4px; }
+.ib-composer-row { display: flex; align-items: flex-end; gap: 8px; }
+.ib-composer-field { position: relative; flex: 1; min-width: 0; }
 .ib-textarea {
   display: block;
   width: 100%;
-  min-height: 64px;
-  max-height: 240px;
-  padding: 10px 12px;
-  font-size: 14px;
-  line-height: 1.45;
-  resize: vertical;
+  min-height: 44px;
+  max-height: 168px;
+  padding: 11px 16px;
+  border-radius: 22px;
+  font-size: 14.5px;
+  line-height: 1.4;
+  resize: none;
 }
-.ib-composer-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.ib-send {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--c-accent);
+  color: var(--c-accent-ink);
+  cursor: pointer;
+}
+.ib-send:hover { background: var(--c-accent-hover); }
+.ib-send:disabled { background: var(--c-sunk); color: var(--c-ink-muted); cursor: default; }
+.ib-send:focus-visible { outline: 2px solid var(--c-focus); outline-offset: 2px; }
 .ib-hint {
   display: flex;
-  flex: 1;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  margin: 0;
+  justify-content: flex-end;
+  margin: 0 8px;
   color: var(--c-ink-muted);
   font-size: 12px;
 }
 .ib-near { color: var(--c-ink); font-weight: 700; }
 .ib-over { color: var(--c-danger); font-weight: 700; }
-.ib-composer-actions { display: flex; gap: 6px; }
+.ib-composer-actions { display: flex; flex: none; align-items: center; gap: 6px; min-height: 44px; }
 .ib-picker {
   position: absolute;
   z-index: 5;
@@ -449,18 +502,19 @@
 .ib-group-admin-row .ib-row-preview { white-space: normal; }
 
 @media (max-width: 760px) {
-  .ib-body { grid-template-columns: minmax(0, 1fr); margin-top: 14px; }
-  .ib-side { position: static; }
-  .ib-row, .ib-btn, .ib-check, .ib-person { min-height: 44px; }
+  .ib-page { padding-top: 8px; padding-bottom: 8px; }
+  .ib-page-title { margin-bottom: 8px; font-size: 20px; }
+  .ib-body { grid-template-columns: minmax(0, 1fr); height: calc(100dvh - 170px); min-height: 420px; }
+  .ib-side { border-right: 0; }
+  .ib-row, .ib-check, .ib-person { min-height: 44px; }
+  .ib-list-head .ib-btn, .ib-pane-head .ib-btn { min-height: 44px; }
   .ib-dialog .ib-field { min-height: 44px; font-size: 16px; }
-  .ib-pane { height: calc(100dvh - 150px); min-height: 420px; border-radius: var(--r-xl); }
-  .ib-pane-head { padding: 10px 12px; }
-  .ib-scroll { padding: 10px 12px; }
-  .ib-pane-foot { padding: 10px 12px 12px; }
-  .ib-composer-foot { align-items: flex-end; }
+  .ib-textarea { font-size: 16px; }
+  .ib-pane-head { padding: 6px 10px; }
+  .ib-scroll { padding: 10px 10px; }
+  .ib-pane-foot { padding: 8px 10px 10px; }
+  .ib-message-main { max-width: 82%; }
   .ib-feed-item { min-height: 44px; }
-  [data-inbox-showing='conversation'] .ib-lede,
-  [data-inbox-showing='mentions'] .ib-lede { display: none; }
 }
 
 /*
@@ -492,20 +546,17 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 16px 20px 20px;
+  padding: 0;
   font-size: 15px;
   overflow-x: hidden;
 }
 .ib-window-body .ib { display: flex; flex-direction: column; height: 100%; }
 .ib-window-body .ib-lede { display: none; }
-.ib-window-body .ib-body { flex: 1; min-height: 0; margin-top: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
-.ib-window-body .ib-side { position: static; min-height: 0; overflow-y: auto; }
-.ib-window-body .ib-main { display: flex; flex-direction: column; min-height: 0; }
-.ib-window-body .ib-pane { flex: 1; height: auto; min-height: 0; max-height: none; }
+.ib-window-body .ib-body { flex: 1; height: auto; min-height: 0; border: 0; border-radius: 0; grid-template-rows: minmax(0, 1fr); }
 .ib-window-body .ib-empty-pane { flex: none; }
 @media (max-width: 760px) {
   .ib-window { width: 100vw; height: 100dvh; border: 0; border-radius: 0; }
-  .ib-window-body { padding: 12px; }
+  .ib-window-body { padding: 0; }
   .ib-window-close { width: 44px; height: 44px; }
 }
 

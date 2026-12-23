@@ -1,14 +1,15 @@
 import { useEffect, useState } from 'react';
 import { migrate } from '@/document/migrate';
 import { referencedMedia } from '@/document/select/media';
-import { SCHEMA_VERSION, type Project } from '@/document/types';
+import type { Project } from '@/document/types';
 import type { MediaStore } from '@/media/store';
-import { readLastOpened, readProject, writeLastOpened, writeProject } from '@/persist/db';
+import { readLastOpened, readProject, writeLastOpened } from '@/persist/db';
 import { restoreMedia } from '@/persist/media';
 import { renderParams } from '@/dev/renderParams';
 import { useEditor } from '@/state/store';
-import { emptyVideo, hasWork, starterProject } from '@/state/starter';
-import { readWorkspace } from '@/state/workspace';
+import { hasWork } from '@/state/starter';
+import { freshDesign } from '@/state/freshDesign';
+import { isUntouchedNew } from '@/document/untouched';
 import { getAccountState, subscribeAccount } from '@/account/account';
 import { cloudApi, isOffline } from '@/cloud/api';
 import { readTeamLinks } from '@/cloud/meta';
@@ -52,6 +53,9 @@ function decidedAccount(): Promise<string | null> {
 }
 
 const NOT_FOUND = 'We couldn’t find that design.';
+
+/** The frame of the video a first visit opens on: upright, as most social video is (D-234). */
+const FIRST_VIDEO_ASPECT = '9:16';
 
 /** Says which photos could not be reopened (§16: never silently). */
 function tellMissing(missing: readonly string[]): void {
@@ -106,6 +110,10 @@ export function useRestore(media: MediaStore): RestoreState {
       if (!stillWanted()) return;
 
       if (!stored) {
+        // Nothing to reopen: the studio lands in Video, on a design picked at random (D-234).
+        const fresh = await freshDesign('motionAd', FIRST_VIDEO_ASPECT);
+        if (!stillWanted()) return;
+        openProject(fresh);
         setState({ phase: 'ready', missing: [] });
         return;
       }
@@ -222,11 +230,8 @@ export function useRestore(media: MediaStore): RestoreState {
       const lastId = await readLastOpened();
       const last = lastId === null ? null : await readProject(lastId);
       const aspect = last?.project.aspect ?? useEditor.getState().project.aspect;
-      // Checked before writing: a second start of this effect (React's development check) must not make a second design.
-      if (!stillWanted()) return;
-      const project = mode === 'motionAd' ? emptyVideo(aspect) : starterProject(readWorkspace(), { aspect });
-      await writeProject({ schemaVersion: SCHEMA_VERSION, project });
-      await writeLastOpened(project.id);
+      // On a design picked at random, and not saved until it is changed (D-234).
+      const project = await freshDesign(mode, aspect);
       if (!stillWanted()) return;
       openProject(project);
       setState({ phase: 'ready', missing: [] });
@@ -261,12 +266,22 @@ export function useRestore(media: MediaStore): RestoreState {
   const ready = state.phase === 'ready';
   useEffect(() => {
     if (!ready || deepLinked()) return;
-    const keep = (id: string): void => {
-      const next = addressFor(location, isTeamCopy(id) ? null : id);
+    /*
+     * A new design nobody has touched is not saved (D-234), so the address
+     * does not name it until the first change makes it a kept design.
+     */
+    let named: string | null = null;
+    const keep = (project: Project): void => {
+      const id = isUntouchedNew(project) || isTeamCopy(project.id) ? null : project.id;
+      named = id;
+      const next = addressFor(location, id);
       if (next !== null) history.replaceState(history.state, '', next);
     };
-    keep(useEditor.getState().project.id);
-    return useEditor.subscribe((now, before) => { if (now.project.id !== before.project.id) keep(now.project.id); });
+    keep(useEditor.getState().project);
+    return useEditor.subscribe((now, before) => {
+      if (now.project === before.project) return;
+      if (now.project.id !== before.project.id || (named === null && !isTeamCopy(now.project.id) && !isUntouchedNew(now.project))) keep(now.project);
+    });
   }, [ready, teamRevision]);
 
   /*

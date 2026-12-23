@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
-import { starterProject } from '@/state/starter';
-import { readWorkspace } from '@/state/workspace';
+import { freshDesign } from '@/state/freshDesign';
 import { migrate } from '@/document/migrate';
 import { referencedMedia } from '@/document/select/media';
 import * as actions from '@/document/actions';
@@ -161,7 +160,8 @@ export function ProjectsDialog({ onClose }: { onClose: () => void }): React.JSX.
       await flushCloud();
       const result = await moveToBin({ id, name });
       if (!result.ok) { setError(result.message); return; }
-      if (isCurrent) openProject(starterProject(readWorkspace()));
+      // A new video in its place, on a design picked at random and not saved until changed (D-234).
+      if (isCurrent) openProject(await freshDesign('motionAd', useEditor.getState().project.aspect));
       showToast(`Moved “${name}” to the Bin.${result.unshared === true ? ' It is no longer shared with your team.' : ''}`, {
         action: { label: 'Undo', run: () => { void undoBin(id, name, isCurrent); } },
       });

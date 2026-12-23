@@ -300,8 +300,8 @@ function SideLink({ item, unread }: { readonly item: ShellNavItem; readonly unre
 function CreateChoices({ busy, onOpenFile, onFollow }: { readonly busy: boolean; readonly onOpenFile: () => void; readonly onFollow?: () => void }): React.JSX.Element {
   return (
     <ul className="sh-choices" data-shell-create-choices>
-      <li><a href="/studio?new=image" onClick={onFollow} data-shell-new="image"><ImageIcon /><span>New image</span></a></li>
       <li><a href="/studio?new=video" onClick={onFollow} data-shell-new="video"><VideoIcon /><span>New video</span></a></li>
+      <li><a href="/studio?new=image" onClick={onFollow} data-shell-new="image"><ImageIcon /><span>New image</span></a></li>
       <li>
         <button type="button" onClick={onOpenFile} disabled={busy} data-shell-open-file>
           <FileIcon /><span>{busy ? 'Opening…' : 'Open a design file…'}</span>

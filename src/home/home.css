@@ -376,6 +376,77 @@
 .dash-grid { gap: 14px; }
 .dash .hm-thumb { aspect-ratio: 16 / 10; }
 .dash .hm-card { gap: 4px; padding: 6px 6px 8px; }
+
+/* A card's menu (D-234): beside the name, under the picture, so it never covers the design. */
+.dash-item { position: relative; min-width: 0; }
+.dash-item .hm-card-name,
+.dash-item .hm-card-meta { padding-right: 40px; }
+.dash-menu-wrap { position: absolute; right: 4px; bottom: 6px; }
+.dash-menu-button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid transparent;
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--c-ink-muted);
+  cursor: pointer;
+}
+.dash-menu-button:hover,
+.dash-menu-button[aria-expanded='true'] { background: var(--c-panel); border-color: var(--c-edge); color: var(--c-ink); }
+.dash-menu-button:disabled { opacity: 0.55; cursor: default; }
+.dash-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 6px);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  min-width: 180px;
+  padding: 6px;
+  box-shadow: var(--shadow-lg);
+  color: var(--c-ink);
+}
+.dash-menu--start { right: auto; left: 0; }
+.dash-menu-item {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15px;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+.dash-menu-item:hover,
+.dash-menu-item:focus { background: var(--c-sunk); outline: none; }
+.dash-menu-item:focus-visible { outline: 2px solid var(--c-focus); outline-offset: -2px; }
+.dash-menu-item[data-danger] { color: var(--c-danger); }
+.dash-menu-rule { margin: 4px 6px; border-top: 1px solid var(--c-edge); }
+
+/* Undo: a short note at the foot of the screen, above a phone's tab bar. */
+.dash-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(16px + var(--sh-tabbar, 0px));
+  z-index: 57;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  max-width: min(520px, calc(100% - 32px));
+  padding: 10px 12px 10px 16px;
+  font-size: 14px;
+  transform: translateX(-50%);
+}
+@media (max-width: 599px) {
+  .dash-toast { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); }
+}
 .dash .hm-card-name { font-size: 14px; }
 .dash .hm-card-meta { flex-direction: column; flex-wrap: nowrap; gap: 0; min-height: 0; font-size: 12.5px; line-height: 1.35; }
 .dash .hm-card-meta > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }

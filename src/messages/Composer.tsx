@@ -39,6 +39,14 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
 
   useEffect(() => { if (autoFocus) box.current?.focus(); }, [autoFocus]);
 
+  // One line to begin with, growing with what is written, up to a few lines (D-234).
+  useEffect(() => {
+    const el = box.current;
+    if (el === null) return;
+    el.style.height = 'auto';
+    el.style.height = `${String(Math.min(el.scrollHeight + 2, 168))}px`;
+  }, [text]);
+
   const matches = useMemo(() => {
     if (query === null) return [];
     const q = query.query.toLowerCase();
@@ -90,12 +98,14 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
   return (
     <form className="ib-composer" data-message-composer onSubmit={(event) => { event.preventDefault(); void submit(); }}>
       <label htmlFor={`${id}-text`} className="sr-only">{label}</label>
+      {/* One row, like a phone's messages (D-234): the box, and Send beside it. */}
+      <div className="ib-composer-row">
       <div className="ib-composer-field">
         <textarea
           ref={box}
           id={`${id}-text`}
           value={text}
-          rows={2}
+          rows={1}
           placeholder={placeholder}
           aria-describedby={`${id}-hint${problem === null ? '' : ` ${id}-problem`}`}
           aria-autocomplete="list"
@@ -140,22 +150,30 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
           </ul>
         )}
       </div>
-      <div className="ib-composer-foot">
-        <p id={`${id}-hint`} className="ib-hint tabular">
-          <span>{listOpen
-            ? `${String(matches.length)} ${matches.length === 1 ? 'person matches' : 'people match'}. Use the arrow keys and Enter to choose.`
-            : 'Plain text. Enter sends, Shift+Enter adds a line. Type @ to mention someone.'}</span>
-          <span className={over ? 'ib-over' : near ? 'ib-near' : ''} data-message-count>
-            {length.toLocaleString('en-GB')} / {MESSAGE_MAX.toLocaleString('en-GB')}
-          </span>
-        </p>
         <div className="ib-composer-actions">
           {onCancel !== undefined && <button type="button" onClick={onCancel} className="ui-btn ui-btn--secondary ui-btn--sm ib-btn">Cancel</button>}
-          <button type="submit" disabled={busy || text.trim() === ''} className="ui-btn ui-btn--primary ui-btn--sm ib-btn" data-send-message>
-            {busy ? 'Sending…' : submitLabel}
-          </button>
+          {submitLabel === 'Send' ? (
+            <button type="submit" disabled={busy || text.trim() === ''} className="ib-send" aria-label={busy ? 'Sending…' : 'Send'} title="Send" data-send-message>
+              <svg aria-hidden width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
+                <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5" />
+              </svg>
+            </button>
+          ) : (
+            <button type="submit" disabled={busy || text.trim() === ''} className="ui-btn ui-btn--primary ui-btn--sm ib-btn" data-send-message>
+              {busy ? 'Saving…' : submitLabel}
+            </button>
+          )}
         </div>
       </div>
+      {/* Said to screen readers with the box; on screen only the count, once a message is long. */}
+      <p id={`${id}-hint`} className="ib-hint tabular">
+        <span className="sr-only">{listOpen
+          ? `${String(matches.length)} ${matches.length === 1 ? 'person matches' : 'people match'}. Use the arrow keys and Enter to choose.`
+          : 'Plain text. Enter sends, Shift+Enter adds a line. Type @ to mention someone.'}</span>
+        <span className={over ? 'ib-over' : near ? 'ib-near' : 'sr-only'} data-message-count>
+          {length.toLocaleString('en-GB')} / {MESSAGE_MAX.toLocaleString('en-GB')}
+        </span>
+      </p>
       {problem !== null && <p id={`${id}-problem`} role="alert" className="ib-problem" data-message-problem>{problem}</p>}
     </form>
   );

@@ -183,7 +183,7 @@ export function Inbox({ account, inWindow }: {
   return (
     <DesignNames.Provider value={designs}>
     <div className="ib" data-inbox data-inbox-showing={shown.kind}>
-      <p className="lp-lede ib-lede">Your team’s chat, your groups, your direct messages, and where people mentioned you or commented on your designs.</p>
+      <p className="sr-only ib-lede">Your team’s chat, your groups, your direct messages, and where people mentioned you or commented on your designs.</p>
       <div className="ib-body">
         <div className="ib-side" ref={listRef} hidden={narrow && shown.kind !== 'list'}>
           <p className="ib-left-note" role="status" ref={leftNote} tabIndex={-1} hidden={left === null} data-left-group-note>{left?.words}</p>
@@ -331,7 +331,7 @@ function ConversationList({ account, answer, current, feedUnread, onOpen, onStar
         >
           {c.kind === 'team'
             ? <span className="ib-team-mark" aria-hidden>#</span>
-            : c.kind === 'group' ? <GroupMark /> : <Avatar person={c.with ?? TEAM_PERSON} size={32} />}
+            : c.kind === 'group' ? <GroupMark /> : <Avatar person={c.with ?? TEAM_PERSON} size={40} />}
           <span className="ib-row-words">
             <span className="ib-row-title">{c.title}</span>
             <span className="ib-row-preview">{c.preview === '' ? (c.kind === 'team' ? 'Everyone on your team' : 'No messages yet') : c.preview}</span>
@@ -642,7 +642,7 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
           <p className="ib-quiet ib-first" data-no-messages>{summary.kind === 'team' ? 'No messages yet. Say hello to your team.' : `No messages yet. Write the first to ${summary.title}.`}</p>
         )}
         <ol className="ib-messages" data-messages>
-          {ordered.map((m) => m.event !== null ? (
+          {ordered.map((m, i) => m.event !== null ? (
             <li key={m.id} className="ib-event" data-message-id={m.id} data-message-event={m.event}>
               <span>{eventWords(m.event, m.authorName, m.body, (id) => { const p = byId.get(id); return p === undefined ? 'someone who left the team' : labelOf(p); })}</span>
               {' '}
@@ -652,6 +652,7 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
             <MessageItem
               key={m.id}
               message={m}
+              continued={continues(ordered[i - 1], m)}
               people={byId}
               readers={readers}
               meId={meId}
@@ -753,8 +754,14 @@ function SharedDesignCard({ design }: { readonly design: SharedDesignRef }): Rea
   );
 }
 
-function MessageItem({ message: m, people, readers, meId, conversationId, onChanged }: {
+/** The same person again within five minutes (D-234): drawn as one run of bubbles, their name and picture once. */
+function continues(before: TeamMessage | undefined, m: TeamMessage): boolean {
+  return before !== undefined && before.event === null && before.authorId === m.authorId && m.createdAt - before.createdAt < 5 * 60_000;
+}
+
+function MessageItem({ message: m, continued, people, readers, meId, conversationId, onChanged }: {
   readonly message: TeamMessage;
+  readonly continued: boolean;
   readonly people: ReadonlyMap<string, MessagePerson>;
   readonly readers: readonly MessagePerson[];
   readonly meId: string;
@@ -763,14 +770,22 @@ function MessageItem({ message: m, people, readers, meId, conversationId, onChan
 }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
+  // On a touch screen, Edit and Delete show once the message is tapped (D-234), as in a phone's messages.
+  const [picked, setPicked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const author = { id: m.authorId, name: m.authorGone ? '' : m.authorName, email: m.authorName, image: m.authorImage };
   return (
-    <li className={`ib-message ${m.mine ? 'is-mine' : ''}`} data-message-id={m.id} data-message-mine={m.mine ? '' : undefined}>
-      <Avatar person={author} size={32} />
+    <li
+      className={`ib-message ${m.mine ? 'is-mine' : ''} ${continued ? 'is-continued' : ''} ${picked ? 'is-picked' : ''}`}
+      data-message-id={m.id}
+      data-message-mine={m.mine ? '' : undefined}
+      onClick={(event) => { if ((event.target as HTMLElement).closest('a, button, textarea') === null) setPicked(!picked); }}
+    >
+      {/* Like a phone's messages (D-234): yours on the right in the accent, others' on the left under their name. */}
+      <Avatar person={author} size={28} className="ib-message-avatar" />
       <div className="ib-message-main">
-        <p className="ib-meta">
-          <span className="ib-author">{m.authorName}</span>
+        <p className={`ib-meta ${continued ? 'sr-only' : ''}`}>
+          <span className={`ib-author ${m.mine ? 'sr-only' : ''}`}>{m.authorName}</span>
           {m.mine && <span className="ib-you">You</span>}
           <time dateTime={new Date(m.createdAt).toISOString()} title={fullTime.format(m.createdAt)} className="ib-time">{when(m.createdAt)}</time>
           {m.editedAt !== null && <span className="ib-edited" data-message-edited>edited</span>}

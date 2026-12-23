@@ -8,6 +8,7 @@ import { readStorageAskedAt, writeLastOpened, writeProject, writeStorageAskedAt 
 import { keepStorage } from '@/persist/keepStorage';
 import { studioPictures, type PictureScheduler } from '@/persist/picture';
 import { useEditor } from '@/state/store';
+import { isUntouchedNew } from '@/document/untouched';
 import type { SaveState } from './saveState';
 import { mediaSaveFailureMessage, saveFailureMessage } from '@/ui/shell/failures';
 import { cloudAfterPicture, cloudAfterSave } from '@/cloud/sync';
@@ -56,6 +57,8 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
 
     let cancelled = false;
     const timer = setTimeout(() => {
+      // A new design nobody has touched is not saved, here or to the account (D-234).
+      if (isUntouchedNew(latest.current.project)) { setState('idle'); return; }
       setState('saving');
       void queued(() => save(latest.current.project, latest.current.media, known.current))
         .then(() => {
@@ -103,6 +106,7 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
       if (!fresh || timer !== null) return;
       timer = setTimeout(() => {
         timer = null;
+        if (isUntouchedNew(useEditor.getState().project)) return;
         setState('saving');
         void queued(() => save(useEditor.getState().project, media, known.current))
           .then(() => {
@@ -142,6 +146,7 @@ export function useAutosave(project: Project, media: MediaStore, enabled: boolea
     const flush = (): void => {
       const { media: store } = latest.current;
       const open = useEditor.getState().project;
+      if (isUntouchedNew(open)) return;
       void save(open, store, known.current)
         .then(() => {
           // The picture waiting is drawn now, while the page can still run it (D-214).
@@ -208,6 +213,7 @@ function queued(run: () => Promise<void>): Promise<void> {
  * far better failure than one that reopens with the wrong text.
  */
 async function save(project: Project, media: MediaStore, known: Set<string>): Promise<void> {
+  if (isUntouchedNew(project)) return;
   await writeProject({ schemaVersion: SCHEMA_VERSION, project });
   await writeLastOpened(project.id);
   await persistMedia(media, known);

@@ -18,9 +18,10 @@ export function InboxPage(): React.JSX.Element {
   return (
     // Inside the app shell (D-229).
     <AppShell page="inbox">
+      {/* Compact, like a phone's messages (D-234): a small heading, then the conversations fill the screen. */}
       <div className="pr" data-inbox-page>
-        <section className="lp-wrap pr-hero of ib-page" aria-labelledby="inbox-title">
-          <h1 id="inbox-title" className="lp-display lp-display--sm">Inbox</h1>
+        <section className="lp-wrap of ib-page" aria-labelledby="inbox-title">
+          <h1 id="inbox-title" className="ib-page-title">Inbox</h1>
           {state.status === 'checking' && <p className="of-note" role="status">Loading…</p>}
           {state.status === 'signed-out' && (
             <>
