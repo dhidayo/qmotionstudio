@@ -1,3 +1,4 @@
+import { readJsonObject } from '../jsonBody';
 import { PLANS_API } from '../../src/plans/api';
 import { priceOf, type Billing, type OrderChoice } from '../../src/plans/catalogue';
 import { RATES_ATTRIBUTION, snapshotQuote } from '../../src/plans/currency';
@@ -76,12 +77,9 @@ export async function handlePlansApi(request: Request, ctx: PlansContext): Promi
   if (path === PLANS_API.quote) {
     if (method !== 'POST') return json({ code: 'METHOD_NOT_ALLOWED' }, 405);
     if (crossSite(request)) return json({ code: 'FORBIDDEN' }, 403);
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return json({ code: 'BAD_REQUEST', message: 'Send the plan as JSON.' }, 400);
-    }
+    const read = await readJsonObject(request, 2048);
+    if (!read.ok) return json({ code: 'BAD_REQUEST', message: 'Send the plan as JSON.' }, 400);
+    const body: unknown = read.value;
     const parsed = parseQuoteRequest(body);
     if (!parsed) return json({ code: 'BAD_REQUEST', message: 'That is not a plan we sell.' }, 400);
     const catalogue = await loadCatalogue(ctx.db);

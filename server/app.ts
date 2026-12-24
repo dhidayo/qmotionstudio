@@ -27,6 +27,8 @@ import { r2CloudStorage } from './cloud/store';
 import { purgeBin, type BinPurge } from './cloud/bin';
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { verifyTurnstile } from './turnstile';
+import { SIGN_IN_PAUSED, clearWrongCodes, lockedFor, noteWrongCode } from './lockout';
+import { readJsonObject } from './jsonBody';
 import { handleSocialApi } from './social/routes';
 import { socialSettings } from './social/settings';
 import { forgetSocialOf, runDailySocialJobs, type SocialJobReport } from './social/store';
@@ -154,17 +156,37 @@ function clientIp(request: Request, dev: boolean): string | null {
   return null;
 }
 
+/** The largest body a sign-in step sends (a passkey's answer is the biggest, a few kilobytes). */
+const AUTH_BODY_MAX = 64 * 1024;
+
+/** Signing in with a code is paused for this address (server/lockout.ts). Says when, and what still works. */
+function paused(seconds: number): Response {
+  return json(
+    { code: SIGN_IN_PAUSED, message: 'For your safety, signing in with an emailed code is paused for this address after too many wrong codes. Try again later, or sign in with a passkey or Google.' },
+    429,
+    { 'Retry-After': String(seconds), 'X-Retry-After': String(seconds) },
+  );
+}
+
+/** The email address a sign-in step is for, read from a copy of its body; null when there is none. */
+async function emailOf(request: Request): Promise<string | null> {
+  const read = await readJsonObject(request.clone(), AUTH_BODY_MAX);
+  const email = read.ok ? read.value['email'] : null;
+  return typeof email === 'string' && email.length <= 254 ? email : null;
+}
+
 /** The checks before a code is emailed: a person asked (Turnstile), and this address has not had too many. */
 async function guardCodeRequest(request: Request, env: Env, config: AppConfig): Promise<Response | null> {
-  let body: { email?: unknown; type?: unknown };
-  try {
-    body = await request.clone().json() as { email?: unknown; type?: unknown };
-  } catch {
-    return json({ code: 'BAD_REQUEST', message: 'Send an email address.' }, 400);
-  }
-  if (body.type !== 'sign-in' || typeof body.email !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body.email) || body.email.length > 254) {
+  const read = await readJsonObject(request.clone(), AUTH_BODY_MAX);
+  if (!read.ok) return json({ code: 'BAD_REQUEST', message: 'Send an email address.' }, 400);
+  const body = read.value;
+  if (body['type'] !== 'sign-in' || typeof body['email'] !== 'string' || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(body['email']) || body['email'].length > 254) {
     return json({ code: 'INVALID_EMAIL', message: 'That does not look like an email address.' }, 400);
   }
+  const email = body['email'];
+  // No code is sent while codes are paused for the address: it could not be used.
+  const lock = await lockedFor(env.DB, email);
+  if (lock > 0) return paused(lock);
   const verdict = await verifyTurnstile({
     secret: config.turnstileSecret,
     token: request.headers.get('x-captcha-response'),
@@ -175,7 +197,7 @@ async function guardCodeRequest(request: Request, env: Env, config: AppConfig): 
   if (!verdict.ok) {
     return json({ code: 'CAPTCHA_FAILED', message: 'We could not check that a person asked. Please try again.' }, 403);
   }
-  const limit = await takeCodeAllowance(env.DB, body.email);
+  const limit = await takeCodeAllowance(env.DB, email);
   if (!limit.allowed) {
     return json(
       { code: 'TOO_MANY_CODES', message: 'Too many codes for this address. Please wait and try again.' },
@@ -184,6 +206,33 @@ async function guardCodeRequest(request: Request, env: Env, config: AppConfig): 
     );
   }
   return null;
+}
+
+/**
+ * The session token stays in its cookie only (security pass, 24 December
+ * 2026). Better Auth also puts it in the JSON of a sign-in and of
+ * get-session, where the browser's developer tools and any script on the
+ * page could read it; the cookie is httpOnly so that none can. The app never
+ * reads it there, so it is taken out of every account answer.
+ */
+async function withoutSessionToken(response: Response): Promise<Response> {
+  if (!(response.headers.get('Content-Type') ?? '').includes('application/json')) return response;
+  const text = await response.clone().text();
+  if (!text.includes('"token"')) return response;
+  let body: unknown;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    return response;
+  }
+  if (typeof body !== 'object' || body === null) return response;
+  const record = body as Record<string, unknown>;
+  delete record['token'];
+  const session = record['session'];
+  if (typeof session === 'object' && session !== null) delete (session as Record<string, unknown>)['token'];
+  const out = new Response(JSON.stringify(record), response);
+  out.headers.delete('Content-Length');
+  return out;
 }
 
 async function handleAuth(request: Request, env: Env, made: Setup, path: string): Promise<Response> {
@@ -202,12 +251,59 @@ async function handleAuth(request: Request, env: Env, made: Setup, path: string)
   }
 
   if (!allowed(AUTH_ROUTES, method, path)) return json({ code: 'NOT_FOUND' }, 404);
+  // Nothing in signing in is large: a bigger body is refused before anything reads it.
+  if (method === 'POST') {
+    const declared = Number(request.headers.get('Content-Length') ?? NaN);
+    if (Number.isFinite(declared) && declared > AUTH_BODY_MAX) return json({ code: 'TOO_LARGE', message: 'That is more than signing in needs.' }, 413);
+  }
   if (path === '/email-otp/send-verification-otp') {
     const refused = await guardCodeRequest(request, env, config);
     if (refused) return refused;
   }
+  if (path === '/sign-in/email-otp') return signInWithCode(request, env, made);
   if (PASSKEY_CHANGES.has(path)) return adminPasskeyChange(request, env, made, path);
   return auth.handler(request);
+}
+
+/** Whether a sign-in code that has not run out is waiting for this address. */
+async function codeWaiting(auth: Auth, email: string): Promise<boolean> {
+  const context = await auth.$context;
+  const row = await context.internalAdapter.findVerificationValue(`sign-in-otp-${email.toLowerCase()}`);
+  return row !== null && new Date(row.expiresAt).getTime() > Date.now();
+}
+
+/**
+ * Trying an emailed code, with the account lockout around it
+ * (server/lockout.ts): refused while the address is paused, and a right code
+ * clears the count. Only a real guess counts as a wrong code: a code was
+ * waiting and the guess did not match it. Tries when no code was sent guess
+ * nothing, so they cannot be used to lock someone out.
+ */
+async function signInWithCode(request: Request, env: Env, made: Setup): Promise<Response> {
+  const email = await emailOf(request);
+  if (email === null) return made.auth.handler(request);
+  const lock = await lockedFor(env.DB, email);
+  if (lock > 0) return paused(lock);
+  const waiting = await codeWaiting(made.auth, email);
+  const response = await made.auth.handler(request);
+  if (response.ok) {
+    await clearWrongCodes(env.DB, email);
+  } else if (waiting && response.status === 400 && await answerCode(response) === 'INVALID_OTP') {
+    if (await noteWrongCode(env.DB, email)) {
+      await recordAudit(env.DB, { action: 'auth.code.paused', actorId: null, ip: clientIp(request, made.config.dev) });
+    }
+  }
+  return response;
+}
+
+/** The error code in an account answer, read from a copy. */
+async function answerCode(response: Response): Promise<string | null> {
+  try {
+    const body = await response.clone().json() as { code?: unknown };
+    return typeof body.code === 'string' ? body.code : null;
+  } catch {
+    return null;
+  }
 }
 
 const PASSKEY_CHANGES = new Set(['/passkey/generate-register-options', '/passkey/verify-registration', '/passkey/delete-passkey']);
@@ -294,7 +390,7 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
     }
     const made = setup(env, runtime);
     if (url.pathname.startsWith(`${AUTH_BASE_PATH}/`)) {
-      return finish(await handleAuth(request, env, made, url.pathname.slice(AUTH_BASE_PATH.length)));
+      return finish(await withoutSessionToken(await handleAuth(request, env, made, url.pathname.slice(AUTH_BASE_PATH.length))));
     }
     const path = url.pathname.replace(/\/+$/, '');
     const plans = await handlePlans(request, env, made, path);
@@ -423,7 +519,7 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
   } catch (error) {
     if (error instanceof Refusal) return finish(json({ code: error.code, message: error.message }, error.status));
     console.error('API error', error instanceof Error ? error.message : error);
-    return finish(json({ code: 'INTERNAL_SERVER_ERROR', message: 'Something went wrong on our side.' }, 500));
+    return finish(json({ code: 'INTERNAL_SERVER_ERROR', message: 'Something went wrong on our side. Please try again in a moment.' }, 500));
   }
 }
 

@@ -1,3 +1,4 @@
+import { readJsonObject } from '../jsonBody';
 import { CONSENT_VERSION, checkOrderInput, normaliseReference } from '../../src/orders/order';
 import { teamRoster, type RosterPerson } from '../cloud/team';
 import { recordAudit } from '../audit';
@@ -118,13 +119,10 @@ function sameSite(request: Request, config: AppConfig): boolean {
   return origin !== null && config.origins.includes(origin) && type.toLowerCase().startsWith('application/json');
 }
 
+/** The body as a JSON object, read only up to a few kilobytes; null for anything else. */
 async function body(request: Request): Promise<Record<string, unknown> | null> {
-  try {
-    const parsed = await request.json() as unknown;
-    return typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, unknown> : null;
-  } catch {
-    return null;
-  }
+  const read = await readJsonObject(request);
+  return read.ok ? read.value : null;
 }
 
 async function limited(deps: OrdersDeps, limit: ApiLimit, who: string): Promise<Response | null> {

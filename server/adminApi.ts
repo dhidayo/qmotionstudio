@@ -1,3 +1,4 @@
+import { readJsonObject } from './jsonBody';
 import { APIError } from 'better-auth/api';
 import { parsePlan, type Plan } from '../src/entitlements/plan';
 import { DEFAULT_CATALOGUE, OVERRIDE_KEYS, overrideProblem } from '../src/plans/catalogue';
@@ -237,6 +238,9 @@ const getAuditLog: Handler = async (call) => {
 };
 
 /* ── Changes to an account ──────────────────────────────────────────────── */
+
+/** The largest change the admin console sends (the calculator rates are the biggest): well under this. */
+const ADMIN_BODY_MAX = 64 * 1024;
 
 const MAX_SEATS = 100_000;
 
@@ -553,12 +557,10 @@ export async function handleAdminApi(request: Request, deps: AdminDeps): Promise
   let body: Record<string, unknown> = {};
   if (write) {
     if (!sameSite(request, deps.config)) return refuse(403, 'FORBIDDEN', 'Changes are made from the admin console only.');
-    try {
-      const parsed = await request.json() as unknown;
-      body = typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed) ? parsed as Record<string, unknown> : {};
-    } catch {
-      return refuse(400, 'BAD_REQUEST', 'Send JSON.');
-    }
+    const read = await readJsonObject(request, ADMIN_BODY_MAX);
+    if (!read.ok && read.reason === 'too-large') return refuse(413, 'TOO_LARGE', 'That is more than one change can carry.');
+    if (!read.ok) return refuse(400, 'BAD_REQUEST', 'Send JSON.');
+    body = read.value;
     if (route.fresh && !isFresh(session, deps.now)) {
       return refuse(403, 'SESSION_NOT_FRESH', 'For your safety, confirm it is you first.');
     }

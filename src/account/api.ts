@@ -33,6 +33,8 @@ export function explain(status: number, code: string): string {
     case 'OTP_EXPIRED': return 'That code has run out. Send a new one.';
     case 'TOO_MANY_ATTEMPTS': return 'Too many wrong tries for that code. Send a new one.';
     case 'TOO_MANY_CODES': return 'Too many codes for this address. Wait a few minutes, then send a new one.';
+    case 'SIGN_IN_PAUSED': return 'For your safety, signing in with an emailed code is paused for this address after too many wrong codes. Try again tomorrow, or sign in with a passkey or Google.';
+    case 'TOO_LARGE': return 'That is more than signing in needs. Reload the page and try again.';
     case 'CAPTCHA_FAILED': return 'We could not check that it is you asking. Try again.';
     case 'INVALID_EMAIL': return 'That does not look like an email address.';
     case 'SESSION_NOT_FRESH':

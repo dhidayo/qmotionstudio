@@ -101,8 +101,11 @@ describe('the Worker’s API, in Node (D-187)', () => {
     const session = await handleApi(new Request(`http://localhost:8787${AUTH_BASE_PATH}/get-session`, {
       headers: { Cookie: cookie.split(';')[0] ?? '' },
     }), env, runtime);
-    const body = await session.json() as { user: { email: string; plan: string; role: string; emailVerified: boolean } };
+    const body = await session.json() as { user: { email: string; plan: string; role: string; emailVerified: boolean }; session: Record<string, unknown> };
     expect(body.user).toMatchObject({ email: 'admin@example.test', plan: 'free', role: 'admin', emailVerified: true });
+    // The session token is in its httpOnly cookie only: never in an answer the page or its developer tools can read.
+    expect(body.session).not.toHaveProperty('token');
+    expect(await signIn.clone().json()).not.toHaveProperty('token');
 
     // An admin, but signed in by an emailed code: the console needs a passkey (D-189), and the session says how it began.
     const whoami = await handleApi(new Request('http://localhost:8787/api/admin/whoami', { headers: { Cookie: cookie.split(';')[0] ?? '' } }), env, runtime);
@@ -133,6 +136,61 @@ describe('the Worker’s API, in Node (D-187)', () => {
     for (let i = 0; i < 5; i++) expect((await sendCode(env, `ip${i}@example.test`, '198.51.100.7')).status).toBe(200);
     expect((await sendCode(env, 'ip9@example.test', '198.51.100.7')).status).toBe(429);
     await Promise.all(pending.splice(0));
+  });
+
+  it('pauses codes for an address after ten wrong ones in a day, whoever tries them, and a right code clears the count', async () => {
+    const env = devEnv();
+    const tryCode = (email: string, otp: string, ip: string) => handleApi(new Request(`http://localhost:8787${AUTH_BASE_PATH}/sign-in/email-otp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8787', 'x-dev-client-ip': ip }, body: JSON.stringify({ email, otp }),
+    }), env, runtime);
+    const codeFor = async (email: string): Promise<string> => {
+      await Promise.all(pending.splice(0));
+      const mail = await env.DB.prepare('SELECT subject FROM dev_mailbox WHERE recipient = ? ORDER BY at DESC').bind(email).first<{ subject: string }>();
+      return /^(\d{6}) /.exec(mail?.subject ?? '')?.[1] ?? '';
+    };
+    // Tries when no code was sent guess nothing, and do not count.
+    for (let i = 0; i < 12; i++) expect((await tryCode('target@example.test', '000000', `198.51.100.${60 + i}`)).status).toBe(400);
+    expect(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM sign_in_failure').get()).toEqual({ n: 0 });
+    // Real guesses: three wrong tries on each of four codes, from different network addresses.
+    let tries = 0;
+    for (let round = 0; round < 4 && tries < 10; round++) {
+      // A new window for the three-codes-per-address limit each round.
+      env.DB.sqlite.prepare('DELETE FROM code_send_limit').run();
+      expect((await sendCode(env, 'target@example.test', `198.51.100.${10 + round}`)).status).toBe(200);
+      const code = await codeFor('target@example.test');
+      const wrong = code === '000000' ? '111111' : '000000';
+      for (let i = 0; i < 3 && tries < 10; i++, tries++) expect((await tryCode('target@example.test', wrong, `198.51.100.${30 + tries}`)).status).toBe(400);
+    }
+    const refused = await tryCode('target@example.test', '000000', '198.51.100.99');
+    expect(refused.status).toBe(429);
+    expect(await refused.json()).toMatchObject({ code: 'SIGN_IN_PAUSED' });
+    expect(Number(refused.headers.get('Retry-After'))).toBeGreaterThan(23 * 3600);
+    // No code is sent while paused; another address is not affected.
+    env.DB.sqlite.prepare('DELETE FROM code_send_limit').run();
+    expect((await sendCode(env, 'target@example.test', '198.51.100.98')).status).toBe(429);
+    expect((await sendCode(env, 'other@example.test', '198.51.100.97')).status).toBe(200);
+    // The address itself is never stored, only its hash.
+    const rows = env.DB.sqlite.prepare('SELECT * FROM sign_in_failure').all() as Record<string, unknown>[];
+    expect(JSON.stringify(rows)).not.toContain('target');
+    const audit = env.DB.sqlite.prepare("SELECT action FROM audit_log WHERE action = 'auth.code.paused'").all();
+    expect(audit).toHaveLength(1);
+
+    // A right code clears the count for an address that was not paused.
+    expect((await sendCode(env, 'person@example.test', '192.0.2.50')).status).toBe(200);
+    const code = await codeFor('person@example.test');
+    const wrong = code === '000000' ? '111111' : '000000';
+    for (let i = 0; i < 2; i++) expect((await tryCode('person@example.test', wrong, `192.0.2.${10 + i}`)).status).toBe(400);
+    expect(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM sign_in_failure').get()).toEqual({ n: 2 });
+    expect((await tryCode('person@example.test', code, '192.0.2.51')).status).toBe(200);
+    expect(env.DB.sqlite.prepare('SELECT COUNT(*) AS n FROM sign_in_failure').get()).toEqual({ n: 1 });
+  });
+
+  it('refuses a sign-in body larger than signing in needs, before reading it', async () => {
+    const env = devEnv();
+    const big = await handleApi(new Request(`http://localhost:8787${AUTH_BASE_PATH}/sign-in/email-otp`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost:8787', 'Content-Length': String(200_000) }, body: 'x'.repeat(200_000),
+    }), env, runtime);
+    expect(big.status).toBe(413);
   });
 
   it('starts Google with state and PKCE, back to its own callback', async () => {

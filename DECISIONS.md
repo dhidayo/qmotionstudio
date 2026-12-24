@@ -5547,3 +5547,30 @@ Rejected:
 - Files of any type: documents and archives add risk (a browser can run some of them) without helping anyone design; they can be shared another way.
 - Linking files straight from the file store: anyone with the link could open them, and access could not follow the conversation.
 - "Use in design" from a message straight into the studio: worth doing next, but it needs the studio's media library to take a file from the account; Save covers it for now.
+
+## D-235 — a performance and security pass: fewer database trips, a cached price list, lazy pictures, instant clicks, and tighter sign-in
+
+The owner asked on 24 December 2026 for ten things across the app: fix every N+1 query; index what is searched and sorted; cache what rarely changes; load pictures below the fold lazily; make clicks update the screen before the server answers; check every input on the server; rate limits and account lockout; no passwords in plain text; error messages that are friendly and give nothing away; and no secret visible in the browser. Some of these were already in place; this entry records what changed and what was checked.
+
+**Database trips (items 1 and 2).** Loops that asked the database once per item now ask once per batch: team message emails, mentions, group members, comment mentions, deleting designs and their versions, emptying and purging the Bin, the storage trim, plan changes for a whole team (one statement), and the daily order jobs. Lists of ids are sent in slices of 90 (`server/sqlIn.ts`), under D1's limit of 100 values a statement. Migration `1010_indexes.sql` adds 13 indexes for the searches and sorts the query planner showed as full scans. Two scans remain on purpose: a small window query in messages, and the price-override table, which has a handful of rows and is now cached.
+
+**Caching (item 3).** The price list and exchange rates are kept for a minute in the Worker (`server/memo.ts`) and forgotten the moment the admin changes them; the browser keeps the price list for five minutes. The app's icons are cached for a day. Settings and menus are part of the app itself, which is already cached by the service worker and long-lived asset caching, so they need nothing more.
+
+**Pictures (item 4).** Pictures in lists, pickers, the Bin, Home and avatars load only when scrolled near. Logos and the landing page's first pictures stay eager, since they are on screen at once.
+
+**Instant clicks (item 5).** Sending a message or comment, editing, deleting, resolving, marking read, renaming and moving folders, and the email setting now show the change at once, marked "Sending…" where it matters. If the server refuses, only that change is undone, the words typed are given back, and a plain message says what happened. Favourites and Move to Bin already worked this way. Creating a folder still waits, because it needs the server's id.
+
+**Inputs (item 6).** Every query already used bound values; the few names put into SQL are fixed in code or checked against a strict pattern. Three routes read a request body with no size limit (orders, the admin console, price quotes); they now refuse anything larger than they need (`server/jsonBody.ts`), as every other route already did. Sign-in requests over 64 KB are refused before they are read.
+
+**Lockout (item 7).** Rate limits were already in place per network address and per email address. A patient attacker changing network addresses could still keep guessing codes for one account, so wrong codes are now counted per address, whoever sends them (`server/lockout.ts`, migration `1020_sign_in_lockout.sql`). After 10 wrong codes in a day, signing in with an emailed code to that address pauses for 24 hours, and no new codes are sent to it. A right code clears the count. Only real guesses count: a try when no code is waiting guesses nothing, so it cannot be used to lock someone out. Passkeys and Google still work during a pause. The table keeps a hash of the address, never the address itself, and each pause is written to the audit log.
+
+**Passwords (item 8).** The app has no passwords: people sign in with an emailed code, a passkey or Google, and password sign-in is switched off. Sign-in codes, admin recovery codes, invitation links and sign-in states are stored only as hashes; platform tokens for social posting are encrypted. Nothing needed changing.
+
+**Error messages (item 9).** The server already answers unexpected errors with one plain sentence and logs the detail privately; the sentence now also says to try again in a moment. The app turns every account error code into a plain sentence and never shows a code; the new pause and size refusals have their own.
+
+**Secrets (item 10).** A scan of the built app found no keys, no secret names, no source maps and no admin address. One match for an access-key pattern was inside the encoded picture decoder, not a key. Secrets live only as Worker secrets. One gap was found and closed: the sign-in library also put the session token in the JSON of a sign-in and of each session check, where developer tools could show it. The token now stays in its cookie only, which no script on the page can read. The security headers (content policy, HTTPS only, no framing) were already in place.
+
+**Considered and not done.**
+- Locking the whole account, not just emailed codes: anyone could then lock anyone out by guessing; passkeys and Google stay open so the real person always has a way in.
+- Caching per person (designs, messages) in the Worker: they change often and must be up to date; the app keeps its own copies on the device.
+- Showing new folders before the server answers: the folder needs the server's id before designs can be filed in it.

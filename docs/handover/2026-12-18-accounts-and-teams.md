@@ -82,7 +82,13 @@ and reload.
   and published to the test version on 23 December 2026, with the approved
   privacy wording for comments and attached files. Migration
   `1000_attachments.sql` is applied to the test database; apply it to the live
-  database before its first deploy. Browser tests seed `ms.opener` = `plain`
+  database before its first deploy.
+- **Performance and security pass (D-235):** fewer database trips, 13 new
+  indexes, a cached price list, lazy pictures, instant clicks, capped request
+  bodies, a lockout after 10 wrong sign-in codes in a day, and the session
+  token kept out of every answer. Migrations `1010_indexes.sql` and
+  `1020_sign_in_lockout.sql` go to the test database before this work is
+  published there, and to the live database before its first deploy. Browser tests seed `ms.opener` = `plain`
   (development server only) so the studio opens the same design every time.
 - **The live release (D-233):** the plan is the Claude Doc "Stovida live
   release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
