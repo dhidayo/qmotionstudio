@@ -28,9 +28,10 @@ Written for the next session. It replaces the "where things stand" parts of
 
 ## The test version's services
 
-- **Database:** D1 `qms-accounts-staging`. Migrations 0001 to 1000 are applied
+- **Database:** D1 `qms-accounts-staging`. Migrations 0001 to 1020 are applied
   and listed in its `d1_migrations` table (0930 to 0990 on 22 December 2026,
-  for the December release, D-232; 1000 on 23 December 2026, D-234). To apply a new one, send the
+  for the December release, D-232; 1000 on 23 December 2026, D-234; 1010 and
+  1020 on 24 December 2026, D-235). To apply a new one, send the
   migration file to the D1 query API
   (`/accounts/<account>/d1/database/<id>/query`), then record it with
   `INSERT INTO d1_migrations (name) VALUES ('<file>')`. Apply it before the
@@ -86,9 +87,10 @@ and reload.
 - **Performance and security pass (D-235):** fewer database trips, 13 new
   indexes, a cached price list, lazy pictures, instant clicks, capped request
   bodies, a lockout after 10 wrong sign-in codes in a day, and the session
-  token kept out of every answer. Migrations `1010_indexes.sql` and
-  `1020_sign_in_lockout.sql` go to the test database before this work is
-  published there, and to the live database before its first deploy. Browser tests seed `ms.opener` = `plain`
+  token kept out of every answer. Approved by the owner and published to the
+  test version on 24 December 2026. Migrations `1010_indexes.sql` and
+  `1020_sign_in_lockout.sql` are applied to the test database; apply them to
+  the live database before its first deploy. Browser tests seed `ms.opener` = `plain`
   (development server only) so the studio opens the same design every time.
 - **The live release (D-233):** the plan is the Claude Doc "Stovida live
   release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
