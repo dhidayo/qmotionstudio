@@ -1,5 +1,6 @@
 import type { Rates } from '../../src/plans/currency';
 import { CURRENCIES } from '../../src/plans/currency';
+import { forget, remembered } from '../memo';
 import type { PlansDb } from './db';
 
 /**
@@ -77,8 +78,11 @@ async function fetchFresh(fetcher: typeof fetch, now: number): Promise<Rates | n
  * `fetcher` is the Worker's `fetch`; tests pass a recorded answer and never
  * reach the network.
  */
+const RATES_MEMO = 'plans.rates';
+
 export async function getRates(db: PlansDb, fetcher: typeof fetch, now: number): Promise<RatesAnswer> {
-  const cached = await readCached(db);
+  // The stored row, from this Worker's short-lived copy (server/memo.ts) when it has one.
+  const cached = await remembered(db, RATES_MEMO, now, () => readCached(db));
   const last = cached?.rates ?? null;
   if (last && now - last.fetchedAt < RATES_MAX_AGE_MS) return { rates: last, stale: false };
   if (cached && now - cached.attemptedAt < RATES_RETRY_MS) return { rates: last, stale: last !== null };
@@ -96,6 +100,7 @@ export async function storeRates(db: PlansDb, rates: Rates, now: number): Promis
     + 'on conflict ("base") do update set "rates" = excluded."rates", "provider_updated_at" = excluded."provider_updated_at", '
     + '"fetched_at" = excluded."fetched_at", "attempted_at" = excluded."attempted_at"',
   ).bind('USD', JSON.stringify(rates.rates), rates.updatedAt, rates.fetchedAt, now).run();
+  forget(db, RATES_MEMO);
 }
 
 /** Fetches now and keeps the answer; for the daily job, and for `getRates` when the rates are old. */
@@ -118,6 +123,7 @@ export async function refreshRates(db: PlansDb, fetcher: typeof fetch, now: numb
   } catch {
     // Not kept this time; the answer still stands for this request.
   }
+  forget(db, RATES_MEMO);
   if (fresh) return { rates: fresh, stale: false };
   const last = previous ?? (await readCached(db))?.rates ?? null;
   return { rates: last, stale: last !== null };

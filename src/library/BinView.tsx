@@ -291,7 +291,7 @@ function BinRow({ design, busy, onRestore, onDelete }: {
   return (
     <li className="ui-row flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2.5" data-bin-design={design.id}>
       <div aria-hidden className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border border-edge bg-sunk text-[10px] text-ink-muted">
-        {url !== null ? <img src={url} alt="" className="size-full object-cover" /> : design.mode === 'motionAd' ? 'Video' : 'Image'}
+        {url !== null ? <img loading="lazy" decoding="async" src={url} alt="" className="size-full object-cover" /> : design.mode === 'motionAd' ? 'Video' : 'Image'}
       </div>
       <div className="min-w-[160px] flex-1">
         <p className="truncate text-[14px] font-medium">{design.name}</p>

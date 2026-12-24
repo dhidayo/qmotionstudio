@@ -110,7 +110,7 @@ export function KitSummary({ kit, logoUrl }: { kit: BrandKit; logoUrl: string | 
         {PALETTE_ROLES.map((role) => <span key={role} className="block size-6" style={{ background: palette[role] }} />)}
       </span>
       {logoUrl !== null && (
-        <img src={logoUrl} alt={`${kit.name} logo`} className="size-8 shrink-0 rounded-md border border-edge object-contain" style={{ background: palette.bg }} />
+        <img loading="lazy" decoding="async" src={logoUrl} alt={`${kit.name} logo`} className="size-8 shrink-0 rounded-md border border-edge object-contain" style={{ background: palette.bg }} />
       )}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[12px] font-semibold">{kit.name}</span>

@@ -82,7 +82,7 @@ export function VariationsPicker({
               >
                 {picture === undefined && <span className="text-[11px] text-ink-faint">Drawing…</span>}
                 {picture !== undefined && picture.url !== null && (
-                  <img src={picture.url} alt={`Preview of ${project.name}`} className="block h-full w-full object-contain" data-ai-preview />
+                  <img loading="lazy" decoding="async" src={picture.url} alt={`Preview of ${project.name}`} className="block h-full w-full object-contain" data-ai-preview />
                 )}
                 {picture !== undefined && picture.url === null && <span className="text-[11px] text-ink-faint">No preview</span>}
               </div>

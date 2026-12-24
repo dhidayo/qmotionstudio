@@ -65,6 +65,9 @@ export const CACHE_RULES: readonly { readonly pattern: string; readonly value: s
   { pattern: '/samples/*', value: 'public, max-age=86400' },
   { pattern: '/sounds/*', value: 'public, max-age=86400' },
   { pattern: '/fonts/*', value: 'public, max-age=2592000' },
+  // The tab and home-screen icons: not renamed when they change, so a day, like the pictures.
+  ...['/favicon.svg', '/favicon-32.png', '/favicon-48.png', '/apple-touch-icon.png', '/brand-mark.png', '/icon-192.png', '/icon-512.png', '/icon-maskable-512.png']
+    .map((pattern) => ({ pattern, value: 'public, max-age=86400' })),
   { pattern: '/index.html', value: 'no-cache' },
   { pattern: '/sw.js', value: 'no-cache' },
   { pattern: '/registerSW.js', value: 'no-cache' },

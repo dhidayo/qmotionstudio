@@ -75,7 +75,7 @@ export function LivePreview({
           data-preview-frame={aspect}
           style={{ width: `${Math.round(display.w)}px`, height: `${Math.round(display.h)}px`, ...corners }}
         >
-          <img src={still} alt="" decoding="async" className="absolute inset-0 size-full object-cover" style={{ opacity: live ? 0 : 1, ...fade }} />
+          <img src={still} alt="" loading="lazy" decoding="async" className="absolute inset-0 size-full object-cover" style={{ opacity: live ? 0 : 1, ...fade }} />
           {project !== null && (
             <LiveCanvas project={project} backing={backing} visible={live} onDrawn={setDrawnFor} />
           )}

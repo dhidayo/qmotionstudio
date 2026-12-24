@@ -344,7 +344,7 @@ function Picture({ summary, account }: { readonly summary: DesignSummary | null;
       {url !== null
         ? (
           <>
-            <img src={url} alt="" data-home-picture={own !== null ? 'device' : 'account'} />
+            <img loading="lazy" decoding="async" src={url} alt="" data-home-picture={own !== null ? 'device' : 'account'} />
             {look !== null && <span className="hm-thumb-tag" data-home-look>{lookWords(look)}</span>}
           </>
         )

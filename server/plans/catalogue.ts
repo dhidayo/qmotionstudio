@@ -1,4 +1,5 @@
 import { DEFAULT_CATALOGUE, OVERRIDE_KEYS, applyOverrides, overrideProblem, type Catalogue, type Override } from '../../src/plans/catalogue';
+import { forget, remembered } from '../memo';
 import type { PlansDb } from './db';
 
 export { OVERRIDE_KEYS, applyOverrides };
@@ -19,7 +20,14 @@ function valid(key: string, value: number): boolean {
  * migration has not reached), the defaults stand.
  */
 
-export async function loadCatalogue(db: PlansDb): Promise<Catalogue> {
+const CATALOGUE_MEMO = 'plans.catalogue';
+
+/** The price list, from this Worker's short-lived copy (server/memo.ts) when it has one. */
+export function loadCatalogue(db: PlansDb, now: number = Date.now()): Promise<Catalogue> {
+  return remembered(db, CATALOGUE_MEMO, now, () => readCatalogue(db));
+}
+
+async function readCatalogue(db: PlansDb): Promise<Catalogue> {
   try {
     const { results } = await db.prepare('select "key", "value" from "plan_price_override"').all<Override>();
     return applyOverrides(DEFAULT_CATALOGUE, results);
@@ -35,12 +43,14 @@ export async function setPriceOverride(db: PlansDb, key: string, value: number, 
     'insert into "plan_price_override" ("key", "value", "updated_at", "updated_by") values (?, ?, ?, ?) '
     + 'on conflict ("key") do update set "value" = excluded."value", "updated_at" = excluded."updated_at", "updated_by" = excluded."updated_by"',
   ).bind(key, value, now, by).run();
+  forget(db, CATALOGUE_MEMO);
   return true;
 }
 
 /** For the admin console (D-189): back to the default price. */
 export async function clearPriceOverride(db: PlansDb, key: string): Promise<void> {
   await db.prepare('delete from "plan_price_override" where "key" = ?').bind(key).run();
+  forget(db, CATALOGUE_MEMO);
 }
 
 export type StoredOverride = Override & { readonly updatedAt: number; readonly updatedBy: string | null };

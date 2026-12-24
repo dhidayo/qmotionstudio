@@ -25,6 +25,7 @@ export function Avatar({ person, size = 32, className = '' }: {
         aria-hidden
         width={size}
         height={size}
+        loading="lazy"
         decoding="async"
         data-avatar="picture"
         onError={() => { setFailed(source); }}

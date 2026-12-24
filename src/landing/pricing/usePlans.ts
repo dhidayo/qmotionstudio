@@ -20,6 +20,25 @@ export type PlansState = {
   readonly setBilling: (billing: Billing) => void;
 };
 
+/** How long this page keeps the price list it fetched: going between Pricing and the order form asks once. */
+export const PLANS_KEEP_MS = 5 * 60_000;
+let kept: { readonly at: number; readonly payload: Promise<PlansPayload> } | null = null;
+
+/** The price list, fetched at most once in `PLANS_KEEP_MS`. A fallback answer (the server could not be reached) is never kept. */
+export function sharedPlans(now = Date.now()): Promise<PlansPayload> {
+  if (kept !== null && now - kept.at < PLANS_KEEP_MS) return kept.payload;
+  const payload = fetchPlans();
+  const entry = { at: now, payload };
+  kept = entry;
+  void payload.then((next) => { if (next.rates === null && kept === entry) kept = null; });
+  return payload;
+}
+
+/** For tests: forget the kept price list. */
+export function forgetPlans(): void {
+  kept = null;
+}
+
 export function usePlans(): PlansState {
   const [payload, setPayload] = useState<PlansPayload>({ catalogue: DEFAULT_CATALOGUE, rates: null, ratesStale: false });
   const [loaded, setLoaded] = useState(false);
@@ -28,7 +47,7 @@ export function usePlans(): PlansState {
 
   useEffect(() => {
     let alive = true;
-    void fetchPlans().then((next) => {
+    void sharedPlans().then((next) => {
       if (!alive) return;
       setPayload(next);
       setLoaded(true);

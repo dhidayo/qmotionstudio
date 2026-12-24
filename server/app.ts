@@ -91,6 +91,8 @@ function finish(response: Response, path = ''): Response {
   if (response.status === 200 && cache !== null && isAvatarPath(path)) out.headers.set('Cache-Control', cache);
   // A design's picture (D-221): private, asked for again each time with its ETag (server/cloud/pictures.ts).
   if ((response.status === 200 || response.status === 304) && cache !== null && PICTURE_PATH_PATTERN.test(path)) out.headers.set('Cache-Control', cache);
+  // The price list: the same for everyone, kept by the browser for a few minutes (server/plans/routes.ts).
+  if (response.status === 200 && cache !== null && path === PLANS_API.plans) out.headers.set('Cache-Control', cache);
   // A file on a message or comment (D-234): private, never changes, and served as itself, never as a page.
   if (response.status === 200 && path.startsWith(`${ATTACHMENTS_API}/`)) {
     for (const name of ['Cache-Control', 'Content-Security-Policy', 'Content-Disposition']) {

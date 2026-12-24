@@ -40,14 +40,20 @@ function crossSite(request: Request): boolean {
   return origin !== null && origin !== new URL(request.url).origin;
 }
 
+/** How long a browser keeps the price list. A price the admin changes shows everywhere within this. */
+export const PLANS_CACHE = 'public, max-age=300';
+
 export async function handlePlansApi(request: Request, ctx: PlansContext): Promise<Response | null> {
   const path = new URL(request.url).pathname.replace(/\/+$/, '');
   const method = request.method;
 
   if (path === PLANS_API.plans) {
     if (method !== 'GET') return json({ code: 'METHOD_NOT_ALLOWED' }, 405);
-    const [catalogue, rates] = await Promise.all([loadCatalogue(ctx.db), getRates(ctx.db, ctx.fetch, ctx.now)]);
-    return json({ catalogue, rates: rates.rates, ratesStale: rates.stale, attribution: RATES_ATTRIBUTION });
+    const [catalogue, rates] = await Promise.all([loadCatalogue(ctx.db, ctx.now), getRates(ctx.db, ctx.fetch, ctx.now)]);
+    const answer = json({ catalogue, rates: rates.rates, ratesStale: rates.stale, attribution: RATES_ATTRIBUTION });
+    // The same for everyone and rarely changed: a browser keeps it for a few minutes (the Worker lets this through).
+    answer.headers.set('Cache-Control', PLANS_CACHE);
+    return answer;
   }
 
   if (path === PLANS_API.trial) {

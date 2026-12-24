@@ -130,7 +130,7 @@ function Picker({ target }: { target: PhotoTarget }): React.JSX.Element {
               title={entry?.name ?? id}
               className="ui-card ui-card-ground aspect-square"
             >
-              {url !== null && <img src={url} alt={entry?.name ?? 'Photo'} className="size-full object-cover" />}
+              {url !== null && <img loading="lazy" decoding="async" src={url} alt={entry?.name ?? 'Photo'} className="size-full object-cover" />}
             </button>
           );
         })}
