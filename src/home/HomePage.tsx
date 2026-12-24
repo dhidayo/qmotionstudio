@@ -547,10 +547,15 @@ function ForYouSection({ data, now, say, hideWhenEmpty }: { readonly data: HomeD
   const items = inbox.state === 'ready' ? forYouItems(inbox.data.items) : [];
   if (hideWhenEmpty && items.length === 0) return null;
   const markRead = (item: InboxItem): void => {
+    // Read at once; refused, it is unread again with the reason.
+    data.dropInboxItem(item.kind, item.id);
+    say('Marked as read.');
     void messagesApi.readOne(item.kind, item.id).then((result) => {
-      if (!result.ok) { say(result.code === 'OFFLINE' ? 'You’re not connected, so it is still unread.' : 'Could not mark it as read. Try again.'); return; }
-      data.dropInboxItem(item.kind, item.id);
-      say('Marked as read.');
+      if (!result.ok) {
+        data.keepInboxItem(item.kind, item.id);
+        say(result.code === 'OFFLINE' ? 'You’re not connected, so it is still unread.' : 'Could not mark it as read. Try again.');
+        return;
+      }
       void refreshUnread();
     });
   };

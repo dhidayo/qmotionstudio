@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { create } from 'zustand';
-import { FOLDERS_API, type Folder, type FolderSpace, type FoldersAnswer } from './folderRules';
+import { FOLDERS_API, type Folder, type FolderItem, type FolderSpace, type FoldersAnswer } from './folderRules';
 
 /**
  * Folders (D-224): the calls to the Worker's `/api/folders`, and what the
@@ -93,51 +93,91 @@ type FoldersState = {
 };
 
 let asking: Promise<void> | null = null;
+let askingAt = -1;
+/** Bumped by each change shown before the server answers; an answer asked for before it is older than the screen. */
+let version = 0;
+let inFlight = 0;
 
-export const useFolders = create<FoldersState>((set, get) => ({
-  status: 'idle',
-  data: null,
-  problem: null,
-  load: () => {
-    // One question at a time: a second caller waits for the answer already on its way.
-    if (asking !== null) return asking;
-    if (get().data === null) set({ status: 'loading' });
-    asking = foldersApi.list().then((result) => {
-      if (result.ok) {
-        const { ok: _ok, ...data } = result;
-        set({ status: 'ready', data, problem: null });
-      } else {
-        set({ status: get().data === null ? 'failed' : 'ready', problem: folderProblem(result) });
-      }
-    }).finally(() => { asking = null; });
-    return asking;
-  },
-  create: async (space, name) => {
-    const result = await foldersApi.create(space, name);
-    if (!result.ok) return { folder: null, problem: folderProblem(result) };
-    await get().load();
-    return { folder: result.folder, problem: null };
-  },
-  rename: async (id, name) => {
-    const result = await foldersApi.rename(id, name);
-    if (!result.ok) return folderProblem(result);
-    await get().load();
-    return null;
-  },
-  remove: async (id) => {
-    const result = await foldersApi.remove(id);
-    if (!result.ok) return folderProblem(result);
-    await get().load();
-    return null;
-  },
-  file: async (target) => {
-    const result = await foldersApi.file(target);
-    if (!result.ok) return folderProblem(result);
-    await get().load();
-    return null;
-  },
-  reset: () => { set({ status: 'idle', data: null, problem: null }); },
-}));
+/** Both spaces' folders and items, changed alike. */
+function inSpaces(data: FoldersAnswer, change: (space: FolderSpace, part: { readonly folders: readonly Folder[]; readonly items: readonly FolderItem[] }) => { folders: readonly Folder[]; items: readonly FolderItem[] }): FoldersAnswer {
+  const personal = change('personal', data.personal);
+  const team = data.team === null ? null : { ...data.team, ...change('team', data.team) };
+  return { ...data, personal, team };
+}
+
+export const useFolders = create<FoldersState>((set, get) => {
+  /**
+   * Shows a change at once (performance pass, 24 December 2026), then sends it.
+   * Refused, the folders go back as they were and the reason is given; once
+   * nothing else is on its way, the folders are read again.
+   */
+  const change = async (local: (data: FoldersAnswer) => FoldersAnswer, run: () => Promise<FolderOutcome<unknown>>): Promise<Changed> => {
+    const before = get().data;
+    version += 1;
+    inFlight += 1;
+    if (before !== null) set({ data: local(before) });
+    let result: FolderOutcome<unknown>;
+    try {
+      result = await run();
+    } catch {
+      result = { ok: false, status: 0, code: 'UNREACHABLE', message: '' };
+    } finally {
+      inFlight -= 1;
+    }
+    if (!result.ok && before !== null && inFlight === 0) set({ data: before });
+    if (inFlight === 0) await get().load();
+    return result.ok ? null : folderProblem(result);
+  };
+
+  return {
+    status: 'idle',
+    data: null,
+    problem: null,
+    load: () => {
+      // A change on its way reads them again itself when it is done.
+      if (inFlight > 0) return Promise.resolve();
+      // One question at a time: a second caller waits for the answer already on its way, unless the screen changed since.
+      if (asking !== null && askingAt === version) return asking;
+      if (get().data === null) set({ status: 'loading' });
+      const at = version;
+      const request: Promise<void> = foldersApi.list().then((result) => {
+        if (at !== version || inFlight > 0) return;
+        if (result.ok) {
+          const { ok: _ok, ...data } = result;
+          set({ status: 'ready', data, problem: null });
+        } else {
+          set({ status: get().data === null ? 'failed' : 'ready', problem: folderProblem(result) });
+        }
+      }).finally(() => { if (asking === request) asking = null; });
+      asking = request;
+      askingAt = at;
+      return request;
+    },
+    create: async (space, name) => {
+      const result = await foldersApi.create(space, name);
+      if (!result.ok) return { folder: null, problem: folderProblem(result) };
+      await get().load();
+      return { folder: result.folder, problem: null };
+    },
+    rename: async (id, name) => change(
+      (data) => inSpaces(data, (_space, part) => ({ folders: part.folders.map((f) => (f.id === id ? { ...f, name: name.trim() } : f)), items: part.items })),
+      () => foldersApi.rename(id, name),
+    ),
+    remove: async (id) => change(
+      (data) => inSpaces(data, (_space, part) => ({ folders: part.folders.filter((f) => f.id !== id), items: part.items.filter((i) => i.folderId !== id) })),
+      () => foldersApi.remove(id),
+    ),
+    file: async (target) => change(
+      (data) => inSpaces(data, (space, part) => {
+        if (space !== target.space) return { folders: part.folders, items: part.items };
+        const others = part.items.filter((i) => !(i.ownerId === target.ownerId && i.projectId === target.projectId));
+        return { folders: part.folders, items: target.folderId === null ? others : [...others, { folderId: target.folderId, ownerId: target.ownerId, projectId: target.projectId }] };
+      }),
+      () => foldersApi.file(target),
+    ),
+    reset: () => { set({ status: 'idle', data: null, problem: null }); },
+  };
+});
 
 /**
  * Keeps the folders current while a page shows them: asks once when

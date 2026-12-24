@@ -471,12 +471,16 @@ function EmailSetting({ emails, onChange }: { readonly emails: boolean; readonly
           disabled={busy}
           data-message-emails
           onChange={(event) => {
+            // Switched at once; refused, it switches back with the reason.
             const next = event.target.checked;
             setBusy(true);
             setProblem(null);
+            onChange(next);
             void messagesApi.setEmails(next).then((result) => {
               setBusy(false);
-              if (result.ok) onChange(result.data.emails); else setProblem(result.message);
+              if (result.ok) { onChange(result.data.emails); return; }
+              onChange(!next);
+              setProblem(result.message);
             });
           }}
         />
@@ -500,6 +504,10 @@ function when(ms: number): string {
 }
 
 /** Newest first, no repeats; what came back replaces what was there. */
+/** A message shown before the server has it (performance pass, 24 December 2026). */
+const LOCAL_PREFIX = 'local-';
+const isLocal = (m: TeamMessage): boolean => m.id.startsWith(LOCAL_PREFIX);
+
 function merge(known: readonly TeamMessage[], fresh: readonly TeamMessage[]): TeamMessage[] {
   const byId = new Map(known.map((m) => [m.id, m]));
   for (const m of fresh) byId.set(m.id, m);
@@ -533,7 +541,8 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
   useEffect(() => { heading.current?.focus(); }, [summary.id]);
 
   const markRead = useCallback((list: readonly TeamMessage[]) => {
-    const newest = list[0];
+    // By the server's clock only: a message still sending has this device's time.
+    const newest = list.find((m) => !isLocal(m));
     if (newest === undefined || newest.createdAt <= readUpTo.current || document.visibilityState !== 'visible') return;
     readUpTo.current = newest.createdAt;
     void messagesApi.read(summary.id, newest.createdAt).then(() => { onRead(); });
@@ -683,12 +692,34 @@ function ConversationView({ summary, people, meId, narrow, role, onBack, onRead,
           placeholder={summary.kind === 'team' ? 'Write to your team' : `Write to ${summary.title}`}
           disabledReason={canSend ? null : `${summary.title} is no longer on your team, so you cannot write to them here. Your messages stay.`}
           attach
-          onSubmit={async (body, attachmentIds) => {
+          onSubmit={async (body, attachmentIds, shown) => {
+            // Shown at once, marked as sending; replaced by the server's copy, or taken back with the reason.
+            const me = byId.get(meId);
+            const local: TeamMessage = {
+              id: `${LOCAL_PREFIX}${crypto.randomUUID()}`,
+              authorId: meId,
+              authorName: me === undefined ? 'You' : labelOf(me),
+              authorImage: me?.image ?? null,
+              body,
+              createdAt: Date.now(),
+              editedAt: null,
+              deleted: false,
+              moderated: false,
+              authorGone: false,
+              mine: true,
+              canDelete: false,
+              event: null,
+              attachments: shown,
+            };
+            setMessages((known) => merge(known ?? [], [local]));
+            if (scroller.current !== null) requestAnimationFrame(() => { if (scroller.current !== null) scroller.current.scrollTop = scroller.current.scrollHeight; });
             const result = await messagesApi.send(summary.id, body, attachmentIds);
+            setMessages((known) => {
+              const without = (known ?? []).filter((m) => m.id !== local.id);
+              return result.ok ? merge(without, [result.data.message]) : without;
+            });
             if (!result.ok) return result.message;
             seen.current?.add(result.data.message.id);
-            setMessages((known) => merge(known ?? [], [result.data.message]));
-            if (scroller.current !== null) requestAnimationFrame(() => { if (scroller.current !== null) scroller.current.scrollTop = scroller.current.scrollHeight; });
             onRead();
             return null;
           }}
@@ -783,7 +814,10 @@ function MessageItem({ message: m, continued, people, readers, meId, conversatio
   readonly onChanged: (message: TeamMessage) => void;
 }): React.JSX.Element {
   const [editing, setEditing] = useState(false);
+  // Words of an edit the server did not take, to try again with.
+  const [retry, setRetry] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const pending = isLocal(m);
   // On a touch screen, Edit and Delete show once the message is tapped (D-234), as in a phone's messages.
   const [picked, setPicked] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -801,7 +835,9 @@ function MessageItem({ message: m, continued, people, readers, meId, conversatio
         <p className={`ib-meta ${continued ? 'sr-only' : ''}`}>
           <span className={`ib-author ${m.mine ? 'sr-only' : ''}`}>{m.authorName}</span>
           {m.mine && <span className="ib-you">You</span>}
-          <time dateTime={new Date(m.createdAt).toISOString()} title={fullTime.format(m.createdAt)} className="ib-time">{when(m.createdAt)}</time>
+          {pending
+            ? <span className="ib-time" data-message-pending>Sending…</span>
+            : <time dateTime={new Date(m.createdAt).toISOString()} title={fullTime.format(m.createdAt)} className="ib-time">{when(m.createdAt)}</time>}
           {m.editedAt !== null && <span className="ib-edited" data-message-edited>edited</span>}
         </p>
         {m.deleted ? (
@@ -810,17 +846,24 @@ function MessageItem({ message: m, continued, people, readers, meId, conversatio
           <Composer
             people={readers}
             meId={meId}
-            initial={m.body}
+            initial={retry ?? m.body}
             label="Change your message"
             placeholder="Your message"
             submitLabel="Save"
             autoFocus
-            onCancel={() => { setEditing(false); }}
+            onCancel={() => { setEditing(false); setRetry(null); }}
             onSubmit={async (body) => {
-              const result = await messagesApi.edit(conversationId, m.id, body);
-              if (!result.ok) return result.message;
-              onChanged(result.data.message);
+              // The new words show at once; refused, the message goes back and the box opens again with them and the reason.
+              const before = m;
               setEditing(false);
+              setProblem(null);
+              onChanged({ ...m, body, editedAt: Date.now() });
+              const result = await messagesApi.edit(conversationId, m.id, body);
+              if (result.ok) { setRetry(null); onChanged(result.data.message); return null; }
+              onChanged(before);
+              setRetry(body);
+              setEditing(true);
+              setProblem(result.message);
               return null;
             }}
           />
@@ -831,7 +874,7 @@ function MessageItem({ message: m, continued, people, readers, meId, conversatio
           </>
         )}
         {problem !== null && <p role="alert" className="ib-problem">{problem}</p>}
-        {!m.deleted && !editing && (m.mine || m.canDelete) && (
+        {!m.deleted && !editing && !pending && (m.mine || m.canDelete) && (
           <div className="ib-message-actions">
             {m.mine && <button type="button" className="ui-btn ui-btn--quiet ui-btn--sm ib-btn" onClick={() => { setEditing(true); }} aria-label="Edit your message">Edit</button>}
             {m.canDelete && (confirming ? (
@@ -841,10 +884,15 @@ function MessageItem({ message: m, continued, people, readers, meId, conversatio
                   className="ui-btn ui-btn--danger ui-btn--sm ib-btn"
                   data-confirm-delete-message
                   onClick={() => {
+                    // Gone at once; refused, it comes back with the reason.
+                    const before = m;
+                    setConfirming(false);
+                    setProblem(null);
+                    onChanged({ ...m, body: '', deleted: true, moderated: !m.mine, canDelete: false, editedAt: null, attachments: [] });
                     void messagesApi.remove(conversationId, m.id).then((result) => {
-                      setConfirming(false);
-                      if (!result.ok) { setProblem(result.message); return; }
-                      onChanged({ ...m, body: '', deleted: true, moderated: !m.mine, canDelete: false, editedAt: null });
+                      if (result.ok) return;
+                      onChanged(before);
+                      setProblem(result.message);
                     });
                   }}
                 >

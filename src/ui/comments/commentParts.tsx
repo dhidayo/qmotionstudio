@@ -5,6 +5,7 @@ import { useEditor } from '@/state/store';
 import { peekTemplate } from '@/templates/registry';
 import { usePreviewClock } from '@/ui/shell/ClockProvider';
 import { AttachButton, DraftList, useDrafts } from '@/messages/Attachments';
+import type { Attachment } from '@/messages/attachmentRules';
 
 /**
  * What team comments (D-202) and private notes (D-210) share: the writing
@@ -110,7 +111,8 @@ export function Composer({ people, meId, initial = '', label, here, submitLabel,
   label: (pin: Pin) => string;
   here: () => Pin;
   submitLabel: string;
-  onSubmit: (body: string, pin: Pin, attachmentIds: readonly string[]) => Promise<string | null>;
+  /** `shown`: the files themselves, to show while it is sending. */
+  onSubmit: (body: string, pin: Pin, attachmentIds: readonly string[], shown: readonly Attachment[]) => Promise<string | null>;
   /** Pictures, clips and sound can go with it (D-234): team comments, never private notes. */
   attach?: boolean;
   onCancel?: () => void;
@@ -176,12 +178,33 @@ export function Composer({ people, meId, initial = '', label, here, submitLabel,
     setBusy(true);
     setProblem(null);
     const where = here();
-    const failed = await onSubmit(body, where, files.ids);
+    const ids = files.ids;
+    const shown = files.ready;
+    // A new one shows in the list at once (commentsState), so the box empties at once too; an edit is closed by its card.
+    const fresh = initial === '';
+    const kept = { text, picked, drafts: files.drafts };
+    if (fresh) {
+      setText('');
+      setPicked(new Map());
+      files.clear();
+    }
+    const failed = await onSubmit(body, where, ids, shown);
     setBusy(false);
-    if (failed !== null) { setProblem(failed); return; }
-    setText('');
-    setPicked(new Map());
-    files.clear();
+    if (failed !== null) {
+      // Not taken: the words and files come back with the reason, unless something new has been written meanwhile.
+      if (fresh) {
+        setText((now) => (now === '' ? kept.text : now));
+        setPicked((now) => (now.size === 0 ? kept.picked : now));
+        files.restore(kept.drafts);
+      }
+      setProblem(failed);
+      return;
+    }
+    if (!fresh) {
+      setText('');
+      setPicked(new Map());
+      files.clear();
+    }
     // The button pressed is now disabled, with nothing to post: focus stays in the panel, in the box.
     box.current?.focus();
   };

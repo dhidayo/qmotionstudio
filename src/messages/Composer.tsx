@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { MESSAGE_MAX } from './rules';
 import { AttachButton, DraftList, useDrafts } from './Attachments';
+import type { Attachment } from './attachmentRules';
 import { decodeMentions, encodeMentions, labelOf, mentionQuery, type MentionPerson } from './mentionText';
 
 /**
@@ -22,7 +23,8 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
   readonly placeholder: string;
   readonly submitLabel?: string;
   /** Null when sent; the reason it was not, otherwise. With the files attached (D-234), when `attach` is on. */
-  readonly onSubmit: (body: string, attachmentIds: readonly string[]) => Promise<string | null>;
+  /** `shown`: the files themselves, to show on the message while it is sending. */
+  readonly onSubmit: (body: string, attachmentIds: readonly string[], shown: readonly Attachment[]) => Promise<string | null>;
   /** Pictures, clips and sound can go with it (D-234). */
   readonly attach?: boolean;
   readonly onCancel?: () => void;
@@ -87,13 +89,33 @@ export function Composer({ people, meId, initial = '', label, placeholder, submi
     if (over) { setProblem(`A message can be up to ${MESSAGE_MAX.toLocaleString('en-GB')} characters.`); return; }
     setBusy(true);
     setProblem(null);
-    const failed = await onSubmit(body, files.ids);
+    const ids = files.ids;
+    const shown = files.ready;
+    // A new message shows in the conversation at once, so the box empties at once too; an edit is closed by its message.
+    const fresh = initial === '';
+    const kept = { text, picked, drafts: files.drafts };
+    if (fresh) {
+      setText('');
+      setPicked(new Map());
+      files.clear();
+    }
+    const failed = await onSubmit(body, ids, shown);
     setBusy(false);
-    // Not sent: the words and files stay where they were, with the reason.
-    if (failed !== null) { setProblem(failed); return; }
-    setText('');
-    setPicked(new Map());
-    files.clear();
+    if (failed !== null) {
+      // Not sent: the words and files come back with the reason, unless something new has been written meanwhile.
+      if (fresh) {
+        setText((now) => (now === '' ? kept.text : now));
+        setPicked((now) => (now.size === 0 ? kept.picked : now));
+        files.restore(kept.drafts);
+      }
+      setProblem(failed);
+      return;
+    }
+    if (!fresh) {
+      setText('');
+      setPicked(new Map());
+      files.clear();
+    }
     box.current?.focus();
   };
 

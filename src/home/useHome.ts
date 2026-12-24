@@ -57,6 +57,8 @@ export type HomeData = {
   readonly refresh: () => void;
   /** Takes an item off For you once it was marked read. */
   readonly dropInboxItem: (kind: string, id: string) => void;
+  /** Undoes `dropInboxItem` when the server did not take the read mark. */
+  readonly keepInboxItem: (kind: string, id: string) => void;
 };
 
 export function useHome(): HomeData {
@@ -150,6 +152,12 @@ export function useHome(): HomeData {
       data: { ...known.data, unread: Math.max(0, known.data.unread - 1), items: known.data.items.map((item) => (item.kind === kind && item.id === id ? { ...item, unread: false } : item)) },
     }));
   }, []);
+  const keepInboxItem = useCallback((kind: string, id: string) => {
+    setInbox((known) => (known.state !== 'ready' ? known : {
+      state: 'ready',
+      data: { ...known.data, unread: known.data.unread + 1, items: known.data.items.map((item) => (item.kind === kind && item.id === id ? { ...item, unread: true } : item)) },
+    }));
+  }, []);
 
   const teamData = team.state === 'ready' ? team.data : null;
   const cloudList = serverId !== null && cloud.state === 'ready' ? cloud.data : null;
@@ -177,5 +185,6 @@ export function useHome(): HomeData {
     usage: serverId === null ? null : usage,
     refresh,
     dropInboxItem,
+    keepInboxItem,
   };
 }

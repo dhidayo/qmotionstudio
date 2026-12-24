@@ -9,7 +9,7 @@ import { BottomSheet } from '@/ui/mobile/BottomSheet';
 import { Icon } from '@/ui/mobile/Icon';
 import { useLayout } from '@/ui/shell/useLayout';
 import { Composer, ago, labelOf, usePins, type Pin } from './commentParts';
-import { openThreadCount, useComments } from './commentsState';
+import { isPending, openThreadCount, useComments } from './commentsState';
 import { NOT_KEPT, openNoteCount, useNotes } from './notesState';
 import { Audience, NoteItem, NotesBody, type Who } from './PrivateNotes';
 import { AttachmentList } from '@/messages/Attachments';
@@ -282,7 +282,7 @@ function CommentsBody(): React.JSX.Element {
           here={here}
           submitLabel="Comment"
           attach
-          onSubmit={async (body, pin, attachmentIds) => add({ body, sceneIndex: pin.sceneIndex, timeMs: pin.timeMs, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) })}
+          onSubmit={async (body, pin, attachmentIds, shown) => add({ body, sceneIndex: pin.sceneIndex, timeMs: pin.timeMs, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) }, shown)}
         />
       ) : (
         <Composer
@@ -372,13 +372,14 @@ function Thread({ head, replies, data, onJump, here }: {
           autoFocus
           attach
           onCancel={() => { setReplying(false); }}
-          onSubmit={async (body, _pin, attachmentIds) => {
-            const failed = await add({ body, parentId: head.id, sceneIndex: head.sceneIndex, timeMs: head.timeMs, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) });
+          onSubmit={async (body, _pin, attachmentIds, shown) => {
+            // The reply shows in the thread at once; refused, the box opens again with the words and the reason.
+            const failed = await add({ body, parentId: head.id, sceneIndex: head.sceneIndex, timeMs: head.timeMs, ...(attachmentIds.length > 0 ? { attachmentIds } : {}) }, shown);
             if (failed === null) setReplying(false);
             return failed;
           }}
         />
-      ) : (
+      ) : !isPending(head) && (
         <div className="flex flex-wrap gap-1.5">
           {me.canComment && !head.deleted && (
             <button type="button" onClick={() => { setReplying(true); }} className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11" aria-label={`Reply to ${head.authorName}`}>
@@ -388,7 +389,7 @@ function Thread({ head, replies, data, onJump, here }: {
           {me.canComment && canResolve(me.role, head.authorId === me.id) && (
             <button
               type="button"
-              onClick={() => { void resolve(head.id, !resolved).then(setProblem); }}
+              onClick={() => { setProblem(null); void resolve(head.id, !resolved).then(setProblem); }}
               className="ui-btn ui-btn--secondary ui-btn--sm pointer-coarse:min-h-11"
               data-resolve-thread
             >
@@ -405,10 +406,13 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
   const edit = useComments((s) => s.edit);
   const remove = useComments((s) => s.remove);
   const [editing, setEditing] = useState(false);
+  // Words of an edit the server did not take, to try again with.
+  const [retry, setRetry] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const me = data.me;
   const mine = comment.authorId === me.id;
+  const pending = isPending(comment);
   const people = useMemo(() => new Map(data.people.map((p) => [p.id, p])), [data.people]);
   const nameOf = (id: string): string => { const p = people.get(id); return p === undefined ? 'someone' : labelOf(p); };
 
@@ -425,7 +429,7 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
     >
       <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-[12px]">
         <span className="font-semibold text-ink">{comment.authorName}</span>
-        <span className="text-ink-muted">{ago(comment.createdAt)}{comment.editedAt !== null ? ' · edited' : ''}</span>
+        <span className="text-ink-muted" data-comment-pending={pending ? '' : undefined}>{pending ? 'Sending…' : `${ago(comment.createdAt)}${comment.editedAt !== null ? ' · edited' : ''}`}</span>
         {comment.unread && <span className="text-[11px] font-semibold text-ink">Mentions you</span>}
       </p>
       {editing ? (
@@ -433,16 +437,20 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
           <Composer
             people={data.people}
             meId={me.id}
-            initial={comment.body}
+            initial={retry ?? comment.body}
             label={() => 'Change your comment'}
             here={() => ({ sceneIndex: comment.sceneIndex, timeMs: comment.timeMs })}
             submitLabel="Save"
             autoFocus
-            onCancel={() => { setEditing(false); }}
+            onCancel={() => { setEditing(false); setRetry(null); }}
             onSubmit={async (body) => {
+              // The new words show at once; refused, they come back in the box with the reason.
+              setEditing(false);
+              setProblem(null);
               const failed = await edit(comment.id, body);
-              if (failed === null) setEditing(false);
-              return failed;
+              setRetry(failed === null ? null : body);
+              if (failed !== null) { setEditing(true); setProblem(failed); }
+              return null;
             }}
           />
         </div>
@@ -460,7 +468,7 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
         </>
       )}
       {problem !== null && <p role="alert" className="m-0 mt-1 text-[12px] text-danger">{problem}</p>}
-      {!editing && me.canComment && (mine || canDeleteComment(me.role, mine)) && (
+      {!editing && !pending && me.canComment && (mine || canDeleteComment(me.role, mine)) && (
         <div className="mt-1.5 flex flex-wrap gap-1.5">
           {mine && (
             <button type="button" onClick={() => { setEditing(true); }} className="ui-btn ui-btn--quiet ui-btn--sm pointer-coarse:min-h-11" aria-label="Edit your comment">
@@ -471,7 +479,7 @@ function CommentCard({ comment, data }: { comment: DesignComment; data: Comments
             <span role="group" aria-label="Confirm deleting this comment" className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => { void remove(comment.id).then((failed) => { setProblem(failed); setConfirming(false); }); }}
+                onClick={() => { setConfirming(false); setProblem(null); void remove(comment.id).then(setProblem); }}
                 className="ui-btn ui-btn--danger ui-btn--sm pointer-coarse:min-h-11"
               >
                 Delete

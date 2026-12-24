@@ -53,7 +53,11 @@ export function useDrafts(): {
   readonly add: (files: readonly File[]) => void;
   readonly remove: (key: string) => void;
   readonly clear: () => void;
+  /** Puts back drafts taken away by `clear` (a message the server did not take). */
+  readonly restore: (drafts: readonly Draft[]) => void;
   readonly ids: readonly string[];
+  /** The files ready to go, to show on a message or comment while it is sending. */
+  readonly ready: readonly Attachment[];
   readonly busy: boolean;
 } {
   const [drafts, setDrafts] = useState<readonly Draft[]>([]);
@@ -80,12 +84,16 @@ export function useDrafts(): {
   };
   const remove = (key: string): void => { setDrafts((now) => now.filter((d) => d.key !== key)); };
   const clear = (): void => { setDrafts([]); };
+  const restore = (back: readonly Draft[]): void => { setDrafts((now) => (now.length === 0 ? back : now)); };
+  const ready = drafts.flatMap((d) => (d.state === 'ready' && d.attachment !== undefined ? [d.attachment] : []));
   return {
     drafts,
     add,
     remove,
     clear,
-    ids: drafts.flatMap((d) => (d.state === 'ready' && d.attachment !== undefined ? [d.attachment.id] : [])),
+    restore,
+    ready,
+    ids: ready.map((a) => a.id),
     busy: drafts.some((d) => d.state === 'sending'),
   };
 }
