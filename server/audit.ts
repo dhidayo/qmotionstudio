@@ -1,4 +1,4 @@
-import type { D1Database } from './env';
+import type { D1Database, D1PreparedStatement } from './env';
 
 /**
  * The audit log (D-187, D-189): what was done to accounts and prices, by
@@ -27,7 +27,16 @@ export type AuditEntry = {
 };
 
 export async function recordAudit(db: D1Database, entry: AuditEntry, now: number = Date.now()): Promise<void> {
-  await db
+  await auditStatement(db, entry, now).run();
+}
+
+/** Several audit lines in one trip to the database. */
+export async function recordAudits(db: D1Database, entries: readonly AuditEntry[], now: number = Date.now()): Promise<void> {
+  if (entries.length > 0) await db.batch(entries.map((entry) => auditStatement(db, entry, now)));
+}
+
+function auditStatement(db: D1Database, entry: AuditEntry, now: number): D1PreparedStatement {
+  return db
     .prepare('INSERT INTO audit_log (id, at, action, actor_id, target_type, target_id, detail, ip, before, after) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
     .bind(
       crypto.randomUUID(),
@@ -40,8 +49,7 @@ export async function recordAudit(db: D1Database, entry: AuditEntry, now: number
       entry.ip ?? null,
       entry.before === undefined || entry.before === null ? null : JSON.stringify(entry.before),
       entry.after === undefined || entry.after === null ? null : JSON.stringify(entry.after),
-    )
-    .run();
+    );
 }
 
 export type AuditRecord = {

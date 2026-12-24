@@ -92,12 +92,12 @@ export async function dropAttachmentsOf(db: D1Database, uploaderId: string, now:
  */
 export async function sweepAttachments(db: D1Database, bucket: R2Bucket | undefined, now: number): Promise<{ readonly attachmentsRemoved: number }> {
   if (bucket === undefined) return { attachmentsRemoved: 0 };
+  // In parts joined by UNION, so each part can use its own index rather than one OR reading every row.
   const { results } = await db.prepare(`
-    SELECT a.id, a.key FROM attachment a
-     WHERE a.deleted_at IS NOT NULL
-        OR (a.parent_id IS NULL AND a.created_at < ?1)
-        OR (a.parent_kind = 'message' AND NOT EXISTS (SELECT 1 FROM team_message m WHERE m.id = a.parent_id AND m.deleted_at IS NULL))
-        OR (a.parent_kind = 'comment' AND NOT EXISTS (SELECT 1 FROM design_comment c WHERE c.id = a.parent_id AND c.deleted_at IS NULL))
+    SELECT id, key FROM attachment WHERE deleted_at IS NOT NULL
+    UNION SELECT id, key FROM attachment WHERE parent_id IS NULL AND created_at < ?1
+    UNION SELECT a.id, a.key FROM attachment a WHERE a.parent_kind = 'message' AND NOT EXISTS (SELECT 1 FROM team_message m WHERE m.id = a.parent_id AND m.deleted_at IS NULL)
+    UNION SELECT a.id, a.key FROM attachment a WHERE a.parent_kind = 'comment' AND NOT EXISTS (SELECT 1 FROM design_comment c WHERE c.id = a.parent_id AND c.deleted_at IS NULL)
      LIMIT 500`).bind(now - PENDING_MS).all<{ id: string; key: string }>();
   if (results.length === 0) return { attachmentsRemoved: 0 };
   await bucket.delete(results.map((r) => r.key));

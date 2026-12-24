@@ -1,4 +1,5 @@
-import type { D1Database, R2Bucket } from '../env';
+import type { D1Database, D1PreparedStatement, R2Bucket } from '../env';
+import { marks, slices } from '../sqlIn';
 import type { CloudStorage } from '../plans/storage';
 import type { CloudProjectSummary, CloudVersionSummary } from '../../src/cloud/rules';
 import { lookOf } from '../../src/cloud/pictures';
@@ -166,18 +167,30 @@ export async function trimVersions(db: D1Database, ownerId: string, projectId: s
   return gone.meta.changes;
 }
 
+/** Everything stored for one design, as statements, so many designs go in one trip (and all or nothing). */
+function projectDeletes(db: D1Database, ownerId: string, projectId: string): D1PreparedStatement[] {
+  return [
+    db.prepare('DELETE FROM cloud_project WHERE owner_id = ? AND id = ?').bind(ownerId, projectId),
+    db.prepare('DELETE FROM cloud_version WHERE owner_id = ? AND project_id = ?').bind(ownerId, projectId),
+    db.prepare('DELETE FROM cloud_version_media WHERE owner_id = ? AND project_id = ?').bind(ownerId, projectId),
+    // Shared with a team (D-202): it stops being a team design, and its comments go with it.
+    db.prepare('DELETE FROM team_design WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId),
+    db.prepare('DELETE FROM design_comment_mention WHERE comment_id IN (SELECT id FROM design_comment WHERE project_owner_id = ? AND project_id = ?)').bind(ownerId, projectId),
+    // Files on its comments (D-234) are then removed by the daily sweep, which looks for comments that are gone.
+    db.prepare('DELETE FROM design_comment WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId),
+    // Filed in folders (D-224): it leaves them.
+    db.prepare('DELETE FROM design_folder_item WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId),
+  ];
+}
+
 export async function deleteProjectRows(db: D1Database, ownerId: string, projectId: string): Promise<boolean> {
-  const gone = await db.prepare('DELETE FROM cloud_project WHERE owner_id = ? AND id = ?').bind(ownerId, projectId).run();
-  await db.prepare('DELETE FROM cloud_version WHERE owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
-  await db.prepare('DELETE FROM cloud_version_media WHERE owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
-  // Shared with a team (D-202): it stops being a team design, and its comments go with it.
-  await db.prepare('DELETE FROM team_design WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
-  await db.prepare('DELETE FROM design_comment_mention WHERE comment_id IN (SELECT id FROM design_comment WHERE project_owner_id = ? AND project_id = ?)')
-    .bind(ownerId, projectId).run();
-  await db.prepare('DELETE FROM design_comment WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
-  // Filed in folders (D-224): it leaves them.
-  await db.prepare('DELETE FROM design_folder_item WHERE project_owner_id = ? AND project_id = ?').bind(ownerId, projectId).run();
-  return gone.meta.changes === 1;
+  const [gone] = await db.batch(projectDeletes(db, ownerId, projectId));
+  return gone?.meta.changes === 1;
+}
+
+/** Several designs of one owner, a few at a time per trip. */
+export async function deleteManyProjectRows(db: D1Database, ownerId: string, projectIds: readonly string[]): Promise<void> {
+  for (const slice of slices(projectIds, 10)) await db.batch(slice.flatMap((id) => projectDeletes(db, ownerId, id)));
 }
 
 export type MediaRow = { readonly hash: string; readonly kind: string; readonly type: string; readonly bytes: number };
@@ -218,10 +231,9 @@ export async function sweepOrphans(db: D1Database, bucket: R2Bucket, ownerId: st
   for (let i = 0; i < results.length; i += 500) {
     const chunk = results.slice(i, i + 500);
     await bucket.delete(chunk.map((row) => mediaKey(ownerId, row.hash)));
-    for (const row of chunk) {
-      await db.prepare('DELETE FROM cloud_media WHERE owner_id = ? AND hash = ?').bind(ownerId, row.hash).run();
-      freed += row.bytes;
-    }
+    const hashes = slices(chunk.map((row) => row.hash));
+    await db.batch(hashes.map((slice) => db.prepare(`DELETE FROM cloud_media WHERE owner_id = ? AND hash IN (${marks(slice.length)})`).bind(ownerId, ...slice)));
+    for (const row of chunk) freed += row.bytes;
   }
   const stale = await db
     .prepare('SELECT id, hash, r2_upload_id FROM cloud_upload WHERE owner_id = ? AND created_at <= ?')
@@ -298,16 +310,22 @@ export async function planTrim(db: D1Database, userId: string, keepBytes: number
   const keptHashes = new Set<string>();
   let total = 0;
   let full = false;
+  // Each design's versions, media and picture: three queries for the whole account, not three a design.
+  const [versionRows, mediaRows, pictureRows] = await Promise.all([
+    db.prepare('SELECT project_id, COALESCE(SUM(size), 0) AS size FROM cloud_version WHERE owner_id = ? GROUP BY project_id').bind(userId).all<{ project_id: string; size: number }>(),
+    db.prepare('SELECT DISTINCT v.project_id, v.hash, m.bytes FROM cloud_version_media v JOIN cloud_media m ON m.owner_id = v.owner_id AND m.hash = v.hash WHERE v.owner_id = ?')
+      .bind(userId).all<{ project_id: string; hash: string; bytes: number }>(),
+    db.prepare('SELECT id, picture_bytes FROM cloud_project WHERE owner_id = ?').bind(userId).all<{ id: string; picture_bytes: number | null }>(),
+  ]);
+  const versionSize = new Map(versionRows.results.map((row) => [row.project_id, row.size]));
+  const pictureSize = new Map(pictureRows.results.map((row) => [row.id, row.picture_bytes ?? 0]));
+  const mediaOf = new Map<string, { hash: string; bytes: number }[]>();
+  for (const row of mediaRows.results) mediaOf.set(row.project_id, [...(mediaOf.get(row.project_id) ?? []), row]);
   for (const project of projects) {
     if (full) { removed.push(project); continue; }
-    const { results: versions } = await db.prepare('SELECT COALESCE(SUM(size), 0) AS size FROM cloud_version WHERE owner_id = ? AND project_id = ?')
-      .bind(userId, project.id).all<{ size: number }>();
-    const { results: hashes } = await db
-      .prepare('SELECT DISTINCT v.hash, m.bytes FROM cloud_version_media v JOIN cloud_media m ON m.owner_id = v.owner_id AND m.hash = v.hash WHERE v.owner_id = ? AND v.project_id = ?')
-      .bind(userId, project.id).all<{ hash: string; bytes: number }>();
+    const hashes = mediaOf.get(project.id) ?? [];
     // Its picture counts too (D-221), as it does towards the account's storage.
-    const picture = await db.prepare('SELECT picture_bytes FROM cloud_project WHERE owner_id = ? AND id = ?').bind(userId, project.id).first<{ picture_bytes: number | null }>();
-    const extra = (versions[0]?.size ?? 0) + (picture?.picture_bytes ?? 0) + hashes.filter((h) => !keptHashes.has(h.hash)).reduce((sum, h) => sum + h.bytes, 0);
+    const extra = (versionSize.get(project.id) ?? 0) + (pictureSize.get(project.id) ?? 0) + hashes.filter((h) => !keptHashes.has(h.hash)).reduce((sum, h) => sum + h.bytes, 0);
     if (total + extra <= keepBytes) {
       total += extra;
       for (const h of hashes) keptHashes.add(h.hash);
@@ -334,11 +352,10 @@ export function r2CloudStorage(db: D1Database, bucket: R2Bucket, clock: () => nu
       const before = await usedBytes(db, [userId]);
       if (before <= keepBytes) return { deletedBytes: 0 };
       const { removed } = await planTrim(db, userId, keepBytes);
-      for (const project of [...removed].reverse()) {
-        await deleteProjectRows(db, userId, project.id);
-        // Its picture goes with it (D-221).
-        await deletePictures(bucket, userId, [project.id]);
-      }
+      const ids = [...removed].reverse().map((project) => project.id);
+      await deleteManyProjectRows(db, userId, ids);
+      // Their pictures go with them (D-221).
+      await deletePictures(bucket, userId, ids);
       await sweepOrphans(db, bucket, userId, clock(), 0);
       const after = await usedBytes(db, [userId]);
       return { deletedBytes: Math.max(0, before - after) };

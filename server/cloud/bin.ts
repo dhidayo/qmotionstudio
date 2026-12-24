@@ -1,9 +1,9 @@
 import { BIN_KEEP_DAYS, BIN_KEEP_MS, purgeAt, type CloudBinnedDesign } from '../../src/cloud/binRules';
-import { recordAudit } from '../audit';
+import { recordAudit, recordAudits } from '../audit';
 import type { D1Database, R2Bucket } from '../env';
 import { API_LIMITS, type ApiLimit } from '../rateLimit';
 import { deletePictures } from './pictures';
-import { deleteProjectRows, sweepOrphans } from './store';
+import { deleteManyProjectRows, sweepOrphans } from './store';
 
 /**
  * The account's Bin (D-220). A design moved to the Bin keeps its rows,
@@ -133,11 +133,9 @@ const restoreFromBin = async (call: BinCall): Promise<Response> => {
 const emptyBin = async (call: BinCall): Promise<Response> => {
   const { db, now } = call.deps;
   const ids = [...await binnedIds(db, call.userId)];
-  for (const id of ids) {
-    await deleteProjectRows(db, call.userId, id);
-    // Its small picture goes with it, as on Delete forever (D-221, D-232).
-    await deletePictures(call.bucket, call.userId, [id]);
-  }
+  await deleteManyProjectRows(db, call.userId, ids);
+  // Their small pictures go with them, as on Delete forever (D-221, D-232).
+  await deletePictures(call.bucket, call.userId, ids);
   const freed = ids.length === 0 ? 0 : await sweepOrphans(db, call.bucket, call.userId, now, 0);
   if (ids.length > 0) {
     await recordAudit(db, { action: 'cloud.bin.emptied', actorId: call.userId, targetType: 'user', targetId: call.userId, detail: { designs: ids.length, freedBytes: freed }, ip: call.deps.ip }, now);
@@ -192,13 +190,15 @@ export async function purgeBin(db: D1Database, bucket: R2Bucket, now: number): P
   const { results } = await db
     .prepare('SELECT owner_id, id FROM cloud_project WHERE binned_at IS NOT NULL AND binned_at <= ? ORDER BY binned_at LIMIT ?')
     .bind(now - BIN_KEEP_MS, PURGE_BATCH).all<{ owner_id: string; id: string }>();
-  const owners = new Set<string>();
-  for (const row of results) {
-    await deleteProjectRows(db, row.owner_id, row.id);
-    await deletePictures(bucket, row.owner_id, [row.id]);
-    owners.add(row.owner_id);
-    await recordAudit(db, { action: 'cloud.project.purged', actorId: null, targetType: 'cloud_project', targetId: row.id, detail: { owner: row.owner_id } }, now);
+  // By owner, each owner's designs in a few trips rather than several queries a design.
+  const byOwner = new Map<string, string[]>();
+  for (const row of results) byOwner.set(row.owner_id, [...(byOwner.get(row.owner_id) ?? []), row.id]);
+  const owners = new Set(byOwner.keys());
+  for (const [owner, ids] of byOwner) {
+    await deleteManyProjectRows(db, owner, ids);
+    await deletePictures(bucket, owner, ids);
   }
+  await recordAudits(db, results.map((row) => ({ action: 'cloud.project.purged', actorId: null, targetType: 'cloud_project', targetId: row.id, detail: { owner: row.owner_id } })), now);
   let freedBytes = 0;
   for (const owner of owners) freedBytes += await sweepOrphans(db, bucket, owner, now);
   return { designs: results.length, freedBytes };

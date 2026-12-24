@@ -6,6 +6,7 @@ import { can, type TeamRole } from '../../src/orders/teamRoles';
 import { avatarSource } from '../../src/account/profileRules';
 import { lapsedTeamDesignMessage } from '../../src/orders/teamLapse';
 import type { D1Database } from '../env';
+import { marks, slices } from '../sqlIn';
 import { teamContextOf, type TeamContext } from '../orders/team';
 import { lookOf } from '../../src/cloud/pictures';
 import { getProject } from './store';
@@ -290,19 +291,27 @@ export const MENTION_QUIET_MS = 10 * 60_000;
  */
 async function mention(db: D1Database, space: TeamSpace, commentId: string, authorId: string, ids: readonly string[], people: readonly TeamPerson[], now: number): Promise<Notify[]> {
   const byId = new Map(people.map((p) => [p.id, p]));
+  const others = [...new Set(ids)].filter((id) => id !== authorId);
+  if (others.length === 0) return [];
+  // Every mention in one trip; only those newly added can email.
+  const added = await db.batch(others.map((id) => db.prepare('INSERT OR IGNORE INTO design_comment_mention (comment_id, user_id) VALUES (?, ?)').bind(commentId, id)));
+  const fresh = others.filter((_, at) => added[at]?.meta.changes === 1);
+  // Who already has an unread email about this design from the last ten minutes, for all of them at once.
+  const waiting = new Set<string>();
+  for (const slice of slices(fresh)) {
+    const { results } = await db.prepare(`SELECT DISTINCT m.user_id FROM design_comment_mention m JOIN design_comment c ON c.id = m.comment_id
+                                           WHERE m.user_id IN (${marks(slice.length)}) AND m.read_at IS NULL AND m.notified_at > ? AND c.project_owner_id = ? AND c.project_id = ?`)
+      .bind(...slice, now - MENTION_QUIET_MS, space.ownerId, space.projectId).all<{ user_id: string }>();
+    for (const row of results) waiting.add(row.user_id);
+  }
   const notify: Notify[] = [];
-  for (const id of ids) {
-    if (id === authorId) continue;
-    const added = await db.prepare('INSERT OR IGNORE INTO design_comment_mention (comment_id, user_id) VALUES (?, ?)').bind(commentId, id).run();
-    if (added.meta.changes !== 1) continue;
-    const recent = await db.prepare(`SELECT 1 AS hit FROM design_comment_mention m JOIN design_comment c ON c.id = m.comment_id
-                                      WHERE m.user_id = ? AND m.read_at IS NULL AND m.notified_at > ? AND c.project_owner_id = ? AND c.project_id = ? LIMIT 1`)
-      .bind(id, now - MENTION_QUIET_MS, space.ownerId, space.projectId).first<{ hit: number }>();
-    if (recent !== null) continue;
+  for (const id of fresh) {
     const person = byId.get(id);
-    if (person === undefined || person.email === '') continue;
-    await db.prepare('UPDATE design_comment_mention SET notified_at = ? WHERE comment_id = ? AND user_id = ?').bind(now, commentId, id).run();
+    if (waiting.has(id) || person === undefined || person.email === '') continue;
     notify.push({ userId: id, email: person.email, name: person.name });
+  }
+  if (notify.length > 0) {
+    await db.batch(notify.map((n) => db.prepare('UPDATE design_comment_mention SET notified_at = ? WHERE comment_id = ? AND user_id = ?').bind(now, commentId, n.userId)));
   }
   return notify;
 }

@@ -8,6 +8,7 @@ import { loadCatalogue, NO_CLOUD_STORAGE, type CloudStorage, type Email } from '
 import { currentPaidOrders, markOnce, moveOrder, unpaidOrders, type OrderRecord } from './db';
 import { orderExpiredEmail, orderReminderEmail, paidLapseFilesEmail, planEndedEmail, renewalReminderEmail } from './emails';
 import { instructionsFor, type PaymentDetails } from './payment';
+import { marks, slices } from '../sqlIn';
 
 /**
  * The orders' part of the daily job (D-190), run by the Worker's existing
@@ -78,10 +79,17 @@ export async function runDailyOrderJobs(db: D1Database, deps: OrderJobDeps): Pro
   // 2 and 3. Each account's current paid plan.
   const catalogue = await loadCatalogue(db);
   const keepBytes = catalogue.free.storageGb * GB;
-  for (const order of await currentPaidOrders(db)) {
+  const paid = await currentPaidOrders(db);
+  // Every buyer's account in a few queries, not one an order.
+  const users = new Map<string, UserRow>();
+  for (const ids of slices([...new Set(paid.map((order) => order.userId))])) {
+    const { results } = await db.prepare(`SELECT id, plan, planEndsAt FROM "user" WHERE id IN (${marks(ids.length)})`).bind(...ids).all<UserRow & { id: string }>();
+    for (const row of results) users.set(row.id, row);
+  }
+  for (const order of paid) {
     const ends = order.periodEndsAt;
     if (ends === null) continue;
-    const user = await db.prepare('SELECT plan, planEndsAt FROM "user" WHERE id = ?').bind(order.userId).first<UserRow>();
+    const user = users.get(order.userId) ?? null;
     if (user === null) {
       await markOnce(db, order.id, 'lapse_closed_at', now, { lapse_outcome: 'account-gone' });
       continue;

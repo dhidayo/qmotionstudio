@@ -9,7 +9,8 @@ import {
   type MessageEvent, type MessagePerson, type MessagesAnswer, type TeamMessage, type UnreadAnswer,
 } from '../../src/messages/rules';
 import { MENTION_QUIET_MS, mentionsOf, teamPeople } from '../cloud/team';
-import type { D1Database } from '../env';
+import type { D1Database, D1PreparedStatement } from '../env';
+import { marks, slices } from '../sqlIn';
 import { teamContextOf, type TeamContext } from '../orders/team';
 
 /**
@@ -262,9 +263,7 @@ export async function startDirect(db: D1Database, actorId: string, otherId: unkn
     .bind(crypto.randomUUID(), context.ownerId, key, actorId, now).run();
   const row = await db.prepare(`SELECT id FROM team_conversation WHERE team_owner_id = ? AND kind = 'direct' AND direct_key = ?`).bind(context.ownerId, key).first<{ id: string }>();
   if (row === null) throw new Error('The direct conversation could not be made.');
-  for (const id of [actorId, otherId]) {
-    await db.prepare('INSERT OR IGNORE INTO team_conversation_member (conversation_id, user_id, added_at) VALUES (?, ?, ?)').bind(row.id, id, now).run();
-  }
+  await db.batch([actorId, otherId].map((id) => db.prepare('INSERT OR IGNORE INTO team_conversation_member (conversation_id, user_id, added_at) VALUES (?, ?, ?)').bind(row.id, id, now)));
   return { ok: true, id: row.id };
 }
 
@@ -387,9 +386,7 @@ export async function sendMessage(
     .bind(id, conversationId, actorId, cleaned.body, now).run();
   await claimAttachments(db, files.ids, 'message', id);
   await db.prepare('UPDATE team_conversation SET last_message_at = ? WHERE id = ?').bind(now, conversationId).run();
-  for (const mentioned of ids) {
-    if (mentioned !== actorId) await db.prepare('INSERT OR IGNORE INTO team_message_mention (message_id, user_id) VALUES (?, ?)').bind(id, mentioned).run();
-  }
+  await recordMentions(db, id, ids, actorId);
   // The writer has read their own message.
   await markConversationRead(db, actorId, conversationId, now, now);
   const notify = await whoToEmail(db, reached, actorId, ids, now);
@@ -398,6 +395,13 @@ export async function sendMessage(
   return {
     ok: true, message: toMessage(row, actorId, reached.context.role, reached.row.kind, byId, files.attachments), notify, people: reached.people, kind: reached.row.kind, title: reached.row.title,
   };
+}
+
+/** The people a message mentions, in one trip to the database; the writer is never one. */
+async function recordMentions(db: D1Database, messageId: string, ids: readonly string[], actorId: string): Promise<void> {
+  const rows = ids.filter((id) => id !== actorId)
+    .map((id) => db.prepare('INSERT OR IGNORE INTO team_message_mention (message_id, user_id) VALUES (?, ?)').bind(messageId, id));
+  if (rows.length > 0) await db.batch(rows);
 }
 
 async function messageRow(db: D1Database, conversationId: string, messageId: string): Promise<MessageRow | null> {
@@ -419,11 +423,11 @@ export async function editMessage(db: D1Database, actorId: string, conversationI
   if (!cleaned.ok) return refusal(400, 'BAD_REQUEST', cleaned.message);
   const ids = checkMentions(cleaned.body, reached, actorId);
   if (!Array.isArray(ids)) return { ok: false, ...ids };
-  await db.prepare('UPDATE team_message SET body = ?, edited_at = ? WHERE id = ?').bind(cleaned.body, now, messageId).run();
-  await db.prepare('DELETE FROM team_message_mention WHERE message_id = ?').bind(messageId).run();
-  for (const mentioned of ids) {
-    if (mentioned !== actorId) await db.prepare('INSERT OR IGNORE INTO team_message_mention (message_id, user_id) VALUES (?, ?)').bind(messageId, mentioned).run();
-  }
+  await db.batch([
+    db.prepare('UPDATE team_message SET body = ?, edited_at = ? WHERE id = ?').bind(cleaned.body, now, messageId),
+    db.prepare('DELETE FROM team_message_mention WHERE message_id = ?').bind(messageId),
+  ]);
+  await recordMentions(db, messageId, ids, actorId);
   const byId = new Map(reached.people.map((p) => [p.id, p]));
   const files = await attachmentsOf(db, 'message', [messageId]);
   return {
@@ -498,20 +502,42 @@ async function whoToEmail(db: D1Database, reached: Reached, actorId: string, men
     ? [{ id: other, why: 'direct' }]
     : mentioned.filter((id) => id !== actorId).map((id) => ({ id, why: mentionWhy }));
   const byId = new Map(reached.people.map((p) => [p.id, p]));
+  const candidates = wanted.filter(({ id }) => (byId.get(id)?.email ?? '') !== '');
+  if (candidates.length === 0) return [];
+  /*
+   * Everyone's email setting, place in the conversation and day they joined,
+   * a few queries for all of them rather than three for each.
+   */
+  const emailsOff = new Set<string>();
+  const places = new Map<string, { seen_at: number | null; notified_at: number | null }>();
+  const joined = new Map<string, number>();
+  for (const ids of slices(candidates.map((c) => c.id))) {
+    const [settings, reads, members] = await Promise.all([
+      db.prepare(`SELECT user_id, emails FROM team_message_setting WHERE user_id IN (${marks(ids.length)})`).bind(...ids).all<{ user_id: string; emails: number }>(),
+      db.prepare(`SELECT user_id, seen_at, notified_at FROM team_conversation_read WHERE conversation_id = ? AND user_id IN (${marks(ids.length)})`)
+        .bind(reached.row.id, ...ids).all<{ user_id: string; seen_at: number | null; notified_at: number | null }>(),
+      db.prepare(`SELECT user_id, joined_at FROM team_member WHERE owner_id = ? AND user_id IN (${marks(ids.length)})`)
+        .bind(reached.context.ownerId, ...ids).all<{ user_id: string; joined_at: number }>(),
+    ]);
+    for (const row of settings.results) if (row.emails !== 1) emailsOff.add(row.user_id);
+    for (const row of reads.results) places.set(row.user_id, row);
+    for (const row of members.results) joined.set(row.user_id, row.joined_at);
+  }
   const out: MessageNotify[] = [];
-  for (const { id, why } of wanted) {
+  const notes: D1PreparedStatement[] = [];
+  for (const { id, why } of candidates) {
     const person = byId.get(id);
-    if (person === undefined || person.email === '' || !await emailsOn(db, id)) continue;
-    const place = await db.prepare('SELECT seen_at, notified_at FROM team_conversation_read WHERE conversation_id = ? AND user_id = ?')
-      .bind(reached.row.id, id).first<{ seen_at: number | null; notified_at: number | null }>();
+    if (person === undefined || emailsOff.has(id)) continue;
+    const place = places.get(id);
     if (place?.seen_at !== null && place?.seen_at !== undefined && place.seen_at > now - MESSAGE_ACTIVE_MS) continue;
     if (place?.notified_at !== null && place?.notified_at !== undefined && place.notified_at > now - MENTION_QUIET_MS) continue;
     // A first row starts where their unread messages start, so noting the email never makes old messages unread.
-    const start = await baselineFor(db, id, reached.context.ownerId);
-    await db.prepare(`INSERT INTO team_conversation_read (conversation_id, user_id, last_read_at, notified_at) VALUES (?, ?, ?, ?)
-                      ON CONFLICT (conversation_id, user_id) DO UPDATE SET notified_at = excluded.notified_at`).bind(reached.row.id, id, start, now).run();
+    const start = id === reached.context.ownerId ? 0 : joined.get(id) ?? 0;
+    notes.push(db.prepare(`INSERT INTO team_conversation_read (conversation_id, user_id, last_read_at, notified_at) VALUES (?, ?, ?, ?)
+                      ON CONFLICT (conversation_id, user_id) DO UPDATE SET notified_at = excluded.notified_at`).bind(reached.row.id, id, start, now));
     out.push({ userId: id, email: person.email, name: person.name, why });
   }
+  if (notes.length > 0) await db.batch(notes);
   return out;
 }
 
@@ -730,11 +756,12 @@ async function writeEvent(db: D1Database, conversationId: string, actorId: strin
 
 /** Puts people in a group. What came before counts as read for them: they can read it, but it is not news. */
 async function addMembers(db: D1Database, conversationId: string, ids: readonly string[], now: number): Promise<void> {
-  for (const id of ids) {
-    await db.prepare('INSERT OR IGNORE INTO team_conversation_member (conversation_id, user_id, added_at) VALUES (?, ?, ?)').bind(conversationId, id, now).run();
-    await db.prepare(`INSERT INTO team_conversation_read (conversation_id, user_id, last_read_at) VALUES (?, ?, ?)
-                      ON CONFLICT (conversation_id, user_id) DO UPDATE SET last_read_at = MAX(last_read_at, excluded.last_read_at)`).bind(conversationId, id, now).run();
-  }
+  if (ids.length === 0) return;
+  await db.batch(ids.flatMap((id) => [
+    db.prepare('INSERT OR IGNORE INTO team_conversation_member (conversation_id, user_id, added_at) VALUES (?, ?, ?)').bind(conversationId, id, now),
+    db.prepare(`INSERT INTO team_conversation_read (conversation_id, user_id, last_read_at) VALUES (?, ?, ?)
+                ON CONFLICT (conversation_id, user_id) DO UPDATE SET last_read_at = MAX(last_read_at, excluded.last_read_at)`).bind(conversationId, id, now),
+  ]));
 }
 
 const tokens = (ids: readonly string[]): string => ids.map((id) => `<@${id}>`).join(' ');
@@ -880,7 +907,7 @@ export async function archiveGroup(db: D1Database, actorId: string, groupId: str
  */
 export async function forgetMessagesOf(db: D1Database, userId: string, now: number): Promise<{ readonly messages: number }> {
   await db.prepare('DELETE FROM team_conversation_read WHERE user_id = ?').bind(userId).run();
-  await db.prepare("DELETE FROM team_conversation_member WHERE user_id = ? AND conversation_id IN (SELECT id FROM team_conversation WHERE kind = 'group')").bind(userId).run();
+  await db.prepare("DELETE FROM team_conversation_member WHERE user_id = ? AND EXISTS (SELECT 1 FROM team_conversation c WHERE c.id = conversation_id AND c.kind = 'group')").bind(userId).run();
   await db.prepare('DELETE FROM team_message_setting WHERE user_id = ?').bind(userId).run();
   // Every file they sent, on messages and comments (D-234): marked now, removed by the daily job.
   await dropAttachmentsOf(db, userId, now);

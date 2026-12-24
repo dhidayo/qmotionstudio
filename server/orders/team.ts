@@ -191,13 +191,13 @@ export async function teamOf(db: D1Database, ownerId: string, now: number): Prom
  */
 export async function syncTeam(db: D1Database, ownerId: string, now: number): Promise<number> {
   const owner = await userRow(db, ownerId);
-  const { results } = await db.prepare('SELECT user_id FROM team_member WHERE owner_id = ?').bind(ownerId).all<{ user_id: string }>();
   const isTeam = owner !== null && parsePlan(owner.plan) === 'team';
   const endsAt = owner === null ? null : toMs(owner.planEndsAt);
-  for (const m of results) {
-    await setPlan(db, m.user_id, isTeam ? { plan: 'team', seats: owner.planSeats, endsAt } : { plan: 'free', seats: null, endsAt: null }, now);
-  }
-  return results.length;
+  const plan = isTeam ? { plan: 'team' as const, seats: owner.planSeats, endsAt } : { plan: 'free' as const, seats: null, endsAt: null };
+  // Every member in one statement, the same change setPlan makes to one person.
+  const set = await db.prepare('UPDATE "user" SET plan = ?, planEndsAt = ?, planSeats = ?, updatedAt = ? WHERE id IN (SELECT user_id FROM team_member WHERE owner_id = ?)')
+    .bind(plan.plan, plan.endsAt === null ? null : new Date(plan.endsAt).toISOString(), plan.seats, new Date(now).toISOString(), ownerId).run();
+  return set.meta.changes;
 }
 
 /**
