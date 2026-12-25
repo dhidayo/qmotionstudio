@@ -135,6 +135,18 @@ export interface Env {
    */
   readonly ANTHROPIC_API_KEY?: string;
   readonly AI_DESIGN_ENABLED?: string;
+  /**
+   * Subtitles (D-239): Cloudflare's speech recognition, through the Workers
+   * AI binding, and the switch. Off unless the binding exists and the switch
+   * is "1". The sound sent is not stored or logged.
+   */
+  readonly AI?: WorkersAi;
+  readonly CAPTIONS_ENABLED?: string;
+}
+
+/** The little of the Workers AI binding that subtitles use (D-239). */
+export interface WorkersAi {
+  run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
 }
 
 /** What only the Worker's entry can give: the build flag, and the runtime's waitUntil. */

@@ -63,6 +63,8 @@ export const API_LIMITS = {
   socialPost: { name: 'social-post', windowMs: 60 * 60_000, max: 20 },
   /** AI design and captions (D-230): ten an account a minute; each also takes monthly credits. */
   aiDesign: { name: 'ai-design', windowMs: 60_000, max: 10 },
+  /** Subtitles (D-239): parts of two minutes each, so twelve a minute covers ten minutes of sound twice over. */
+  aiSubtitles: { name: 'ai-subtitles', windowMs: 60_000, max: 12 },
 } as const satisfies Record<string, ApiLimit>;
 
 async function keyFor(limit: ApiLimit, who: string): Promise<string> {

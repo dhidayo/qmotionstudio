@@ -38,6 +38,9 @@
   ],
   // Cloud save's photos, clips and tracks (D-195). The live bucket, created with the database.
   "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "stovida-media" }],
+  // Subtitles (D-239): Cloudflare's speech recognition (Whisper), through Workers AI. The binding
+  // costs nothing until CAPTIONS_ENABLED is "1"; the Free plan includes a daily allowance.
+  "ai": { "binding": "AI" },
   // The plans' daily job (D-188, D-189: rates, the trial's emails, lapsed trials' files), at
   // 06:17 UTC. Cron Triggers are free on every plan; the job is a few small D1 queries.
   "triggers": { "crons": ["17 6 * * *"] },
@@ -53,7 +56,9 @@
     // The sending domain the owner verifies in Resend (send.stovida.com).
     "EMAIL_FROM": "Stovida <sign-in@send.stovida.com>",
     // AI design stays off at launch (D-233); social posting is off while SOCIAL_POSTING is unset.
-    "AI_DESIGN_ENABLED": "0"
+    "AI_DESIGN_ENABLED": "0",
+    // Subtitles (D-239): off until the owner has tried them on the test version and approved the wording.
+    "CAPTIONS_ENABLED": "0"
   },
 
   "env": {
@@ -104,6 +109,8 @@
         }
       ],
       "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "qms-media-staging" }],
+      // Subtitles (D-239): bindings are not inherited by an environment, so it is named again here.
+      "ai": { "binding": "AI" },
       "define": { "__DEV_TOOLS__": "false" },
       "vars": {
         "APP_URL": "https://qms-staging.cloudpointsystems.com.ng",
@@ -112,7 +119,9 @@
         "EMAIL_FROM": "Stovida <sign-in@send.cloudpointsystems.com.ng>",
         // AI design (D-230): off. "1" once the owner has added ANTHROPIC_API_KEY as a
         // secret and approved the privacy wording. Production leaves it unset: off.
-        "AI_DESIGN_ENABLED": "0"
+        "AI_DESIGN_ENABLED": "0",
+        // Subtitles (D-239): "1" to try them here first. Needs no key: the AI binding above.
+        "CAPTIONS_ENABLED": "0"
       }
     }
   }

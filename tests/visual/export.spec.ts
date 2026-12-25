@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { addClip, BAND, DROPPED_AT_MS, nearestBand, openProAd, SOUND_FIXTURE } from '../support/customMedia';
+import { addClip, BAND, DROPPED_AT_MS, nearestBand, openProAd, scrubTo, SOUND_FIXTURE } from '../support/customMedia';
+import { fakeSubtitles } from '../support/subtitles';
 import { addMusic, EXPECTED, RMS_SOURCE } from '../support/audio';
 
 /**
@@ -589,6 +590,108 @@ test.describe('custom media exports (§9)', () => {
 
     expect(nearestBand(sampled)).toBe('green');
   });});
+
+/**
+ * Subtitles (D-239) are drawn by the renderer the export shares, so they are
+ * in the file exactly as in the preview. The band where they sit is compared
+ * between the exported frame and the preview at the same instant, with the
+ * subtitles shown and then hidden in the preview: the export matches the
+ * first and not the second. The subtitles API is faked.
+ */
+test.describe('subtitles export (D-239)', () => {
+  test('the subtitle on screen is in the exported file', async ({ page }) => {
+    test.skip(process.env['PW_PROD'] === '1', 'Videos are Pro, reached through the development switch the public build does not have (D-093).');
+    test.setTimeout(EXPORT_TIMEOUT_MS);
+    const AT_MS = 2_600;
+    await captureDownloads(page);
+    await fakeSubtitles(page, []);
+    await page.addInitScript(() => { localStorage.setItem('ms.tier', 'pro'); });
+    // thumb=1080 draws the preview at the export's size, so the frames compare without a resample.
+    await page.goto(`/?template=quick-pitch&aspect=9:16&frozen=${DROPPED_AT_MS}&thumb=1080`);
+    await page.waitForSelector('canvas');
+    await page.waitForTimeout(2_000);
+    await addClip(page, SOUND_FIXTURE);
+    await page.getByRole('button', { name: 'Add subtitles…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Subtitles' });
+    await dialog.getByRole('button', { name: 'Write subtitles' }).click();
+    await expect(dialog.locator('[data-subtitle-line]')).toHaveCount(2, { timeout: 20_000 });
+    await dialog.getByRole('button', { name: 'Done' }).click();
+    await scrubTo(page, AT_MS);
+    await page.waitForTimeout(500);
+
+    /** The subtitle band of a picture (68.5–75% down, the middle 70% across), small enough to compare. */
+    const bandOfPreview = (): Promise<number[]> => page.evaluate(() => {
+      const artboard = document.querySelector('canvas');
+      if (!artboard) throw new Error('no artboard');
+      const c = document.createElement('canvas');
+      c.width = 140;
+      c.height = 30;
+      const cx = c.getContext('2d', { alpha: false });
+      if (!cx) throw new Error('no context');
+      cx.drawImage(artboard, artboard.width * 0.15, artboard.height * 0.685, artboard.width * 0.7, artboard.height * 0.065, 0, 0, 140, 30);
+      return [...cx.getImageData(0, 0, 140, 30).data];
+    });
+    const shown = await bandOfPreview();
+    // The same instant with them hidden, then shown again for the export.
+    const toggle = async (): Promise<void> => {
+      await page.getByRole('button', { name: 'Subtitles…' }).click();
+      await dialog.locator('[data-subtitles-shown]').click();
+      await dialog.getByRole('button', { name: 'Done' }).click();
+      await page.waitForTimeout(500);
+    };
+    await toggle();
+    const hidden = await bandOfPreview();
+    await toggle();
+    await runExport(page, 'webm');
+    await waitForExport(page);
+
+    const exported = await page.evaluate(async (atMs) => {
+      const { blob } = (globalThis as unknown as { __exported: { blob: Blob } }).__exported;
+      const url = URL.createObjectURL(blob);
+      const video = document.createElement('video');
+      video.src = url;
+      video.muted = true;
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => { resolve(); };
+        video.onerror = () => { reject(new Error('decode failed')); };
+      });
+      // A seek snaps to a frame on either side of the instant: the frames each side are taken too.
+      const frames: number[][] = [];
+      for (const offset of [0, -1 / 30, 1 / 30]) {
+        await new Promise<void>((resolve) => {
+          const done = setTimeout(resolve, 3_000);
+          video.onseeked = () => { clearTimeout(done); resolve(); };
+          video.currentTime = atMs / 1000 + offset;
+        });
+        const c = document.createElement('canvas');
+        c.width = 140;
+        c.height = 30;
+        const cx = c.getContext('2d', { alpha: false });
+        if (!cx) throw new Error('no context');
+        cx.drawImage(video, video.videoWidth * 0.15, video.videoHeight * 0.685, video.videoWidth * 0.7, video.videoHeight * 0.065, 0, 0, 140, 30);
+        frames.push([...cx.getImageData(0, 0, 140, 30).data]);
+      }
+      URL.revokeObjectURL(url);
+      return frames;
+    }, AT_MS);
+
+    const meanAbsError = (a: readonly number[], b: readonly number[]): number => {
+      let total = 0;
+      let counted = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        for (let k = 0; k < 3; k++) total += Math.abs((a[i + k] ?? 0) - (b[i + k] ?? 0));
+        counted += 3;
+      }
+      return total / Math.max(1, counted);
+    };
+    const withSubtitles = Math.min(...exported.map((frame) => meanAbsError(shown, frame)));
+    const withoutSubtitles = Math.min(...exported.map((frame) => meanAbsError(hidden, frame)));
+    const report = `with subtitles ${withSubtitles.toFixed(2)}/255, without ${withoutSubtitles.toFixed(2)}/255`;
+    // Sharp white words through a lossy codec cost a few units more than a photograph does.
+    expect(withSubtitles, report).toBeLessThan(14);
+    expect(withoutSubtitles, report).toBeGreaterThan(withSubtitles * 2);
+  });
+});
 
 /**
  * §15's M6 criterion: "a 30s export has in-sync audio in both MP4 and WebM".

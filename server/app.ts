@@ -19,6 +19,8 @@ import { handleOrdersApi } from './orders/routes';
 import { handleCloudApi } from './cloud/routes';
 import { handleFoldersApi } from './cloud/folderRoutes';
 import { handleAiApi } from './ai/routes';
+import { handleSubtitlesApi } from './ai/subtitles';
+import { workersAiTranscriber } from './ai/transcriber';
 import { claudeModel } from './ai/model';
 import { handleMessagesApi } from './messages/routes';
 import { handleAttachmentsApi, sweepAttachments } from './attachments';
@@ -426,6 +428,19 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       },
     });
     if (cloud) return finish(cloud, path);
+    // Subtitles (D-239): off unless switched on and the Worker has the Workers AI binding.
+    const subtitles = await handleSubtitlesApi(request, path, {
+      db: env.DB,
+      config: made.config,
+      now: Date.now(),
+      enabled: env.CAPTIONS_ENABLED === '1',
+      transcriber: env.AI ? workersAiTranscriber(env.AI) : null,
+      account: async () => {
+        const account = await plansAccount(made.auth, request, Date.now());
+        return account === null ? null : { id: account.id, paidPlan: account.paidPlan };
+      },
+    });
+    if (subtitles) return finish(subtitles, path);
     // AI design and captions (D-230): off unless switched on and given a key.
     const ai = await handleAiApi(request, path, {
       db: env.DB,

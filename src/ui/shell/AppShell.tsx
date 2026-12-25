@@ -51,6 +51,7 @@ import { StudioInboxWindow } from './StudioInboxWindow';
 import { InDesignProvider } from '@/ui/editing/InDesignProvider';
 import { StudioSwitcher } from '@/ui/projects/StudioSwitcher';
 import { AiDesignHost } from '@/ai/AiDesignHost';
+import { SubtitlesHost } from '@/subtitles/SubtitlesHost';
 
 /** Nothing to hear: the studio while a voice-over is recorded (D-240). */
 const NO_AUDIO: readonly AudioClip[] = [];
@@ -509,6 +510,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <StudioSwitcher />
       {/* Describe your design (D-230): nothing at all while AI is switched off. */}
       <AiDesignHost />
+      <SubtitlesHost />
       {/* On opening afresh onto saved work: carry on, or start anew (D-168). */}
       <WelcomeBackDialog />
       {/* A video of several scenes, or with sound, asks before it becomes an image (D-168). */}

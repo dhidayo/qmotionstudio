@@ -250,6 +250,30 @@ owner's steps and the keys: `docs/social-posting.md`.
 | `GET /api/social/media/:id/file?e=&s=` | anyone with the signed address | the file, for two hours, for a platform to fetch |
 | `POST /api/social/posts`, `GET …/:id` | its owner | post a file to up to six accounts; how each is going |
 
+## Subtitles (D-239), switched off
+
+`ai/subtitles.ts`, `ai/transcriber.ts`. The words said in a video design,
+written out by Cloudflare's Workers AI (`@cf/openai/whisper-large-v3-turbo`)
+through the **`AI` binding** in `wrangler.jsonc`, named for the live Worker and
+again under `env.staging` (an environment does not inherit bindings). There is
+no key. The `dev` environment has no binding: a local run, and the browser
+tests, see subtitles as off. Off unless `CAPTIONS_ENABLED` is `"1"` and the
+binding exists; while off, status says `{ enabled: false }` and the studio shows
+nothing of it, though subtitles already in a design are still drawn and exported.
+
+The studio sends one clip's sound as 16-bit mono WAV at 16 kHz, at most two
+minutes a request (ten minutes in all). Each request takes one AI credit a
+started minute (`AI_CREDIT_COSTS.subtitles`, from the same monthly pool as AI
+design), given back when the service fails. When Workers AI is full, rate
+limited or the Free plan's daily allowance is spent (it resets at 00:00 UTC),
+the answer is `503 SUBTITLES_BUSY`, "try again later", with the credits given
+back. The sound and the words are not stored or logged.
+
+| Route | Who | What |
+| --- | --- | --- |
+| `GET /api/ai/subtitles/status` | anyone | `{ enabled }`, and signed in `{ signedIn, perMinute, credits }` |
+| `POST /api/ai/subtitles?language=` | signed in, from the studio | `audio/wav` body; `{ segments, language, credits }` |
+
 ## Files
 
 | File | What it does |
