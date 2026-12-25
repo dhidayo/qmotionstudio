@@ -52,7 +52,7 @@ const effectSpans = (project: Project): EffectSpan[] =>
 
 const fxLanes = (project: Project): number => packEffectLanes(project.overlays, effectSpans(project)).lanes;
 
-const NONE: TimelineRows = { layerRows: 0, lanes: 0, audioRows: 0 };
+const NONE: TimelineRows = { layerRows: 0, lanes: 0, audioRows: 0, voiceRows: 0 };
 
 describe('the rows a project uses', () => {
   it('a new video uses none of the optional rows', () => {
@@ -69,7 +69,7 @@ describe('the rows a project uses', () => {
 
   it('motion has no row: a moving layer adds nothing but its layer (D-162)', () => {
     const moving = { ...ad(), overlays: [overlay('a', 0, [pose(0), pose(2_000)])] };
-    expect(timelineRows(moving, 0)).toEqual({ layerRows: 2, lanes: 2, audioRows: 0 });
+    expect(timelineRows(moving, 0)).toEqual({ layerRows: 2, lanes: 2, audioRows: 0, voiceRows: 0 });
     expect(timelineRows(withSlotPoses(ad(), 1, 'photo:0', [slotPose(0), slotPose(1_500)]), 0)).toEqual(NONE);
   });
 
@@ -96,6 +96,13 @@ describe('the rows a project uses', () => {
     const later = actions.makeAudioClip('sound:pop', { startMs: 6_000, durationMs: 300 });
     expect(timelineRows({ ...ad(), audio: [music, later] }, 0).audioRows).toBe(1);
   });
+
+  it('a voice-over has a Voice row of its own, apart from the music (D-240)', () => {
+    const music = actions.makeAudioClip('audio:1', { durationMs: 5_000 });
+    const voice = actions.makeVoiceClip('voice:1', { startMs: 1_000, durationMs: 2_000 });
+    expect(timelineRows({ ...ad(), audio: [music, voice] }, 0)).toMatchObject({ audioRows: 1, voiceRows: 1 });
+    expect(timelineRows({ ...ad(), audio: [voice] }, 0)).toMatchObject({ audioRows: 0, voiceRows: 1 });
+  });
 });
 
 describe('effects in the Layers group (D-162)', () => {
@@ -106,7 +113,7 @@ describe('effects in the Layers group (D-162)', () => {
     project = actions.addSceneEffect(actions.makeEffectClip('flash', { startMs: 0, endMs: 1_000 }, 1)).apply(project, scope);
     // The scene effect overlaps the timeline's, so the two stack.
     expect(fxLanes(project)).toBe(2);
-    expect(timelineRows(project, fxLanes(project))).toEqual({ layerRows: 0, lanes: 2, audioRows: 0 });
+    expect(timelineRows(project, fxLanes(project))).toEqual({ layerRows: 0, lanes: 2, audioRows: 0, voiceRows: 0 });
   });
 
   it('an effect sits in a layer’s gap rather than adding a lane', () => {
@@ -114,7 +121,7 @@ describe('effects in the Layers group (D-162)', () => {
     const { laneOf, lanes } = packEffectLanes([early], [{ id: 'fx', startMs: 3_000, endMs: 5_000 }]);
     expect(laneOf.get('fx')).toBe(0);
     expect(lanes).toBe(1);
-    expect(timelineRows({ ...ad(), overlays: [early] }, lanes)).toEqual({ layerRows: 2, lanes: 2, audioRows: 0 });
+    expect(timelineRows({ ...ad(), overlays: [early] }, lanes)).toEqual({ layerRows: 2, lanes: 2, audioRows: 0, voiceRows: 0 });
   });
 
   it('an effect under a layer’s clip moves down to the first lane free at its time', () => {
@@ -127,7 +134,7 @@ describe('effects in the Layers group (D-162)', () => {
     // L1 and L2 are busy then, so snow takes the spare lane and flash the next.
     expect(packed.laneOf.get('snow')).toBe(2);
     expect(packed.laneOf.get('flash')).toBe(3);
-    expect(timelineRows({ ...ad(), overlays: [a, b] }, packed.lanes)).toEqual({ layerRows: 3, lanes: 4, audioRows: 0 });
+    expect(timelineRows({ ...ad(), overlays: [a, b] }, packed.lanes)).toEqual({ layerRows: 3, lanes: 4, audioRows: 0, voiceRows: 0 });
   });
 });
 
@@ -136,6 +143,7 @@ describe('a new kind of row', () => {
     expect(newRowKinds(NONE, { ...NONE, lanes: 1 })).toBe(true);
     expect(newRowKinds(NONE, { ...NONE, layerRows: 2, lanes: 2 })).toBe(true);
     expect(newRowKinds(NONE, { ...NONE, audioRows: 1 })).toBe(true);
+    expect(newRowKinds(NONE, { ...NONE, voiceRows: 1 })).toBe(true);
     expect(newRowKinds({ ...NONE, audioRows: 1 }, { ...NONE, audioRows: 2 })).toBe(false);
     expect(newRowKinds({ ...NONE, lanes: 1 }, { ...NONE, lanes: 3 })).toBe(false);
     expect(newRowKinds({ ...NONE, layerRows: 2, lanes: 2 }, { ...NONE, layerRows: 3, lanes: 3 })).toBe(false);

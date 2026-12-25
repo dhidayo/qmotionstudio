@@ -467,6 +467,18 @@ export type AudioClip = {
    * picture's; never stored.
    */
   readonly exactWindow?: boolean;
+  /**
+   * A voice-over recorded in the studio (D-240): the person speaking while
+   * the video played. Drawn on the timeline's Voice row rather than with the
+   * music, and while it plays the other sounds are lowered (`duck`). Absent on
+   * every other clip, so older projects need no migration.
+   */
+  readonly voice?: true;
+  /**
+   * For a voice-over only: lower the music and other sounds while it plays.
+   * Absent means yes; false turns it off for this take (D-240).
+   */
+  readonly duck?: boolean;
 };
 
 export type Brand = {

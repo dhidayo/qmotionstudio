@@ -9,6 +9,7 @@ import { addItemIds, gridItemIds, type AddItemId } from './addItems';
 import { addMotionToSelection } from './motion';
 import { useAddYourPhotos } from './useAddYourPhotos';
 import { useCloudAccount } from '@/cloud/sync';
+import { recordVoiceOver } from '@/ui/audio/voiceOver';
 
 /** One thing the add bar can add (D-153). */
 export type AddItem = {
@@ -161,6 +162,18 @@ export function useAddItems({ order = 'bar', onPhotosAdded }: {
       title: 'Add a sound — a background, an effect, or your own sound or music',
       hint: 'The library, or your own file',
       run: () => { overlays().openSoundPicker(true); },
+    },
+    /*
+     * Speaking over the video (D-240): the microphone is asked for on this
+     * press, then a 3-2-1, then the video plays from the playhead, silent,
+     * while the take records.
+     */
+    voice: {
+      label: 'Voice-over',
+      icon: 'mic',
+      title: 'Record your voice over the video, from the playhead. The microphone is used only while you record.',
+      hint: 'Speak while the video plays',
+      run: () => { recordVoiceOver(); },
     },
     // What the scene bar's "+ Scene" was, beside everything else (D-162).
     scene: {

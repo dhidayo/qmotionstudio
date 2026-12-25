@@ -29,10 +29,10 @@ import type { ProjectMode } from '@/document/types';
  */
 export type AddItemId =
   | 'photos' | 'text' | 'element'
-  | 'motion' | 'effect' | 'sound' | 'scene' | 'video';
+  | 'motion' | 'effect' | 'sound' | 'voice' | 'scene' | 'video';
 
 export const ADD_ORDER: readonly AddItemId[] = [
-  'photos', 'text', 'element', 'motion', 'effect', 'sound', 'scene', 'video',
+  'photos', 'text', 'element', 'motion', 'effect', 'sound', 'voice', 'scene', 'video',
 ];
 
 /**
@@ -41,7 +41,7 @@ export const ADD_ORDER: readonly AddItemId[] = [
  * drops any audio (`setMode`). It is one scene, so it has no + Scene either.
  * A video has everything.
  */
-const NOT_IN_IMAGES: ReadonlySet<AddItemId> = new Set<AddItemId>(['video', 'sound', 'scene']);
+const NOT_IN_IMAGES: ReadonlySet<AddItemId> = new Set<AddItemId>(['video', 'sound', 'voice', 'scene']);
 
 export function addItemIds(mode: ProjectMode): readonly AddItemId[] {
   return mode === 'motionAd' ? ADD_ORDER : ADD_ORDER.filter((id) => !NOT_IN_IMAGES.has(id));

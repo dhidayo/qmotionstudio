@@ -7,6 +7,7 @@ import { useEditor, useSelectedAudio } from '@/state/store';
 import { useMediaRevision, useMediaStore } from '@/ui/media/MediaProvider';
 import { Button, EmptyNote, Row, Section, Slider, Toggle } from './controls';
 import { isApplePlatform, keysFor, useInputCaps } from '@/ui/shell/platform';
+import { VoicePanel } from './VoicePanel';
 
 /**
  * The music clip editor (§10's per-clip trim, gain and fades).
@@ -33,6 +34,8 @@ export function AudioPanel(): React.JSX.Element {
   if (!selected) {
     return <EmptyNote>That clip is gone. Pick another on the timeline.</EmptyNote>;
   }
+  // A voice-over has its own, shorter panel (D-240).
+  if (selected.voice === true) return <VoicePanel clip={selected} />;
 
   // As it plays: a loop that fits the video is as long as the video now is.
   const clip = fitClip(selected, videoMs);

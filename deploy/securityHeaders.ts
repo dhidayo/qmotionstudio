@@ -65,8 +65,13 @@ export function securityHeaders(routeBootHash: string): Record<string, string> {
     'Strict-Transport-Security': STRICT_TRANSPORT_SECURITY,
     'X-Content-Type-Options': 'nosniff',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
-    // Passkeys are WebAuthn, which these leave alone; payment and the rest are off.
-    'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+    /*
+     * Passkeys are WebAuthn, which these leave alone; payment and the rest are
+     * off. The microphone is this site's only (D-240), for recording a
+     * voice-over: never a frame or another origin's, and the browser still
+     * asks the person first.
+     */
+    'Permissions-Policy': 'camera=(), microphone=(self), geolocation=(), payment=(), usb=(), interest-cohort=()',
     'X-Frame-Options': 'DENY',
   };
 }

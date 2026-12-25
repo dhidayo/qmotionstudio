@@ -40,6 +40,8 @@ const PATHS = {
   sticker: 'M4 4h11l5 5v11H4zM15 4v5h5M8.5 14c.9 1.3 2.1 2 3.5 2s2.6-.7 3.5-2M9 10.5h.01M14 10.5h.01',
   number: 'M10 4L8 20M16 4l-2 16M5 9h15M4 15h15',
   sound: 'M4 9h4l5-4v14l-5-4H4zM16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10',
+  // Record a voice-over (D-240): a microphone on its stand.
+  mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4M9 21h6',
   left: 'M15 6l-6 6 6 6',
   right: 'M9 6l6 6-6 6',
   // + Sound's "Upload your own sound or music" (D-163).

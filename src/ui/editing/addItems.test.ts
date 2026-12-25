@@ -6,7 +6,7 @@ import { ADD_ORDER, addItemIds, gridItemIds } from './addItems';
 describe('the add bar’s items', () => {
   it('a video has everything, in the agreed order, photos first', () => {
     expect(addItemIds('motionAd')).toEqual([
-      'photos', 'text', 'element', 'motion', 'effect', 'sound', 'scene', 'video',
+      'photos', 'text', 'element', 'motion', 'effect', 'sound', 'voice', 'scene', 'video',
     ]);
   });
 
@@ -20,7 +20,7 @@ describe('the add bar’s items', () => {
     }
   });
 
-  it('a design has no video layer, sound or scene, and keeps the order of the rest', () => {
+  it('a design has no video layer, sound, voice-over or scene, and keeps the order of the rest', () => {
     const ids = addItemIds('showcase');
     expect(ids).toEqual(['photos', 'text', 'element', 'motion', 'effect']);
     const positions = ids.map((id) => ADD_ORDER.indexOf(id));

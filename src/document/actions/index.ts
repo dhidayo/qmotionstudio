@@ -2488,6 +2488,47 @@ export function makeAudioClip(mediaId: string, options: AudioClipOptions): Audio
 }
 
 /**
+ * A voice-over take (D-240): the recording from where it started, at its own
+ * level, with short fades so the first and last syllables do not click. It
+ * never loops and never follows the video's length: it is exactly what was
+ * said, where it was said.
+ */
+export const VOICE_FADE_IN_MS = 30;
+export const VOICE_FADE_OUT_MS = 120;
+
+export function makeVoiceClip(mediaId: string, options: { readonly startMs: number; readonly durationMs: number }): AudioClip {
+  const duration = Math.max(MIN_CLIP_MS, Math.round(options.durationMs));
+  return {
+    id: newId('aud'),
+    mediaId,
+    startMs: Math.max(0, Math.round(options.startMs)),
+    trimStartMs: 0,
+    trimEndMs: duration,
+    gainDb: 0,
+    fadeInMs: VOICE_FADE_IN_MS,
+    fadeOutMs: VOICE_FADE_OUT_MS,
+    voice: true,
+  };
+}
+
+/** Turns lowering the other sounds under one voice-over take on or off (D-240). */
+export function setVoiceDuck(id: string, on: boolean): Action {
+  return {
+    label: on ? 'Lower music under voice' : 'Keep music level under voice',
+    apply: (project) =>
+      editAudio(project, id, (clip) => {
+        if (clip.voice !== true) return clip;
+        if (on) {
+          if (clip.duck === undefined) return clip;
+          const { duck: _duck, ...rest } = clip;
+          return rest;
+        }
+        return clip.duck === false ? clip : { ...clip, duck: false };
+      }),
+  };
+}
+
+/**
  * Appends rather than replaces.
  *
  * §10's "one track for now" is about tracks, not clips — splitting a clip and
@@ -2523,9 +2564,9 @@ export function replaceAudio(ids: string | readonly string[], clip: AudioClip, l
   };
 }
 
-export function removeAudio(id: string): Action {
+export function removeAudio(id: string, label = 'Remove music'): Action {
   return {
-    label: 'Remove music',
+    label,
     apply: (project) => {
       const audio = project.audio.filter((c) => c.id !== id);
       return audio.length === project.audio.length

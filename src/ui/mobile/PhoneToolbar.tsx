@@ -1,6 +1,7 @@
 import * as actions from '@/document/actions';
 import { totalDurationMs } from '@/document/select/timeline';
 import { soundFor } from '@/audio/library';
+import { recordVoiceOver } from '@/ui/audio/voiceOver';
 import { useEditor } from '@/state/store';
 import { useShallow } from 'zustand/react/shallow';
 import { useOverlays } from '@/ui/shell/overlays';
@@ -181,8 +182,20 @@ function useSelectionTools(): SelectionTools | null {
 
   if (selection.audio !== null) {
     const id = selection.audio;
+    const chosen = project.audio.find((c) => c.id === id);
+    // A voice-over (D-240): its settings, recording it again, deleting it.
+    if (chosen?.voice === true) {
+      return {
+        name: 'Voice-over',
+        tools: [
+          { label: 'Settings', icon: 'settings', onSelect: () => { o.openPhonePanel('element'); } },
+          { label: 'Re-record', icon: 'mic', onSelect: () => { recordVoiceOver(id); } },
+          del(),
+        ],
+      };
+    }
     // A library sound effect is a sound, not music (D-156).
-    const sound = soundFor(project.audio.find((c) => c.id === id)?.mediaId ?? '');
+    const sound = soundFor(chosen?.mediaId ?? '');
     const kind = sound?.kind === 'effect' ? 'Sound' : 'Music';
     return {
       name: sound ? `${kind} · ${sound.name}` : kind,

@@ -17,7 +17,7 @@ import { addMusic } from '../support/audio';
 
 test.use({ viewport: { width: 1500, height: 940 } });
 
-const VIDEO_ORDER = ['photos', 'text', 'element', 'motion', 'effect', 'sound', 'scene', 'video'];
+const VIDEO_ORDER = ['photos', 'text', 'element', 'motion', 'effect', 'sound', 'voice', 'scene', 'video'];
 const DESIGN_ORDER = ['photos', 'text', 'element', 'motion', 'effect'];
 
 const timeline = (page: Page): Locator => page.locator('[aria-label="Timeline"]');
