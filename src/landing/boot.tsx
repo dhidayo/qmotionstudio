@@ -12,6 +12,8 @@ import { loadFonts } from '@/fonts/registry';
  * a little, so a fast connection never shows the swap, and no longer.
  */
 const FONT_WAIT_MS = 400;
+/** The longest Home and the library wait for this device's designs before they first draw (D-236). */
+const DEVICE_WAIT_MS = 600;
 
 export function bootLanding(host: HTMLElement): void {
   // The start-up screen, kept to put back while the studio loads after Open Studio.
@@ -55,7 +57,12 @@ export function bootLanding(host: HTMLElement): void {
                   // An address this app does not have (D-231): never the studio.
                   ? import('./NotFoundPage').then(({ NotFoundPage }) => <NotFoundPage />)
                   : Promise.resolve(<Landing />);
-  void Promise.all([ready.catch(() => undefined), content]).then(([, element]) => {
+  // Home and the library read this device's designs beside their code (D-236), so they first draw with them
+  // and nothing jumps. A slow read is not waited for: the page then reads again itself, as before.
+  const device = page === 'portal' || page === 'designs'
+    ? Promise.race([import('@/home/deviceRead').then(({ readDeviceEarly }) => readDeviceEarly()).catch(() => undefined), wait(DEVICE_WAIT_MS)])
+    : Promise.resolve();
+  void Promise.all([ready.catch(() => undefined), content, device]).then(([, element]) => {
     root.render(<StrictMode>{element}</StrictMode>);
   }).catch(async (error: unknown) => {
     const { pageDidNotLoad } = await import('@/entry/failed');

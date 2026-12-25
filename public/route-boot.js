@@ -66,6 +66,8 @@
   var LEGAL_PATHS = ['/privacy', '/terms', '/cookies', '/refunds', '/accessibility'];
   var root = document.documentElement;
   var route = 'landing';
+  // The address the page is shown at, after any move below.
+  var shown = '';
   try {
     var path = location.pathname.replace(/\/+$/, '') || '/';
     var params = new URLSearchParams(location.search);
@@ -101,6 +103,7 @@
     } else if (signedIn && !linked && (path === '/' || path === '/index.html')) {
       // Signed in, `/` is Home (D-213), in a browser and in the installed app.
       route = 'landing';
+      shown = '/home';
       history.replaceState(history.state, '', '/home' + location.hash);
     } else if (linked) {
       route = 'studio';
@@ -108,6 +111,7 @@
     }
     // Anything else is the site's code: the landing page at `/`, and "Page
     // not found" at an address this app does not have, kept as typed (D-231).
+    if (shown === '') shown = path;
   } catch (error) {
     route = 'landing';
   }
@@ -115,4 +119,10 @@
 
   var preload = document.getElementById(route + '-preload');
   if (preload && 'content' in preload) document.head.appendChild(preload.content.cloneNode(true));
+  // The landing page's hero stills, its first screen's largest picture (D-236): fetched beside the code,
+  // not once the page has drawn. Only on the landing page itself, never on the site's other pages.
+  if (route === 'landing' && (shown === '/' || shown === '/index.html')) {
+    var hero = document.getElementById('hero-preload');
+    if (hero && 'content' in hero) document.head.appendChild(hero.content.cloneNode(true));
+  }
 })();

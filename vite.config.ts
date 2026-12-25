@@ -8,6 +8,7 @@ import { OPENER_MODULES } from './deploy/openers';
 import { LAYOUT_MEDIA, LAYOUT_MODULES } from './deploy/layouts';
 import { PAGE_MODULES } from './deploy/routes';
 import { BRAND } from './src/brand';
+import { HERO_POSTERS } from './src/landing/heroPosters';
 
 /** The account's pages (D-204), always fetched afresh: see `navigateFallbackDenylist` below. */
 const ACCOUNT_PAGES: readonly RegExp[] = [/^\/team(\/|$)/, /^\/account(\/|$)/, /^\/admin(\/|$)/, /^\/pricing(\/|$)/, /^\/order(\/|$)/, /^\/inbox(\/|$)/, /^\/mentions(\/|$)/];
@@ -150,6 +151,11 @@ function preloadOpeners(): Plugin {
           template('landing-preload', [...landing].map((fileName) => link(fileName))),
           // The legal pages (D-194): their own small chunk, nothing of the editor's.
           template('legal-preload', [...legal].map((fileName) => link(fileName))),
+          // The landing page's hero stills (D-236), applied at `/` only: the tall one is the first screen's largest picture.
+          template('hero-preload', [
+            `<link rel="preload" as="image" href="${HERO_POSTERS.tall}" fetchpriority="high">`,
+            `<link rel="preload" as="image" href="${HERO_POSTERS.square}">`,
+          ]),
         ].join('');
         return html.replace(tag, `${studio}${pages}<script>${ROUTE_BOOT}</script>`);
       },

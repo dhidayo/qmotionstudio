@@ -7,6 +7,7 @@ import type { HeroPlayer } from './lazy';
 import type * as Lazy from './lazy';
 import type { ShowcaseCard, ShowcaseFilter } from './lazy';
 import { HERO_DESIGNS, heroPhotoUrl } from './heroDesigns';
+import { HERO_POSTERS, THUMB } from './heroPosters';
 import { Mark, ThemeButton } from './chrome';
 import { SiteFooter } from '@/legal/SiteFooter';
 import './landing.css';
@@ -37,9 +38,6 @@ import { useDeviceHasDesigns } from '@/home/deviceHasDesigns';
  * first and the moving picture once the page is up, the library's table only
  * as the designs come near, and every motion still for "reduce motion".
  */
-
-/** `?v=` is THUMBS_REVISION (templates/manifest.ts), written out so the page's first chunk does not load the manifest. */
-const THUMB = (id: string, aspect: string): string => `/thumbs/${id}.${aspect.replace(':', 'x')}.webp?v=7`;
 
 export function Landing(): React.JSX.Element {
   // The studio's code, fetched once this page is drawn and settled, so Open Studio opens at once.
@@ -393,11 +391,11 @@ function HeroStage(): React.JSX.Element {
   return (
     <div ref={stage} className="lp-stage" data-hero data-hero-playing={playing ? 'true' : 'false'}>
       <figure className="lp-frame lp-frame--tall" aria-label={`A gallery design for a phone, made in ${BRAND.name}`}>
-        <img src={THUMB('flow-polaroid-pass', '9:16')} alt="" width={270} height={480} />
+        <img src={HERO_POSTERS.tall} alt="" width={270} height={480} />
         <canvas ref={tall} aria-hidden data-hero-canvas className={drawn ? 'is-drawn' : ''} />
       </figure>
       <figure className="lp-frame lp-frame--square" aria-label={`A video thumbnail design, made in ${BRAND.name}`}>
-        <img src={THUMB('tn-youtube-bold', '1:1')} alt="" width={240} height={240} />
+        <img src={HERO_POSTERS.square} alt="" width={240} height={240} />
         <canvas ref={square} aria-hidden data-hero-canvas className={drawn ? 'is-drawn' : ''} />
       </figure>
       <p className="lp-float lp-float--a glass" aria-hidden>

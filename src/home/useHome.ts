@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isDevAccount, useAccount, wasSignedIn, type Account } from '@/account/account';
-import { listSummaries, type DesignSummary } from '@/persist/summaries';
+import type { DesignSummary } from '@/persist/summaries';
 import { cloudApi, isOffline, type CloudFailure } from '@/cloud/api';
 import { teamApi } from '@/cloud/teamApi';
 import { applyTeamAnswer, loadTeamLinks } from '@/cloud/teamLinks';
 import type { CloudProjectSummary, CloudUsage } from '@/cloud/rules';
 import type { TeamDesignsAnswer } from '@/cloud/teamDesigns';
-import { deviceCloudFacts } from '@/cloud/sync';
 import { messagesApi } from '@/messages/api';
 import type { InboxAnswer } from '@/messages/rules';
 import { useUnread } from '@/messages/unread';
 import { mergeDesigns, type HomeDesign } from './designs';
+import { earlyDeviceRead, forgetEarlyDeviceRead, readDevice, type DeviceRead } from './deviceRead';
 
 /**
  * Home's data (D-216): this device's designs first, read from IndexedDB and
@@ -86,13 +86,20 @@ export function useHome(): HomeData {
   }, [serverId, refresh]);
 
   // This device: at once, and again whenever the tab comes back (a design may have changed in the studio).
-  const [device, setDevice] = useState<{ readonly list: readonly DesignSummary[]; readonly teamCopies: ReadonlySet<string>; readonly synced: ReadonlyMap<string, number> } | null>(null);
+  // The first state is the read made while the page's code loaded (D-236), so the page never draws placeholders first.
+  const [device, setDevice] = useState<DeviceRead | null>(() => earlyDeviceRead(serverId));
+  const readEarly = useRef(device !== null);
   useEffect(() => {
+    forgetEarlyDeviceRead();
+    if (readEarly.current) {
+      readEarly.current = false;
+      return undefined;
+    }
     const run = { alive: true };
     void (async () => {
       try {
-        const [list, facts] = await Promise.all([listSummaries(), deviceCloudFacts(serverId).catch(() => ({ teamCopies: new Set<string>(), synced: new Map<string, number>() }))]);
-        if (run.alive) setDevice({ list, teamCopies: facts.teamCopies, synced: facts.synced });
+        const read = await readDevice(serverId);
+        if (run.alive) setDevice(read);
       } catch (error: unknown) {
         console.error('Could not read the designs on this device.', error);
         if (run.alive) setDevice({ list: [], teamCopies: new Set(), synced: new Map() });

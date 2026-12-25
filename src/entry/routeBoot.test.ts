@@ -15,7 +15,7 @@ import { TEAM_SECTION_PATHS } from '../landing/pricing/team/paths';
 
 const SOURCE = readFileSync(new URL('../../public/route-boot.js', import.meta.url), 'utf8');
 
-type Run = { route: string | undefined; url: string; stored: Map<string, string> };
+type Run = { route: string | undefined; url: string; stored: Map<string, string>; applied: string[] };
 
 function run(url: string, stored: Record<string, string> = {}, session: Record<string, string> = {}): Run & { session: Map<string, string> } {
   const parsed = new URL(url, 'https://example.test');
@@ -23,6 +23,8 @@ function run(url: string, stored: Record<string, string> = {}, session: Record<s
   const tab = new Map(Object.entries(session));
   let current = `${parsed.pathname}${parsed.search}${parsed.hash}`;
   const dataset: Record<string, string> = {};
+  // Every template the page holds, by id; the ones the script copies into the head are kept in order.
+  const applied: string[] = [];
   const fake = {
     location: { pathname: parsed.pathname, search: parsed.search, hash: parsed.hash },
     localStorage: {
@@ -36,17 +38,36 @@ function run(url: string, stored: Record<string, string> = {}, session: Record<s
       removeItem: (k: string) => { tab.delete(k); },
     },
     history: { state: null, replaceState: (_s: unknown, _t: string, next: string) => { current = next; } },
-    document: { documentElement: { dataset }, getElementById: () => null, head: { appendChild: () => undefined } },
+    document: {
+      documentElement: { dataset },
+      getElementById: (id: string) => ({ content: { cloneNode: () => id } }),
+      head: { appendChild: (copy: string) => { applied.push(copy); } },
+    },
     URLSearchParams,
     JSON,
     Date,
   };
   runInNewContext(SOURCE, fake);
-  return { route: dataset['route'], url: current, stored: store, session: tab };
+  return { route: dataset['route'], url: current, stored: store, session: tab, applied };
 }
 
 /** The mark the app keeps once the server says this browser is signed in (D-187). */
 const SIGNED_IN = { [SESSION_KEY]: '1' };
+
+describe('each page’s downloads start at once (D-175, D-236)', () => {
+  it('fetches the hero stills on the landing page itself, and on no other page', () => {
+    expect(run('/').applied).toEqual(['landing-preload', 'hero-preload']);
+    expect(run('/index.html').applied).toEqual(['landing-preload', 'hero-preload']);
+    // Signed in, `/` is Home: no hero there.
+    expect(run('/', SIGNED_IN).applied).toEqual(['landing-preload']);
+    // Signed in and sent to a section of the landing page: the landing page, with its hero.
+    expect(run('/', SIGNED_IN, { [HOME_MARK]: '1' }).applied).toEqual(['landing-preload', 'hero-preload']);
+    for (const url of ['/home', '/designs', '/pricing', '/help', '/nowhere']) expect(run(url).applied).toEqual(['landing-preload']);
+    expect(run('/privacy').applied).toEqual(['legal-preload']);
+    expect(run('/studio').applied).toEqual(['studio-preload']);
+    expect(run('/?template=pop-float').applied).toEqual(['studio-preload']);
+  });
+});
 
 describe('the address decides the page (D-175)', () => {
   it('shows the landing page at / to someone not signed in', () => {

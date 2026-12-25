@@ -99,7 +99,19 @@ export function whenSettled(fn: () => void, timeout: number): () => void {
         img.addEventListener('error', resolve, { once: true });
       }))),
   );
-  const loaded = (): void => { void pictures().then(go); };
+  /*
+   * And the first screen's entrance (D-236): the hero rises into place, and
+   * its stills, the largest picture on the screen, count as shown only once
+   * that has finished. Work started sooner held up the frames that show them.
+   * Only animations with an end are waited for, and none under reduced motion.
+   */
+  const entrance = (): Promise<unknown> => {
+    const hero = document.querySelector('.lp-hero');
+    if (hero === null || typeof hero.getAnimations !== 'function') return Promise.resolve();
+    const rising = hero.getAnimations({ subtree: true }).filter((animation) => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime)));
+    return Promise.all(rising.map((animation) => animation.finished)).catch(() => undefined);
+  };
+  const loaded = (): void => { void pictures().then(entrance).then(go); };
   if (document.readyState === 'complete') loaded();
   else window.addEventListener('load', loaded, { once: true });
   return () => {
