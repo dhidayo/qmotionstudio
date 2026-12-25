@@ -82,15 +82,13 @@ and reload.
   compact Inbox, and files on messages and comments. Approved by the owner
   and published to the test version on 23 December 2026, with the approved
   privacy wording for comments and attached files. Migration
-  `1000_attachments.sql` is applied to the test database; apply it to the live
-  database before its first deploy.
+  `1000_attachments.sql` is applied to the test and live databases.
 - **Performance and security pass (D-235):** fewer database trips, 13 new
   indexes, a cached price list, lazy pictures, instant clicks, capped request
   bodies, a lockout after 10 wrong sign-in codes in a day, and the session
   token kept out of every answer. Approved by the owner and published to the
   test version on 24 December 2026. Migrations `1010_indexes.sql` and
-  `1020_sign_in_lockout.sql` are applied to the test database; apply them to
-  the live database before its first deploy. Browser tests seed `ms.opener` = `plain`
+  `1020_sign_in_lockout.sql` are applied to the test and live databases. Browser tests seed `ms.opener` = `plain`
   (development server only) so the studio opens the same design every time.
 - **The live release (D-233):** the plan is the Claude Doc "Stovida live
   release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
@@ -99,8 +97,9 @@ and reload.
   for 90 days; a rehearsal behind Access; a two-week quiet launch; target the
   week of 11 January 2027.
   - Done: live D1 `stovida` (id in `wrangler.jsonc`) and R2 `stovida-media`,
-    both in Western Europe; migrations 0001 to 0990 applied and recorded the
-    same way as on the test version; the top level of `wrangler.jsonc` is the
+    both in Western Europe; migrations 0001 to 1020 applied and recorded the
+    same way as on the test version (1000 to 1020 on 25 December 2026), so
+    its tables and indexes match the test database's; the top level of `wrangler.jsonc` is the
     live Worker `stovida`.
   - Waiting on the owner: stovida.com in Cloudflare, company and bank details,
     the lawyer's review of the Terms, Refunds and Privacy pages, ICO
