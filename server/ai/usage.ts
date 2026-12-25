@@ -42,7 +42,11 @@ export function creditsReport(used: number, pool: AiPool, now: number, overrides
     allowance: pool.allowance,
     remaining: Math.max(0, pool.allowance - used),
     resetsAt: aiResetsAt(now),
-    costs: { design: overrides.costs?.design ?? AI_CREDIT_COSTS.design, caption: overrides.costs?.caption ?? AI_CREDIT_COSTS.caption },
+    costs: {
+      design: overrides.costs?.design ?? AI_CREDIT_COSTS.design,
+      caption: overrides.costs?.caption ?? AI_CREDIT_COSTS.caption,
+      change: overrides.costs?.change ?? AI_CREDIT_COSTS.change,
+    },
   };
 }
 

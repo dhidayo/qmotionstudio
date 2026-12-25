@@ -12,7 +12,7 @@ import type { PlanId } from './catalogue';
 
 export type AiAction = 'design' | 'caption' | 'change';
 
-/** Credits one use takes. "change" is for "Change it by asking", not built yet. */
+/** Credits one use takes. "change" is "Change it by asking" (D-238). */
 export const AI_CREDIT_COSTS: Readonly<Record<AiAction, number>> = { design: 10, caption: 1, change: 3 };
 
 /**

@@ -1,8 +1,9 @@
 import { AI_API } from '../../src/ai/api';
 import {
-  CAPTION_SYSTEM_PROMPT, DESIGN_SYSTEM_PROMPT, captionUserMessage, designUserMessage, parseCaptionRequest, parseDesignRequest,
+  CAPTION_SYSTEM_PROMPT, CHANGE_SYSTEM_PROMPT, DESIGN_SYSTEM_PROMPT, captionUserMessage, changeUserMessage, designUserMessage,
+  parseCaptionRequest, parseChangeRequest, parseDesignRequest,
 } from '../../src/ai/prompt';
-import { CAPTION_RESPONSE_SCHEMA, PLAN_RESPONSE_SCHEMA } from '../../src/ai/schema';
+import { CAPTION_RESPONSE_SCHEMA, CHANGE_RESPONSE_SCHEMA, PLAN_RESPONSE_SCHEMA } from '../../src/ai/schema';
 import { aiCost, type AiAction, type AiAllowanceOverrides } from '../../src/plans/aiAllowance';
 import type { PlanId } from '../../src/plans/catalogue';
 import { tierOfPlan } from '../../src/plans/limits';
@@ -14,11 +15,13 @@ import type { AiModel, ModelCall, ModelResult } from './model';
 import { creditsReport, creditsUsed, poolOf, returnCredits, takeCredits, type AiPool } from './usage';
 
 /**
- * The AI API (D-230): "Describe your design" and "Write a caption".
+ * The AI API (D-230): "Describe your design", "Write a caption" and
+ * "Change it by asking" (D-238).
  *
  *   GET  /api/ai/status    whether AI is on, and the account's credits this month
  *   POST /api/ai/design    three design plans for a description   (10 credits)
  *   POST /api/ai/caption   a caption for a design                 (1 credit)
+ *   POST /api/ai/change    the open design's plan, changed        (3 credits)
  *
  * Off unless the Worker has both `AI_DESIGN_ENABLED=1` and a key; while off,
  * status says so and the studio shows nothing of it. Each POST needs a
@@ -55,6 +58,7 @@ export type AiDeps = {
 const MAX_BODY_BYTES = 16 * 1024;
 const DESIGN_MAX_TOKENS = 16_000;
 const CAPTION_MAX_TOKENS = 4_000;
+const CHANGE_MAX_TOKENS = 12_000;
 /** Stop reasons that mean "try once more" (D-232): never max_tokens, which a request can be written to reach. */
 export const RETRY_ON: ReadonlySet<string> = new Set(['refusal', 'schema_enforcement_failed']);
 
@@ -120,6 +124,34 @@ async function askTwice(model: AiModel, call: ModelCall, shape: (answer: Record<
 const isDesignAnswer = (a: Record<string, unknown>): boolean =>
   typeof a['declined'] === 'string' && Array.isArray(a['variations']) && (a['variations'].length > 0 || a['declined'].trim().length > 0);
 const isCaptionAnswer = (a: Record<string, unknown>): boolean => typeof a['declined'] === 'string' && typeof a['caption'] === 'string' && Array.isArray(a['hashtags']);
+/** A changed plan with at least one scene, or a reason to decline (D-238). */
+const isChangeAnswer = (a: Record<string, unknown>): boolean => {
+  if (typeof a['declined'] !== 'string') return false;
+  if (a['declined'].trim().length > 0) return true;
+  const plan = a['plan'];
+  return plan !== null && typeof plan === 'object' && !Array.isArray(plan) && Array.isArray((plan as Record<string, unknown>)['scenes'])
+    && ((plan as Record<string, unknown>)['scenes'] as unknown[]).length > 0;
+};
+
+/** The model's call for each action: its prompt, schema, room to answer and shape of a usable answer. */
+function callFor(action: AiAction, value: unknown): { readonly call: ModelCall; readonly shape: (answer: Record<string, unknown>) => boolean } {
+  if (action === 'design') {
+    return {
+      call: { system: DESIGN_SYSTEM_PROMPT, cacheSystem: true, schema: PLAN_RESPONSE_SCHEMA, maxTokens: DESIGN_MAX_TOKENS, user: designUserMessage(value as Parameters<typeof designUserMessage>[0]) },
+      shape: isDesignAnswer,
+    };
+  }
+  if (action === 'change') {
+    return {
+      call: { system: CHANGE_SYSTEM_PROMPT, cacheSystem: true, schema: CHANGE_RESPONSE_SCHEMA, maxTokens: CHANGE_MAX_TOKENS, user: changeUserMessage(value as Parameters<typeof changeUserMessage>[0]) },
+      shape: isChangeAnswer,
+    };
+  }
+  return {
+    call: { system: CAPTION_SYSTEM_PROMPT, cacheSystem: false, schema: CAPTION_RESPONSE_SCHEMA, maxTokens: CAPTION_MAX_TOKENS, user: captionUserMessage(value as Parameters<typeof captionUserMessage>[0]) },
+    shape: isCaptionAnswer,
+  };
+}
 
 type Spend = { readonly pool: AiPool; readonly cost: number; readonly used: number };
 
@@ -138,7 +170,7 @@ export async function handleAiApi(request: Request, path: string, deps: AiDeps):
     return json({ enabled: true, signedIn: true, credits: creditsReport(await creditsUsed(deps.db, pool.pool, deps.now), pool, deps.now, overrides) });
   }
 
-  const action: AiAction | null = path === AI_API.design ? 'design' : path === AI_API.caption ? 'caption' : null;
+  const action: AiAction | null = path === AI_API.design ? 'design' : path === AI_API.caption ? 'caption' : path === AI_API.change ? 'change' : null;
   if (action === null) return refuse(404, 'NOT_FOUND', 'There is nothing here.');
   if (request.method !== 'POST') return refuse(405, 'METHOD_NOT_ALLOWED', 'Not like that.');
   if (!deps.enabled) return refuse(503, 'AI_DISABLED', 'AI design is not switched on.');
@@ -155,7 +187,7 @@ export async function handleAiApi(request: Request, path: string, deps: AiDeps):
   if (body === null) return refuse(400, 'BAD_REQUEST', 'Send the request as JSON, under 16 KB.');
 
   const tier = tierOfPlan(account.paidPlan);
-  const parsed = action === 'design' ? parseDesignRequest(body, tier) : parseCaptionRequest(body);
+  const parsed = action === 'design' ? parseDesignRequest(body, tier) : action === 'change' ? parseChangeRequest(body, tier) : parseCaptionRequest(body);
   if (!parsed.ok) return refuse(400, 'BAD_REQUEST', parsed.message);
 
   const pool = await poolOf(deps.db, account, deps.now, overrides);
@@ -171,15 +203,8 @@ export async function handleAiApi(request: Request, path: string, deps: AiDeps):
 
   let result: Usable;
   try {
-    result = action === 'design'
-      ? await askTwice(model, {
-        system: DESIGN_SYSTEM_PROMPT, cacheSystem: true, schema: PLAN_RESPONSE_SCHEMA, maxTokens: DESIGN_MAX_TOKENS,
-        user: designUserMessage(parsed.value as Parameters<typeof designUserMessage>[0]),
-      }, isDesignAnswer)
-      : await askTwice(model, {
-        system: CAPTION_SYSTEM_PROMPT, cacheSystem: false, schema: CAPTION_RESPONSE_SCHEMA, maxTokens: CAPTION_MAX_TOKENS,
-        user: captionUserMessage(parsed.value as Parameters<typeof captionUserMessage>[0]),
-      }, isCaptionAnswer);
+    const { call, shape } = callFor(action, parsed.value);
+    result = await askTwice(model, call, shape);
   } catch (error: unknown) {
     console.error(`AI ${action} request failed: ${error instanceof Error ? error.name : 'unknown error'}`);
     if (serviceFailed(error)) {
@@ -193,6 +218,7 @@ export async function handleAiApi(request: Request, path: string, deps: AiDeps):
   // The model answered, so the credits stay spent, whatever it answered (D-232).
   if (!result.ok) {
     if (action === 'design') return json({ variations: [], fallback: true, credits: report(spend.used) });
+    if (action === 'change') return refuse(502, 'AI_FAILED', 'We could not make that change. Nothing was changed. Try saying it another way.', { credits: report(spend.used) });
     return refuse(502, 'AI_FAILED', 'Could not write a caption this time. Try again with other words on the design.', { credits: report(spend.used) });
   }
   const declined = String(result.answer['declined']).trim();
@@ -201,6 +227,10 @@ export async function handleAiApi(request: Request, path: string, deps: AiDeps):
   }
   if (action === 'design') {
     return json({ variations: result.answer['variations'], fallback: false, credits: report(spend.used) });
+  }
+  if (action === 'change') {
+    // The studio checks the plan as it checks a new one (validatePlan) before anything in the design changes.
+    return json({ plan: result.answer['plan'], credits: report(spend.used) });
   }
   return json({ caption: { caption: result.answer['caption'], hashtags: result.answer['hashtags'] }, credits: report(spend.used) });
 }
