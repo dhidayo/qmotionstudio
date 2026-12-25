@@ -17,6 +17,7 @@ import { ELEMENT_SECTIONS, overlayName, overlayThis } from '@/ui/editing/command
 import { FontPicker } from './FontPicker';
 import { CounterSection, ShapeSection, StickerSection } from './ElementSections';
 import { chromeScroll } from '@/ui/shell/reducedMotion';
+import { SubtitlesEntry } from '@/subtitles/SubtitlesEntry';
 
 /**
  * The overlay editor (§1.2, §3C).
@@ -307,6 +308,8 @@ function VideoSound({ id, content }: { id: string; content: CustomMediaContent }
                   ? '0 dB plays it as recorded.'
                   : `${percent}% of the recorded level. 0 dB plays it as recorded.`}
             </p>
+            {/* Subtitles (D-239): the words said in it, written out. */}
+            <SubtitlesEntry sourceId={`video:${id}`} />
           </>
         )}
       </div>

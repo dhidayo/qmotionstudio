@@ -47,6 +47,7 @@ import { TeamDesignsHost } from '@/ui/team/TeamDesignsHost';
 import { StudioInboxWindow } from './StudioInboxWindow';
 import { StudioSwitcher } from '@/ui/projects/StudioSwitcher';
 import { AiDesignHost } from '@/ai/AiDesignHost';
+import { SubtitlesHost } from '@/subtitles/SubtitlesHost';
 
 /*
  * Opened rarely and heavy — the export pipeline, the project list — so they
@@ -494,6 +495,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <StudioSwitcher />
       {/* Describe your design (D-230): nothing at all while AI is switched off. */}
       <AiDesignHost />
+      <SubtitlesHost />
       {/* On opening afresh onto saved work: carry on, or start anew (D-168). */}
       <WelcomeBackDialog />
       {/* A video of several scenes, or with sound, asks before it becomes an image (D-168). */}

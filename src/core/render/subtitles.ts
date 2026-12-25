@@ -1,0 +1,94 @@
+import { colorFill, type Aspect, type Size, type TextProps } from '@/core/types';
+import type { Project, Subtitles } from '@/document/types';
+import { DEFAULT_SAFE_INSET } from '@/core/math/aspect';
+import { fontString } from '@/fonts/registry';
+import { readSubtitles, subtitleAt } from '@/subtitles/lines';
+import { drawText } from './layers/text';
+import type { DrawContext } from './drawContext';
+
+/**
+ * Subtitles over the frame (D-239), drawn after the layers and before the
+ * watermark, by the one renderer the preview and the export share: what the
+ * person sees is what the video file has.
+ *
+ * They are not a layer the person moves. Their look is fixed for reading:
+ * white words on a dark box, or with a dark outline, whatever the design's
+ * colours, in the brand's body font, inside the shape's safe area. On a tall
+ * frame they end three quarters of the way down, where short-video apps put
+ * their own captions: clear of the buttons and names those apps lay over the
+ * bottom of a video, and of most designs' lower-third headlines.
+ */
+
+const SIZE = { small: 0.042, medium: 0.05, large: 0.06 } as const;
+const BOX = 'rgba(0,0,0,0.74)';
+
+/** Read once per subtitles object: the renderer runs every frame, and a design is not changed between them. */
+const read = new WeakMap<object, Subtitles | null>();
+function subtitlesOf(project: Project): Subtitles | null {
+  const raw = project.subtitles;
+  if (raw === undefined || project.mode !== 'motionAd') return null;
+  const hit = read.get(raw);
+  if (hit !== undefined) return hit;
+  const clean = readSubtitles(project);
+  read.set(raw, clean);
+  return clean;
+}
+
+/** Where the words may go: the safe area, and on a tall frame clear of an app's own buttons at the bottom. */
+export function subtitleArea(aspect: Aspect, design: Size, place: Subtitles['place']): { readonly centreX: number; readonly edgeY: number; readonly width: number; readonly fromBottom: boolean } {
+  const inset = Math.min(design.w, design.h) * DEFAULT_SAFE_INSET;
+  const tall = aspect === '9:16';
+  const wide = aspect === '16:9' || aspect === '4:3';
+  const width = (design.w - inset * 2) * (wide ? 0.76 : 0.9);
+  const fromBottom = place === 'bottom';
+  const edgeY = fromBottom
+    ? (tall ? design.h * 0.75 : design.h - inset * 1.6)
+    : (tall ? design.h * 0.12 : inset * 1.6);
+  return { centreX: design.w / 2, edgeY, width, fromBottom };
+}
+
+/** Draws the line on screen at `timeMs`, if there is one. `dc` is in the design's own units. */
+export function drawSubtitles(dc: DrawContext, project: Project, design: Size, timeMs: number): void {
+  const subtitles = subtitlesOf(project);
+  if (subtitles === null || !subtitles.shown) return;
+  const line = subtitleAt(subtitles, timeMs);
+  if (line === null) return;
+
+  const unit = Math.min(design.w, design.h);
+  const fontSizePx = unit * SIZE[subtitles.size];
+  const area = subtitleArea(project.aspect, design, subtitles.place);
+  const box = subtitles.look === 'box';
+  const base: TextProps = {
+    text: line.text,
+    fontId: project.brand.fontBody,
+    fontSizePx,
+    weight: 700,
+    letterSpacingPct: 0,
+    lineHeight: 1.22,
+    align: 'center',
+    fill: colorFill('#ffffff'),
+    maxWidthPx: area.width,
+    reveal: { kind: 'none' },
+    ...(box
+      ? { pill: { paint: colorFill(BOX), paddingX: fontSizePx * 0.45, paddingY: fontSizePx * 0.2, radius: fontSizePx * 0.22 } }
+      : {
+        outline: { paint: colorFill('#000000'), width: Math.max(1, fontSizePx * 0.14) },
+        shadow: { blur: fontSizePx * 0.25, offsetX: 0, offsetY: fontSizePx * 0.05, paint: colorFill('rgba(0,0,0,0.6)') },
+      }),
+  };
+
+  // Laid out at the area's width, then drawn at the width it came to, so the box fits the words, not the frame.
+  const run = dc.measurer.measure({
+    text: line.text,
+    font: fontString(base.fontId, fontSizePx, base.weight),
+    fontSizePx,
+    letterSpacingPx: 0,
+    lineHeight: base.lineHeight,
+    align: 'center',
+    maxWidthPx: area.width,
+  });
+  const width = Math.min(area.width, Math.ceil(run.width) + 2);
+  const pad = box ? fontSizePx * 0.2 : 0;
+  const y = area.fromBottom ? area.edgeY - run.height - pad : area.edgeY + pad;
+  drawText(dc, { ...base, maxWidthPx: width }, area.centreX - width / 2, y, 0, 0);
+}

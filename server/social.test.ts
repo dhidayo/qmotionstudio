@@ -21,7 +21,7 @@ const ORIGIN = 'http://localhost:8787';
 const KEY = btoa(String.fromCharCode(...new Uint8Array(32).map((_, i) => i * 7 + 3)));
 type TestEnv = Env & { DB: ReturnType<typeof memoryD1>; MEDIA: MemoryR2 };
 
-function devEnv(extra: Partial<Record<keyof Env, string>> = {}): TestEnv {
+function devEnv(extra: Partial<Record<Exclude<keyof Env, 'AI'>, string>> = {}): TestEnv {
   const db = memoryD1();
   applyMigrations(db);
   return {

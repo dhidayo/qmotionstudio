@@ -10,10 +10,13 @@ import type { PlanId } from './catalogue';
  * Provisional numbers, to be confirmed by the owner before AI is switched on.
  */
 
-export type AiAction = 'design' | 'caption' | 'change';
+export type AiAction = 'design' | 'caption' | 'change' | 'subtitles';
 
-/** Credits one use takes. "change" is for "Change it by asking", not built yet. */
-export const AI_CREDIT_COSTS: Readonly<Record<AiAction, number>> = { design: 10, caption: 1, change: 3 };
+/**
+ * Credits one use takes. "change" is for "Change it by asking", not built
+ * yet. "subtitles" is per started minute of sound written out (D-239).
+ */
+export const AI_CREDIT_COSTS: Readonly<Record<AiAction, number>> = { design: 10, caption: 1, change: 3, subtitles: 1 };
 
 /**
  * Credits a calendar month (UTC). Team's is a person's share: the team's

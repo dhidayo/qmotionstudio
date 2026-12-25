@@ -476,6 +476,30 @@ export type Brand = {
   readonly fontBody: FontId;
 };
 
+/** One subtitle card (D-239): the words on screen from `startMs` to `endMs`, on the project clock. */
+export type SubtitleLine = {
+  readonly id: string;
+  readonly startMs: number;
+  readonly endMs: number;
+  readonly text: string;
+};
+
+/** How subtitles look (D-239): white words on a dark box, or white words with a dark outline. */
+export type SubtitleLook = 'box' | 'outline';
+export type SubtitlePlace = 'bottom' | 'top';
+export type SubtitleSize = 'small' | 'medium' | 'large';
+
+export type Subtitles = {
+  readonly lines: readonly SubtitleLine[];
+  /** Off keeps the lines but draws nothing, in the preview or the export. */
+  readonly shown: boolean;
+  readonly look: SubtitleLook;
+  readonly place: SubtitlePlace;
+  readonly size: SubtitleSize;
+  /** The language they were written in, as the service reported it ("en"), when known. */
+  readonly language?: string;
+};
+
 export type ProjectMode = 'showcase' | 'motionAd';
 
 export type Project = {
@@ -519,6 +543,14 @@ export type Project = {
    * it, is no caption.
    */
   readonly caption?: string;
+  /**
+   * Subtitles (D-239): the words said in the design's videos, written out by
+   * the transcription service and shown over the video at the moments they
+   * are said. Video designs only. Optional, so a project saved before it
+   * opens, and saves, exactly as before; read through `readSubtitles`, which
+   * drops anything malformed.
+   */
+  readonly subtitles?: Subtitles;
   /**
    * D-013. Set when the project was expanded from a multi-scene ad template.
    * Provenance only — scenes stay a flat array, exactly as §5 specifies.

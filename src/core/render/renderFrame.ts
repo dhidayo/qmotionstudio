@@ -16,6 +16,7 @@ import { applySceneExtras, hasSceneExtras, sceneExtrasKey, timeElementEffects } 
 import { applyShapeStyles, hasShapeStyles, shapeStylesKey } from './parts';
 import { lockupSpec, logoGeometry, logoLayer } from './logo';
 import { safeBox } from './bounds';
+import { drawSubtitles } from './subtitles';
 import { transitionFn } from './transitions';
 import {
   applyCamera, applyCameraToFrame, drawFrameEffects, frameCamera, fxOf,
@@ -126,6 +127,12 @@ export function renderFrame(
     ctx.setTransform(vp.scale, 0, 0, vp.scale, 0, 0);
     drawFrameEffects(ctx, timelineFx, globalTimeMs, vp.design, palette, px, vp.scale);
     ctx.setTransform(vp.scale, 0, 0, vp.scale, 0, 0);
+  }
+
+  //  4c. Subtitles (D-239): over everything the person made, under the watermark.
+  if (project.subtitles !== undefined) {
+    ctx.setTransform(vp.scale, 0, 0, vp.scale, 0, 0);
+    drawSubtitles(dc, project, vp.design, globalTimeMs);
   }
 
   //  5. Frame post-effects. Grain and vignette belong to the scene's look, so
