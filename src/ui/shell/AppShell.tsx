@@ -30,6 +30,9 @@ import { QuickStart } from '@/ui/onboarding/QuickStart';
 import { markRestoreReady } from '@/ui/onboarding/purposeState';
 import { ContextMenu } from './ContextMenu';
 import { SoundPicker } from '@/ui/audio/SoundPicker';
+import { VoiceOverRecorder } from '@/ui/audio/VoiceOverRecorder';
+import { useVoiceOver } from '@/ui/audio/voiceOver';
+import type { AudioClip } from '@/document/types';
 import { BrandKitMedia } from '@/ui/brand/useBrandKits';
 import { PhotoInputs } from '@/ui/editing/useAddYourPhotos';
 import { SceneTip } from '@/ui/onboarding/SceneTip';
@@ -48,6 +51,9 @@ import { StudioInboxWindow } from './StudioInboxWindow';
 import { InDesignProvider } from '@/ui/editing/InDesignProvider';
 import { StudioSwitcher } from '@/ui/projects/StudioSwitcher';
 import { AiDesignHost } from '@/ai/AiDesignHost';
+
+/** Nothing to hear: the studio while a voice-over is recorded (D-240). */
+const NO_AUDIO: readonly AudioClip[] = [];
 
 /*
  * Opened rarely and heavy — the export pipeline, the project list — so they
@@ -435,7 +441,12 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
    * sounds has changed, so playback is not rescheduled for nothing.
    */
   useSyncExternalStore(media.subscribe, media.getRevision, media.getRevision);
-  useAudioPlayback(clock, playedAudio(project, media.videoSoundOf), media, duration);
+  /*
+   * Silent while a voice-over is being recorded (D-240): the music would
+   * otherwise come out of the speakers and into the microphone.
+   */
+  const recordingVoice = useVoiceOver((s) => s.phase !== 'idle');
+  useAudioPlayback(clock, recordingVoice ? NO_AUDIO : playedAudio(project, media.videoSoundOf), media, duration);
 
   /*
    * §13. Reopen the last project, then keep saving it.
@@ -513,6 +524,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       {/* The pickers, each fetched the first time it opens (D-173). */}
       <LazyWindow open={effectPicker} part={EFFECT_PICKER} props={{}} onFailed={() => { useOverlays.getState().closePicker(); }} />
       <SoundPicker />
+      <VoiceOverRecorder clock={clock} media={media} />
       <LazyWindow open={elementPicker} part={ELEMENT_PICKER} props={{}} onFailed={() => { useOverlays.getState().openElementPicker(null); }} />
       <LazyWindow open={photoPicker} part={PHOTO_PICKER} props={{}} onFailed={() => { useOverlays.getState().openPhotoPicker(null); }} />
       <LazyWindow open={shortcutsOpen} part={SHORTCUTS} props={{}} onFailed={() => { useOverlays.getState().setShortcutsOpen(false); }} />
@@ -523,3 +535,4 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
     </MediaProvider>
   );
 }
+

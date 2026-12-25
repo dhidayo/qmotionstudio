@@ -127,10 +127,12 @@ export function deleteSelection(): boolean {
     return true;
   }
   if (s.selectedAudio !== null) {
-    const sound = soundFor(project.audio.find((c) => c.id === s.selectedAudio)?.mediaId ?? '');
-    s.dispatch(actions.removeAudio(s.selectedAudio));
+    const chosen = project.audio.find((c) => c.id === s.selectedAudio);
+    const sound = soundFor(chosen?.mediaId ?? '');
+    const voice = chosen?.voice === true;
+    s.dispatch(actions.removeAudio(s.selectedAudio, voice ? 'Delete voice-over' : 'Remove music'));
     s.selectAudio(null);
-    s.showToast(`Deleted ${sound ? `“${sound.name}”` : 'the music clip'}. ${undoHint()}`);
+    s.showToast(`Deleted ${voice ? 'the voice-over' : sound ? `“${sound.name}”` : 'the music clip'}. ${undoHint()}`);
     return true;
   }
   if (s.selectedLogo) {
@@ -345,7 +347,7 @@ export function audioMenu(clipId: string, seek: Seek, atMs: number): readonly Me
     { label: 'Move playhead here', onSelect: () => { seek(atMs); } },
     { label: 'Split at playhead', disabled: !inside, onSelect: () => { s.dispatch(actions.splitAudio(clipId, s.playheadMs)); } },
     { kind: 'separator' },
-    { label: sound?.kind === 'effect' ? 'Delete sound' : 'Delete music clip', keys: 'Delete', danger: true, onSelect: () => { s.selectAudio(clipId); deleteSelection(); } },
+    { label: clip?.voice === true ? 'Delete voice-over' : sound?.kind === 'effect' ? 'Delete sound' : 'Delete music clip', keys: 'Delete', danger: true, onSelect: () => { s.selectAudio(clipId); deleteSelection(); } },
   ];
 }
 

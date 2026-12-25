@@ -143,7 +143,7 @@ function MusicClip({
   const openClipMenu = (x: number, y: number, element: HTMLElement): void => {
     selectAudio(clip.id);
     holdStill();
-    openMenu({ x, y, title: sound?.name ?? 'Music', items: audioMenu(clip.id, onSeek, laneMs(x, element)) });
+    openMenu({ x, y, title: lane === 'voice' ? 'Voice-over' : sound?.name ?? 'Music', items: audioMenu(clip.id, onSeek, laneMs(x, element)) });
   };
 
   const laneMs = useCallback(
@@ -291,9 +291,11 @@ function MusicClip({
     }
   }
   const seconds = (length / 1000).toFixed(1);
-  const label = lane === 'sounds'
-    ? `Sound clip, ${name}, ${seconds} seconds`
-    : `Music clip, ${seconds} seconds${looping ? ', loops' : ''}${sound ? `, ${sound.name}` : ''}`;
+  const label = lane === 'voice'
+    ? `Voice-over, ${seconds} seconds`
+    : lane === 'sounds'
+      ? `Sound clip, ${name}, ${seconds} seconds`
+      : `Music clip, ${seconds} seconds${looping ? ', loops' : ''}${sound ? `, ${sound.name}` : ''}`;
 
   return (
     <>
@@ -302,7 +304,7 @@ function MusicClip({
         tabIndex={0}
         aria-pressed={active}
         aria-label={label}
-        title={`${name} · ${seconds}s${looping ? ' · loops' : ''}`}
+        title={lane === 'voice' ? `Voice-over · ${seconds}s` : `${name} · ${seconds}s${looping ? ' · loops' : ''}`}
         data-audio-clip={clip.id}
         onPointerDown={(e) => { begin(e, e.altKey ? 'slip' : 'move'); }}
         onPointerMove={move}
@@ -362,7 +364,18 @@ function MusicClip({
             {sound ? `Loading ${sound.name}…` : 'Decoding…'}
           </span>
         )}
-        {/* Library sounds say which they are: a waveform alone does not. */}
+        {/* Library sounds say which they are: a waveform alone does not. A voice-over says so too (D-240). */}
+        {waveform !== null && lane === 'voice' && (
+          <span
+            className="pointer-events-none absolute left-1.5 top-1/2 max-w-[calc(100%-12px)] -translate-y-1/2 truncate rounded-sm px-1 text-[9px] font-medium leading-[13px]"
+            style={{
+              color: active ? 'var(--c-accent)' : 'var(--c-ink-muted)',
+              background: active ? 'var(--c-accent-soft)' : 'var(--c-panel-alt)',
+            }}
+          >
+            Voice-over{clip.duck === false ? '' : ' · music lowered'}
+          </span>
+        )}
         {waveform !== null && sound && (
           <span
             className="pointer-events-none absolute left-1.5 top-1/2 max-w-[calc(100%-12px)] -translate-y-1/2 truncate rounded-sm px-1 text-[9px] font-medium leading-[13px]"

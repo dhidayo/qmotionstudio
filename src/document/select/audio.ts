@@ -45,10 +45,14 @@ export function fittedClips(clips: readonly AudioClip[], videoMs: number): reado
   return next;
 }
 
-/** Which timeline row a clip sits on: effects from the library on Sounds, the rest on Music. */
-export type AudioLane = 'music' | 'sounds';
+/**
+ * What a clip is, for how it is drawn and named: effects from the library,
+ * voice-over takes (D-240, on the Voice row), and music for the rest.
+ */
+export type AudioLane = 'music' | 'sounds' | 'voice';
 
 export function laneOf(clip: AudioClip): AudioLane {
+  if (clip.voice === true) return 'voice';
   return soundFor(clip.mediaId)?.kind === 'effect' ? 'sounds' : 'music';
 }
 

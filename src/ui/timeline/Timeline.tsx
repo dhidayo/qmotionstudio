@@ -4,6 +4,7 @@ import { PaceButton } from '@/ui/artboard/PaceControl';
 import type { PreviewClock } from '@/core/time/clock';
 import type { Overlay } from '@/document/types';
 import { resolvedAudio, sceneSpans, timelineSpanMs, totalDurationMs } from '@/document/select/timeline';
+import { isVoiceClip } from '@/core/audio/duck';
 import * as actions from '@/document/actions';
 import { posterUrl, summaryFor } from '@/templates/manifest';
 import { MAX_TRACKS } from '@/document/select/tracks';
@@ -399,8 +400,11 @@ export function Timeline({
   // ── The rows in use, and collapsing (D-153) ──────────────────────────────
 
   const used = useMemo(() => timelineRows(project, fx.lanes), [project, fx.lanes]);
-  // The audio as it plays: music and library sounds in one group (D-156, D-162).
-  const audio = useMemo(() => resolvedAudio(project), [project]);
+  // The audio as it plays: music and library sounds in one group (D-156, D-162),
+  // and voice-overs on a row of their own (D-240).
+  const resolved = useMemo(() => resolvedAudio(project), [project]);
+  const audio = useMemo(() => resolved.filter((clip) => !isVoiceClip(clip)), [resolved]);
+  const voice = useMemo(() => resolved.filter(isVoiceClip), [resolved]);
   // The selected layer, and whether it moves: its motion is drawn on its clip (D-162).
   const moving = project.overlays.find((o) => o.id === selectedOverlay && (o.poses?.length ?? 0) >= 2) ?? null;
   // The selected template element's motion, drawn on its scene's clip (D-162).
@@ -865,6 +869,16 @@ export function Timeline({
           {!folded && used.audioRows > 0 && <Row name="audio" label="Audio" height={audioRowsHeight(audio)}>
             <MusicTrack
               clips={audio}
+              durationMs={durationMs}
+              videoMs={videoMs}
+              laneWidth={laneWidth}
+              onSeek={seekTo}
+            />
+          </Row>}
+
+          {!folded && used.voiceRows > 0 && <Row name="voice" label="Voice" height={audioRowsHeight(voice)}>
+            <MusicTrack
+              clips={voice}
               durationMs={durationMs}
               videoMs={videoMs}
               laneWidth={laneWidth}

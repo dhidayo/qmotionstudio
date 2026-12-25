@@ -94,6 +94,8 @@ test('the page, its files and the API carry the security headers', async ({ requ
   expect(headers['x-content-type-options']).toBe('nosniff');
   expect(headers['referrer-policy']).toBeTruthy();
   expect(headers['permissions-policy']).toContain('camera=()');
+  // Voice-overs (D-240): the microphone for this site alone.
+  expect(headers['permissions-policy']).toContain('microphone=(self)');
 
   const studio = await request.get('/studio');
   expect(studio.status()).toBe(200);

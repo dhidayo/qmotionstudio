@@ -421,3 +421,55 @@ describe('looping', () => {
     expect(actions.addAudio(clip, 'Add sound').label).toBe('Add sound');
   });
 });
+
+describe('voice-over takes (D-240)', () => {
+  it('is laid from where it started, at its own length, never looping', () => {
+    const clip = actions.makeVoiceClip('upload:abc:v1', { startMs: 2_345.6, durationMs: 4_000.4 });
+    expect(clip).toMatchObject({
+      mediaId: 'upload:abc:v1',
+      startMs: 2_346,
+      trimStartMs: 0,
+      trimEndMs: 4_000,
+      gainDb: 0,
+      fadeInMs: actions.VOICE_FADE_IN_MS,
+      fadeOutMs: actions.VOICE_FADE_OUT_MS,
+      voice: true,
+    });
+    expect(clip.loop).toBeUndefined();
+    expect(clip.fitsVideo).toBeUndefined();
+    // Lowering the music is the default: the field is simply absent.
+    expect(clip.duck).toBeUndefined();
+  });
+
+  it('is one undo step to add, and one to delete', () => {
+    const take = actions.makeVoiceClip('v', { startMs: 1_000, durationMs: 2_000 });
+    const added = actions.addAudio(take, 'Record voice-over');
+    expect(added.label).toBe('Record voice-over');
+    const project = added.apply(createProject(), scope);
+    expect(project.audio).toHaveLength(1);
+    const removed = actions.removeAudio(take.id, 'Delete voice-over');
+    expect(removed.label).toBe('Delete voice-over');
+    expect(removed.apply(project, scope).audio).toHaveLength(0);
+  });
+
+  it('turns the music lowering off and on again, for voice-overs only', () => {
+    const voiced = withClip({ voice: true });
+    const off = actions.setVoiceDuck('aud_1', false).apply(voiced, scope);
+    expect(clipOf(off).duck).toBe(false);
+    const on = actions.setVoiceDuck('aud_1', true).apply(off, scope);
+    expect('duck' in clipOf(on)).toBe(false);
+    // Already as asked: the same project back, so nothing is recorded in history.
+    expect(actions.setVoiceDuck('aud_1', true).apply(voiced, scope)).toBe(voiced);
+    // Music has no such setting.
+    const music = withClip();
+    expect(actions.setVoiceDuck('aud_1', false).apply(music, scope)).toBe(music);
+  });
+
+  it('keeps being a voice-over when split or moved', () => {
+    const voiced = withClip({ voice: true, duck: false });
+    const moved = actions.setAudioStart('aud_1', 3_000).apply(voiced, scope);
+    expect(clipOf(moved)).toMatchObject({ voice: true, duck: false, startMs: 3_000 });
+    const split = actions.splitAudio('aud_1', 5_000).apply(voiced, scope);
+    expect(split.audio.map((c) => c.voice)).toEqual([true, true]);
+  });
+});

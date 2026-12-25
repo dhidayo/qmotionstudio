@@ -1,5 +1,6 @@
 import type { AudioClip } from '@/document/types';
 import { clipDurationMs, clipEndMs, envelopeFrom, isLooping, sourceMsAt } from './envelope';
+import { duckPoints, duckSpans, isVoiceClip } from './duck';
 
 /**
  * Builds the Web Audio graph for a set of clips (§10).
@@ -27,6 +28,8 @@ export type ScheduledClip = {
   readonly clip: AudioClip;
   readonly source: AudioBufferSourceNode;
   readonly gain: GainNode;
+  /** Lowers this clip under a voice-over (D-240); null when nothing ducks it. */
+  readonly duck: GainNode | null;
 };
 
 export function scheduleClips(
@@ -38,6 +41,12 @@ export function scheduleClips(
 ): ScheduledClip[] {
   const { fromMs, atContextTime } = options;
   const scheduled: ScheduledClip[] = [];
+  /*
+   * Where a voice-over lowers everything else (D-240), worked out once for
+   * all the clips. Its own automation on a gain node of its own, after the
+   * clip's envelope, so a fade and a duck simply multiply.
+   */
+  const ducking = duckPoints(duckSpans(clips), fromMs);
 
   for (const clip of clips) {
     const buffer = lookup(clip.mediaId);
@@ -87,7 +96,18 @@ export function scheduleClips(
     const source = ctx.createBufferSource();
     source.buffer = plan.loop && plan.padToMs !== undefined ? paddedBuffer(ctx, buffer, plan.padToMs) : buffer;
     source.connect(gain);
-    gain.connect(destination);
+    const duck = ducking.length > 0 && !isVoiceClip(clip) ? ctx.createGain() : null;
+    if (duck) {
+      // Project time to context time: `fromMs` is `atContextTime`.
+      const toContext = (atMs: number): number => atContextTime + (atMs - fromMs) / 1000;
+      const [first, ...rest] = ducking;
+      if (first) duck.gain.setValueAtTime(first.gain, atContextTime);
+      for (const point of rest) duck.gain.linearRampToValueAtTime(point.gain, toContext(point.atMs));
+      gain.connect(duck);
+      duck.connect(destination);
+    } else {
+      gain.connect(destination);
+    }
     if (plan.loop) {
       /*
        * The node does the repeating, so a loop costs one source however many
@@ -103,7 +123,7 @@ export function scheduleClips(
       source.start(when, plan.offsetMs / 1000, plan.playMs / 1000);
     }
 
-    scheduled.push({ clip, source, gain });
+    scheduled.push({ clip, source, gain, duck });
   }
 
   return scheduled;
@@ -194,7 +214,7 @@ export function paddedBuffer(ctx: BaseAudioContext, buffer: AudioBuffer, lengthM
 
 /** Stops and disconnects everything a `scheduleClips` call produced. */
 export function stopScheduled(scheduled: readonly ScheduledClip[]): void {
-  for (const { source, gain } of scheduled) {
+  for (const { source, gain, duck } of scheduled) {
     try {
       source.stop();
     } catch {
@@ -203,5 +223,6 @@ export function stopScheduled(scheduled: readonly ScheduledClip[]): void {
     }
     source.disconnect();
     gain.disconnect();
+    duck?.disconnect();
   }
 }

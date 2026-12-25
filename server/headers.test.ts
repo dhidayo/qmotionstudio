@@ -40,6 +40,10 @@ describe('the security headers (D-094, D-187)', () => {
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['Referrer-Policy']).toBe('strict-origin-when-cross-origin');
     expect(headers['Permissions-Policy']).toContain('camera=()');
+    // The microphone for voice-overs, from this site only (D-240).
+    expect(headers['Permissions-Policy']).toContain('microphone=(self)');
+    expect(headers['Permissions-Policy']).not.toContain('microphone=()');
+    expect(headers['Permissions-Policy']).not.toMatch(/microphone=\*/);
     expect(headers['X-Frame-Options']).toBe('DENY');
   });
 

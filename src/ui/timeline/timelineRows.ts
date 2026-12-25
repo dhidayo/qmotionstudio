@@ -1,5 +1,6 @@
 import type { Overlay, Project } from '@/document/types';
 import { packRows } from '@/document/select/audio';
+import { isVoiceClip } from '@/core/audio/duck';
 import { rowCount } from './timelineGeometry';
 
 /**
@@ -19,6 +20,9 @@ import { rowCount } from './timelineGeometry';
  *           (D-103), and the effects in the gaps between their clips — more
  *           lanes only when the effects need them;
  *   Audio   music and library sounds together, overlapping clips stacked.
+ *   Voice   voice-overs recorded in the studio (D-240): the person's own
+ *           voice is the main thing heard over the video, so it has a row
+ *           of its own rather than hiding among the music.
  *
  * Motion has no row at all: a moving layer's motion is drawn on its clip, and
  * a moving template element's on its scene's clip, while it is selected.
@@ -32,6 +36,8 @@ export type TimelineRows = {
   readonly lanes: number;
   /** Rows in the Audio group: music and sounds, overlapping clips stacked (D-156). */
   readonly audioRows: number;
+  /** Rows in the Voice group: voice-over takes, overlapping takes stacked (D-240). */
+  readonly voiceRows: number;
 };
 
 /**
@@ -88,7 +94,8 @@ export function timelineRows(project: Project, effectLanes: number): TimelineRow
   return {
     layerRows,
     lanes: Math.max(layerRows, effectLanes),
-    audioRows: packRows(project.audio).rows,
+    audioRows: packRows(project.audio.filter((clip) => !isVoiceClip(clip))).rows,
+    voiceRows: packRows(project.audio.filter(isVoiceClip)).rows,
   };
 }
 
@@ -100,5 +107,6 @@ export function timelineRows(project: Project, effectLanes: number): TimelineRow
  */
 export function newRowKinds(before: TimelineRows, after: TimelineRows): boolean {
   return (before.lanes === 0 && after.lanes > 0)
-    || (before.audioRows === 0 && after.audioRows > 0);
+    || (before.audioRows === 0 && after.audioRows > 0)
+    || (before.voiceRows === 0 && after.voiceRows > 0);
 }
