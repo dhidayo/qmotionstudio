@@ -45,6 +45,7 @@ import { startCloudSync } from '@/cloud/sync';
 import { VersionHistoryHost } from '@/ui/cloud/VersionHistory';
 import { TeamDesignsHost } from '@/ui/team/TeamDesignsHost';
 import { StudioInboxWindow } from './StudioInboxWindow';
+import { InDesignProvider } from '@/ui/editing/InDesignProvider';
 import { StudioSwitcher } from '@/ui/projects/StudioSwitcher';
 import { AiDesignHost } from '@/ai/AiDesignHost';
 
@@ -486,10 +487,13 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
       <QuickStart />
       {/* Version history (D-195): from the project's menu, signed in. */}
       <VersionHistoryHost />
-      {/* Team designs and their comments (D-202): only while signed in, on a team. */}
-      <TeamDesignsHost ready={restore.phase === 'ready'} />
-      {/* Messages opens the Inbox in a window over the studio (D-218). */}
-      <StudioInboxWindow />
+      {/* A file on a comment or a message can go straight into the open design (D-237). */}
+      <InDesignProvider>
+        {/* Team designs and their comments (D-202): only while signed in, on a team. */}
+        <TeamDesignsHost ready={restore.phase === 'ready'} />
+        {/* Messages opens the Inbox in a window over the studio (D-218). */}
+        <StudioInboxWindow />
+      </InDesignProvider>
       {/* Ctrl+K, or ⌘K on a Mac: find a design and open it, or start one (D-222). */}
       <StudioSwitcher />
       {/* Describe your design (D-230): nothing at all while AI is switched off. */}

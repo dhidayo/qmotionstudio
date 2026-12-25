@@ -63,6 +63,16 @@
 .ib-file-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin: 0 6px; color: var(--c-ink-muted); font-size: 12px; }
 .ib-file-name { overflow: hidden; max-width: 200px; text-overflow: ellipsis; white-space: nowrap; }
 .ib-file-save { color: var(--c-ink); font-weight: 650; text-decoration: underline; text-underline-offset: 2px; }
+/* Use in design (D-237): a button that reads like Save beside it. */
+.ib-file-use {
+  padding: 0; border: 0; background: none; color: var(--c-ink); font: inherit; font-weight: 650;
+  text-decoration: underline; text-underline-offset: 2px; cursor: pointer;
+}
+.ib-file-use:disabled { color: var(--c-ink-muted); cursor: progress; text-decoration: none; }
+.ib-file-status:empty { display: none; }
+.ib-file-status { flex-basis: 100%; color: var(--c-ink); }
+.ib-file-status[data-attachment-use-status="failed"] { color: var(--c-danger); }
 @media (max-width: 760px) {
-  .ib-file-save { display: inline-flex; align-items: center; min-height: 32px; }
+  /* Every target at least 44 pixels on a phone (D-234). */
+  .ib-file-save, .ib-file-use { display: inline-flex; align-items: center; min-height: 44px; }
 }
