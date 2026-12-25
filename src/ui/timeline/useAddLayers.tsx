@@ -19,6 +19,8 @@ import { AUDIO_ACCEPT_ATTRIBUTE, VIDEO_ACCEPT_ATTRIBUTE, useUpload } from '@/ui/
 export function useAddLayers(): {
   addText: () => void;
   pickVideo: () => void;
+  /** Adds clips already in hand, as the chooser would: "Use in design" on a file in a message (D-237). */
+  addVideoFiles: (files: readonly File[]) => Promise<void>;
   canVideo: boolean;
   videoBusy: boolean;
   error: string | null;
@@ -75,6 +77,7 @@ export function useAddLayers(): {
   return {
     addText,
     pickVideo: () => { videoInput.current?.click(); },
+    addVideoFiles,
     canVideo: limits.customMedia,
     videoBusy: videoUpload.busy,
     error: videoUpload.error,
@@ -90,6 +93,8 @@ export function useAddLayers(): {
  */
 export function useMusicUpload(label = 'Add a music track'): {
   pick: () => void;
+  /** Adds tracks already in hand, as the chooser would: "Use in design" on a file in a message (D-237). */
+  addFiles: (files: readonly File[]) => Promise<void>;
   busy: boolean;
   error: string | null;
   input: React.JSX.Element;
@@ -122,5 +127,5 @@ export function useMusicUpload(label = 'Add a music track'): {
       }}
     />
   );
-  return { pick: () => { audioInput.current?.click(); }, busy: state.busy, error: state.error, input };
+  return { pick: () => { audioInput.current?.click(); }, addFiles, busy: state.busy, error: state.error, input };
 }

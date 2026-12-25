@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  ATTACHMENTS_API, ATTACHMENTS_MAX, ATTACHMENT_ACCEPT, attachmentKind, attachmentProblem, attachmentUrl, cleanFileName, fileSize, type Attachment,
+  ATTACHMENTS_API, ATTACHMENTS_MAX, ATTACHMENT_ACCEPT, attachmentKind, attachmentProblem, attachmentUrl, cleanFileName, fileSize,
+  type Attachment, type AttachmentKind,
 } from './attachmentRules';
+import { IN_DESIGN_ADDED, IN_DESIGN_FAILED, IN_DESIGN_LABEL, attachmentFile, useInDesign, type InDesign } from './inDesign';
 import './attachments.css';
 
 /**
@@ -9,7 +11,8 @@ import './attachments.css';
  * waiting under the box, and the files on a sent message or comment.
  *
  * Pictures show as pictures, clips play in place, sounds play in place; each
- * has Save, so it can be added to a design from the person's own files.
+ * has Save, so it can be added to a design from the person's own files. In
+ * the studio, a file the open design can take also has Use in design (D-237).
  */
 
 export type Upload = { readonly ok: true; readonly attachment: Attachment } | { readonly ok: false; readonly message: string };
@@ -156,8 +159,45 @@ export function DraftList({ drafts, onRemove }: { readonly drafts: readonly Draf
   );
 }
 
+type UseState = 'idle' | 'busy' | 'added' | 'failed';
+
+/** "Use in design" on one file (D-237): read with the person's session, then added as if from the device. */
+function UseInDesign({ attachment, kind, inDesign }: {
+  readonly attachment: Attachment;
+  readonly kind: AttachmentKind;
+  readonly inDesign: InDesign;
+}): React.JSX.Element {
+  const [state, setState] = useState<UseState>('idle');
+  const use = async (): Promise<void> => {
+    setState('busy');
+    const file = await attachmentFile(attachment);
+    const added = file !== null && await inDesign.add(file, kind);
+    setState(added ? 'added' : 'failed');
+  };
+  return (
+    <>
+      <button
+        type="button"
+        className="ib-file-use"
+        disabled={state === 'busy'}
+        aria-busy={state === 'busy'}
+        aria-label={`${IN_DESIGN_LABEL}: ${attachment.name}`}
+        onClick={() => { void use(); }}
+        data-attachment-use
+      >
+        {state === 'busy' ? 'Adding…' : IN_DESIGN_LABEL}
+      </button>
+      <span className="ib-file-status" role="status" data-attachment-use-status={state}>
+        {state === 'added' ? IN_DESIGN_ADDED : state === 'failed' ? IN_DESIGN_FAILED : ''}
+      </span>
+    </>
+  );
+}
+
 /** The files on a sent message or comment. */
 export function AttachmentList({ attachments }: { readonly attachments: readonly Attachment[] | undefined }): React.JSX.Element | null {
+  // The studio's open design, if there is one: only there can a file be used in it (D-237).
+  const inDesign = useInDesign();
   if (attachments === undefined || attachments.length === 0) return null;
   return (
     <ul className="ib-files" data-attachments>
@@ -176,6 +216,7 @@ export function AttachmentList({ attachments }: { readonly attachments: readonly
               <span className="ib-file-name">{a.name}</span>
               <span>{fileSize(a.bytes)}</span>
               <a href={attachmentUrl(a.id, true)} download={a.name} className="ib-file-save" aria-label={`Save ${a.name}`} data-attachment-save>Save</a>
+              {inDesign !== null && kind !== null && inDesign.accepts(kind) && <UseInDesign attachment={a} kind={kind} inDesign={inDesign} />}
             </span>
           </li>
         );
