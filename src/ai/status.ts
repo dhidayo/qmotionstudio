@@ -16,6 +16,9 @@ type AiState = {
   /** "Describe your design" is open. */
   readonly describing: boolean;
   readonly setDescribing: (open: boolean) => void;
+  /** "Change it by asking" is open (D-238). */
+  readonly changing: boolean;
+  readonly setChanging: (open: boolean) => void;
   readonly setCredits: (credits: AiCredits) => void;
   readonly refresh: () => Promise<void>;
 };
@@ -24,6 +27,8 @@ export const useAi = create<AiState>((set, get) => ({
   status: { enabled: false },
   describing: false,
   setDescribing: (describing) => { set({ describing }); },
+  changing: false,
+  setChanging: (changing) => { set({ changing }); },
   setCredits: (credits) => {
     const { status } = get();
     if (status.enabled && status.signedIn) set({ status: { ...status, credits } });
@@ -42,6 +47,14 @@ export const DESCRIBE_HINT = 'Three designs made from your words';
 
 export function openDescribeDesign(): void {
   useAi.getState().setDescribing(true);
+}
+
+/** "Change it by asking" (D-238), in the menu beside Describe your design. */
+export const CHANGE_LABEL = 'Change it by asking…';
+export const CHANGE_HINT = 'Say what to change in this design';
+
+export function openChangeByAsking(): void {
+  useAi.getState().setChanging(true);
 }
 
 /** "1 Jan", the day the credits start again. */

@@ -37,7 +37,7 @@ import { goHome } from '@/ui/shell/goHome';
 import { openSwitcher } from '@/switcher/switcherState';
 import { inertWhen, useViewOnly, VIEW_ONLY_DIM } from '@/ui/team/viewOnly';
 import { ViewOnlyNote } from '@/ui/team/ViewOnlyNote';
-import { DESCRIBE_HINT, DESCRIBE_LABEL, aiOffered, openDescribeDesign, useAi } from '@/ai/status';
+import { CHANGE_HINT, CHANGE_LABEL, DESCRIBE_HINT, DESCRIBE_LABEL, aiOffered, openChangeByAsking, openDescribeDesign, useAi } from '@/ai/status';
 
 /**
  * Every phone panel, one at a time, each a bottom sheet (D-109). The panels
@@ -266,6 +266,7 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
         {/* AI design (D-230): only while it is switched on. */}
         {aiOn && row(DESCRIBE_LABEL, () => { onClose(); openDescribeDesign(); }, DESCRIBE_HINT)}
+        {aiOn && row(CHANGE_LABEL, () => { onClose(); openChangeByAsking(); }, CHANGE_HINT)}
         {/* The quick switcher (D-222): find a design and open it; Manage designs is in it. */}
         {row('Find a design', () => { onClose(); openSwitcher(); })}
         {/* Home (D-213, D-215): also the logo in the bar, on every phone and plan (D-231). */}

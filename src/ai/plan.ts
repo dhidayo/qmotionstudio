@@ -58,6 +58,14 @@ export type PlanContext = {
   readonly kit: PlanKit | null;
   readonly workspace: WorkspaceId;
   readonly facts?: readonly TemplateFact[];
+  /**
+   * Designs the open design already uses ("Change it by asking", D-238):
+   * kept even when unlisted or past the person's tier, so a change never
+   * swaps a scene nobody asked about. The shape must still fit.
+   */
+  readonly keep?: ReadonlySet<string>;
+  /** The most scenes a video may have; a change keeps a video that has grown past the usual eight. */
+  readonly maxScenes?: number;
 };
 
 export type ValidScene = {
@@ -106,7 +114,9 @@ const isPurpose = (mode: 'image' | 'video', purpose: string): boolean =>
   (mode === 'image' ? (DESIGN_PURPOSES as readonly string[]) : (VIDEO_PURPOSES as readonly string[])).includes(purpose);
 
 function usable(fact: TemplateFact | undefined, ctx: PlanContext): boolean {
-  return fact !== undefined && fact.listed && (ctx.tier === 'pro' || fact.tier === 'free') && fact.aspects.includes(ctx.aspect);
+  if (fact === undefined || !fact.aspects.includes(ctx.aspect)) return false;
+  if (ctx.keep?.has(fact.id) === true) return true;
+  return fact.listed && (ctx.tier === 'pro' || fact.tier === 'free');
 }
 
 function asDesign(fact: TemplateFact | undefined): DesignFact | undefined {
@@ -311,8 +321,9 @@ export function validatePlan(raw: DesignPlan, ctx: PlanContext): ValidPlan {
       if (asked.length > film.beats.length) fixes.push(`dropped ${String(asked.length - film.beats.length)} scenes past the film's beats`);
       if (!isPurpose('video', purpose)) purpose = film.purpose;
     } else {
-      if (asked.length > MAX_VIDEO_SCENES) fixes.push(`kept the first ${String(MAX_VIDEO_SCENES)} of ${String(asked.length)} scenes`);
-      scenes = asked.slice(0, MAX_VIDEO_SCENES).map((said, index) => {
+      const most = Math.max(MAX_VIDEO_SCENES, ctx.maxScenes ?? 0);
+      if (asked.length > most) fixes.push(`kept the first ${String(most)} of ${String(asked.length)} scenes`);
+      scenes = asked.slice(0, most).map((said, index) => {
         const design = pickDesign(said.templateId, purpose, ctx, facts);
         if (said.templateId !== design.id) fixes.push(`design "${said.templateId}" → ${design.id}`);
         const kind: PlanTransition = (PLAN_TRANSITIONS as readonly string[]).includes(said.transition) ? said.transition : 'crossFade';

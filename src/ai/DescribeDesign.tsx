@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { ASPECTS, type Aspect } from '@/core/types';
 import type { Project } from '@/document/types';
-import { kitPalette, type BrandKit } from '@/brand/kit';
+import { kitPalette } from '@/brand/kit';
 import { newDesignKit } from '@/brand/kitStore';
 import { getTier } from '@/entitlements';
 import { readWorkspace } from '@/state/workspace';
@@ -9,7 +9,8 @@ import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { askForDesigns } from './api';
 import { fallbackPlans, validatePlans, type PlanContext } from './plan';
 import { planToProject } from './planToProject';
-import { MAX_PROMPT_CHARS, type BrandSummary } from './prompt';
+import { brandSummary } from './change';
+import { MAX_PROMPT_CHARS } from './prompt';
 import { creditWords, resetDay, useAi } from './status';
 import { VariationsPicker } from './VariationsPicker';
 
@@ -33,17 +34,6 @@ const SHAPE_WORDS: Readonly<Record<Aspect, string>> = {
 };
 
 const EXAMPLE = 'A poster for my bakery’s new sourdough loaf, baked every Friday in Yaba. Warm and homely.';
-
-function brandSummary(kit: BrandKit | null): BrandSummary | null {
-  if (kit === null) return null;
-  return {
-    colours: kit.colours.slice(0, 6),
-    fontHeadline: kit.fontHeadline,
-    fontBody: kit.fontBody,
-    handle: kit.handle,
-    hasLogo: kit.logo !== null && kit.logo.mediaId !== null,
-  };
-}
 
 type Made = { readonly projects: readonly Project[]; readonly fallback: boolean };
 

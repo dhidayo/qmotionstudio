@@ -60,6 +60,14 @@ export type PlanResponse = {
   readonly variations: readonly DesignPlan[];
 };
 
+/** "Change it by asking" (D-238): the open design's plan, changed as asked, or a reason to decline. */
+export type ChangeResponse = {
+  /** Empty when the change is fine; otherwise a short reason it was declined. */
+  readonly declined: string;
+  /** The whole plan after the change; things not asked about are as they were. */
+  readonly plan: DesignPlan;
+};
+
 export type CaptionResponse = {
   readonly declined: string;
   readonly caption: string;
@@ -108,6 +116,12 @@ const DESIGN_PLAN_SCHEMA = object({
 export const PLAN_RESPONSE_SCHEMA: Record<string, unknown> = object({
   declined: string,
   variations: { type: 'array', items: DESIGN_PLAN_SCHEMA },
+});
+
+/** `output_config.format.schema` for "Change it by asking" (D-238): one plan, always given, even with a decline. */
+export const CHANGE_RESPONSE_SCHEMA: Record<string, unknown> = object({
+  declined: string,
+  plan: DESIGN_PLAN_SCHEMA,
 });
 
 /** `output_config.format.schema` for "Write a caption". */

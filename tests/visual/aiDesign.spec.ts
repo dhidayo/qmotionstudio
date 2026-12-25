@@ -12,7 +12,7 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 
 const SHOTS = process.env['AI_SHOTS'];
 const IMAGE = '/?template=type-typewriter&aspect=4:5';
-const credits = (used: number): Record<string, unknown> => ({ used, allowance: 30, remaining: 30 - used, resetsAt: Date.UTC(2027, 0, 1), costs: { design: 10, caption: 1 } });
+const credits = (used: number): Record<string, unknown> => ({ used, allowance: 30, remaining: 30 - used, resetsAt: Date.UTC(2027, 0, 1), costs: { design: 10, caption: 1, change: 3 } });
 
 const scene = (templateId: string, texts: Record<string, string>): Record<string, unknown> => ({
   templateId, durationMs: 5000, transition: 'cut', photos: 'samples', photoCount: 1,

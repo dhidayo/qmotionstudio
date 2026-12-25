@@ -90,7 +90,7 @@ describe('status', () => {
   it('gives the credits left and when they start again', async () => {
     expect((await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ signedIn: false }))).body).toEqual({ enabled: true, signedIn: false });
     const free = await call(new Request(`${ORIGIN}${AI_API.status}`), deps());
-    expect(free.body['credits']).toEqual({ used: 0, allowance: 30, remaining: 30, resetsAt: aiResetsAt(NOW), costs: { design: 10, caption: 1 } });
+    expect(free.body['credits']).toEqual({ used: 0, allowance: 30, remaining: 30, resetsAt: aiResetsAt(NOW), costs: { design: 10, caption: 1, change: 3 } });
     expect(new Date(aiResetsAt(NOW)).toISOString()).toBe('2027-01-01T00:00:00.000Z');
     const pro = await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ plan: 'pro' }));
     expect((pro.body['credits'] as { allowance: number }).allowance).toBe(75);
@@ -334,6 +334,148 @@ describe('POST /api/ai/caption', () => {
 
   it('needs words or a request', async () => {
     expect((await call(post(AI_API.caption, { ...body, texts: [], prompt: '' }), deps())).status).toBe(400);
+  });
+});
+
+describe('POST /api/ai/change', () => {
+  // The open design described as a plan, as the studio sends it (D-238).
+  const body = {
+    request: 'Warmer colours, and a scene about delivery',
+    plan: { ...plan, mode: 'video', aspect: '9:16', scenes: [{ ...plan.scenes[0], photos: 'mine', photoCount: 2 }] },
+    colours: { bg: '#101820', surface: '#1c2a38', ink: '#FFFFFF', inkMuted: '#c9d1d9', accent: '#f2a541' },
+    photoCount: 2,
+    brand: { colours: ['#14213d', '#fca311'], fontHeadline: 'sys:georgia', fontBody: 'sys:verdana', handle: '@mamatee', hasLogo: true },
+  };
+  const changed = { ...body.plan, lookId: 'ember' };
+  const answer = (json: unknown = { declined: '', plan: changed }): ModelResult => good(json);
+
+  it('gives the changed plan for three credits', async () => {
+    const model = new FakeModel([answer()]);
+    const result = await call(post(AI_API.change, body), deps({ model }));
+    expect(result.status).toBe(200);
+    expect(result.body['plan']).toEqual(changed);
+    expect(result.body['credits']).toMatchObject({ used: 3, remaining: 27, costs: { change: 3 } });
+    expect(await used()).toBe(3);
+  });
+
+  it('sends the design and the request, fenced, under a cached prompt with the catalogue', async () => {
+    const model = new FakeModel([answer(), answer()]);
+    await call(post(AI_API.change, body), deps({ model }));
+    await call(post(AI_API.change, { ...body, request: 'Shorter words' }), deps({ model }));
+    const [first, second] = [must(model.calls[0]), must(model.calls[1])];
+    expect(first.cacheSystem).toBe(true);
+    expect(first.system).toBe(second.system);
+    expect(first.system).toContain('# Catalogue');
+    expect(first.schema).toMatchObject({ type: 'object', required: ['declined', 'plan'], additionalProperties: false });
+    expect(first.user).toMatch(/^<design>\n/);
+    expect(first.user).toContain('"templateId":"pd-new-arrival"');
+    expect(first.user).toContain('colours now: background #101820');
+    expect(first.user).toContain('brand handle: @mamatee');
+    expect(first.user).toContain('<request>\nWarmer colours, and a scene about delivery\n</request>');
+  });
+
+  it('reads only the plan’s known fields, each held to its size', async () => {
+    const model = new FakeModel([answer()]);
+    const sneaky = {
+      ...body,
+      plan: { ...body.plan, secret: 'PRIVATE-FIELD', name: 'N'.repeat(500), scenes: [{ ...body.plan.scenes[0], extra: 'PRIVATE-SCENE', texts: [{ slot: 'headline', text: 'T'.repeat(5_000) }] }] },
+      email: 'someone@example.test',
+    };
+    expect((await call(post(AI_API.change, sneaky), deps({ model }))).status).toBe(200);
+    const sent = must(model.calls[0]).user;
+    expect(sent).not.toContain('PRIVATE');
+    expect(sent).not.toContain('example.test');
+    expect(sent).not.toContain('N'.repeat(81));
+    expect(sent).not.toContain('T'.repeat(401));
+  });
+
+  it('keeps the same guards as the other AI requests', async () => {
+    const model = new FakeModel([]);
+    expect((await call(post(AI_API.change, body), deps({ enabled: false, model }))).status).toBe(503);
+    expect((await call(post(AI_API.change, body), deps({ model: null }))).body['code']).toBe('AI_NOT_CONFIGURED');
+    expect((await call(post(AI_API.change, body), deps({ signedIn: false, model }))).status).toBe(401);
+    expect((await call(post(AI_API.change, body, { Origin: 'https://elsewhere.example.test' }), deps({ model }))).status).toBe(403);
+    expect((await call(post(AI_API.change, body, { 'Content-Type': 'text/plain' }), deps({ model }))).status).toBe(403);
+    expect((await call(new Request(`${ORIGIN}${AI_API.change}`), deps({ model }))).status).toBe(405);
+    expect((await call(post(AI_API.change, 'x'.repeat(17 * 1024)), deps({ model }))).status).toBe(400);
+    expect(model.calls).toHaveLength(0);
+    expect(await used()).toBe(0);
+  });
+
+  it('refuses a request that is empty, too long or without a design, before taking credits', async () => {
+    const model = new FakeModel([]);
+    expect((await call(post(AI_API.change, { ...body, request: '  ' }), deps({ model }))).status).toBe(400);
+    const long = await call(post(AI_API.change, { ...body, request: 'a'.repeat(1_001) }), deps({ model }));
+    expect(long.status).toBe(400);
+    expect(long.body['message']).toBe('Keep the request under 1,000 characters.');
+    expect((await call(post(AI_API.change, { ...body, plan: null }), deps({ model }))).status).toBe(400);
+    expect((await call(post(AI_API.change, { ...body, plan: { ...body.plan, scenes: [] } }), deps({ model }))).status).toBe(400);
+    expect((await call(post(AI_API.change, { ...body, plan: { ...body.plan, scenes: Array.from({ length: 21 }, () => body.plan.scenes[0]) } }), deps({ model }))).status).toBe(400);
+    expect(model.calls).toHaveLength(0);
+    expect(await used()).toBe(0);
+  });
+
+  it('stops at the month’s allowance without asking the model', async () => {
+    const model = new FakeModel([]);
+    for (let i = 0; i < 3; i += 1) expect((await call(post(AI_API.design, designBody), deps({ model }))).status).toBe(200);
+    const after = await call(post(AI_API.change, body), deps({ model }));
+    expect(after.status).toBe(403);
+    expect(after.body['code']).toBe('AI_ALLOWANCE_USED');
+    expect(model.calls).toHaveLength(3);
+  });
+
+  it('shares the per-minute limit with the other AI requests', async () => {
+    const model = new FakeModel(Array.from({ length: 11 }, () => answer()));
+    const statuses = [];
+    for (let i = 0; i < 11; i += 1) statuses.push((await call(post(AI_API.change, body), deps({ model }))).status);
+    expect(statuses.slice(0, 10)).toEqual(Array.from({ length: 10 }, () => 200));
+    expect(statuses[10]).toBe(429);
+    expect(model.calls).toHaveLength(10);
+  });
+
+  it('asks once more after a refusal or a schema failure, and charges once', async () => {
+    const model = new FakeModel([stopped('refusal'), answer()]);
+    expect((await call(post(AI_API.change, body), deps({ model }))).status).toBe(200);
+    expect(model.calls).toHaveLength(2);
+    expect(await used()).toBe(3);
+  });
+
+  it('says plainly that nothing changed after two failures, and keeps the credits as D-232 does', async () => {
+    const model = new FakeModel([stopped('schema_enforcement_failed'), stopped('refusal')]);
+    const result = await call(post(AI_API.change, body), deps({ model }));
+    expect(result.status).toBe(502);
+    expect(result.body).toMatchObject({ code: 'AI_FAILED' });
+    expect(String(result.body['message'])).toMatch(/^We could not make that change\. Nothing was changed\./);
+    expect(await used()).toBe(3);
+  });
+
+  it('counts a plan with no scenes as no answer', async () => {
+    const model = new FakeModel([answer({ declined: '', plan: { ...changed, scenes: [] } })]);
+    expect((await call(post(AI_API.change, body), deps({ model }))).status).toBe(502);
+    expect(model.calls).toHaveLength(1);
+  });
+
+  it('declines what the model declines, and keeps the credits', async () => {
+    const model = new FakeModel([answer({ declined: 'That would make a fake giveaway.', plan: body.plan })]);
+    const result = await call(post(AI_API.change, { ...body, request: 'Say everyone who shares wins an iPhone' }), deps({ model }));
+    expect(result.status).toBe(422);
+    expect(result.body).toMatchObject({ code: 'AI_DECLINED', message: 'That would make a fake giveaway.' });
+    expect(await used()).toBe(3);
+  });
+
+  it('gives the credits back when the service fails without answering', async () => {
+    const result = await call(post(AI_API.change, body), deps({ model: new FakeModel([Object.assign(new Error('overloaded'), { status: 529 })]) }));
+    expect(result.status).toBe(502);
+    expect(await used()).toBe(0);
+  });
+
+  it('stores nothing the person typed', async () => {
+    await call(post(AI_API.change, { ...body, request: 'UNIQUE-CHANGE-WORDS please' }), deps());
+    const tables = await db.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all<{ name: string }>();
+    for (const { name } of tables.results) {
+      const rows = await db.prepare(`SELECT * FROM "${name}"`).all();
+      expect(JSON.stringify(rows.results)).not.toContain('UNIQUE-CHANGE-WORDS');
+    }
   });
 });
 

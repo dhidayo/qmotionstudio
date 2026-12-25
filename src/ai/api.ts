@@ -1,4 +1,4 @@
-import type { Aspect } from '@/core/types';
+import type { Aspect, Palette } from '@/core/types';
 import type { CaptionResponse, DesignPlan } from './schema';
 import type { BrandSummary } from './prompt';
 
@@ -17,6 +17,8 @@ export const AI_API = {
   design: '/api/ai/design',
   /** POST: a caption for a design. */
   caption: '/api/ai/caption',
+  /** POST: the open design's plan, changed as the person asked (D-238). */
+  change: '/api/ai/change',
 } as const;
 
 /** The longest description or caption request, in characters. */
@@ -24,6 +26,10 @@ export const MAX_PROMPT_CHARS = 2_000;
 /** The words on a design sent for a caption: at most this many, each at most so long. */
 export const MAX_CAPTION_TEXTS = 20;
 export const MAX_CAPTION_TEXT_CHARS = 200;
+/** The longest "Change it by asking" request, in characters (D-238). */
+export const MAX_CHANGE_CHARS = 1_000;
+/** The most scenes a described design may have: a video can grow past the eight a new one starts with. */
+export const MAX_CHANGE_SCENES = 20;
 
 export type AiCredits = {
   readonly used: number;
@@ -32,7 +38,7 @@ export type AiCredits = {
   /** When the count starts again, ms since 1970. */
   readonly resetsAt: number;
   /** What one use of each takes. */
-  readonly costs: { readonly design: number; readonly caption: number };
+  readonly costs: { readonly design: number; readonly caption: number; readonly change: number };
 };
 
 export type AiStatus =
@@ -48,6 +54,23 @@ export type DesignAnswer =
 export type CaptionAnswer =
   | { readonly ok: true; readonly caption: CaptionResponse; readonly credits: AiCredits }
   | { readonly ok: false; readonly code: string; readonly message: string; readonly credits?: AiCredits };
+
+export type ChangeAnswer =
+  | { readonly ok: true; readonly plan: DesignPlan; readonly credits: AiCredits }
+  | { readonly ok: false; readonly code: string; readonly message: string; readonly credits?: AiCredits };
+
+/**
+ * What "Change it by asking" sends (D-238): the request, the open design
+ * described as a plan, its colours now, the brand kit's summary and how many
+ * photos of their own the person has. Never the photos, videos, sounds or logo.
+ */
+export type ChangeAsk = {
+  readonly request: string;
+  readonly plan: DesignPlan;
+  readonly colours: Palette;
+  readonly photoCount: number;
+  readonly brand: BrandSummary | null;
+};
 
 export type DesignAsk = {
   readonly prompt: string;
@@ -82,7 +105,10 @@ function credits(value: unknown): AiCredits | undefined {
   const c = value as Record<string, unknown>;
   const costs = (c['costs'] ?? {}) as Record<string, unknown>;
   const n = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
-  return { used: n(c['used']), allowance: n(c['allowance']), remaining: n(c['remaining']), resetsAt: n(c['resetsAt']), costs: { design: n(costs['design']), caption: n(costs['caption']) } };
+  return {
+    used: n(c['used']), allowance: n(c['allowance']), remaining: n(c['remaining']), resetsAt: n(c['resetsAt']),
+    costs: { design: n(costs['design']), caption: n(costs['caption']), change: n(costs['change']) },
+  };
 }
 
 export async function fetchAiStatus(fetcher: typeof fetch = fetch): Promise<AiStatus> {
@@ -134,6 +160,16 @@ export async function askForDesigns(ask: DesignAsk, fetcher: typeof fetch = fetc
   const variations = answer.body['variations'];
   if (c === undefined || !Array.isArray(variations)) return failure({});
   return { ok: true, variations: variations as DesignPlan[], fallback: answer.body['fallback'] === true, credits: c };
+}
+
+export async function askForChange(ask: ChangeAsk, fetcher: typeof fetch = fetch): Promise<ChangeAnswer> {
+  const answer = await post(AI_API.change, ask, fetcher);
+  if (answer === null) return UNREACHABLE;
+  if (answer.status !== 200) return failure(answer.body);
+  const c = credits(answer.body['credits']);
+  const plan = answer.body['plan'];
+  if (c === undefined || plan === null || typeof plan !== 'object' || Array.isArray(plan)) return failure({});
+  return { ok: true, plan: plan as DesignPlan, credits: c };
 }
 
 export async function askForCaption(ask: CaptionAsk, fetcher: typeof fetch = fetch): Promise<CaptionAnswer> {
