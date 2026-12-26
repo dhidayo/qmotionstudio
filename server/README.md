@@ -250,7 +250,7 @@ owner's steps and the keys: `docs/social-posting.md`.
 | `GET /api/social/media/:id/file?e=&s=` | anyone with the signed address | the file, for two hours, for a platform to fetch |
 | `POST /api/social/posts`, `GET …/:id` | its owner | post a file to up to six accounts; how each is going |
 
-## Subtitles (D-239), switched off
+## Subtitles (D-239): on for the test version, off on the live site
 
 `ai/subtitles.ts`, `ai/transcriber.ts`. The words said in a video design,
 written out by Cloudflare's Workers AI (`@cf/openai/whisper-large-v3-turbo`)
@@ -260,6 +260,15 @@ no key. The `dev` environment has no binding: a local run, and the browser
 tests, see subtitles as off. Off unless `CAPTIONS_ENABLED` is `"1"` and the
 binding exists; while off, status says `{ enabled: false }` and the studio shows
 nothing of it, though subtitles already in a design are still drawn and exported.
+
+The owner approved the privacy and terms wording on 26 December 2026 (D-245);
+it is published in `src/legal/content/privacy.tsx` and `terms.tsx`. The test
+version (`env.staging`) now has `CAPTIONS_ENABLED` and `AI_DESIGN_ENABLED` set
+to `"1"`. Subtitles need no key and work there at once. Describe your design,
+Change it by asking and Write a caption also need the `ANTHROPIC_API_KEY`
+secret on `qms-accounts-staging`, which is not added yet: until it is, AI status
+says `{ enabled: false }` and the studio hides them. The live Worker keeps both
+switches at `"0"` until the lawyer review and launch.
 
 The studio sends one clip's sound as 16-bit mono WAV at 16 kHz, at most two
 minutes a request (ten minutes in all). Each request takes one AI credit a

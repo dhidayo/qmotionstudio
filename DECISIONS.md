@@ -5908,9 +5908,9 @@ Two gaps were left by the last round of features:
 
 ## Approved by the owner (26 December 2026)
 
-The cookie and storage policy (`src/legal/content/cookies.tsx`, the list of things kept in the browser) needs two new lines. They are **not** in this commit, because the legal pages are the owner's to approve. Until they are added, the storage audit unit test (`src/legal/storageAudit.test.ts`) fails on purpose, naming these two keys. Both are necessary and functional, and the promise of no analytics, advertising or tracking still holds.
+The owner approved two new lines for the cookie and storage policy (`src/legal/content/cookies.tsx`) on 26 December 2026, and they were added in commit 2850c3e; the storage audit unit test passes. Both are necessary and functional, and the promise of no analytics, advertising or tracking still holds.
 
-Proposed wording, in the policy's own columns (key, where kept, what it is for, how long it lasts):
+The approved wording, in the policy's own columns (key, where kept, what it is for, how long it lasts):
 
 1. **`ms.voiceHeadphones`**, kept on this device (local storage).
    - *What it is for:* "That you said you wear headphones when recording a voice-over, so the design is heard while you record. Holds only the word on."
@@ -5919,7 +5919,7 @@ Proposed wording, in the policy's own columns (key, where kept, what it is for, 
    - *What it is for:* "When you use Add to a design in the Inbox: which file and which design, so the studio can add the file once the design opens. Holds the file's id, name and type, never the file itself."
    - *How long it lasts:* "Until the studio opens, ten minutes at most, or you close the tab"
 
-As code, ready to paste beside the `ms.previews` line:
+As added beside the `ms.previews` line:
 
 ```tsx
   { necessary: true, key: 'ms.voiceHeadphones', where: 'local', purpose: 'That you said you wear headphones when recording a voice-over, so the design is heard while you record. Holds only the word on.', lasts: 'Until you change it or clear site data' },
@@ -5938,3 +5938,30 @@ As code, ready to paste beside the `ms.previews` line:
 
 
 No database changes, no new dependencies, and no change to the security headers.
+
+## D-245 — the AI privacy and terms wording approved and published; AI on for the test version
+
+**Date:** 26 December 2026. **Status:** done; AI on for the test version only.
+
+**What the owner decided.** The owner approved the privacy and terms wording in `docs/ai-privacy-draft.md` (D-230, D-238, D-239), with the bracketed values as written, and the provisional defaults left open by the last four features:
+
+- the yellow word highlight for word-by-word subtitles, with the brand accent used only at 7:1 contrast or better (D-243);
+- Add to a design listing up to 8 of the person's own recent designs (D-244);
+- every AI switch on the admin page starting on (D-242).
+
+**What changed.**
+
+1. **Privacy policy** (`src/legal/content/privacy.tsx`): two new sections, *AI design and captions* (`#ai-features`) and *Subtitles* (`#subtitles`), word for word from the approved draft. Anthropic is added to the list of companies that help us, and Cloudflare's row now names Workers AI and the sound of a clip chosen for subtitles. One row is added to the lawful-basis table: what you send to the AI features, to make what you ask for, under contract. That row is new wording, consistent with the approved sections, for the lawyer to see.
+2. **Terms** (`src/legal/content/terms.tsx`): a new *AI features* section (`#ai`), word for word from the approved draft, ending with a link to the privacy section.
+3. **The date** at the top of every legal page is now 26 December 2026.
+4. **In the studio**: the notes beside Describe your design, Change it by asking and Add subtitles end with "How we handle it", a link to the matching privacy section that opens in a new tab, like every legal link in the studio (`PrivacySectionLink` in `src/ui/shell/LegalLinks.tsx`). Write a caption's note is a button tooltip, which cannot hold a link, and is unchanged.
+5. **Switches**: `AI_DESIGN_ENABLED` and `CAPTIONS_ENABLED` are `"1"` under `env.staging` in `wrangler.jsonc`. Subtitles need no key and work at once. Describe, Change and Caption also need the `ANTHROPIC_API_KEY` secret on `qms-accounts-staging`; until it is added the AI status says off and the studio hides them. The live Worker and the dev environment keep both at `"0"`.
+
+**Still to do before the live launch.** The lawyer review of the new sections, and the checks listed at the top of `docs/ai-privacy-draft.md`: a data processing agreement with Anthropic, the transfer basis, and Cloudflare's current Workers AI terms.
+
+### Considered and not done
+
+- **Switching AI on for the live site.** It waits for the lawyer review and the launch (D-233).
+- **A summary line for the AI features at the top of the privacy policy.** The approved wording has none, so none was written.
+- **Adding the key.** A secret is the owner's to add in Cloudflare, never in the repository or the chat.
+

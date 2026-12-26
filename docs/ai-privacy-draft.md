@@ -1,10 +1,10 @@
-# AI design: proposed privacy and terms wording (draft, D-230, D-238, D-239)
+# AI design: privacy and terms wording (approved, D-230, D-238, D-239, D-245)
 
-**Status: a draft for the owner to approve. Not live.** The live privacy notice and terms are unchanged. AI design stays switched off (`AI_DESIGN_ENABLED` unset, or "0" on the test version) until this wording, or the owner's version of it, is approved and published, and until a key is added. Subtitles (D-239) stay switched off (`CAPTIONS_ENABLED` "0") until their wording below is approved and published.
+**Status: approved by the owner on 26 December 2026 (D-245) and published** in `src/legal/content/privacy.tsx` (sections `ai-features` and `subtitles`) and `src/legal/content/terms.tsx` (section `ai`). The bracketed values were approved as written. This file is kept as the record of the approved wording. AI is on for the test version only; the live site stays off until the lawyer review and launch.
 
-The sections below are written to drop into the privacy notice and the terms. Words in square brackets are for the owner or a lawyer to settle.
+The sections below are the wording as approved. Words in square brackets were for the owner or a lawyer to settle; the owner approved them as written.
 
-Before publishing, check:
+Still to check before the live launch (lawyer review):
 
 - Anthropic's current commercial terms and data processing addendum, which this summary relies on. The retention periods below are Anthropic's published defaults for API customers when this was written. The model chosen needs Anthropic's standard 30-day retention; it cannot be used with zero data retention. (This checklist is for the owner; the wording below names no model.)
 - That a data processing agreement with Anthropic is in place, and Anthropic is added to the list of processors.
@@ -90,10 +90,10 @@ Change it by asking (D-238):
 
 > Your request and this design's words, layouts, colours, fonts, music and caption are sent to Anthropic, our AI provider, to make the change, with your brand's colours, fonts and handle and how many photos you have. Your photos, videos, logo and recordings are not sent. Do not include personal details such as phone numbers, addresses or other people's names. We keep only how many credits you use.
 
-When the notice is published, these notes should link to the new privacy section.
+Each note ends with a link to the privacy section (`/privacy#ai-features`).
 
 ## In the studio, for subtitles (shown before anything is sent)
 
 > The sound of this clip, and nothing else from your design, is sent to Cloudflare, which runs the app, to be written out. It is not kept, and the words come straight back to you. We keep only how many credits you use.
 
-This note should also link to the privacy section once it is published.
+The note ends with a link to `/privacy#subtitles`.

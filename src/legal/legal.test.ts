@@ -7,6 +7,7 @@ import { LegalPage } from './LegalLayout';
 import { LEGAL_DOCS } from './docs';
 import { LEGAL_PAGES } from './pages';
 import { LEGAL_PATHS } from '../../deploy/routes';
+import { AI_CREDIT_COSTS, AI_MONTHLY_CREDITS } from '@/plans/aiAllowance';
 
 /**
  * The legal pages never show a placeholder as if it were real (D-194).
@@ -128,5 +129,32 @@ describe('the legal pages and the business details (D-194)', () => {
     expect(html).toContain('death or personal injury');
     expect(html).toContain('fraud');
     expect(html).toContain('does not affect your legal rights');
+  });
+
+  it('publishes the approved AI wording in the privacy policy, with its providers (D-245)', () => {
+    const html = render('privacy', COMPANY).replace(/\s+/g, ' ');
+    expect(html).toContain('id="ai-features"');
+    expect(html).toContain('id="subtitles"');
+    expect(html).toContain('These features use an AI model made by Anthropic, PBC, a company in the United States.');
+    expect(html).toContain('never send your photos, videos, logo, sound, your name, your email address or your account details');
+    expect(html).toContain('Cloudflare runs the model in its own data centres, which may be outside Nigeria.');
+    // Both providers are in the list of companies that help us.
+    expect(html).toContain('<th scope="row">Anthropic</th>');
+    expect(html).toContain('writes out subtitles when you ask for them (Workers AI)');
+  });
+
+  it('publishes the AI terms with the credits the code charges (D-245)', () => {
+    const html = render('terms', COMPANY).replace(/\s+/g, ' ');
+    expect(html).toContain('id="ai"');
+    expect(html).toContain(`currently ${AI_MONTHLY_CREDITS.free} on Free and ${AI_MONTHLY_CREDITS.pro} on Pro; on Team, ${AI_MONTHLY_CREDITS.team} for each seat`);
+    expect(html).toContain(`Describe your design uses ${AI_CREDIT_COSTS.design} credits, Change it by asking uses ${AI_CREDIT_COSTS.change}, Write a caption uses ${AI_CREDIT_COSTS.caption}, and Add subtitles uses ${AI_CREDIT_COSTS.subtitles} for each started minute`);
+    expect(html).toContain('href="/privacy#ai-features"');
+  });
+
+  it('leaves no square-bracketed drafting note on any legal page (D-245)', () => {
+    for (const id of Object.keys(LEGAL_DOCS) as (keyof typeof LEGAL_DOCS)[]) {
+      const article = render(id, COMPANY).split('<article')[1] ?? '';
+      expect(article, id).not.toMatch(/\[[A-Z][^\]]*\]/);
+    }
   });
 });

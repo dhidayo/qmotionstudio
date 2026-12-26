@@ -24,6 +24,7 @@ import { sourceCost, speechSources, type SpeechSource } from './sources';
 import { renderSpeech } from './speech';
 import { SPEECH_PART_MS, SPEECH_SAMPLE_RATE, encodeWav, hasSound, speechParts } from './wav';
 import { useSubtitles } from './status';
+import { PrivacySectionLink } from '@/ui/shell/LegalLinks';
 
 /**
  * The subtitles window (D-239): write out what is said in a video, then
@@ -230,7 +231,8 @@ function WriteForm({
       {replacing && <p className="m-0 text-[11.5px] text-ink-muted">The subtitles already over this part of the video are replaced.</p>}
       <p className="m-0 rounded-md bg-sunk px-2.5 py-2 text-[11.5px] leading-snug text-ink-muted" data-subtitles-privacy>
         The sound of this clip, and nothing else from your design, is sent to Cloudflare, which runs the app, to be written out.
-        It is not kept, and the words come straight back to you. We keep only how many credits you use.
+        It is not kept, and the words come straight back to you. We keep only how many credits you use.{' '}
+        <PrivacySectionLink section="subtitles" />.
       </p>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="m-0 text-[11.5px] text-ink-muted" data-subtitles-credits>{creditLine}</p>

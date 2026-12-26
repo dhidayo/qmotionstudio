@@ -13,6 +13,7 @@ import { brandSummary } from './change';
 import { MAX_PROMPT_CHARS } from './prompt';
 import { creditWords, resetDay, useAi } from './status';
 import { VariationsPicker } from './VariationsPicker';
+import { PrivacySectionLink } from '@/ui/shell/LegalLinks';
 
 /**
  * "Describe your design" (D-230): a few words about what the person wants,
@@ -195,7 +196,8 @@ export function DescribeDesign({
               <p id={`${id}-privacy`} className="m-0 rounded-md bg-sunk px-2.5 py-2 text-[11.5px] leading-snug text-ink-muted" data-ai-privacy>
                 Your description, the shape, your brand’s colours, fonts and handle, and how many photos you have are sent to
                 Anthropic, our AI provider, to make the designs. Your photos are not sent. Do not include personal details such as
-                phone numbers, addresses or other people’s names. We keep only how many credits you use.
+                phone numbers, addresses or other people’s names. We keep only how many credits you use.{' '}
+                <PrivacySectionLink section="ai-features" />.
               </p>
               {note !== null && <p role="alert" className="m-0 text-[12px] leading-snug text-danger" data-ai-note>{note}</p>}
               <div className="flex flex-wrap items-center justify-between gap-2">

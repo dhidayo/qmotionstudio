@@ -69,3 +69,17 @@ export function SignInNotice({ className = '' }: { readonly className?: string }
     </p>
   );
 }
+
+/**
+ * The link at the end of an AI note in the studio (D-245): to the privacy
+ * section that says what the feature sends and to whom, in a new tab, as
+ * every legal link in the studio opens.
+ */
+export function PrivacySectionLink({ section }: { readonly section: 'ai-features' | 'subtitles' }): React.JSX.Element {
+  return (
+    <a href={`/privacy#${section}`} target="_blank" rel="noopener" className="underline" data-privacy-link={section}>
+      How we handle it
+      <span className="sr-only"> (opens in a new tab)</span>
+    </a>
+  );
+}

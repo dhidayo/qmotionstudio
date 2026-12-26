@@ -130,6 +130,110 @@ export function privacyDoc(company: Company): LegalDoc {
         ),
       },
       {
+        id: 'ai-features',
+        title: 'AI design and captions',
+        body: (
+          <>
+            <p>
+              {BRAND.name} offers three optional AI features: <strong>Describe your design</strong>, which makes three
+              designs from a few words you write, <strong>Change it by asking</strong>, which changes the open design as
+              you ask, and <strong>Write a caption</strong>, which suggests a caption for a design. They are off unless
+              you choose to use them, and you need an account to use them.
+            </p>
+            <p>
+              <strong>Who provides them.</strong> These features use an AI model made by Anthropic, PBC, a company in
+              the United States. Anthropic acts as our processor: it uses what we send only to provide the service to us.
+            </p>
+            <p><strong>What we send.</strong> Only what the feature needs:</p>
+            <ul>
+              <li>
+                for Describe your design: the words you write, whether you want an image or a video, the shape, your
+                brand kit&apos;s colours, fonts and handle (if you have a kit set for new designs), how many photos the
+                design has, and whether your plan is Free or paid;
+              </li>
+              <li>
+                for Change it by asking: what you ask for, and the open design described in words: its layouts, the
+                words on it, its colours, fonts, length, music, caption and name; with your brand kit&apos;s colours,
+                fonts and handle (if you have a kit), whether your kit has a logo, how many of your own photos the design
+                has, and whether your plan is Free or paid;
+              </li>
+              <li>
+                for Write a caption: the words on your design, its shape, whether it is an image or a video, and your
+                brand kit&apos;s handle.
+              </li>
+            </ul>
+            <p>
+              For these three features we <strong>never send your photos, videos, logo, sound, your name, your email
+              address or your account details</strong>. We ask you not to include personal details, such as phone
+              numbers, addresses or other people&apos;s names, in what you write. If you do, they are sent as you wrote
+              them.
+            </p>
+            <p>
+              <strong>What Anthropic does with it.</strong> Under its commercial terms, Anthropic does not use what we
+              send, or what it sends back, to train its models. It keeps them for a short time to run the service and to
+              check for misuse: normally deleted within 30 days. Content its safety systems flag as breaking its usage
+              policy may be kept for longer, up to 2 years, to look into it, and the safety scores attached to it for up
+              to 7 years.
+            </p>
+            <p>
+              <strong>What we keep.</strong> We do not store what you write or the designs, changes and captions that
+              come back, other than in the design you choose to keep, which is saved like any other design. On our side
+              we keep only a count of the AI credits each account uses each month, so we can apply the monthly
+              allowance. We do not log what you write.
+            </p>
+            <p>
+              <strong>Where.</strong> Anthropic processes the data in the United States. We rely on standard
+              contractual clauses for this transfer.
+            </p>
+            <p>
+              <strong>Your choices.</strong> You can use {BRAND.name} fully without these features. Deleting your
+              account deletes your credit counts with it.
+            </p>
+          </>
+        ),
+      },
+      {
+        id: 'subtitles',
+        title: 'Subtitles',
+        body: (
+          <>
+            <p>
+              <strong>Add subtitles</strong> writes out the words said in a video design, so they can be shown on the
+              video. It is off unless you choose to use it, and you need an account to use it.
+            </p>
+            <p>
+              <strong>Who provides it.</strong> Cloudflare, Inc., which already hosts {BRAND.name}, runs the speech
+              recognition model on its network (Workers AI). Cloudflare acts as our processor.
+            </p>
+            <p>
+              <strong>What we send.</strong> Only the sound of the clip you choose: the sound of one video, or one sound
+              file of yours, in your design. It is made into a plain, low-quality recording of that sound alone in your
+              browser before it is sent. We send nothing else from your design, and never your name, your email address
+              or your account details. If people can be heard in the clip, what they say is sent; only use it for clips
+              you have the right to use.
+            </p>
+            <p>
+              <strong>What Cloudflare does with it.</strong> It turns the sound into words with timings and sends them
+              straight back. Under its Workers AI terms, Cloudflare does not keep the sound or the words, and does not
+              use them to train models.
+            </p>
+            <p>
+              <strong>What we keep.</strong> We do not store or log the sound or the words that come back. The words
+              become part of your design, saved like any other part of it, and you can change or delete them. On our
+              side we keep only a count of the AI credits each account uses each month.
+            </p>
+            <p>
+              <strong>Where.</strong> Cloudflare runs the model in its own data centres, which may be outside Nigeria.
+              We rely on Cloudflare&apos;s data processing addendum and its transfer terms for this.
+            </p>
+            <p>
+              <strong>Your choices.</strong> You can type subtitles yourself, or use {BRAND.name} fully without them.
+              You can turn subtitles off or remove them from a design at any time.
+            </p>
+          </>
+        ),
+      },
+      {
         id: 'bases',
         title: 'Why we use it, and our legal reasons',
         body: (
@@ -148,6 +252,7 @@ export function privacyDoc(company: Company): LegalDoc {
                 ['Plan, trial and order details', 'To give you the plan you chose and to bill you', 'Contract'],
                 ['Projects, photos, videos and sounds saved to your account', 'To keep your work in your account and open it on your other devices', 'To perform our contract with you'],
                 ['Team messages', 'To carry your messages to the people on your team you wrote to, and to tell you about unread ones', 'To perform our contract with the team’s owner and with you'],
+                ['What you send to the AI features', 'To make the designs, changes, captions and subtitles you ask for', 'To perform our contract with you'],
                 ['Comments on team designs', 'To show your comments, and the files on them, to your team on that design, and to tell the people you mention', 'To perform our contract with the team’s owner and with you'],
                 ['Order and payment records', 'To keep accounts for tax', 'Legal obligation'],
                 ['Account and service emails', 'To tell you about your account, your trial and changes to these terms', 'Contract, and our legitimate interest'],
@@ -197,7 +302,8 @@ export function privacyDoc(company: Company): LegalDoc {
               caption="The companies that help us run the service"
               head={['Company', 'What it does', 'What it receives']}
               rows={[
-                ['Cloudflare', 'Hosts the site, runs our server and database (D1), stores the projects and media saved to accounts (R2), and runs the Turnstile security check when you ask for a sign-in code', 'Technical details; account, plan and order details; projects and media saved to accounts'],
+                ['Cloudflare', 'Hosts the site, runs our server and database (D1), stores the projects and media saved to accounts (R2), runs the Turnstile security check when you ask for a sign-in code, and writes out subtitles when you ask for them (Workers AI)', 'Technical details; account, plan and order details; projects and media saved to accounts; the sound of a clip you choose to subtitle'],
+                ['Anthropic', 'Runs the AI model behind Describe your design, Change it by asking and Write a caption, when you use them', 'Only what each feature needs, as set out above. Never your photos, videos, logo, sound, name, email address or account details.'],
                 ['Resend', 'Sends sign-in codes and account emails', 'Your email address and the message'],
                 ['Google', 'Lets you sign in with your Google account, if you choose to', 'What Google needs to sign you in. Google’s own privacy policy also applies.'],
                 ['ExchangeRate-API (open.er-api.com)', 'Gives daily currency rates for showing prices, when paid plans are offered', 'Nothing about you. Our server asks for the rates, not your browser.'],

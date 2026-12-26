@@ -14,6 +14,7 @@ import { brandSummary, CHANGE_UNDO_LABEL, changeContext, checkBoth, describeDesi
 import { loadPlanTemplates } from './planToProject';
 import type { DesignPlan } from './schema';
 import { creditWords, resetDay, useAi } from './status';
+import { PrivacySectionLink } from '@/ui/shell/LegalLinks';
 
 /**
  * "Change it by asking" (D-238): the person says what to change in the open
@@ -222,7 +223,8 @@ export function ChangeByAsking({ onClose }: { readonly onClose: () => void }): R
                 Your request and this design’s words, layouts, colours, fonts, music and caption are sent to Anthropic, our AI
                 provider, to make the change, with your brand’s colours, fonts and handle and how many photos you have. Your photos,
                 videos, logo and recordings are not sent. Do not include personal details such as phone numbers, addresses or other
-                people’s names. We keep only how many credits you use.
+                people’s names. We keep only how many credits you use.{' '}
+                <PrivacySectionLink section="ai-features" />.
               </p>
               {note !== null && <p role="alert" className="m-0 text-[12px] leading-snug text-danger" data-ai-note>{note}</p>}
               <div className="flex flex-wrap items-center justify-between gap-2">

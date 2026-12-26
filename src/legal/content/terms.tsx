@@ -121,6 +121,64 @@ export function termsDoc(company: Company): LegalDoc {
         ),
       },
       {
+        id: 'ai',
+        title: 'AI features',
+        body: (
+          <>
+            <p>
+              <strong>Optional and as is.</strong> Describe your design, Change it by asking, Write a caption and Add
+              subtitles are optional. Their suggestions are made by an AI model and can be wrong, unsuitable or similar
+              to what others receive. Subtitles can mishear words, names and languages; read them through before you
+              publish. Check everything, including spelling, prices, dates and claims, before you publish it. You are
+              responsible for what you publish.
+            </p>
+            <p>
+              <strong>What you own.</strong> As between you and us, you own what you write and, to the extent the law
+              allows, the designs and captions made for you. The templates, artwork, fonts, music and other parts of{' '}
+              {BRAND.name} that the designs are built from stay ours or our licensors&apos; and are licensed to you as
+              for any other design under these terms. Because suggestions can be similar for different people, we
+              cannot promise that a suggestion is unique to you.
+            </p>
+            <p>
+              <strong>Credits.</strong> Each plan includes a number of AI credits each calendar month (UTC): currently
+              30 on Free and 75 on Pro; on Team, 75 for each seat, shared by the team. Describe your design uses 10
+              credits, Change it by asking uses 3, Write a caption uses 1, and Add subtitles uses 1 for each started
+              minute of sound written out. Credits that are not used do not carry over and have no cash value. When the
+              AI service cannot be reached or is too busy to answer, no credits are used. Once it has answered, the
+              request uses its credits, including when we cannot make designs or a change from its answer, and when the
+              AI declines the request as not allowed. We may change the numbers with notice.
+            </p>
+            <p><strong>What is not allowed.</strong> Do not use the AI features to make:</p>
+            <ul>
+              <li>scams, fake giveaways or prizes, get-rich-quick or investment schemes;</li>
+              <li>
+                content that pretends to be another business, brand, organisation or person, or that asks people for
+                passwords, PINs or payment details under false pretences;
+              </li>
+              <li>adverts for counterfeit or illegal goods or services;</li>
+              <li>fake reviews or testimonials;</li>
+              <li>
+                sexual content, content that sexualises minors, or content that harasses, threatens or promotes hatred
+                against anyone;
+              </li>
+              <li>anything else that breaks the law or Anthropic&apos;s usage policy.</li>
+            </ul>
+            <p>
+              Do not try to get the AI to ignore its instructions or reveal them, or use the features to build a
+              competing service. We may decline requests, limit use, or suspend the features for an account that breaks
+              these rules.
+            </p>
+            <p>
+              <strong>No guarantee of availability.</strong> We may change, limit or stop the AI features, or change
+              the provider, at any time.
+            </p>
+            <p>
+              Our <a href="/privacy#ai-features">privacy policy</a> explains what the AI features send and to whom.
+            </p>
+          </>
+        ),
+      },
+      {
         id: 'plans',
         title: 'Plans, trials and payment',
         body: (

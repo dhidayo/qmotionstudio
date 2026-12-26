@@ -55,9 +55,10 @@
     "PASSKEY_RP_ID": "stovida.com",
     // The sending domain the owner verifies in Resend (send.stovida.com).
     "EMAIL_FROM": "Stovida <sign-in@send.stovida.com>",
-    // AI design stays off at launch (D-233); social posting is off while SOCIAL_POSTING is unset.
+    // AI design stays off on the live site until the lawyer review and launch (D-233, D-245); social
+    // posting is off while SOCIAL_POSTING is unset.
     "AI_DESIGN_ENABLED": "0",
-    // Subtitles (D-239): off until the owner has tried them on the test version and approved the wording.
+    // Subtitles (D-239): off on the live site until the lawyer review and launch (D-245).
     "CAPTIONS_ENABLED": "0"
   },
 
@@ -117,11 +118,12 @@
         "EXTRA_ORIGINS": "",
         "PASSKEY_RP_ID": "qms-staging.cloudpointsystems.com.ng",
         "EMAIL_FROM": "Stovida <sign-in@send.cloudpointsystems.com.ng>",
-        // AI design (D-230): off. "1" once the owner has added ANTHROPIC_API_KEY as a
-        // secret and approved the privacy wording. Production leaves it unset: off.
-        "AI_DESIGN_ENABLED": "0",
-        // Subtitles (D-239): "1" to try them here first. Needs no key: the AI binding above.
-        "CAPTIONS_ENABLED": "0"
+        // AI design (D-230, D-245): on for the test version since the owner approved the
+        // privacy wording on 26 December 2026. Describe, Change and Caption also need the
+        // ANTHROPIC_API_KEY secret on this Worker; until it is added they stay hidden.
+        "AI_DESIGN_ENABLED": "1",
+        // Subtitles (D-239, D-245): on for the test version. Needs no key: the AI binding above.
+        "CAPTIONS_ENABLED": "1"
       }
     }
   }
