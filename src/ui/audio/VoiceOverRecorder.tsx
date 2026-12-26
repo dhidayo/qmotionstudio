@@ -4,6 +4,7 @@ import { clockText } from '@/core/audio/voiceTake';
 import type { MediaStore } from '@/media/store';
 import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { attachVoiceOver, cancelVoiceOver, stopVoiceOver, useVoiceOver } from './voiceOver';
+import { HEADPHONES_WHY, setHearDesignWhileRecording, useHearDesignWhileRecording } from './headphones';
 
 /**
  * The voice-over take in progress (D-240): asking for the microphone, the
@@ -15,6 +16,10 @@ import { attachVoiceOver, cancelVoiceOver, stopVoiceOver, useVoiceOver } from '.
  * in words ("Recording", "Recording in 2"), with a dot beside it, never by
  * colour alone; every button is a real button at least 44 pixels square, and
  * Escape stops (keeping what was said) as Stop does.
+ *
+ * Before the take rolls, a switch says whether the person is wearing
+ * headphones (D-244): if so, the design is heard during the take, lowered as
+ * it will be under the voice; if not, the studio stays silent.
  */
 export function VoiceOverRecorder({ clock, media }: { clock: PreviewClock; media: MediaStore }): React.JSX.Element | null {
   useEffect(() => attachVoiceOver(clock, media), [clock, media]);
@@ -25,6 +30,7 @@ export function VoiceOverRecorder({ clock, media }: { clock: PreviewClock; media
 
 function TakePanel(): React.JSX.Element {
   const { phase, count, startMs, elapsedMs, replaceId } = useVoiceOver();
+  const headphones = useHearDesignWhileRecording();
   const box = useRef<HTMLDivElement>(null);
   const stopButton = useRef<HTMLButtonElement>(null);
   const cancelButton = useRef<HTMLButtonElement>(null);
@@ -47,10 +53,13 @@ function TakePanel(): React.JSX.Element {
   const note = phase === 'asking'
     ? 'Your browser asks to use the microphone. The recording stays on this device, and is saved only with this design.'
     : phase === 'countIn'
-      ? `Get ready. The video plays from ${clockText(startMs)} with its sound off, so only your voice is recorded.`
+      ? headphones
+        ? `Get ready. The video plays from ${clockText(startMs)}, with its sound in your headphones.`
+        : `Get ready. The video plays from ${clockText(startMs)} with its sound off, so only your voice is recorded.`
       : phase === 'recording'
         ? 'Speak over the video. Press Stop when you are done; the take also ends with the video.'
         : 'Laying the take over the video.';
+  const beforeRoll = phase === 'asking' || phase === 'countIn';
 
   return (
     <div
@@ -76,6 +85,7 @@ function TakePanel(): React.JSX.Element {
             <p className="mt-1 text-[12px] leading-[17px] text-ink-muted">{note}</p>
           </div>
         </div>
+        {beforeRoll && <HeadphonesSwitch on={headphones} />}
         <div className="ui-dialog-foot mt-4">
           {phase !== 'saving' && (
             <button
@@ -122,5 +132,39 @@ function TakeMark({ phase, count }: { phase: string; count: number }): React.JSX
         style={{ background: 'var(--c-danger)' }}
       />
     </span>
+  );
+}
+
+/**
+ * "I'm wearing headphones: let me hear the design" (D-244). A real switch, 44
+ * pixels tall, with its state in words as well as in its look; remembered on
+ * this device.
+ */
+export function HeadphonesSwitch({ on }: { on: boolean }): React.JSX.Element {
+  return (
+    <div className="mt-3">
+      <button
+        type="button"
+        role="switch"
+        aria-checked={on}
+        aria-describedby="voice-headphones-why"
+        data-voice-headphones
+        onClick={() => { setHearDesignWhileRecording(!on); }}
+        className="flex min-h-11 w-full items-center justify-between gap-3 rounded-md border border-edge bg-panel px-3 text-left text-[13px] hover:bg-panel-alt"
+      >
+        <span>I'm wearing headphones: let me hear the design</span>
+        <span className="flex shrink-0 items-center gap-2 text-[12px] text-ink-muted">
+          {on ? 'On' : 'Off'}
+          <span
+            aria-hidden
+            className="grid h-5 w-9 items-center rounded-full px-0.5"
+            style={{ background: on ? 'var(--c-accent)' : 'var(--c-edge-field)' }}
+          >
+            <span className={`block size-4 rounded-full bg-white shadow ${on ? 'translate-x-4' : ''}`} />
+          </span>
+        </span>
+      </button>
+      <p id="voice-headphones-why" className="mt-1 text-[12px] leading-[17px] text-ink-muted">{HEADPHONES_WHY}</p>
+    </div>
   );
 }

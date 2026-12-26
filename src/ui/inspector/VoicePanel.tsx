@@ -5,6 +5,7 @@ import type { AudioClip } from '@/document/types';
 import { totalDurationMs } from '@/document/select/timeline';
 import { useEditor } from '@/state/store';
 import { recordVoiceOver } from '@/ui/audio/voiceOver';
+import { HEADPHONES_WHY, setHearDesignWhileRecording, useHearDesignWhileRecording } from '@/ui/audio/headphones';
 import { undoHint } from '@/ui/editing/commands';
 import { Icon } from '@/ui/mobile/Icon';
 import { EmptyNote, Row, Section, Slider, Toggle } from './controls';
@@ -25,6 +26,7 @@ export function VoicePanel({ clip }: { clip: AudioClip }): React.JSX.Element {
   const { id } = clip;
   const length = clipDurationMs(clip);
   const ducks = clip.duck !== false;
+  const headphones = useHearDesignWhileRecording();
   const overruns = clip.startMs + length > videoMs + 1;
 
   return (
@@ -109,6 +111,15 @@ export function VoicePanel({ clip }: { clip: AudioClip }): React.JSX.Element {
             ? 'The music and other sounds go quieter for the length of this take, and come back after it, in the preview and the export.'
             : 'The music and other sounds stay at their own level under this take.'}
         </EmptyNote>
+      </Section>
+
+      <Section title="While recording">
+        <Toggle
+          checked={headphones}
+          onChange={setHearDesignWhileRecording}
+          label="I'm wearing headphones: let me hear the design"
+        />
+        <EmptyNote>{HEADPHONES_WHY}</EmptyNote>
       </Section>
     </>
   );

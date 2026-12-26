@@ -26,7 +26,9 @@ import { useEditor } from '@/state/store';
  * three-second count-in follows, then the video plays from the playhead while
  * the microphone records; Stop, or the end of the video, finishes the take.
  * The studio is silent throughout, so the music never leaks into the
- * microphone. The take is laid over the video from where it started as an
+ * microphone, unless the person says they are wearing headphones (D-244):
+ * then the design is heard, lowered as it will be under the voice. The
+ * microphone asks for echo cancellation either way. The take is laid over the video from where it started as an
  * ordinary audio clip with its own media, so it is saved, counted, uploaded
  * with the design and mixed into the export like any other sound, and it is
  * one undoable step.
@@ -236,6 +238,8 @@ class VoiceOverSession {
     const { phase, startMs } = useVoiceOver.getState();
     if (phase === 'idle') return;
     this.#generation++;
+    // Before the clock is paused: its listener would otherwise take the pause for the video ending, and keep the take.
+    this.#clearTimers();
     const recorder = this.#recorder;
     if (recorder && recorder.state !== 'inactive') {
       try { recorder.stop(); } catch { /* already stopping */ }
