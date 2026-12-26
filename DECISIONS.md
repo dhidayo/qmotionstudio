@@ -5574,3 +5574,189 @@ The owner asked on 24 December 2026 for ten things across the app: fix every N+1
 - Locking the whole account, not just emailed codes: anyone could then lock anyone out by guessing; passkeys and Google stay open so the real person always has a way in.
 - Caching per person (designs, messages) in the Worker: they change often and must be up to date; the app keeps its own copies on the device.
 - Showing new folders before the server answers: the folder needs the server's id before designs can be filed in it.
+
+## D-236 — page-load speed: measured on a phone, and the largest problems fixed
+
+The owner asked on 24 December 2026 for a measured check of how the app loads for a person on an ordinary phone, the biggest problems fixed, and before-and-after numbers. The visual design is unchanged.
+
+**How it was measured.** A production build served by `vite preview` (with compression, as in production), with the local accounts Worker behind `/api`. Lighthouse 12, mobile settings (simulated slow 4G and a four-times slower processor), a fresh browser profile for each run, the median of three runs. Pages: the landing page, Pricing, Home, the library (`/designs`) and the studio, each with the first-visit choices already made (the quick start finished, both workspaces open), signed out.
+
+A first set of numbers was thrown away: without a server behind the preview, the session check got a web page instead of an answer, treated it as a security check (D-209) and reloaded every page once. That cannot happen in production; it only made the first numbers wrong.
+
+**What was found.**
+- The library and Home drew placeholders first, then read this device's designs from its own storage and drew again. With no designs yet, the page shrank and the footer leapt up from below the screen: a layout-shift score of 0.21 on the library (0.1 is the "good" limit).
+- The landing page's largest picture, the hero's tall still, was only asked for once the page's script had run and drawn it.
+- The hero's moving picture and the studio download started while the first screen was still rising into place, so their start-up work competed with it.
+
+**What changed.**
+- Home and the library read this device's designs beside their own code, before they first draw (`src/home/deviceRead.ts`, started by `src/landing/boot.tsx`, waited for at most 0.6 seconds). The first picture is the final one, so nothing jumps. If the read is slow or the person signs in meanwhile, the page reads again itself, as before. Designs from the account and the team still fill in after, as before.
+- The landing page fetches the hero's two stills at once, beside the code (`hero-preload`, written by the build from `src/landing/heroPosters.ts` and applied by `public/route-boot.js` only at `/`, never on the site's other pages or Home).
+- Work the landing page can do without (the moving hero, fetching the studio) now also waits until the first screen has finished rising into place (`whenSettled` in `src/landing/enter.ts`). The moving picture starts well under a second later than before; the stills show meanwhile.
+
+**Before and after** (Lighthouse mobile, median of three; the machine was shared with other work, so blocking time varies a lot between runs):
+
+| Page | Score | Largest paint | Blocking time | Layout shift |
+|---|---|---|---|---|
+| Landing | 49 → 54 | 5.3 s → 5.9 s | 9,576 ms → 1,225 ms | 0 → 0 |
+| Pricing | 80 → 94 | 2.8 s → 2.7 s | 577 ms → 128 ms | 0 → 0 |
+| Home | 82 → 88 | 3.4 s → 3.4 s | 361 ms → 186 ms | 0 → 0 |
+| Library | 52 → 85 | 3.5 s → 3.5 s | 1,512 ms → 243 ms | 0.212 → 0 |
+| Studio | 55 → 58 | 4.5 s → 4.4 s | 1,240 ms → 990 ms | 0 → 0 |
+
+Pricing and the studio were not changed; their differences are run-to-run variation. The studio opens a random design, so how much it downloads varies with the design.
+
+**Considered and not done.**
+- The landing page's largest-paint figure. The hero rises into view with a fade; the browser counts its picture as painted only at the first repaint after the fade ends, so the figure follows the animation, not when the picture is actually seen. Shortening or removing the entrance would change the design.
+- Making the moving hero cheaper. Its own work measures about 1–3 ms a frame even on a slowed processor; most of the remaining blocking time in the test is the test browser drawing the canvas without a graphics chip, which phones have. Public speed tests run the same way, so the landing page will still score lower there than it feels. Whether the moving hero is worth that is the owner's call.
+- Splitting the studio's first load further. Its long tasks are React setting up the editor; splitting it is a larger piece of work with a risk to behaviour.
+- Trimming the offline copy (about 7 MB). It is downloaded only once the studio is idle (D-112), so it does not slow the first load; the admin-only parts are about 100 KB of it.
+
+## D-237 — Use in design: a file on a message or a comment goes straight into the open design
+
+The owner asked on 25 December 2026 for the step D-234 left for later: a picture, video or sound sent in a message or on a comment should go into the design with one click, instead of Save and then adding it again from the device.
+
+**Where it shows.** Beside Save on each file, whenever a design is open in the studio: in the comments panel (a sheet on a phone) and in the Inbox when it opens as a window over the studio. The Inbox page and the Inbox over Home have no open design, so their files keep Save only. The studio provides the action (`src/ui/editing/InDesignProvider.tsx`, around the comments and the Inbox window in `AppShell`); the message list only reads whether it is there (`src/messages/inDesign.ts`), so neither the Inbox page nor Home downloads any of the studio for it.
+
+**What it does.** The file is read with the person's own session, from the same address the picture is shown from, and handed to the studio's own way in for that kind of file, so every check, limit, placement and message is the one people already know:
+- a picture goes in as + Photos puts one: in place of the next sample photo, or on top where the design has no photo spots, with the same toast ("Your photo replaced a sample.") and kept with the design's photos;
+- a video clip goes in as + Video clip does, as a layer at the playhead, only in a video and only where + Video clip is allowed;
+- a sound goes in as "Upload your own sound or music" does, as a clip from the start of the video, selected, only in a video.
+
+Each is one step to undo. The button says "Adding…" while it works, then "Added to your design." beneath the file, or "That file could not be added. Try saving it and adding it from your device." A design the person may only view offers nothing, as + Photos is not offered to them either. On a phone, Save and Use in design are each at least 44 pixels tall.
+
+**What a picture design offers.** A picture design takes pictures only: a clip or a sound in a message has Save there, and Use in design once a video is open.
+
+**Tests.** `src/messages/inDesign.test.ts` covers which kinds each design takes and how a file is read. `tests/accounts/useInDesign.spec.ts`, against the real Worker: a picture from the team chat and one from a comment fill two photo spots, Undo and Redo take the first out and back, the Inbox page has Save only, the phone's Inbox window and comments sheet work with full-size targets, and in a video a clip and a sound are added while a picture design offers Save only.
+
+**Considered and not done.**
+- Showing Use in design on the Inbox page or over Home, opening the studio first: it would have to choose which design to open and leave the page; for now the person opens the design, then uses the file.
+- Asking where a picture should go (which spot, or on top): + Photos already has one clear rule, and a file from a message should land where the same file from the device would. The photo can be moved or swapped afterwards.
+- Downloading through Save and reading the downloaded file: a browser does not hand a downloaded file back to the page; reading it directly is the same file, with the same session, and nothing new is sent anywhere.
+- Copying the file into the design's storage on the server without the device: the studio decodes and checks media on the device, as it does for every file a person adds.
+
+## D-238 — Change it by asking: the open design changed by the AI as one step that Undo takes back
+
+**Status: a draft for the owner.** It joins DECISIONS.md when the branch is merged. Like the rest of AI design (D-230), it shows only while AI is switched on.
+
+The owner asked on 24 December 2026 for the next AI step after Describe your design: say what to change in the open design ("warmer colours", "shorter words", "add a scene about delivery", "make it 15 seconds") and have it changed, with nothing else touched and a way back.
+
+**Where it is.** "Change it by asking…" sits in the menu on a computer and on a phone, under Describe your design, only while `/api/ai/status` says AI is on. When Describe your design opens a design, its notice offers "Change it by asking" at once. The window has one box ("What should change?"), a few ideas that fill it (for a video: Warmer colours, Shorter words, Add a scene about delivery, Make it 15 seconds), the cost and what is left ("Uses 3 credits · 27 credits left this month, more on 1 Jan"), and a note on what is sent to Anthropic.
+
+**The design as a plan.** The studio describes the open design in the plan form D-230 already uses (`describeDesign` in `src/ai/change.ts`): each scene's design and words (the person's, or the design's own when they typed none), length, transition and photo count; the look (a named look when every colour matches one, "brand" when it matches the brand kit, otherwise "design", meaning as it is); the faces, when every headline or body slot shares one; whether the logo is on; the library music; the caption and its hashtags; and the name. The colours as they are now go with it, so "warmer" has something to start from. A design with a scene whose layout the AI does not know, or with more than 20 scenes, is not guessed at: the window says plainly that it cannot be changed by asking, that everything can still be changed by hand, and that Describe your design makes one that can.
+
+**The server.** `POST /api/ai/change` sits beside the other AI routes in `server/ai/routes.ts` and has the same guards, in the same order: off unless `AI_DESIGN_ENABLED` and the key (503); a session (401); the site's own origin and JSON (403); the shared AI limit of ten a minute (429); a body under 16 KB, and a request of 1 to 1,000 characters (400); then the allowance (403 `AI_ALLOWANCE_USED`). The plan is rebuilt from its known fields only, each held to a pattern or a length (`parseChangeRequest` in `src/ai/prompt.ts`), so nothing else in the body reaches the model. The tier is the server's, never the studio's.
+
+**The model call.** As `server/ai/model.ts` already makes it: the same model constant, the official SDK, structured outputs with a strict schema (`CHANGE_RESPONSE_SCHEMA`: a reason to decline, and the whole plan), adaptive thinking with effort set, the server-side refusal fallback, and a system prompt with the catalogue that never varies, so it is cached as Describe's is. The prompt says to change only what is asked, copy everything else exactly, keep the scenes' designs, never invent prices, dates, numbers or names, and decline scams, fakes and anything that is not a change to this design. The design's words and the request are fenced and named as content, not instructions. A refusal or a schema failure is asked once more; a second failure answers "We could not make that change. Nothing was changed. Try saying it another way."
+
+**Credits (for the owner: see below).** Three credits are taken before the call (`AI_CREDIT_COSTS.change`, already planned). They are given back when the service fails without answering (no connection, 429, 5xx, 529). Once it has answered, they are kept, whatever it answered: a change, a decline (422 `AI_DECLINED`), or two failures. This follows D-232, which replaced D-230's refunds so that asking again and again cannot be made free. The brief for this step said to give them back after two failures; D-232 is the later rule, so it was followed, and the owner can choose otherwise.
+
+**Checking the answer.** The studio checks the answer with `validatePlan`, as D-230 does, with two additions in its context: designs the open design already uses are kept even when they are not offered for new designs or are past the person's plan (`keep`), and a video that has grown past eight scenes keeps them (`maxScenes`). The design's own plan is checked the same way, and the two checked plans are compared, so anything the checker would trim in the design as it is (a word past a slot's length) trims the same in both and is not mistaken for a change.
+
+**Applying it.** The difference is made into one action, named "AI change", so it is one undo step (`planChange`). Scenes are paired by design and words, then by design in order. New scenes are built as Describe builds them, with the person's photos dealt in and the design's colours as they are now; scenes left out are removed; the rest are put in the plan's order, the first with no transition. A kept scene keeps everything of its own — its photos and crops, nudged elements, effects, the logo's place — and only its words, length, photo count or transition change if the plan says so. The look, faces and logo change across every scene; the library music is swapped or removed, and any other sound, a recorded voice among them, stays; the caption and name change only if the plan's do. Layers on top (words, stickers, photos) are not part of a plan and are never touched. If the design changed while the AI was working, nothing is applied and the window says so.
+
+**Afterwards.** The window lists what changed in plain words, from a comparison of the two plans ("Added scene 3: Product Spotlight", "Scene 1: Headline reworded", "Length: about 21 seconds (was about 16 seconds)", "Colours: Ember"), and the checker's notes that matter to a person ("Some words were shortened to fit their space."). Undo puts it all back; Ask for another change starts again from the design as it now is. When the answer changes nothing, the window says so.
+
+**Privacy.** Sent: the request; the design described as a plan (its layouts, words, colours, fonts, length, music, caption and name); the brand kit's colours, fonts and handle and whether it has a logo; how many photos the design has; and the plan tier. Never the photos, videos, logo, recorded sounds, the person's name or email. Nothing typed or returned is stored or logged; only the credit count is kept. `docs/ai-privacy-draft.md` now covers the change, and the wording in the window is there for the owner to approve with the rest.
+
+**Checks.** `src/ai/change.test.ts` describes designs and changes them by hand as the model might, including adding, removing and reordering scenes, a new length, a new look, new music with a recorded voice kept, a new layout for an image, and one undo step that gives back the design exactly. `server/ai.test.ts` covers the route with a recorded fake in the model's place: every guard, credits taken, kept and given back, the retry, a decline, a plan with no scenes, fields that are not read, and that nothing typed is stored. `tests/visual/aiChange.spec.ts` runs it in the browser with the AI answers written in the test, on a computer and a 390-wide phone. No test calls the real service or needs a key. `src/ai/eval/changes.json` holds 16 change requests for three invented designs, with what a good answer does; `scripts/ai-eval.ts` does not run them yet.
+
+**For the owner to decide.**
+- Credits after two failures: kept, per D-232 (above), or given back as the brief said.
+- The privacy and terms wording in `docs/ai-privacy-draft.md`, now including this step.
+
+**Considered and not done.**
+- Sending a picture of the design: it would send the person's photos, which the privacy promise rules out, and cost far more; the plan describes everything a change can touch.
+- An answer that lists only the changes (a patch): a whole plan reuses the strict schema and the checker exactly as Describe does, and the studio works out the difference itself, so a muddled patch cannot half-apply.
+- Changing layers on top, effects or photo crops: plans do not describe them, and a change that moved them would surprise people; they stay as the person left them.
+- Emptying a text slot by asking: the checker drops empty words, so a slot the answer leaves empty keeps its words rather than going blank by mistake.
+- Changing the shape, or Image to Video: they rebuild the whole design, which Describe your design and the shape menu already do.
+- Applying without showing what changed: the list and Undo are how a person can trust a change they did not make by hand.
+
+## D-239 — subtitles for video designs: the words said, written out by Cloudflare's speech recognition, timed, editable and in the export
+
+The owner asked on 24 December 2026 for automatic captions on video designs: the studio writes out what is said in a video, shows it over the video at the right moments, lets the person correct it, and includes it in the exported video, with a .srt file to download. This entry records how it was built. It is switched off (`CAPTIONS_ENABLED` "0") until the owner has tried it on the test version and approved the privacy wording.
+
+**Called "Subtitles" in the studio.** "Caption" already means two things there: the words posted with a design (D-191, Write a caption) and the text layers ("New caption", D-158). A third meaning would confuse people, so the words said on screen are **Subtitles** everywhere a person reads them: "Add subtitles…", the Subtitles window, "Download .srt". The switch keeps the name the brief gave it, `CAPTIONS_ENABLED`, and the routes sit under `/api/ai/subtitles`.
+
+**Where it starts.** A video layer with sound has "Add subtitles…" under its Sound section, on a computer and on a phone. It shows only while subtitles are switched on, or when the design already has subtitles to change; otherwise the studio shows nothing of them. The window opens on that video and offers the design's other sounds too.
+
+**What can be written out (`src/subtitles/sources.ts`).** Any sound in the design that may hold speech: a video layer's own sound, muted or not (a muted video is the commonest reason to want subtitles), and any sound file of the person's own on the sound track, which is where a recorded voice-over goes, so a voice-over is covered without more work when it lands. Music and effects from the library are never sent. Each source is one clip at its place in the design.
+
+**The sound sent.** The browser makes it with the decoded sound the preview already uses and the same scheduling as the export (`scheduleClips`), so the words line up with the moments they are heard: one channel at 16 kHz, that clip alone, at full level (a quiet or muted clip is still heard clearly), quiet recordings lifted to a clear level. It goes as plain 16-bit WAV (`src/subtitles/wav.ts`, shared with the Worker), in parts of at most two minutes, so no request is large and a long video shows its progress ("part 2 of 4"). Ten minutes at most are written out; a longer clip says so. Silent parts are not sent, or charged.
+
+**The provider: Cloudflare Workers AI, Whisper.** `@cf/openai/whisper-large-v3-turbo`, through the Worker's `AI` binding. The owner approved it on 25 December 2026. Why: the sound stays with Cloudflare, which already hosts the app; there is no new company, key or dependency; and it is cheap. Published figures: about $0.000513 per minute of sound (46.63 Neurons a minute at $0.011 per 1,000 Neurons), with 10,000 free Neurons a day (about 214 minutes), reset at 00:00 UTC. It sits behind one small interface (`Transcriber`, `server/ai/transcriber.ts`), so another provider can replace it without touching the route. Its answer is checked field by field; segments it thinks are probably not speech are left out, since Whisper tends to invent words over music.
+
+**When it is busy.** On the Workers Free plan, calls fail once the day's free Neurons are used, until 00:00 UTC, and Workers AI also turns calls away when it is full or a rate is passed. Any capacity, quota or rate error from the binding is answered `503 SUBTITLES_BUSY`: "Subtitles are busy at the moment. Please try again later." (the brief's wording, with the studio's word for them), with the credits given back. Any other failure is `502 SUBTITLES_FAILED`, also with the credits given back.
+
+**The route (`server/ai/subtitles.ts`).** `GET /api/ai/subtitles/status` says whether subtitles are on and, signed in, the credits. `POST /api/ai/subtitles?language=` takes one part: a signed-in session, from the studio's own address with `Content-Type: audio/wav` (which another site cannot send without asking first), 12 requests a minute an account, at most two minutes and about 3.9 MB a part, and only 16-bit mono WAV at 16 kHz, checked from the file's own header. Off unless `CAPTIONS_ENABLED` is "1" and the binding exists (503 otherwise). The sound and the words are never stored or logged; a failure logs only its kind.
+
+**Credits.** One AI credit for each started minute of sound, from the same monthly pool as AI design (30 on Free, 75 on Pro, 75 a seat on Team), set in `src/plans/aiAllowance.ts` beside the others (`AI_CREDIT_COSTS.subtitles`). Each two-minute part is charged for its own started minutes, so a whole clip costs one credit a started minute in all. The window says what it will use, up to, before anything is sent. The cost to us is negligible against plan prices: a Pro account using all 75 credits on subtitles is about 75 minutes, under 4 US cents against a $3 monthly price, and most of it is inside the free daily allowance. The credit cost is there as a fair-use limit, not to recover cost.
+
+**Languages.** Automatic ("Find it for me"), English, French, Yoruba and Hausa, which the model knows by name. Igbo and Nigerian Pidgin are not offered: the model does not list them, and the window says so plainly. Pidgin usually comes out as English. Yoruba and Hausa are less accurate than English and French, which the terms wording reflects ("can mishear words, names and languages").
+
+**From words to subtitle lines (`src/subtitles/lines.ts`).** A segment of speech can run for ten seconds and two lines of a phone screen, so the words are regrouped into short cards: at most 42 characters (70 on a wide frame), at most five seconds, a new card after a full stop or a pause of 0.7 s, each up at least 0.7 s and never over the next. Word times are the model's own; without them a segment's time is shared out by length.
+
+**In the design.** An optional `subtitles` field on the project: `{ lines: [{ id, startMs, endMs, text }], shown, look, place, size, language? }`. Optional, like timeline effects (D-100), so no schema change or migration step is needed: a design saved before opens and saves exactly as before, and an older app opening a newer design keeps the field and ignores it. It is read only through `readSubtitles`, which drops lines without words or time, cuts text to 200 characters, keeps 2,000 lines at most and falls back to the defaults for anything unknown, since a design can come from a file or another device. Video designs only. Every change is an action (`src/document/actions/subtitles.ts`), so it is saved, synced, undone and redone like anything else; writing them out again replaces only the lines over that clip.
+
+**How they look (`src/core/render/subtitles.ts`).** Drawn by the one renderer the preview and the export share, after the layers and the timeline effects and under the watermark, so what the person sees is what the file has. Not a layer to move: the look is fixed for reading, white words in bold, either on a dark box (74% black, the default) or with a dark outline, whatever the design's colours, in the brand's body font. Inside the shape's safe area; on a 9:16 frame they end three quarters of the way down, where short-video apps put their own captions, clear of the buttons and names those apps lay over a video and of most designs' lower-third headlines (first tried at 80%, where they covered a template's headline). Bottom or top, small, medium or large.
+
+**The editor.** The Subtitles window lists every line with its start and end (typed as 0:03.2), its words, and Delete. Choosing a line's number plays from there, and the line on screen is outlined as the video plays. Above the list: Show subtitles on the video (off keeps the lines but draws nothing, in the preview and the export), Look, Place and Size. Below: Download .srt, Write again…, Remove subtitles.
+
+**Privacy.** The window says, before anything is sent: "The sound of this clip, and nothing else from your design, is sent to Cloudflare, which runs the app, to be written out. It is not kept, and the words come straight back to you. We keep only how many credits you use." Draft wording for the privacy notice and terms is in `docs/ai-privacy-draft.md` (a Subtitles section, the credit cost, and that subtitles can mishear). No analytics or tracking is added.
+
+**The Worker's settings.** `wrangler.jsonc` names the `AI` binding for the live Worker and again for the test version (an environment does not inherit bindings), with `CAPTIONS_ENABLED` "0" on both. The development environment has no binding: a local run and the browser tests see subtitles as off, and need no Cloudflare login. Noted in `server/README.md`.
+
+**Tests.** `server/subtitles.test.ts` (the switch and the binding, the session, the same-site rule, the sound's format and length, credits per started minute, given back on failure and when busy, the monthly allowance, the rate limit, the service's answer read safely, the busy errors told from faults) and `src/subtitles/subtitles.test.ts` (cards from what was heard, every action, saving and opening, reading malformed subtitles, the line at each moment, .srt, times on a card, the WAV and its parts, the cost, the sources, and the API client). Nothing calls the real service; the browser test fakes the API.
+
+**For the owner to decide.**
+- The cost: 1 credit a started minute is proposed; change `AI_CREDIT_COSTS.subtitles`.
+- Switching on: set `CAPTIONS_ENABLED` to "1" on the test version, try it, approve the privacy wording, then the live site.
+- Whether to move to the Workers Paid plan if the free daily allowance is often used up; until then, people see "busy, try again later" after about 214 minutes a day across all accounts.
+
+**Considered and not done.**
+- Subtitles as ordinary text layers: each line would be a layer on the timeline, hundreds for a long video, each movable and restylable, so a fix to the look would mean changing every one; and the timeline would fill with them. A track of its own keeps them together and readable.
+- Sending the video file, or the whole mix: larger, slower, and it would send music and other sounds that are not needed.
+- Word-by-word highlighting ("karaoke" captions): the model gives word times, so it can come later; plain lines first.
+- Translation into another language: Whisper can translate to English only; better done as its own feature.
+- Igbo and Nigerian Pidgin by name: the model does not support them; offering them would promise what it cannot do.
+- Another provider (OpenAI, Deepgram, AssemblyAI): a new company receiving the sound, a new key and contract, for no clear gain at this size; the interface allows a change later.
+- A design-wide entry in the menus: kept to the video's Sound section for this first version, so as not to clash with the menu changes being made at the same time; to add when merging if wanted.
+- Storing the sound to write it out in the background: nothing is kept; the person waits a few seconds a minute of sound instead.
+
+## D-240 — voice-over for video designs: record over the video as it plays, laid on a Voice row, the music lowered under it
+
+The owner asked on 25 December 2026: "Users can speak through play and it will lay it over video designs."
+
+**Recording.** In a video, **+ Voice-over** sits beside + Sound in the add bar, and in the Add sheet on a phone. Pressing it asks for the microphone (then, and only then), counts in 3, 2, 1, and plays the video from the playhead while the microphone records. Stop, Escape, or the end of the video finishes the take; Discard throws it away. A small window at the top says what is happening in words ("Allow the microphone", "Recording in 2", "Recording", with the time so far and where the take started), with a beating dot beside the word, never colour alone. Its buttons are real buttons, at least 44 pixels square, and focus moves to Stop once recording starts. The rest of the studio cannot be touched during a take, because an edit made mid-take would move what is being spoken over. With the playhead at (or within half a second of) the end, a take starts from the beginning.
+
+**Silent while recording.** Nothing plays through the speakers during a take, so the music never reaches the microphone. The video still plays, so the person can time their words to it. The microphone is asked for with echo cancellation, noise suppression and automatic level, as a call would be.
+
+**The take is an ordinary audio clip.** A take is an `AudioClip` with `voice: true` and its own media, so saving on the device, saving to the account, storage counting, the export's mix, undo and redo all work as they do for music, with no migration (`src/document/types.ts`). It starts where recording started; the count-in is cut off the front (`takeWindow`, `src/core/audio/voiceTake.ts`), and nothing past the end of the video is kept. Short fades (30 ms in, 120 ms out) stop the first and last syllables clicking. Adding a take, re-recording it, deleting it and turning its music setting on or off are one undo step each. The automatic captions work can transcribe a take like any other sound in the design, since it is one.
+
+**Several takes.** A design can hold any number of takes at different points. Takes that overlap stack on the Voice row, as overlapping music does, and both play. Re-record replaces the one take, from the same starting point, keeping its volume and music setting.
+
+**A Voice row of its own.** Takes are drawn on a Voice row under the Audio row, labelled "Voice-over" on the clip. This departs from D-162, which put music and sounds in one Audio group: a voice is the main thing heard over the video and the one thing the person made themselves, and among the music it would be hard to find. Like the other rows, it appears only once there is a take.
+
+**Its controls.** Selecting a take shows a short panel (`src/ui/inspector/VoicePanel.tsx`): where it starts (a slider, as an alternative to dragging, WCAG 2.5.7), **Re-record**, **Delete voice-over**, Volume, and the switch **Lower other sounds while I speak**. On a phone the toolbar offers Settings, Re-record and Delete. The take can also be dragged and trimmed on the timeline like music, and the clip's menu says "Delete voice-over".
+
+**The music goes down under the voice.** While a take plays, everything else (music, library sounds, a video layer's own sound) is lowered by 12 dB, to about a quarter of its level. It starts going down a quarter of a second before the voice and comes back over half a second after it, so the first word is never spoken over full music. Takes less than three quarters of a second apart count as one, so the music does not bob up between them. The whole take counts, pauses included: music rising in every pause sounds like a fault. The switch turns this off for one take. The automation is built from the same points (`src/core/audio/duck.ts`) by the graph the preview and the export share (`scheduleClips`), so the export sounds as the preview did; the browser test measured the music under a take at 0.25 of its level in the exported file.
+
+**The file.** Browsers record in their own formats: Opus in WebM on Chrome, Edge, Firefox and Android, AAC in MP4 on Safari. Not every browser can read every other's, and a design saved to the account may be opened next on another device. So the kept part of the take is turned into a plain WAV file, mono at 32 kHz, 16-bit (`src/media/audio/wav.ts`), which every browser reads. That is about 64 KB a second: a 30-second voice-over is under 2 MB, and the 10-minute limit on any sound is about 38 MB, inside the 40 MB limit on sound files.
+
+**Microphone permission.** The site's Permissions-Policy blocked the microphone (`microphone=()`). It is now `microphone=(self)` (`deploy/securityHeaders.ts`): this site may ask, frames and other sites still may not, and the browser still asks the person first. The header tests check it (`server/headers.test.ts`, `tests/accounts/exportAndHeaders.spec.ts`). If the person refuses, the studio says nothing was recorded and how to allow the microphone in the browser's settings; with no microphone, that none was found; with a microphone in use by another app, to close that app; in a browser without recording, which browsers can. The microphone is released as soon as the take ends.
+
+**Privacy.** A recording never leaves the device except as part of the person's own saved design, as their other media does. Nothing is sent anywhere else, and there is no analytics, advertising or tracking. The privacy policy already covers media in saved designs; no new wording is needed.
+
+**Tests.** Unit tests: the take's timing and the count-in cut, the format chosen, the refusal messages, the WAV writer, the duck spans and gain, the graph wiring for preview and export, the actions, and the Voice row. Browser tests with Chrome's fake microphone (`tests/visual/voiceOver.spec.ts`): a take lands on the Voice row where it started, with its panel; undo and redo; the studio is silent during a take; Discard keeps nothing; Escape stops and keeps; the take survives a reload; Image designs have no voice-over; the phone's Add sheet, 44-pixel Stop and toolbar. Export tests (`tests/visual/voiceOver.export.spec.ts`): the take is in the exported sound where it was recorded and nowhere else, and the music is lowered under it.
+
+**For the owner to decide.** These were chosen to be sensible and are easy to change: the 12 dB duck (some prefer 9 or 15); silence while recording rather than letting people with headphones hear the music; and WAV rather than a smaller compressed file.
+
+Considered and not done:
+- Keeping the browser's own recording (WebM or MP4): about a tenth of the size, but a design recorded in one browser could lose its voice when opened in another, such as an older iPhone. WAV always opens.
+- Compressing the take to MP3 or Opus in the studio: needs an encoder library, a new dependency, for a saving the person rarely notices at these lengths.
+- Playing the music during the take for people wearing headphones: a browser cannot reliably tell headphones from speakers, and music through speakers spoils the take. It could come later as a choice.
+- Lowering the music only while words are spoken: it pumps up and down between words and phrases. The whole take is lowered instead.
+- A separate kind of track for voice in the document: it would need a migration and changes to saving, export and storage, where an audio clip with one flag needs none.
+- Correcting for the microphone's own delay: a few tens of milliseconds, too little to notice for speech, and browsers do not report it consistently.
+- Replacing only the part of a take that overlaps a new one: Re-record and Delete cover the common case; overlapping takes stay separate and visible.
+- Voice-over in Image designs: an image has no sound.
