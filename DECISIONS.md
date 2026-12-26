@@ -5760,3 +5760,181 @@ Considered and not done:
 - Correcting for the microphone's own delay: a few tens of milliseconds, too little to notice for speech, and browsers do not report it consistently.
 - Replacing only the part of a take that overlaps a new one: Re-record and Delete cover the common case; overlapping takes stay separate and visible.
 - Voice-over in Image designs: an image has no sound.
+
+## D-241 — "What do you want to make?" on Home: Describe your design from the dashboard
+
+D-230 built Describe your design for the studio menu and left it ready for Home, but not placed there. This puts it on the Home dashboard (`/home`).
+
+**Where and when.** A box headed "What do you want to make?" sits above the three Create tiles, under the greeting and any notice. It shows only when the person is signed in and the AI service says it is on (`GET /api/ai/status` returns `enabled` and `signedIn`). Signed out, Home makes no AI request at all. Signed in with AI off, or before the answer comes, Home draws nothing new, so nothing moves on a visit without AI.
+
+**What it holds.** One text field ("Say what it is for, in a few words"), a Describe your design button, three example buttons (A Friday bread offer, Our new opening hours, A birthday wish for a customer) and a line with the cost: "Three designs to choose from · uses 10 credits of your 30 credits". An example fills the field and puts the cursor in it, so the person can add detail before going on.
+
+**What the button does.** It opens the studio's own Describe your design window, with the typed words already in it. The person sees the credits, the privacy note, Image or Video and the shape there, and nothing is sent until they press Make three designs in the window. The three pictures come from the same picker (`VariationsPicker`). The design picked is saved to this device as a new design, made the last one opened, and opened in the studio by its address (`/studio?project=…`), as Home opens any design (`src/home/openMadeDesign.ts`). On Home there are no photos of the open design to deal in, and the shape starts at Square 1:1.
+
+**Keeping Home light.** The box itself is small and part of Home. The window, the picker and the template catalogue (D-230) are fetched the first time the box is used: when the field gets focus, an example is pressed or the button is pressed. Home's first load is as the speed pass (D-236) left it. Because Home has no editor, the window gets its own media store there for drawing the pictures (`src/home/HomeDescribeWindow.tsx`).
+
+**Layouts and access.** On a computer the field and button share a line, with the examples below. On a phone (390 wide) the button goes under the field at full width and the examples wrap, one to a line where needed. Every field and button is at least 44 pixels tall, the field has a label for screen readers, and Tab moves from the field to the button. Closing the window puts the cursor back in the field.
+
+**Tests.** `src/home/homeDescribe.test.ts` checks when the box shows, its words and examples, and that a picked design is saved, made the last opened and opened by its address. `tests/visual/homeDescribe.spec.ts` uses a stand-in AI service on a computer and a phone: the box above the tiles, no window code on first load, 44-pixel targets, an example and the keyboard into the window with the words carried over, nothing sent before Make three designs, three drawn pictures, and the picked design open in the studio. Two more cases check that a signed-out Home shows no box and never asks the AI service, and that a signed-in Home with AI off shows no box.
+
+**Choices made for the owner (reversible).**
+- The button opens the window rather than sending at once, so the cost and privacy note are always seen before credits are spent.
+- An example fills the field rather than opening the window straight away.
+- After a design opens from Home, the studio does not show the "Change it by asking" offer it shows after Describe in the studio (D-238): that needs a new address flag in the studio. It can be added later.
+
+Considered and not done:
+- Sending the words straight from Home with the cost on the button: quicker, but the privacy note and the Image or Video and shape choices would be skipped or need repeating on Home.
+- Loading the window with Home: it would add the template catalogue (about 40,000 characters) to every visit, against D-236.
+- Showing the box signed out with a sign-in prompt: it would ask the AI service on every signed-out visit and add a box most visitors cannot use yet.
+- Scrolling the examples sideways on a phone: the third example was cut off and easy to miss; wrapping shows all three.
+
+## D-242 — AI controls in the admin console: switches, credit costs, monthly credits and this month's use
+
+The owner asked for a page in the admin console where the platform admin can switch the AI features on or off, set what each use costs and how many credits each plan gets, and see how many credits were used this month. It is built on 26 December 2026.
+
+**The page.** A new console section, AI (`/admin#ai`, `src/admin/sections/AiSection.tsx`), between Custom plan calculator and Audit log. It works on a computer and a phone. It has three parts:
+- *Features.* One switch each for Describe your design, Change it by asking, Write a caption and Subtitles. Beside each, the page says plainly whether it is running. When the server has it off it says "Switched off on the server; ask your developer.", and when the key or the speech service is missing it says that the server is not set up yet.
+- *Credits.* What each use costs (design, change, caption, and subtitles per started minute) and the credits each month for Free, Pro and Team (Team is per person, pooled across seats). Each field shows its default and is marked when changed. Bounds: a cost is a whole number from 1 to 100, so nothing becomes free by mistake; a month's credits are a whole number from 0 to 100,000, and 0 gives a plan no AI. The page checks as you type; the server checks again and keeps nothing if any value is wrong. Reset to defaults asks first.
+- *Credits used this month.* By plan: how many accounts used AI and how many credits. Counts only, from the `ai_usage` table, by each pool's plan now. A team counts once, as its owner, and a pool whose account has since been deleted shows as "Accounts since deleted". No prompt, answer, name or email is shown or kept.
+
+**The master switch.** The Worker variables stay in charge. A design feature runs only when `AI_DESIGN_ENABLED` is "1", the key is set, and the admin has it on. Subtitles run only when `CAPTIONS_ENABLED` is "1", the speech binding is there, and the admin has them on. The admin can switch a feature off, but never on past the server. The page receives only yes or no for each variable, key and binding, never a value.
+
+**Storage.** One JSON row in the existing `admin_setting` table (key `ai.settings`), beside the calculator's rates, so **no migration is needed**. A row that cannot be read, or holds values outside the bounds, falls back to the defaults for those values, and a missing switch stays on. Settings are kept in memory for a minute in each Worker instance, like the price list (`server/memo.ts`), and forgotten the moment the admin saves. Another Worker instance can show the old values for up to a minute.
+
+**Checks and audit.** `GET /api/admin/ai`, `POST /api/admin/ai` and `POST /api/admin/ai/reset` go through the admin console's usual checks: an admin on the list, a passkey sign-in, the studio's own origin, JSON under 64 KB, a sign-in from the last 10 minutes for a change, and the admin rate limit. Each change is written to the audit log as `ai.settings.changed` or `ai.settings.reset`, with before and after for only the values that changed (for example `cost.design: null → 12`, where null is the default).
+
+**What the studio and the Worker read.** The Worker reads the settings only on `/api/ai/…` paths. `/api/ai/status` now also says which of the three design features are on (`features`), and it reports AI as off when all three are off. A feature that is switched off answers 503 `AI_DISABLED` and takes no credits. The credit costs and allowances in every answer use the admin's numbers. The studio hides each menu entry (Describe your design, Change it by asking) and the Write a caption button on its own switch. A Worker from before this change sends no `features`, which the studio reads as all on.
+
+**Tests.** Server unit tests cover the bounds, reading a stored row, the minute's memory and forgetting it, what runs, and the counts by plan (`server/ai/settings.test.ts`). Admin API tests cover each guard (another site, not JSON, too big, not an admin, no recent sign-in, email code only), validation, the audit entries, the studio seeing a change at once, and reset (`server/adminApi.test.ts`). The AI and subtitles route tests cover the per-feature switch and the admin's numbers. A browser test drives the page against the real Worker (`tests/accounts/admin.spec.ts`).
+
+Choices made for the owner, all easy to change:
+- No new migration: the existing `admin_setting` table already holds admin settings as JSON.
+- Every feature defaults to on in the admin settings, so nothing changes until the admin switches something off; the server variables still default to off.
+- A cost cannot be 0. If the owner wants a free action, the lower bound is one line in `server/ai/settings.ts`.
+- This month's use is grouped by each account's plan now, not the plan it had when the credits were used, since only counts are kept.
+
+Considered and not done:
+- A new `ai_settings` table: it would hold one row, and `admin_setting` already does this job.
+- Letting the admin switch a feature on when the server has it off: the variables are the safety net for cost and privacy wording, and a database row should not be able to pass them.
+- Per-person use, or the most active accounts: the privacy policy promises counts only, and the owner asked for totals by plan.
+- Spreading a change to every Worker instance at once: the price list already accepts a delay of up to a minute, and the studio reads the status again when it opens.
+- Separate on and off switches for the voice-over: it uses no AI service and no credits.
+
+## D-243 — word-by-word subtitles: "Word by word" and "Big words"
+
+Subtitles (D-239) showed a whole line at a time. Short social videos now commonly show each word lighting up as it is said, or a few large words at a time. Two looks are added beside Box and Outline.
+
+**Word by word.** The line on screen is drawn in white with a dark outline, and the word being said is drawn in the highlight colour. The lit word is the last one to have started: nothing is lit before the first word, and a pause keeps the last word lit rather than flicker it off and on.
+
+**Big words.** One to three words at a time, large (about 1.8 times the line size) and in capitals, the word being said lit the same way. A group ends after three words, at a comma or full stop, or before it would pass 16 characters, so it stays readable at that size. The first group shows until the speaking starts.
+
+**The highlight colour.** The brand kit's accent, when it has at least 7:1 contrast with the black outline (WCAG's enhanced level, so only a light, bright colour) and is plainly different from the white words (at least 1.3:1 against white). Otherwise a strong yellow, `#ffd43b` (about 14:1 on black). The first screenshots used a mid purple accent that passed 4.5:1 but was hard to read over a photo, so the bar was raised from 4.5:1 to 7:1. The picker explains this in one line.
+
+**Word timings.**
+- *From the service.* Workers AI Whisper already returns each segment's `words` with `start` and `end`, and `server/ai/transcriber.ts` already read them (D-239). They were used only to split lines; now they are kept on each line as `words: { text, startMs, endMs }[]`, on the project clock, one per space-separated word of the line, inside the line and in order. Times are kept only when the service gave them; times shared out by length are not stored.
+- *Lines without them.* Lines written before D-243, typed by hand, or where the service gave no word times have no `words`. They still work: the words are shared out over the line by length at drawing time, so a long word stays lit longer than a short one.
+- *Reading back.* A saved line's `words` are checked like the rest (`readSubtitles`): kept only when there is exactly one per word of the line, with number times, then clamped into the line and put in order. Anything else is dropped, and the line falls back to shared-out times. An unknown look falls back to Box.
+- *Migration.* The shape change is a new optional field, so no `schemaVersion` step is needed: designs from before D-243 open unchanged (tested through `migrate()`), and the reader above handles any value.
+
+**Editing.** When the person changes a line's words, words left as they were keep their times (matched by longest common sequence). A word put in place of another, between the same kept words, takes its time. New words share the time between the kept words either side; if that is under 80 ms a word, the neighbouring words give theirs up too, until there is room or the whole line is shared out again. A removed word leaves the others where they were. When a line's start or end changes, its word times move and stretch with it. Every change stays one undoable action.
+
+**Preview and export match.** The looks are drawn by the one renderer the preview and the export share (`src/core/render/subtitles.ts`), as a function of the moment alone, so the frame the file has at a moment is the frame the preview showed there. The whole run is laid out once, centred and wrapped, and each word is drawn where it fell in its own colour. The .srt download stays a line at a time.
+
+**Reduced motion.** In the studio preview only, when the person has asked for less motion, Big words shows the whole line, lit word by word, instead of flashing a few words at a time. Word by word is unchanged there: only a colour changes, nothing moves. The export always keeps the chosen look. This is a new `stillWords` switch on the render rig, set only by the studio's own preview.
+
+**Picker.** The Look picker has four choices: Box, Outline, Word by word, Big words. On a phone they sit two to a row so no name is cut short.
+
+**Tests.** Unit tests for keeping, reading, sharing out and editing word times, Big words groups, the highlight colour, the old-design migration and the drawing (the lit word changes on exactly its first millisecond); a browser test with the transcription faked, on a computer and a phone; and an export test checking that the lit word in the file is in the same place as in the preview at two moments, and not the other moment's place.
+
+Considered and not done:
+- *Using the accent at 4.5:1.* That is enough for plain text, but a mid-tone accent on a thin outline over a moving photo was hard to read in testing.
+- *Storing shared-out times on every line.* It would make old and new lines look alike, but would freeze a guess as if it were heard, and an edit could not tell the two apart.
+- *A box behind the line for Word by word.* The outline reads over any video and lets the accent colour stand out; a box would dull it. Box remains available for whole lines.
+- *A pop or bounce on the lit word.* It would add motion the reduced-motion rule then has to remove, and a scale change makes words jump about. Colour alone is clear.
+- *A colour picker for the highlight.* The brand accent keeps designs consistent; a separate choice can come later if people ask.
+- *Word-level .srt (or another format with word times).* Platforms take plain .srt lines; word timings in a download would not be shown by most of them.
+- *A `schemaVersion` bump.* Nothing old needs converting; a bump would only stop older builds opening new designs.
+
+Choices made for the owner (reversible): the 7:1 bar and the yellow default; the 16-character and three-word limit for Big words; capitals for Big words; Big words held to the whole line under reduced motion in the preview, Word by word left as it is.
+
+# D-244: Voice-over with headphones, and Add to a design from the Inbox
+
+**Status:** draft, for the owner's approval. Built on branch `voice-extras`; not published.
+
+## Context
+
+Two gaps were left by the last round of features:
+
+- **Voice-over (D-240)** keeps the studio silent during a take, so the music never leaks from the speakers into the microphone. People wearing headphones cannot hear the music they are speaking over, which makes timing hard.
+- **Use in design (D-237)** only works where a design is open: in the studio's comments and in the Inbox window over the studio. On the Inbox page and the Inbox over Home, a file has Save only, so the person must save it and add it again from their device.
+
+## Decision
+
+### 1. "I'm wearing headphones: let me hear the design"
+
+- A switch in the take window, shown from the moment Record is pressed until the take rolls (during "Allow the microphone" and the 3-2-1). It is also in the voice-over's own panel, beside "Lower other sounds while I speak".
+- **Off by default.** One plain line under it says why: "Off unless you turn it on: through speakers, the design's sound would be recorded along with your voice."
+- **On:** the design plays during the take, lowered as it will be under the finished voice. A stand-in for the take, from where it starts to the end of the video, goes through the same lowering rules as a real take (`src/core/audio/takeMix.ts`). It has no media, so nothing is played for it. When a take is recorded again, the old take is left out, and its own music setting is kept.
+- **Off:** silence, as before.
+- **Remembered on this device only** (`localStorage` key `ms.voiceHeadphones`), like Pause previews. The same person may wear headphones at one computer and not at another.
+- The microphone asks for echo cancellation, noise suppression and automatic gain either way, as it already did.
+- The switch is a real switch (`role="switch"`), 44 pixels tall, with its state in words ("On"/"Off") as well as by its look.
+
+### 2. Add to a design
+
+- Where no design is open (the Inbox page, the Inbox over Home), each file has **Add to a design** beside Save. In the studio, Use in design stays as it was.
+- It opens a dialog (a sheet on phones) listing the person's recent designs, from this device and the account, merged in time order as Home merges them (up to 8), plus **New design**.
+- **Rules are the same as Use in design:** a picture can go in any design; a video clip or a sound only in a video design. For clips and sounds, only video designs are listed, the dialog says so, and New design starts a video. For pictures, New design starts an image.
+- Picking a design saves a small note in **this tab's session storage**: the file's id, name and checked type, which design, and the time. The studio then opens that design (`/studio?project=<id>` or `/studio?new=video|image`). **Nothing about the file is in the address, and the file itself is never carried.**
+- Once the studio has opened the design, it reads the note once and removes it. It checks that the open design is the one asked for, fetches the file by its id with the person's own session, and adds it through Use in design's own path: the same checks, one step to undo, and the same messages ("Added to your design." or the plain failure).
+- The studio refuses a note that is more than 10 minutes old, that is dated in the future, or that is not well formed (for example, an id that is not a plain id). Reloading never adds the file twice.
+- If the design could not be opened, nothing is added and the person is told so.
+
+## Considered and not done
+
+- **Headphones on by default, or detecting headphones.** Browsers do not reliably say whether sound goes to headphones or speakers, and guessing wrong records the music into the take. Off by default is the safe choice.
+- **Letting people change the switch mid-take.** Changing it mid-take would reschedule playback while someone is speaking. It is shown before the take rolls, and its state is said during the count-in.
+- **Software echo removal of the music from the recording.** This would be heavy and imperfect. The browser's own echo cancellation is asked for, and headphones are the reliable answer.
+- **The attachment id in the address** (for example, `?addFile=<id>`). It would be harmless in itself, but it is easy to share or bookmark, which could re-add a file later. Session storage keeps the note to this tab, for one use.
+- **Carrying the file itself** (as data in storage or the address). This was rejected: it is large, and the rule is that file contents never travel this way. The studio fetches the file by id with the session.
+- **Listing team designs shared by others.** The list shows the person's own designs, as Home's Continue editing does. Team designs open in a different way, and their edit rights vary. This can be added later if people ask for it.
+- **Image designs taking clips or sounds.** Not allowed, as with Use in design and + Video clip.
+
+## Decisions for the owner
+
+- The switch is off by default and remembered per device. Its wording follows the request.
+- Add to a design lists up to 8 of the person's own recent designs; team designs are not listed.
+- The note expires after 10 minutes.
+
+## Approved by the owner (26 December 2026)
+
+The cookie and storage policy (`src/legal/content/cookies.tsx`, the list of things kept in the browser) needs two new lines. They are **not** in this commit, because the legal pages are the owner's to approve. Until they are added, the storage audit unit test (`src/legal/storageAudit.test.ts`) fails on purpose, naming these two keys. Both are necessary and functional, and the promise of no analytics, advertising or tracking still holds.
+
+Proposed wording, in the policy's own columns (key, where kept, what it is for, how long it lasts):
+
+1. **`ms.voiceHeadphones`**, kept on this device (local storage).
+   - *What it is for:* "That you said you wear headphones when recording a voice-over, so the design is heard while you record. Holds only the word on."
+   - *How long it lasts:* "Until you change it or clear site data"
+2. **`ms.addToDesign`**, kept in this tab only (session storage).
+   - *What it is for:* "When you use Add to a design in the Inbox: which file and which design, so the studio can add the file once the design opens. Holds the file's id, name and type, never the file itself."
+   - *How long it lasts:* "Until the studio opens, ten minutes at most, or you close the tab"
+
+As code, ready to paste beside the `ms.previews` line:
+
+```tsx
+  { necessary: true, key: 'ms.voiceHeadphones', where: 'local', purpose: 'That you said you wear headphones when recording a voice-over, so the design is heard while you record. Holds only the word on.', lasts: 'Until you change it or clear site data' },
+  { necessary: true, key: 'ms.addToDesign', where: 'session', purpose: "When you use Add to a design in the Inbox: which file and which design, so the studio can add the file once the design opens. Holds the file's id, name and type, never the file itself.", lasts: 'Until the studio opens, ten minutes at most, or you close the tab' },
+```
+
+## Also fixed
+
+- **Discard during a take could keep it (D-240).** Discard paused the clock while the "video ended" listener was still attached, and that listener could keep the take. The listeners are now removed first. The test "the studio is silent while recording, and Cancel keeps nothing" failed about 1 run in 3 before the fix, and passed 32 of 32 runs after it.
+
+## Files
+
+- `src/ui/audio/headphones.ts`, `src/core/audio/takeMix.ts` (+ test), `src/ui/audio/VoiceOverRecorder.tsx`, `src/ui/audio/voiceOver.ts`, `src/ui/inspector/VoicePanel.tsx`, `src/ui/shell/AppShell.tsx`
+- `src/messages/addToDesign.ts` (+ test), `src/messages/AddToDesignDialog.tsx`, `src/messages/Attachments.tsx`, `src/messages/inDesign.ts`, `src/ui/editing/PendingAttachment.tsx`
+- Tests: `tests/visual/voiceOver.spec.ts` (fake microphone), `tests/accounts/addToDesign.spec.ts`
+
+
+No database changes, no new dependencies, and no change to the security headers.

@@ -91,6 +91,7 @@ and reload.
   `1020_sign_in_lockout.sql` are applied to the test and live databases. Browser tests seed `ms.opener` = `plain`
   (development server only) so the studio opens the same design every time.
 - **Five features (D-236 to D-240, 26 December 2026):** the speed pass, Use in design, Change it by asking, subtitles and voice-over, built side by side and merged. Approved by the owner and published to the test version on 26 December 2026. Subtitles (`CAPTIONS_ENABLED`) and the AI features (`AI_DESIGN_ENABLED`) are off until the owner approves `docs/ai-privacy-draft.md`. Subtitles use the Workers AI binding `AI`; the site now allows the microphone for itself (`microphone=(self)`) for voice-over. No database changes.
+- **Four more features (D-241 to D-244, 26 December 2026):** Describe your design on Home, the admin AI page (per-feature switches and credit settings, stored in `admin_setting`), word-by-word subtitles, the voice-over headphones switch and Add to a design from the Inbox. Two storage-policy lines approved by the owner. Published to the test version on 26 December 2026. No database changes.
 - **The live release (D-233):** the plan is the Claude Doc "Stovida live
   release plan" (https://claude.ai/artifact/NtW9akHiJUBnEidTCzMVeM); the owner
   settled its seven decisions on 22 December 2026. Live address stovida.com;
