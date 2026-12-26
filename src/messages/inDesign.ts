@@ -8,7 +8,8 @@ import { attachmentKind, attachmentUrl, type Attachment, type AttachmentKind } f
  *
  * The studio provides what it takes (`InDesignProvider`); anywhere else, such
  * as the Inbox page or the Inbox over Home, there is no open design and no
- * provider, so a file has Save only. This file is all the Inbox and the
+ * provider, so a file has Save and Add to a design, which opens a design in
+ * the studio and adds it there by this same path (D-244, addToDesign.ts). This file is all the Inbox and the
  * comments need of it, so neither pulls the studio in.
  */
 

@@ -190,3 +190,83 @@ test.describe('voice-over on a phone (D-240)', () => {
     await expect(page.getByRole('button', { name: 'Re-record' }).first()).toBeVisible();
   });
 });
+
+/*
+ * "I'm wearing headphones: let me hear the design" (D-244). VOICE_SHOTS=<folder>
+ * saves pictures of the take window for the owner, at twice the pixels.
+ */
+const VOICE_SHOTS = process.env['VOICE_SHOTS'];
+
+/** For the owner's pictures: no development panel over the canvas, and nothing selected. */
+async function tidyForShot(page: Page): Promise<void> {
+  if (VOICE_SHOTS === undefined) return;
+  await page.addStyleTag({ content: '[data-perf-overlay] { display: none !important; }' });
+  await page.evaluate(() => {
+    type Editor = { getState: () => { selectAudio: (id: null) => void; selectOverlay: (id: null) => void; selectEffect: (id: null) => void; selectSlot: (key: null) => void; selectLogo: (on: boolean) => void } };
+    const s = (globalThis as unknown as { __motionStudio: { editor: Editor } }).__motionStudio.editor.getState();
+    s.selectAudio(null); s.selectOverlay(null); s.selectEffect(null); s.selectSlot(null); s.selectLogo(false);
+  });
+}
+
+test.describe('voice-over with headphones (D-244)', () => {
+  test.use({ deviceScaleFactor: VOICE_SHOTS === undefined ? 1 : 2 });
+
+  test('off by default and says why; on, the design is heard during the take, and it is remembered', async ({ page }) => {
+    await openVideo(page);
+    await addMusic(page);
+    await holdAt(page, 0);
+    await page.getByRole('button', { name: 'Play', exact: true }).click();
+    await expect.poll(async () => (await clockOf(page)).sounding, { timeout: 10_000 }).toBe(true);
+    await holdAt(page, 2_000);
+    await tidyForShot(page);
+
+    await page.locator('[data-add="voice"]').click();
+    const take = page.getByRole('dialog', { name: /voice-over/ });
+    const headphones = take.getByRole('switch', { name: "I'm wearing headphones: let me hear the design" });
+    await expect(headphones).toHaveAttribute('aria-checked', 'false');
+    await expect(take).toContainText('through speakers, the design\'s sound would be recorded along with your voice');
+    expect((await headphones.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    if (VOICE_SHOTS !== undefined) await page.screenshot({ path: `${VOICE_SHOTS}/computer-take-headphones-off.png` });
+    await headphones.click();
+    await expect(headphones).toHaveAttribute('aria-checked', 'true');
+    await expect(take).toContainText('with its sound in your headphones');
+    if (VOICE_SHOTS !== undefined) await page.screenshot({ path: `${VOICE_SHOTS}/computer-take-headphones-on.png` });
+    await expect(take.getByRole('status')).toHaveText('Recording', { timeout: 10_000 });
+    // The switch is for before the take; the design now sounds while the microphone records.
+    await expect(headphones).toHaveCount(0);
+    await expect.poll(async () => (await clockOf(page)).sounding, { timeout: 5_000 }).toBe(true);
+    expect((await clockOf(page)).playing).toBe(true);
+    await take.getByRole('button', { name: 'Stop' }).click();
+    await expect(take).toBeHidden({ timeout: 15_000 });
+    await expect(voiceRow(page)).toHaveCount(1);
+
+    // Remembered on this device: on after a reload, and shown with the take's own controls.
+    expect(await page.evaluate(() => localStorage.getItem('ms.voiceHeadphones'))).toBe('on');
+    const inPanel = page.getByRole('switch', { name: "I'm wearing headphones: let me hear the design" });
+    await expect(inPanel).toHaveAttribute('aria-checked', 'true');
+    await inPanel.click();
+    await expect(inPanel).toHaveAttribute('aria-checked', 'false');
+    expect(await page.evaluate(() => localStorage.getItem('ms.voiceHeadphones'))).toBeNull();
+  });
+});
+
+test.describe('voice-over with headphones on a phone (D-244)', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: VOICE_SHOTS === undefined ? 1 : 2 });
+
+  test('the switch is big enough to tap before the take rolls', async ({ page }) => {
+    await openVideo(page);
+    await holdAt(page, 2_000);
+    await tidyForShot(page);
+    await page.locator('[data-phone-toolbar="main"]').getByRole('button', { name: 'Add', exact: true }).tap();
+    await page.getByRole('group', { name: 'Add' }).locator('[data-add="voice"]').tap();
+    const take = page.getByRole('dialog', { name: /voice-over/ });
+    const headphones = take.getByRole('switch', { name: "I'm wearing headphones: let me hear the design" });
+    await expect(headphones).toBeVisible();
+    const box = await headphones.boundingBox();
+    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390);
+    if (VOICE_SHOTS !== undefined) await page.screenshot({ path: `${VOICE_SHOTS}/phone-take-headphones.png` });
+    await take.getByRole('button', { name: 'Cancel' }).tap();
+    await expect(take).toBeHidden();
+  });
+});

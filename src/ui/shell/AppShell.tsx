@@ -32,7 +32,8 @@ import { ContextMenu } from './ContextMenu';
 import { SoundPicker } from '@/ui/audio/SoundPicker';
 import { VoiceOverRecorder } from '@/ui/audio/VoiceOverRecorder';
 import { useVoiceOver } from '@/ui/audio/voiceOver';
-import type { AudioClip } from '@/document/types';
+import { useHearDesignWhileRecording } from '@/ui/audio/headphones';
+import { heardDuringTake } from '@/core/audio/takeMix';
 import { BrandKitMedia } from '@/ui/brand/useBrandKits';
 import { PhotoInputs } from '@/ui/editing/useAddYourPhotos';
 import { SceneTip } from '@/ui/onboarding/SceneTip';
@@ -50,12 +51,10 @@ import { VersionHistoryHost } from '@/ui/cloud/VersionHistory';
 import { TeamDesignsHost } from '@/ui/team/TeamDesignsHost';
 import { StudioInboxWindow } from './StudioInboxWindow';
 import { InDesignProvider } from '@/ui/editing/InDesignProvider';
+import { PendingAttachment } from '@/ui/editing/PendingAttachment';
 import { StudioSwitcher } from '@/ui/projects/StudioSwitcher';
 import { AiDesignHost } from '@/ai/AiDesignHost';
 import { SubtitlesHost } from '@/subtitles/SubtitlesHost';
-
-/** Nothing to hear: the studio while a voice-over is recorded (D-240). */
-const NO_AUDIO: readonly AudioClip[] = [];
 
 /*
  * Opened rarely and heavy — the export pipeline, the project list — so they
@@ -445,10 +444,20 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
   useSyncExternalStore(media.subscribe, media.getRevision, media.getRevision);
   /*
    * Silent while a voice-over is being recorded (D-240): the music would
-   * otherwise come out of the speakers and into the microphone.
+   * otherwise come out of the speakers and into the microphone. With
+   * headphones on, the design is heard, lowered as it will be under the
+   * voice (D-244).
    */
   const recordingVoice = useVoiceOver((s) => s.phase !== 'idle');
-  useAudioPlayback(clock, recordingVoice ? NO_AUDIO : playedAudio(project, media.videoSoundOf), media, duration);
+  const takeStart = useVoiceOver((s) => s.startMs);
+  const takeReplaces = useVoiceOver((s) => s.replaceId);
+  const headphones = useHearDesignWhileRecording();
+  const played = playedAudio(project, media.videoSoundOf);
+  const heard = useMemo(
+    () => recordingVoice ? heardDuringTake(played, { startMs: takeStart, videoMs: duration, replaceId: takeReplaces }, headphones) : played,
+    [recordingVoice, played, takeStart, duration, takeReplaces, headphones],
+  );
+  useAudioPlayback(clock, heard, media, duration);
 
   /*
    * §13. Reopen the last project, then keep saving it.
@@ -506,6 +515,8 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
         <TeamDesignsHost ready={restore.phase === 'ready'} />
         {/* Messages opens the Inbox in a window over the studio (D-218). */}
         <StudioInboxWindow />
+        {/* A file picked with Add to a design in the Inbox, added once the design is open (D-244). */}
+        <PendingAttachment ready={restore.phase === 'ready'} />
       </InDesignProvider>
       {/* Ctrl+K, or ⌘K on a Mac: find a design and open it, or start one (D-222). */}
       <StudioSwitcher />

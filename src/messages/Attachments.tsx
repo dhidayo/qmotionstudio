@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import {
   ATTACHMENTS_API, ATTACHMENTS_MAX, ATTACHMENT_ACCEPT, attachmentKind, attachmentProblem, attachmentUrl, cleanFileName, fileSize,
   type Attachment, type AttachmentKind,
 } from './attachmentRules';
 import { IN_DESIGN_ADDED, IN_DESIGN_FAILED, IN_DESIGN_LABEL, attachmentFile, useInDesign, type InDesign } from './inDesign';
+import { ADD_TO_DESIGN_LABEL } from './addToDesign';
 import './attachments.css';
+
+// Only fetched when pressed: it reads the person's designs, which the Inbox otherwise never needs.
+const AddToDesignDialog = lazy(() => import('./AddToDesignDialog'));
 
 /**
  * Files on messages and comments (D-234): sending one up, the row of files
@@ -12,7 +16,9 @@ import './attachments.css';
  *
  * Pictures show as pictures, clips play in place, sounds play in place; each
  * has Save, so it can be added to a design from the person's own files. In
- * the studio, a file the open design can take also has Use in design (D-237).
+ * the studio, a file the open design can take also has Use in design (D-237);
+ * elsewhere (the Inbox page, the Inbox over Home) it has Add to a design,
+ * which opens one of the person's designs and adds it there (D-244).
  */
 
 export type Upload = { readonly ok: true; readonly attachment: Attachment } | { readonly ok: false; readonly message: string };
@@ -194,6 +200,32 @@ function UseInDesign({ attachment, kind, inDesign }: {
   );
 }
 
+/** "Add to a design" on one file (D-244), where no design is open. */
+function AddToDesign({ attachment, kind }: { readonly attachment: Attachment; readonly kind: AttachmentKind }): React.JSX.Element {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className="ib-file-use"
+        aria-haspopup="dialog"
+        aria-label={`${ADD_TO_DESIGN_LABEL}: ${attachment.name}`}
+        onClick={() => { setOpen(true); }}
+        data-attachment-add
+      >
+        {ADD_TO_DESIGN_LABEL}
+      </button>
+      {open && (
+        <Suspense fallback={null}>
+          <AddToDesignDialog attachment={attachment} kind={kind} onClose={() => { setOpen(false); button.current?.focus(); }} />
+        </Suspense>
+      )}
+    </>
+  );
+}
+
 /** The files on a sent message or comment. */
 export function AttachmentList({ attachments }: { readonly attachments: readonly Attachment[] | undefined }): React.JSX.Element | null {
   // The studio's open design, if there is one: only there can a file be used in it (D-237).
@@ -217,6 +249,7 @@ export function AttachmentList({ attachments }: { readonly attachments: readonly
               <span>{fileSize(a.bytes)}</span>
               <a href={attachmentUrl(a.id, true)} download={a.name} className="ib-file-save" aria-label={`Save ${a.name}`} data-attachment-save>Save</a>
               {inDesign !== null && kind !== null && inDesign.accepts(kind) && <UseInDesign attachment={a} kind={kind} inDesign={inDesign} />}
+              {inDesign === null && kind !== null && <AddToDesign attachment={a} kind={kind} />}
             </span>
           </li>
         );
