@@ -45,6 +45,8 @@ export const STORED_KEYS: readonly (Necessary & { readonly key: string; readonly
   { necessary: true, key: 'ms.favourites', where: 'local', purpose: 'The designs you starred.', lasts: 'Until you change it or clear site data' },
   { necessary: true, key: 'ms.brand', where: 'local', purpose: 'Your saved brand colours, fonts and logo settings.', lasts: 'Until you change it or clear site data' },
   { necessary: true, key: 'ms.previews', where: 'local', purpose: 'Whether you paused the moving previews of designs.', lasts: 'Until you change it or clear site data' },
+  { necessary: true, key: 'ms.voiceHeadphones', where: 'local', purpose: 'That you said you wear headphones when recording a voice-over, so the design is heard while you record. Holds only the word on.', lasts: 'Until you change it or clear site data' },
+  { necessary: true, key: 'ms.addToDesign', where: 'session', purpose: "When you use Add to a design in the Inbox: which file and which design, so the studio can add the file once the design opens. Holds the file's id, name and type, never the file itself.", lasts: 'Until the studio opens, ten minutes at most, or you close the tab' },
   { necessary: true, key: 'ms.quickstart', where: 'local', purpose: 'Whether you have seen or closed the quick start guide.', lasts: 'Until you clear site data' },
   { necessary: true, key: 'ms.videoSceneTip, ms.phoneTimelineTip', where: 'local', purpose: 'Whether you have seen a one-time tip, so it is not shown again.', lasts: 'Until you clear site data' },
   { necessary: true, key: 'ms.keyboard', where: 'local', purpose: 'Whether a keyboard has been used, so the studio shows keyboard shortcuts rather than touch gestures.', lasts: 'Until you clear site data' },

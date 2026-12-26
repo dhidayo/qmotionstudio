@@ -47,7 +47,7 @@ Two gaps were left by the last round of features:
 - Add to a design lists up to 8 of the person's own recent designs; team designs are not listed.
 - The note expires after 10 minutes.
 
-## For the owner to approve
+## Approved by the owner (26 December 2026)
 
 The cookie and storage policy (`src/legal/content/cookies.tsx`, the list of things kept in the browser) needs two new lines. They are **not** in this commit, because the legal pages are the owner's to approve. Until they are added, the storage audit unit test (`src/legal/storageAudit.test.ts`) fails on purpose, naming these two keys. Both are necessary and functional, and the promise of no analytics, advertising or tracking still holds.
 
