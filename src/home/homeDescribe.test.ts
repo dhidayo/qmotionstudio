@@ -13,6 +13,7 @@ const { useAi } = await import('@/ai/status');
 const { DescribeBox, EXAMPLES, HomeDescribe, describeCredits } = await import('./HomeDescribe');
 const { openMadeDesign } = await import('./openMadeDesign');
 
+const features = { design: true, caption: true, change: true };
 const credits = { used: 0, allowance: 30, remaining: 30, resetsAt: Date.UTC(2027, 0, 1), costs: { design: 10, caption: 1, change: 3, subtitles: 1 } };
 
 afterEach(() => { useAi.setState({ status: { enabled: false } }); written.length = 0; });
@@ -20,9 +21,11 @@ afterEach(() => { useAi.setState({ status: { enabled: false } }); written.length
 describe('Describe your design on Home (D-241)', () => {
   it('shows only while signed in and AI is on', () => {
     expect(describeCredits(true, { enabled: false })).toBeNull();
-    expect(describeCredits(true, { enabled: true, signedIn: false })).toBeNull();
-    expect(describeCredits(false, { enabled: true, signedIn: true, credits })).toBeNull();
-    expect(describeCredits(true, { enabled: true, signedIn: true, credits })).toBe(credits);
+    expect(describeCredits(true, { enabled: true, signedIn: false, features })).toBeNull();
+    expect(describeCredits(false, { enabled: true, signedIn: true, features, credits })).toBeNull();
+    expect(describeCredits(true, { enabled: true, signedIn: true, features, credits })).toBe(credits);
+    // The admin's switch for Describe your design (D-242) hides the box too.
+    expect(describeCredits(true, { enabled: true, signedIn: true, features: { ...features, design: false }, credits })).toBeNull();
     // Before the answer comes, AI reads as off: Home draws nothing new.
     expect(renderToStaticMarkup(createElement(HomeDescribe, { signedIn: true }))).toBe('');
   });

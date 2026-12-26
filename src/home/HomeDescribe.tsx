@@ -24,7 +24,7 @@ export const EXAMPLES = ['A Friday bread offer', 'Our new opening hours', 'A bir
 
 /** The credits to show the box with, or null when Home shows nothing new. */
 export function describeCredits(signedIn: boolean, status: AiStatus): AiCredits | null {
-  return signedIn && status.enabled && status.signedIn ? status.credits : null;
+  return signedIn && status.enabled && status.signedIn && status.features.design ? status.credits : null;
 }
 
 export function HomeDescribe({ signedIn }: { readonly signedIn: boolean }): React.JSX.Element | null {
