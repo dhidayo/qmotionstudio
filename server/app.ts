@@ -20,6 +20,7 @@ import { handleCloudApi } from './cloud/routes';
 import { handleFoldersApi } from './cloud/folderRoutes';
 import { handleAiApi } from './ai/routes';
 import { handleSubtitlesApi } from './ai/subtitles';
+import { DEFAULT_AI_SETTINGS, loadAiSettings } from './ai/settings';
 import { workersAiTranscriber } from './ai/transcriber';
 import { claudeModel } from './ai/model';
 import { handleMessagesApi } from './messages/routes';
@@ -428,12 +429,16 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       },
     });
     if (cloud) return finish(cloud, path);
-    // Subtitles (D-239): off unless switched on and the Worker has the Workers AI binding.
+    // The admin's AI settings (D-242), read only for the AI paths, and remembered for a minute.
+    const aiSettings = path === '/api/ai' || path.startsWith('/api/ai/') ? await loadAiSettings(env.DB, Date.now()) : DEFAULT_AI_SETTINGS;
+    // Subtitles (D-239): off unless switched on and the Worker has the Workers AI binding,
+    // and the admin has not switched them off (D-242).
     const subtitles = await handleSubtitlesApi(request, path, {
       db: env.DB,
       config: made.config,
       now: Date.now(),
-      enabled: env.CAPTIONS_ENABLED === '1',
+      enabled: env.CAPTIONS_ENABLED === '1' && aiSettings.features.subtitles,
+      overrides: aiSettings.overrides,
       transcriber: env.AI ? workersAiTranscriber(env.AI) : null,
       account: async () => {
         const account = await plansAccount(made.auth, request, Date.now());
@@ -448,6 +453,8 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       now: Date.now(),
       enabled: env.AI_DESIGN_ENABLED === '1',
       model: env.ANTHROPIC_API_KEY ? claudeModel(env.ANTHROPIC_API_KEY) : null,
+      overrides: aiSettings.overrides,
+      features: { design: aiSettings.features.design, caption: aiSettings.features.caption, change: aiSettings.features.change },
       account: async () => {
         const account = await plansAccount(made.auth, request, Date.now());
         return account === null ? null : { id: account.id, paidPlan: account.paidPlan };
@@ -528,6 +535,13 @@ export async function handleApi(request: Request, env: Env, runtime: Runtime): P
       ip: clientIp(request, made.config.dev),
       sender: made.sender,
       waitUntil: made.waitUntil,
+      // Only whether each is set, never a value (D-242).
+      aiServer: {
+        designVariable: env.AI_DESIGN_ENABLED === '1',
+        designKey: typeof env.ANTHROPIC_API_KEY === 'string' && env.ANTHROPIC_API_KEY !== '',
+        subtitlesVariable: env.CAPTIONS_ENABLED === '1',
+        subtitlesBinding: env.AI !== undefined,
+      },
     });
     if (admin) return finish(admin);
     return finish(json({ code: 'NOT_FOUND' }, 404));

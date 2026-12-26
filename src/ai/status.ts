@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { fetchAiStatus, type AiCredits, type AiStatus } from './api';
+import { fetchAiStatus, type AiCredits, type AiFeatures, type AiStatus } from './api';
 
 /**
  * Whether AI design is on for this person, and their credits (D-230), read
@@ -36,9 +36,13 @@ export const useAi = create<AiState>((set, get) => ({
   refresh: async () => { set({ status: await fetchAiStatus() }); },
 }));
 
-/** AI is switched on and offered: signed out, it says to sign in. */
-export function aiOffered(status: AiStatus = useAi.getState().status): boolean {
-  return status.enabled;
+/**
+ * AI is switched on and offered: signed out, it says to sign in. With a
+ * feature, only when the admin has that one on too (D-242).
+ */
+export function aiOffered(status: AiStatus = useAi.getState().status, feature?: keyof AiFeatures): boolean {
+  if (!status.enabled) return false;
+  return feature === undefined || status.features[feature];
 }
 
 /** The menu entry, the same on a computer and a phone. */

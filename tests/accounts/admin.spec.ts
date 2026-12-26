@@ -52,6 +52,9 @@ const ROUTES: readonly { readonly method: 'GET' | 'POST'; readonly path: string 
   { method: 'POST', path: '/pricing' },
   { method: 'POST', path: '/pricing/reset' },
   { method: 'POST', path: '/calculator-rates' },
+  { method: 'GET', path: '/ai' },
+  { method: 'POST', path: '/ai' },
+  { method: 'POST', path: '/ai/reset' },
   { method: 'POST', path: '/rates/refresh' },
   { method: 'GET', path: '/quotes' },
   { method: 'POST', path: '/quotes' },
@@ -323,6 +326,60 @@ test('a price changed in the console shows on /pricing, and resets', async ({ pa
   await page.reload();
   await expect(page.locator('[data-plan="pro"] [data-amount]')).toHaveText('$3.00');
   await admin.context.close();
+});
+
+test('the AI page says the server has AI off, checks the numbers, saves with an audit entry, and resets (D-242)', async ({ browser }) => {
+  // Pictures for the decision record, only when asked for: a computer and a phone, at twice the pixels.
+  const shots = process.env['ADMIN_AI_SHOTS'];
+  const context = await browser.newContext({ baseURL: ORIGIN, ...(shots === undefined ? {} : { deviceScaleFactor: 2 }) });
+  await asNewVisitor(context);
+  await context.addCookies(adminCookies);
+  const page = await context.newPage();
+  await page.goto('/admin#ai');
+  await expect(page.locator('[data-admin-console]')).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('[data-admin-nav="ai"]')).toHaveAttribute('aria-current', 'page');
+  // The local Worker has AI_DESIGN_ENABLED and CAPTIONS_ENABLED at "0": the page says so for each feature.
+  for (const feature of ['design', 'change', 'caption', 'subtitles']) {
+    await expect(page.locator(`[data-ai-feature="${feature}"] [data-ai-server-off]`)).toHaveText('Switched off on the server; ask your developer.');
+  }
+  await expect(page.locator('[data-ai-use-plan="free"]')).toBeVisible();
+  if (shots !== undefined) await page.screenshot({ path: `${shots}/admin-ai-computer.png`, fullPage: true });
+
+  const cost = page.locator('[data-ai-field="cost.design"]');
+  await expect(cost).toHaveValue('10');
+  await cost.fill('0');
+  await expect(page.locator('[data-ai-form]')).toContainText('Use 1 to 100 credits.');
+  await cost.fill('12');
+  await page.locator('[data-ai-field="monthly.free"]').fill('40');
+  await page.getByRole('checkbox', { name: 'Write a caption' }).uncheck();
+  await page.getByRole('button', { name: 'Save 3 changes' }).click();
+  await expect(page.locator('[data-admin-status="ai"]')).toHaveText('Saved 3 changes. The studio uses them within a minute.');
+  await expect(page.getByRole('checkbox', { name: 'Write a caption' })).not.toBeChecked();
+  await expect(page.locator('[data-ai-field="cost.design"]')).toHaveValue('12');
+
+  const log = await page.request.get('/api/admin/audit?action=ai.settings');
+  const entries = (await log.json() as { entries: { action: string; before: Record<string, unknown>; after: Record<string, unknown> }[] }).entries;
+  expect(entries[0]).toMatchObject({
+    action: 'ai.settings.changed',
+    before: { 'feature.caption': true, 'cost.design': null, 'monthly.free': null },
+    after: { 'feature.caption': false, 'cost.design': 12, 'monthly.free': 40 },
+  });
+
+  if (shots !== undefined) {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.reload();
+    await expect(page.locator('[data-ai-form]')).toBeVisible();
+    await page.screenshot({ path: `${shots}/admin-ai-phone.png`, fullPage: true });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+
+  await page.getByRole('button', { name: 'Reset to defaults…' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Put every AI setting back to the default?' });
+  await dialog.getByRole('button', { name: 'Reset to defaults' }).click();
+  await expect(page.locator('[data-admin-status="ai"]')).toHaveText('Every AI setting is back to the default.');
+  await expect(page.locator('[data-ai-field="cost.design"]')).toHaveValue('10');
+  await expect(page.getByRole('checkbox', { name: 'Write a caption' })).toBeChecked();
+  await context.close();
 });
 
 test('the trial starts from /pricing and the studio drops the watermark', async ({ page }) => {

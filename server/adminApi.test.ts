@@ -473,3 +473,110 @@ describe('passkeys and recovery codes for admins (D-189, the owner’s addition)
     expect((await call(env, `${AUTH_BASE_PATH}/passkey/generate-register-options`, { cookie: someone })).status).toBe(200);
   });
 });
+
+describe('AI settings (D-242)', () => {
+  const on = (env: TestEnv): TestEnv => ({ ...env, AI_DESIGN_ENABLED: '1', ANTHROPIC_API_KEY: 'test-key-not-real' });
+  type Report = {
+    server: Record<string, boolean>;
+    effective: { features: Record<string, boolean>; costs: Record<string, number>; monthly: Record<string, number> };
+    use: { month: string; byPlan: Record<string, { pools: number; credits: number }> };
+  };
+
+  it('shows the server switches as yes or no only, and the effective values', async () => {
+    const env = devEnv();
+    const admin = await signInWithPasskey(env, ADMIN);
+    const off = await (await call(env, '/api/admin/ai', { cookie: admin })).json() as Report;
+    expect(off.server).toEqual({ designVariable: false, designKey: false, subtitlesVariable: false, subtitlesBinding: false });
+    expect(off.effective.features).toEqual({ design: false, change: false, caption: false, subtitles: false });
+    const response = await call(on(env), '/api/admin/ai', { cookie: admin });
+    const text = await response.text();
+    // Never the key itself.
+    expect(text).not.toContain('test-key-not-real');
+    const report = JSON.parse(text) as Report;
+    expect(report.server).toMatchObject({ designVariable: true, designKey: true });
+    expect(report.effective.features).toMatchObject({ design: true, change: true, caption: true, subtitles: false });
+    expect(report.effective.costs).toEqual({ design: 10, caption: 1, change: 3, subtitles: 1 });
+    expect(report.use.byPlan.free).toEqual({ pools: 0, credits: 0 });
+  });
+
+  it('checks every value before keeping any, and keeps none of a bad change', async () => {
+    const env = devEnv();
+    const admin = await signInWithPasskey(env, ADMIN);
+    const bad = await call(env, '/api/admin/ai', { cookie: admin, body: { features: { design: 'off', voice: false }, costs: { design: 0, caption: 2 }, monthly: { pro: 2.5, gold: 1 } } });
+    expect(bad.status).toBe(400);
+    expect(Object.keys((await bad.json() as { problems: Record<string, string> }).problems).sort())
+      .toEqual(['cost.design', 'feature.design', 'feature.voice', 'monthly.gold', 'monthly.pro']);
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: { features: [] } })).status).toBe(400);
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: { other: 1 } })).status).toBe(400);
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: {} })).status).toBe(400);
+    expect((await auditActions(env)).some((e) => e.action.startsWith('ai.settings'))).toBe(false);
+  });
+
+  it('refuses a change from another site, too big, or without a recent passkey sign-in', async () => {
+    const env = devEnv();
+    const admin = await signInWithPasskey(env, ADMIN);
+    const change = { features: { design: false } };
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: change, origin: 'https://evil.example' })).status).toBe(403);
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: change, type: 'text/plain' })).status).toBe(403);
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: { features: { design: false }, pad: 'x'.repeat(70 * 1024) } })).status).toBe(413);
+    const someone = await signIn(env, 'someone@example.test');
+    expect((await call(env, '/api/admin/ai', { cookie: someone, body: change })).status).toBe(403);
+    ageSessions(env);
+    const stale = await call(env, '/api/admin/ai', { cookie: admin, body: change });
+    expect(stale.status).toBe(403);
+    expect((await stale.json() as { code: string }).code).toBe('SESSION_NOT_FRESH');
+    // An admin who signed in with an emailed code only must use a passkey first.
+    const emailed = await signIn(env, ADMIN);
+    expect((await call(env, '/api/admin/ai', { cookie: emailed, body: change })).status).toBe(403);
+    expect((await auditActions(env)).some((e) => e.action.startsWith('ai.settings'))).toBe(false);
+  });
+
+  it('saves a change, logs only what changed with before and after, and the studio sees it at once', async () => {
+    const env = on(devEnv());
+    const admin = await signInWithPasskey(env, ADMIN);
+    const user = await signIn(env, 'maker@example.test');
+    const saved = await call(env, '/api/admin/ai', { cookie: admin, body: { features: { caption: false }, costs: { design: 12 }, monthly: { free: 40 } } });
+    expect(saved.status).toBe(200);
+    expect((await saved.json() as Report).effective).toMatchObject({ features: { caption: false, design: true }, costs: { design: 12 }, monthly: { free: 40 } });
+    const entry = (await auditActions(env)).find((e) => e.action === 'ai.settings.changed');
+    expect(JSON.parse(entry?.before ?? '{}')).toEqual({ 'feature.caption': true, 'cost.design': null, 'monthly.free': null });
+    expect(JSON.parse(entry?.after ?? '{}')).toEqual({ 'feature.caption': false, 'cost.design': 12, 'monthly.free': 40 });
+    // The status the studio reads: no wait for the minute's copy to run out.
+    const status = await (await call(env, '/api/ai/status', { cookie: user })).json() as { features: Record<string, boolean>; credits: { allowance: number; costs: Record<string, number> } };
+    expect(status.features).toEqual({ design: true, caption: false, change: true });
+    expect(status.credits.allowance).toBe(40);
+    expect(status.credits.costs.design).toBe(12);
+    // A caption is refused while it is off.
+    const caption = await call(env, '/api/ai/caption', { cookie: user, body: { texts: ['Hello'] } });
+    expect(caption.status).toBe(503);
+    // Back to the default: the number is taken away, not stored again.
+    expect((await call(env, '/api/admin/ai', { cookie: admin, body: { costs: { design: null } } })).status).toBe(200);
+    const row = await env.DB.prepare("SELECT value FROM admin_setting WHERE key = 'ai.settings'").first<{ value: string }>();
+    expect(JSON.parse(row?.value ?? '{}')).toEqual({ features: { design: true, change: true, caption: false, subtitles: true }, overrides: { monthly: { free: 40 } } });
+  });
+
+  it('resets every setting, logged', async () => {
+    const env = on(devEnv());
+    const admin = await signInWithPasskey(env, ADMIN);
+    await call(env, '/api/admin/ai', { cookie: admin, body: { features: { design: false }, monthly: { team: 90 } } });
+    const reset = await call(env, '/api/admin/ai/reset', { cookie: admin, body: {} });
+    expect(reset.status).toBe(200);
+    expect((await reset.json() as Report).effective).toMatchObject({ features: { design: true }, monthly: { team: 75 } });
+    const entry = (await auditActions(env)).find((e) => e.action === 'ai.settings.reset');
+    expect(JSON.parse(entry?.before ?? '{}')).toEqual({ 'feature.design': false, 'monthly.team': 90 });
+    expect(JSON.parse(entry?.after ?? '{}')).toEqual({ 'feature.design': true, 'monthly.team': null });
+  });
+
+  it('counts this month’s credits by plan, with no person named', async () => {
+    const env = devEnv();
+    const admin = await signInWithPasskey(env, ADMIN);
+    await signIn(env, 'maker@example.test');
+    const id = await idOf(env, 'maker@example.test');
+    const month = new Date().toISOString().slice(0, 7);
+    env.DB.sqlite.prepare('INSERT INTO ai_usage (pool, month, credits, updated_at) VALUES (?, ?, 17, 1)').run(id, month);
+    const text = await (await call(env, '/api/admin/ai', { cookie: admin })).text();
+    expect(text).not.toContain(id);
+    expect(text).not.toContain('maker@');
+    expect((JSON.parse(text) as Report).use.byPlan.free).toEqual({ pools: 1, credits: 17 });
+  });
+});

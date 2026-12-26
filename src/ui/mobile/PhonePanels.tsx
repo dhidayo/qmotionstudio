@@ -214,7 +214,8 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
   const cloud = useCloudAccount();
   const [draft, setDraft] = useState(name);
   const viewOnly = useViewOnly();
-  const aiOn = useAi((s) => aiOffered(s.status));
+  const describeOn = useAi((s) => aiOffered(s.status, 'design'));
+  const changeOn = useAi((s) => aiOffered(s.status, 'change'));
 
   // A menu's row (D-179): the shared item, a thumb's 44px, a sunk band when pressed.
   const row = (label: string, run: () => void, hint?: string): React.JSX.Element => (
@@ -265,8 +266,8 @@ function ProjectPanel({ onClose }: { onClose: () => void }): React.JSX.Element {
         {row(MODE_COPY.showcase.newProject, () => { void startNew('template'); onClose(); }, MODE_COPY.showcase.newHint)}
         {row(MODE_COPY.motionAd.newProject, () => { void startNew('blank'); onClose(); }, MODE_COPY.motionAd.newHint)}
         {/* AI design (D-230): only while it is switched on. */}
-        {aiOn && row(DESCRIBE_LABEL, () => { onClose(); openDescribeDesign(); }, DESCRIBE_HINT)}
-        {aiOn && row(CHANGE_LABEL, () => { onClose(); openChangeByAsking(); }, CHANGE_HINT)}
+        {describeOn && row(DESCRIBE_LABEL, () => { onClose(); openDescribeDesign(); }, DESCRIBE_HINT)}
+        {changeOn && row(CHANGE_LABEL, () => { onClose(); openChangeByAsking(); }, CHANGE_HINT)}
         {/* The quick switcher (D-222): find a design and open it; Manage designs is in it. */}
         {row('Find a design', () => { onClose(); openSwitcher(); })}
         {/* Home (D-213, D-215): also the logo in the bar, on every phone and plan (D-231). */}

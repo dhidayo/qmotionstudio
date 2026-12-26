@@ -51,8 +51,10 @@ export type AiDeps = {
   /** The model, or null when no key is set. */
   readonly model: AiModel | null;
   readonly account: () => Promise<{ readonly id: string; readonly paidPlan: PlanId } | null>;
-  /** The admin's own numbers, when set (later); the defaults otherwise. */
+  /** The admin's own numbers (D-242), when set; the defaults otherwise. */
   readonly overrides?: AiAllowanceOverrides;
+  /** Which of the three the admin has on (D-242); all, when left out. `enabled` still has to be true. */
+  readonly features?: Readonly<Record<'design' | 'caption' | 'change', boolean>>;
 };
 
 const MAX_BODY_BYTES = 16 * 1024;
@@ -159,21 +161,22 @@ type Spend = { readonly pool: AiPool; readonly cost: number; readonly used: numb
 export async function handleAiApi(request: Request, path: string, deps: AiDeps): Promise<Response | null> {
   if (path !== '/api/ai' && !path.startsWith('/api/ai/')) return null;
   const overrides = deps.overrides ?? {};
-  const on = deps.enabled && deps.model !== null;
+  const features = deps.features ?? { design: true, caption: true, change: true };
+  const on = deps.enabled && deps.model !== null && (features.design || features.caption || features.change);
 
   if (path === AI_API.status) {
     if (request.method !== 'GET') return refuse(405, 'METHOD_NOT_ALLOWED', 'Not like that.');
     if (!on) return json({ enabled: false });
     const account = await deps.account();
-    if (account === null) return json({ enabled: true, signedIn: false });
+    if (account === null) return json({ enabled: true, signedIn: false, features });
     const pool = await poolOf(deps.db, account, deps.now, overrides);
-    return json({ enabled: true, signedIn: true, credits: creditsReport(await creditsUsed(deps.db, pool.pool, deps.now), pool, deps.now, overrides) });
+    return json({ enabled: true, signedIn: true, features, credits: creditsReport(await creditsUsed(deps.db, pool.pool, deps.now), pool, deps.now, overrides) });
   }
 
   const action: AiAction | null = path === AI_API.design ? 'design' : path === AI_API.caption ? 'caption' : path === AI_API.change ? 'change' : null;
   if (action === null) return refuse(404, 'NOT_FOUND', 'There is nothing here.');
   if (request.method !== 'POST') return refuse(405, 'METHOD_NOT_ALLOWED', 'Not like that.');
-  if (!deps.enabled) return refuse(503, 'AI_DISABLED', 'AI design is not switched on.');
+  if (!deps.enabled || !features[action]) return refuse(503, 'AI_DISABLED', 'AI design is not switched on.');
   if (deps.model === null) return refuse(503, 'AI_NOT_CONFIGURED', 'AI design is not set up yet.');
   const model = deps.model;
   const account = await deps.account();
