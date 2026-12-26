@@ -786,7 +786,7 @@ test.describe('word-by-word subtitles export (D-243)', () => {
     const channel = (hex: string, i: number): number => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
     const linear = (c: number): number => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
     const lum = 0.2126 * linear(channel(accent, 0)) + 0.7152 * linear(channel(accent, 1)) + 0.0722 * linear(channel(accent, 2));
-    const colour = /^#[0-9a-f]{6}$/i.test(accent) && (lum + 0.05) / 0.05 >= 4.5 && 1.05 / (lum + 0.05) >= 1.3 ? accent : '#ffd43b';
+    const colour = /^#[0-9a-f]{6}$/i.test(accent) && (lum + 0.05) / 0.05 >= 7 && 1.05 / (lum + 0.05) >= 1.3 ? accent : '#ffd43b';
     const want = [0, 1, 2].map((i) => channel(colour, i));
     const litAt = (pixels: readonly number[]): { count: number; x: number } => {
       let count = 0;

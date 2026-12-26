@@ -218,8 +218,12 @@ describe('Big words (D-243)', () => {
 });
 
 describe('the highlight colour (D-243)', () => {
-  it('is the accent when it reads on the black outline, otherwise a strong yellow', () => {
+  it('is the accent only when it has 7:1 on the black outline, otherwise a strong yellow', () => {
     expect(highlightColour('#22D3EE')).toBe('#22d3ee');
+    expect(highlightColour('#a3e635')).toBe('#a3e635');
+    // A mid purple has 4.5:1 on black but is hard to read over a photo: not used.
+    expect(highlightColour('#7c5cff')).toBe(DEFAULT_HIGHLIGHT);
+    expect(highlightColour('#e11d48')).toBe(DEFAULT_HIGHLIGHT);
     // Too dark on black, and too close to the white words.
     expect(highlightColour('#1a237e')).toBe(DEFAULT_HIGHLIGHT);
     expect(highlightColour('#fafafa')).toBe(DEFAULT_HIGHLIGHT);
@@ -227,7 +231,7 @@ describe('the highlight colour (D-243)', () => {
     expect(highlightColour(undefined)).toBe(DEFAULT_HIGHLIGHT);
   });
 
-  it('the default itself has 4.5:1 on black', () => {
+  it('the default itself has 7:1 on black', () => {
     expect(highlightColour(DEFAULT_HIGHLIGHT)).toBe(DEFAULT_HIGHLIGHT);
   });
 });

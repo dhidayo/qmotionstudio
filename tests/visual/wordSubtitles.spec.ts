@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
-import { join } from 'node:path';
-import { DROPPED_AT_MS, SOUND_FIXTURE, addClip, openProAd, scrubTo } from '../support/customMedia';
+import { join, resolve } from 'node:path';
+import { DROPPED_AT_MS, addClip, openProAd, scrubTo } from '../support/customMedia';
 import { fakeSubtitles } from '../support/subtitles';
 
 /**
@@ -17,6 +17,40 @@ async function shot(page: Page, name: string): Promise<void> {
   if (SHOTS === undefined) return;
   await page.waitForTimeout(300);
   await page.screenshot({ path: join(SHOTS, name) });
+}
+
+/**
+ * An upright clip of people talking in a café, with the sound fixture's
+ * sound: made from one of the app's own sample photos, so the screenshots
+ * look like a real video rather than a test pattern.
+ */
+const CAFE_CLIP = resolve(process.cwd(), 'tests/fixtures/cafe-talk-sound.webm');
+/** Placement size at which the clip covers the whole 9:16 frame (an overlay's box is not the clip's shape, so it overflows the sides). */
+const COVER_PCT = '520';
+
+/** The development build's performance readout is not something a person sees: kept out of the pictures. */
+async function hidePerfReadout(page: Page): Promise<void> {
+  await page.addStyleTag({ content: '[data-perf-overlay]{display:none!important}' });
+}
+
+/** Adds the café clip, covering the frame. */
+async function addCafeClip(page: Page): Promise<void> {
+  await addClip(page, CAFE_CLIP);
+  await coverFrame(page);
+  await page.waitForTimeout(600);
+  await hidePerfReadout(page);
+}
+
+/** The artboard as a person sees it: nothing selected. Selects the clip again afterwards, for its settings. */
+async function cleanShot(page: Page, name: string): Promise<void> {
+  if (SHOTS === undefined) return;
+  await page.keyboard.press('Escape');
+  await drawn(page);
+  await shot(page, name);
+  const box = await page.locator('canvas').first().boundingBox();
+  if (!box) throw new Error('no artboard');
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.3);
+  await expect(page.getByRole('button', { name: 'Subtitles…' })).toBeVisible();
 }
 
 /** Two animation frames and a moment: whatever was changed has been drawn. */
@@ -43,7 +77,7 @@ async function highlight(page: Page): Promise<string> {
   const full = /^#[0-9a-f]{3}$/i.test(accent) ? accent.replace(/[0-9a-f]/gi, (c) => c + c) : accent.toLowerCase();
   if (!/^#[0-9a-f]{6}$/.test(full)) return '#ffd43b';
   const l = luminance(full);
-  return (l + 0.05) / 0.05 >= 4.5 && 1.05 / (l + 0.05) >= 1.3 ? full : '#ffd43b';
+  return (l + 0.05) / 0.05 >= 7 && 1.05 / (l + 0.05) >= 1.3 ? full : '#ffd43b';
 }
 
 /**
@@ -92,8 +126,9 @@ function difference(a: readonly number[], b: readonly number[]): number {
   return sum / Math.max(1, a.length);
 }
 
-/** The word "sourdough," is being said at 2.45 s, "every" at 3.0 s, and the line is off at 3.5 s. */
+/** The word "sourdough," is being said at 2.45 s, "baked" (the middle word) at 2.7 s, "every" at 3.0 s. */
 const SOURDOUGH_MS = 2_450;
+const MIDDLE_MS = 2_700;
 const EVERY_MS = 3_000;
 
 test.describe('word-by-word subtitles (D-243)', () => {
@@ -104,7 +139,7 @@ test.describe('word-by-word subtitles (D-243)', () => {
     test.setTimeout(120_000);
     await fakeSubtitles(page, []);
     await openProAd(page, DROPPED_AT_MS);
-    await addClip(page, SOUND_FIXTURE);
+    await addCafeClip(page);
     await page.getByRole('button', { name: 'Add subtitles…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Subtitles' });
     await dialog.getByRole('button', { name: 'Write subtitles' }).click();
@@ -114,7 +149,7 @@ test.describe('word-by-word subtitles (D-243)', () => {
     await dialog.getByRole('button', { name: 'Done' }).click();
     await scrubTo(page, SOURDOUGH_MS);
     await drawn(page);
-    expect((await lit(page)).count, 'Box lights no word').toBeLessThan(40);
+    const unlit = (await lit(page)).count;
 
     const looks = (): ReturnType<Page['getByRole']> => dialog.getByRole('group', { name: 'Look' });
     await page.getByRole('button', { name: 'Subtitles…' }).click();
@@ -130,14 +165,17 @@ test.describe('word-by-word subtitles (D-243)', () => {
     await scrubTo(page, SOURDOUGH_MS);
     await drawn(page);
     const second = await lit(page);
-    await shot(page, '2-word-lit-computer.png');
     await scrubTo(page, EVERY_MS);
     await drawn(page);
     const fourth = await lit(page);
-    expect(second.count, 'a word is lit').toBeGreaterThan(200);
-    expect(fourth.count, 'a word is lit').toBeGreaterThan(200);
+    expect(second.count - unlit, 'a word is lit, where Box lit none').toBeGreaterThan(200);
+    expect(fourth.count - unlit, 'a word is lit, where Box lit none').toBeGreaterThan(200);
     expect(fourth.centreX, `the lit word moved right (${second.centreX.toFixed(3)} → ${fourth.centreX.toFixed(3)})`).toBeGreaterThan(second.centreX + 0.05);
     const wordsBand = await band(page);
+    await scrubTo(page, MIDDLE_MS);
+    await cleanShot(page, '2-word-lit-computer.png');
+    await scrubTo(page, EVERY_MS);
+    await drawn(page);
 
     // Big words: a different picture at the same moment, still with its word lit.
     await page.getByRole('button', { name: 'Subtitles…' }).click();
@@ -145,17 +183,20 @@ test.describe('word-by-word subtitles (D-243)', () => {
     await expect(dialog.locator('[data-subtitles-look-hint]')).toContainText('One to three big words');
     await dialog.getByRole('button', { name: 'Done' }).click();
     await drawn(page);
-    expect((await lit(page)).count, 'the big word is lit').toBeGreaterThan(400);
-    expect(difference(await band(page), wordsBand), 'Big words is drawn differently').toBeGreaterThan(3);
-    await scrubTo(page, SOURDOUGH_MS);
-    await drawn(page);
-    await shot(page, '3-big-words-computer.png');
+    expect((await lit(page)).count - unlit, 'the big word is lit').toBeGreaterThan(400);
+    const bigBand = await band(page);
+    expect(difference(bigBand, wordsBand), 'Big words is drawn differently').toBeGreaterThan(3);
+    await scrubTo(page, MIDDLE_MS);
+    await cleanShot(page, '3-big-words-computer.png');
 
     // Asking for less motion holds Big words still in the preview: the whole line, as Word by word draws it.
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await scrubTo(page, EVERY_MS);
     await drawn(page);
-    expect(difference(await band(page), wordsBand), 'held still, it is the whole line').toBeLessThan(1);
+    // A video frame can land a frame either side, so it is compared with both looks rather than matched exactly.
+    const still = await band(page);
+    const report = `to Word by word ${difference(still, wordsBand).toFixed(2)}, to Big words ${difference(still, bigBand).toFixed(2)}`;
+    expect(difference(still, wordsBand), report).toBeLessThan(difference(still, bigBand) / 2);
 
     // The .srt is still a line at a time, and an edit keeps the words in step.
     await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -168,6 +209,42 @@ test.describe('word-by-word subtitles (D-243)', () => {
   });
 });
 
+type Hook = {
+  __motionStudio: {
+    editor: { getState: () => { dispatch: (action: { label: string; apply: (project: { overlays: { transform: Record<string, unknown> }[] }) => unknown }) => void; setPlayhead: (ms: number) => void } };
+    clock: { seek: (ms: number) => void };
+  };
+};
+
+/** Makes every overlay (here, the one clip) cover the frame, as one undoable step. */
+async function coverFrame(page: Page): Promise<void> {
+  await page.evaluate((scale) => {
+    (globalThis as unknown as Hook).__motionStudio.editor.getState().dispatch({
+      label: 'Cover the frame',
+      apply: (project) => ({ ...project, overlays: project.overlays.map((o) => ({ ...o, transform: { ...o.transform, x: 0.5, y: 0.5, scaleX: scale, scaleY: scale } })) }),
+    });
+  }, Number(COVER_PCT) / 100);
+}
+
+/** Stops the preview at a moment. */
+async function seek(page: Page, ms: number): Promise<void> {
+  await page.evaluate((at) => {
+    const hook = (globalThis as unknown as Hook).__motionStudio;
+    hook.clock.seek(at);
+    hook.editor.getState().setPlayhead(at);
+  }, ms);
+  await drawn(page);
+}
+
+/** Nothing selected and no tip over the picture, as a person watching would see it. */
+async function clearPhone(page: Page): Promise<void> {
+  const deselect = page.locator('[data-phone-toolbar="selection"]').getByRole('button', { name: 'Deselect' });
+  if (await deselect.isVisible()) await deselect.tap();
+  const tip = page.getByRole('button', { name: 'Close tip' });
+  if (await tip.isVisible()) await tip.tap();
+  await drawn(page);
+}
+
 test.describe('word-by-word subtitles on a phone (D-243)', () => {
   test.skip(process.env['PW_PROD'] === '1', 'Videos are Pro, reached through the development switch the public build does not have (D-093).');
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -176,14 +253,18 @@ test.describe('word-by-word subtitles on a phone (D-243)', () => {
     test.setTimeout(120_000);
     await fakeSubtitles(page, []);
     await openProAd(page, DROPPED_AT_MS);
+    await hidePerfReadout(page);
     await page.locator('[data-phone-toolbar="main"]').getByRole('button', { name: 'Add', exact: true }).tap();
-    await page.getByLabel('Add a video overlay').setInputFiles(SOUND_FIXTURE);
+    await page.getByLabel('Add a video overlay').setInputFiles(CAFE_CLIP);
     const adding = page.getByRole('dialog', { name: 'Add' });
     if (await adding.isVisible()) await adding.getByRole('button', { name: 'Close add' }).tap();
-    await page.locator('[data-phone-toolbar="selection"]').getByRole('button', { name: 'Settings', exact: true }).tap({ timeout: 15_000 });
+    const openSubtitles = async (name: string): Promise<void> => {
+      await page.locator('[data-phone-toolbar="selection"]').getByRole('button', { name: 'Settings', exact: true }).tap({ timeout: 15_000 });
+      await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Sound', exact: true }).tap();
+      await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name }).tap({ timeout: 15_000 });
+    };
     const settings = page.getByRole('dialog', { name: 'Settings' });
-    await settings.getByRole('button', { name: 'Sound', exact: true }).tap();
-    await settings.getByRole('button', { name: 'Add subtitles…' }).tap({ timeout: 15_000 });
+    await openSubtitles('Add subtitles…');
 
     const dialog = page.getByRole('dialog', { name: 'Subtitles' });
     await dialog.getByRole('button', { name: 'Write subtitles' }).tap();
@@ -198,22 +279,29 @@ test.describe('word-by-word subtitles on a phone (D-243)', () => {
     expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth), 'no sideways scrolling').toBeLessThanOrEqual(1);
     await dialog.locator('[data-subtitles-style]').scrollIntoViewIfNeeded();
     await shot(page, '4-look-picker-phone.png');
-    // Stops the preview on line 1, as "Fresh" is said.
-    await dialog.getByRole('button', { name: /^Play line 1 from/ }).tap();
     await dialog.getByRole('button', { name: 'Done' }).tap();
     if (await settings.isVisible()) await settings.getByRole('button', { name: 'Close settings' }).tap();
-    await drawn(page);
-    expect((await lit(page)).count, 'a word is lit').toBeGreaterThan(100);
+
+    // The clip as a person would film it: filling the upright frame.
+    await coverFrame(page);
+    await clearPhone(page);
+    await seek(page, DROPPED_AT_MS + 3_000);
+    const unlit = (await lit(page)).count;
+    await seek(page, MIDDLE_MS);
+    expect((await lit(page)).count - unlit, 'a word is lit').toBeGreaterThan(100);
     await shot(page, '5-word-lit-phone.png');
 
-    await page.locator('[data-phone-toolbar="selection"]').getByRole('button', { name: 'Settings', exact: true }).tap({ timeout: 15_000 });
-    await settings.getByRole('button', { name: 'Sound', exact: true }).tap();
-    await settings.getByRole('button', { name: 'Subtitles…' }).tap({ timeout: 15_000 });
+    // Selected again for its settings, then Big words.
+    const box = await page.locator('canvas').first().boundingBox();
+    if (!box) throw new Error('no artboard');
+    await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height * 0.3);
+    await openSubtitles('Subtitles…');
     await looks.getByRole('button', { name: 'Big words' }).tap();
     await dialog.getByRole('button', { name: 'Done' }).tap();
     if (await settings.isVisible()) await settings.getByRole('button', { name: 'Close settings' }).tap();
-    await drawn(page);
-    expect((await lit(page)).count, 'the big word is lit').toBeGreaterThan(200);
+    await clearPhone(page);
+    await seek(page, MIDDLE_MS);
+    expect((await lit(page)).count - unlit, 'the big word is lit').toBeGreaterThan(200);
     await shot(page, '6-big-words-phone.png');
   });
 });

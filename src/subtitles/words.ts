@@ -20,6 +20,12 @@ export const MIN_WORD_MS = 80;
 export const BIG_WORDS = { maxWords: 3, maxChars: 16 } as const;
 /** The highlight when the brand's accent does not read on the words' dark outline. */
 export const DEFAULT_HIGHLIGHT = '#ffd43b';
+/**
+ * How much the accent must stand out from the black outline to be used: 7:1,
+ * WCAG's enhanced level. A mid-tone accent passes 4.5:1 yet is hard to read
+ * over a busy video, so only light, bright accents are used.
+ */
+export const HIGHLIGHT_MIN_CONTRAST = 7;
 
 /** A line's words as they are drawn: the text split on spaces. */
 export function tokensOf(text: string): string[] {
@@ -209,11 +215,11 @@ function contrast(a: string, b: string): number {
 
 /**
  * The colour a spoken word lights up in: the brand's accent when it reads at
- * 4.5:1 on the words' black outline and is plainly not the white of the
+ * 7:1 on the words' black outline (a light, bright colour) and is plainly not the white of the
  * other words; otherwise a strong yellow that does both.
  */
 export function highlightColour(accent: string | undefined): string {
   const hex = typeof accent === 'string' && /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i.test(accent.trim()) ? accent.trim().toLowerCase() : null;
   if (hex === null) return DEFAULT_HIGHLIGHT;
-  return contrast(hex, '#000000') >= 4.5 && contrast(hex, '#ffffff') >= 1.3 ? hex : DEFAULT_HIGHLIGHT;
+  return contrast(hex, '#000000') >= HIGHLIGHT_MIN_CONTRAST && contrast(hex, '#ffffff') >= 1.3 ? hex : DEFAULT_HIGHLIGHT;
 }

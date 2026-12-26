@@ -6,7 +6,7 @@ Subtitles (D-239) showed a whole line at a time. Short social videos now commonl
 
 **Big words.** One to three words at a time, large (about 1.8 times the line size) and in capitals, the word being said lit the same way. A group ends after three words, at a comma or full stop, or before it would pass 16 characters, so it stays readable at that size. The first group shows until the speaking starts.
 
-**The highlight colour.** The brand kit's accent, when it has at least 4.5:1 contrast with the black outline and is plainly different from the white words (at least 1.3:1 against white). Otherwise a strong yellow, `#ffd43b` (about 14:1 on black). The picker explains this in one line.
+**The highlight colour.** The brand kit's accent, when it has at least 7:1 contrast with the black outline (WCAG's enhanced level, so only a light, bright colour) and is plainly different from the white words (at least 1.3:1 against white). Otherwise a strong yellow, `#ffd43b` (about 14:1 on black). The first screenshots used a mid purple accent that passed 4.5:1 but was hard to read over a photo, so the bar was raised from 4.5:1 to 7:1. The picker explains this in one line.
 
 **Word timings.**
 - *From the service.* Workers AI Whisper already returns each segment's `words` with `start` and `end`, and `server/ai/transcriber.ts` already read them (D-239). They were used only to split lines; now they are kept on each line as `words: { text, startMs, endMs }[]`, on the project clock, one per space-separated word of the line, inside the line and in order. Times are kept only when the service gave them; times shared out by length are not stored.
@@ -25,6 +25,7 @@ Subtitles (D-239) showed a whole line at a time. Short social videos now commonl
 **Tests.** Unit tests for keeping, reading, sharing out and editing word times, Big words groups, the highlight colour, the old-design migration and the drawing (the lit word changes on exactly its first millisecond); a browser test with the transcription faked, on a computer and a phone; and an export test checking that the lit word in the file is in the same place as in the preview at two moments, and not the other moment's place.
 
 Considered and not done:
+- *Using the accent at 4.5:1.* That is enough for plain text, but a mid-tone accent on a thin outline over a moving photo was hard to read in testing.
 - *Storing shared-out times on every line.* It would make old and new lines look alike, but would freeze a guess as if it were heard, and an edit could not tell the two apart.
 - *A box behind the line for Word by word.* The outline reads over any video and lets the accent colour stand out; a box would dull it. Box remains available for whole lines.
 - *A pop or bounce on the lit word.* It would add motion the reduced-motion rule then has to remove, and a scale change makes words jump about. Colour alone is clear.
@@ -32,4 +33,4 @@ Considered and not done:
 - *Word-level .srt (or another format with word times).* Platforms take plain .srt lines; word timings in a download would not be shown by most of them.
 - *A `schemaVersion` bump.* Nothing old needs converting; a bump would only stop older builds opening new designs.
 
-Choices made for the owner (reversible): the yellow default; the 16-character and three-word limit for Big words; capitals for Big words; Big words held to the whole line under reduced motion in the preview, Word by word left as it is.
+Choices made for the owner (reversible): the 7:1 bar and the yellow default; the 16-character and three-word limit for Big words; capitals for Big words; Big words held to the whole line under reduced motion in the preview, Word by word left as it is.
