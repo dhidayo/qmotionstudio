@@ -8,6 +8,7 @@ import { handleApi } from './app';
 import type { AppConfig } from './config';
 import type { Env } from './env';
 import { applyMigrations, memoryD1 } from './test/d1';
+import { saveAiSettings } from './ai/settings';
 
 /*
  * Subtitles (D-239) with a fake in the transcriber's place: the real service
@@ -216,5 +217,18 @@ describe('in the Worker (D-239)', () => {
     expect(await response.json()).toEqual({ enabled: false });
     const on = await handleApi(new Request(`${ORIGIN}${SUBTITLES_API.status}`), { ...env, CAPTIONS_ENABLED: '1' }, { dev: true, waitUntil: () => undefined });
     expect(await on.json()).toEqual({ enabled: true, signedIn: false });
+  });
+
+  it('is off when the admin switched subtitles off, even with the switch at "1" (D-242)', async () => {
+    const env = {
+      APP_URL: ORIGIN, PASSKEY_RP_ID: 'localhost', EMAIL_FROM: 'Test sender <sign-in@example.test>',
+      BETTER_AUTH_SECRET: 'local-development-only-secret-not-for-production', TURNSTILE_SECRET_KEY: '1x0000000000000000000000000000000AA',
+      DB: db, ASSETS: { fetch: () => Promise.resolve(new Response('page')) },
+      AI: { run: () => Promise.reject(new Error('never called')) },
+      CAPTIONS_ENABLED: '1',
+    } as unknown as Env;
+    await saveAiSettings(db, { features: { design: true, change: true, caption: true, subtitles: false }, overrides: {} }, 'admin', Date.now());
+    const response = await handleApi(new Request(`${ORIGIN}${SUBTITLES_API.status}`), env, { dev: true, waitUntil: () => undefined });
+    expect(await response.json()).toEqual({ enabled: false });
   });
 });

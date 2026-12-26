@@ -40,7 +40,7 @@ export function WriteCaption(): React.JSX.Element | null {
 
   useEffect(() => { void refresh(); }, [refresh]);
 
-  if (!status.enabled) return null;
+  if (!status.enabled || !status.features.caption) return null;
   const credits = status.signedIn ? status.credits : null;
   const cost = credits?.costs.caption ?? 1;
   const title = credits === null

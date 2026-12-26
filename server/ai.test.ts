@@ -87,8 +87,30 @@ describe('status', () => {
     expect((await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ model: null }))).body).toEqual({ enabled: false });
   });
 
+  it('says which of the three the admin has on, and is off when all three are (D-242)', async () => {
+    const some = await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ features: { design: false, caption: true, change: true } }));
+    expect(some.body['features']).toEqual({ design: false, caption: true, change: true });
+    const none = await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ features: { design: false, caption: false, change: false } }));
+    expect(none.body).toEqual({ enabled: false });
+  });
+
+  it('refuses an action the admin switched off, taking no credits (D-242)', async () => {
+    const off = await call(post(AI_API.design, designBody), deps({ features: { design: false, caption: true, change: true } }));
+    expect(off.status).toBe(503);
+    expect(off.body['code']).toBe('AI_DISABLED');
+    expect(await used()).toBe(0);
+    // The variable is still the master switch: the admin's "on" cannot pass it.
+    const master = await call(post(AI_API.design, designBody), deps({ enabled: false, features: { design: true, caption: true, change: true } }));
+    expect(master.status).toBe(503);
+  });
+
+  it('uses the admin’s numbers for the cost and the allowance (D-242)', async () => {
+    const status = await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ overrides: { costs: { design: 12 }, monthly: { free: 40 } } }));
+    expect(status.body['credits']).toMatchObject({ allowance: 40, costs: { design: 12, caption: 1, change: 3 } });
+  });
+
   it('gives the credits left and when they start again', async () => {
-    expect((await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ signedIn: false }))).body).toEqual({ enabled: true, signedIn: false });
+    expect((await call(new Request(`${ORIGIN}${AI_API.status}`), deps({ signedIn: false }))).body).toEqual({ enabled: true, signedIn: false, features: { design: true, caption: true, change: true } });
     const free = await call(new Request(`${ORIGIN}${AI_API.status}`), deps());
     expect(free.body['credits']).toEqual({ used: 0, allowance: 30, remaining: 30, resetsAt: aiResetsAt(NOW), costs: { design: 10, caption: 1, change: 3 } });
     expect(new Date(aiResetsAt(NOW)).toISOString()).toBe('2027-01-01T00:00:00.000Z');

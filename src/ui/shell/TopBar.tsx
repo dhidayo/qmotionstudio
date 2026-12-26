@@ -317,9 +317,9 @@ function AppMenu(): React.JSX.Element {
         { label: MODE_COPY.showcase.newProject, hint: MODE_COPY.showcase.newHint, onSelect: () => { void startNew('template'); } },
         { label: MODE_COPY.motionAd.newProject, hint: MODE_COPY.motionAd.newHint, onSelect: () => { void startNew('blank'); } },
         // AI design (D-230): only while it is switched on.
-        ...(aiOffered() ? [{ label: DESCRIBE_LABEL, hint: DESCRIBE_HINT, onSelect: openDescribeDesign }] : []),
+        ...(aiOffered(undefined, 'design') ? [{ label: DESCRIBE_LABEL, hint: DESCRIBE_HINT, onSelect: openDescribeDesign }] : []),
         // …and "Change it by asking" (D-238), for the design that is open.
-        ...(aiOffered() ? [{ label: CHANGE_LABEL, hint: CHANGE_HINT, onSelect: openChangeByAsking }] : []),
+        ...(aiOffered(undefined, 'change') ? [{ label: CHANGE_LABEL, hint: CHANGE_HINT, onSelect: openChangeByAsking }] : []),
         // The quick switcher (D-222): find a design and open it; Manage designs is in it.
         { label: 'Find a design…', hint: readInputCaps().keyboard ? chord('mod+K') : 'Open one, or start one', onSelect: () => { openSwitcher(); } },
         { kind: 'separator' },

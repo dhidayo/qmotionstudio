@@ -673,3 +673,42 @@
     margin-bottom: 8px;
   }
 }
+
+/* AI (D-242): a feature's switch, what it does, and whether the server runs it. */
+.adm-ai-features {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.adm-ai-feature {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--c-edge);
+}
+.adm-ai-feature:last-child {
+  border-bottom: 0;
+}
+.adm-ai-check {
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+  accent-color: var(--c-accent);
+}
+.adm-ai-label {
+  font-weight: 600;
+  cursor: pointer;
+}
+.adm-ai-hint {
+  margin: 2px 0 0;
+  color: var(--c-ink-muted);
+  font-size: 13.5px;
+}
+.adm-ai-server {
+  color: var(--c-ink);
+  font-weight: 600;
+}

@@ -41,10 +41,15 @@ export type AiCredits = {
   readonly costs: { readonly design: number; readonly caption: number; readonly change: number };
 };
 
+/** Which of the three the admin has on (D-242). */
+export type AiFeatures = { readonly design: boolean; readonly caption: boolean; readonly change: boolean };
+
+export const ALL_AI_FEATURES: AiFeatures = { design: true, caption: true, change: true };
+
 export type AiStatus =
   | { readonly enabled: false }
-  | { readonly enabled: true; readonly signedIn: false }
-  | { readonly enabled: true; readonly signedIn: true; readonly credits: AiCredits };
+  | { readonly enabled: true; readonly signedIn: false; readonly features: AiFeatures }
+  | { readonly enabled: true; readonly signedIn: true; readonly features: AiFeatures; readonly credits: AiCredits };
 
 export type DesignAnswer =
   /** `fallback`: the model could not plan this time; the studio offers templates instead, at no cost. */
@@ -111,15 +116,23 @@ function credits(value: unknown): AiCredits | undefined {
   };
 }
 
+/** What the server says is on; a Worker from before D-242 sends none, which means all three. */
+function features(value: unknown): AiFeatures {
+  if (value === null || typeof value !== 'object') return ALL_AI_FEATURES;
+  const f = value as Record<string, unknown>;
+  return { design: f['design'] !== false, caption: f['caption'] !== false, change: f['change'] !== false };
+}
+
 export async function fetchAiStatus(fetcher: typeof fetch = fetch): Promise<AiStatus> {
   try {
     const response = await fetcher(AI_API.status, { headers: { Accept: 'application/json' }, credentials: 'same-origin' });
     if (!response.ok) return OFF;
     const body = await readJson(response);
     if (body?.['enabled'] !== true) return OFF;
-    if (body['signedIn'] !== true) return { enabled: true, signedIn: false };
+    const on = features(body['features']);
+    if (body['signedIn'] !== true) return { enabled: true, signedIn: false, features: on };
     const c = credits(body['credits']);
-    return c === undefined ? OFF : { enabled: true, signedIn: true, credits: c };
+    return c === undefined ? OFF : { enabled: true, signedIn: true, features: on, credits: c };
   } catch {
     return OFF;
   }

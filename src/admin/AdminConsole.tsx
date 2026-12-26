@@ -8,6 +8,7 @@ import { CalculatorSection } from './sections/CalculatorSection';
 import { OrdersSection } from './sections/OrdersSection';
 import { OverviewSection } from './sections/OverviewSection';
 import { PricingSection } from './sections/PricingSection';
+import { AiSection } from './sections/AiSection';
 import { SecuritySection } from './sections/SecuritySection';
 import { TrialsSection } from './sections/TrialsSection';
 import { UserDetail } from './sections/UserDetail';
@@ -54,6 +55,7 @@ export const SECTIONS = [
   { id: 'trials', label: 'Trials' },
   { id: 'pricing', label: 'Pricing' },
   { id: 'calculator', label: 'Custom plan calculator' },
+  { id: 'ai', label: 'AI' },
   { id: 'audit', label: 'Audit log' },
   { id: 'orders', label: 'Orders' },
   { id: 'security', label: 'Passkeys and recovery codes' },
@@ -189,6 +191,7 @@ function Section({ place, onChanged }: { readonly place: Place; readonly onChang
     case 'trials': return <TrialsSection />;
     case 'pricing': return <PricingSection />;
     case 'calculator': return <CalculatorSection />;
+    case 'ai': return <AiSection />;
     case 'audit': return <AuditSection />;
     case 'orders': return <OrdersSection orderId={place.orderId} />;
     case 'security': return <SecuritySection onChanged={onChanged} />;

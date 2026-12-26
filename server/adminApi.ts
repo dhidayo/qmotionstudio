@@ -22,6 +22,12 @@ import {
 import { API_LIMITS, takeApiAllowance } from './rateLimit';
 import { cancelRoute, listOrdersRoute, markPaidRoute, orderDetailRoute, refundRoute, type OrderAdminCall } from './adminOrders';
 import { leaveTeam, membershipOf, syncTeam, teamOf } from './orders/team';
+import {
+  AI_FEATURES, COST_BOUNDS, MONTHLY_BOUNDS, clearAiSettings, costProblem, effectiveFeatures, effectiveNumbers, loadAiSettings,
+  monthUseByPlan, monthlyProblem, saveAiSettings, type AiFeature, type AiSettings,
+} from './ai/settings';
+import { AI_CREDIT_COSTS, AI_MONTHLY_CREDITS, aiMonth, type AiAction } from '../src/plans/aiAllowance';
+import { PLANS } from '../src/entitlements/plan';
 
 /**
  * The admin console's API (D-189), under `/api/admin/`.
@@ -55,7 +61,25 @@ export type AdminDeps = {
   /** For telling an admin about a change to how they get in (D-189). */
   readonly sender: EmailSender;
   readonly waitUntil: (promise: Promise<unknown>) => void;
+  /**
+   * What the Worker's variables allow for AI (D-242): whether each is "1" and
+   * whether the key or binding is there. Never a value. All off when left out.
+   */
+  readonly aiServer?: AdminAiServer;
 };
+
+export type AdminAiServer = {
+  /** AI_DESIGN_ENABLED is "1". */
+  readonly designVariable: boolean;
+  /** ANTHROPIC_API_KEY is set (yes or no only). */
+  readonly designKey: boolean;
+  /** CAPTIONS_ENABLED is "1". */
+  readonly subtitlesVariable: boolean;
+  /** The Workers AI binding is there. */
+  readonly subtitlesBinding: boolean;
+};
+
+const AI_SERVER_OFF: AdminAiServer = { designVariable: false, designKey: false, subtitlesVariable: false, subtitlesBinding: false };
 
 type Session = NonNullable<Awaited<ReturnType<Auth['api']['getSession']>>>;
 type Admin = Session['user'];
@@ -389,6 +413,119 @@ const resetPricing: Handler = async (call) => {
   return json({ catalogue: await loadCatalogue(call.deps.db), overrides: [] });
 };
 
+/** The AI settings page (D-242): the switches, the numbers, and this month's credits by plan (counts only). */
+async function aiReport(call: Call): Promise<Record<string, unknown>> {
+  const server = call.deps.aiServer ?? AI_SERVER_OFF;
+  const stored = await loadAiSettings(call.deps.db, call.deps.now);
+  const month = aiMonth(call.deps.now);
+  const runs = { design: server.designVariable && server.designKey, subtitles: server.subtitlesVariable && server.subtitlesBinding };
+  return {
+    server,
+    settings: { features: stored.features, overrides: stored.overrides },
+    updatedAt: stored.updatedAt,
+    effective: { features: effectiveFeatures(runs, stored), ...effectiveNumbers(stored.overrides) },
+    defaults: { costs: AI_CREDIT_COSTS, monthly: AI_MONTHLY_CREDITS },
+    bounds: { costs: COST_BOUNDS, monthly: MONTHLY_BOUNDS },
+    use: { month, byPlan: await monthUseByPlan(call.deps.db, month, call.deps.now) },
+  };
+}
+
+const getAiSettings: Handler = async (call) => json(await aiReport(call));
+
+type AiAuditValues = Record<string, string | number | boolean | null>;
+
+/** The settings flattened for the audit log: "feature.design", "cost.design", "monthly.free". */
+function aiAuditValues(settings: AiSettings): AiAuditValues {
+  const out: AiAuditValues = {};
+  for (const f of AI_FEATURES) out[`feature.${f}`] = settings.features[f];
+  for (const a of Object.keys(AI_CREDIT_COSTS) as AiAction[]) out[`cost.${a}`] = settings.overrides.costs?.[a] ?? null;
+  for (const p of PLANS) out[`monthly.${p}`] = settings.overrides.monthly?.[p] ?? null;
+  return out;
+}
+
+function objectOrAbsent(value: unknown): Record<string, unknown> | null | undefined {
+  if (value === undefined) return undefined;
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
+}
+
+/**
+ * Changes the AI settings: `{ features?: { design: false }, costs?: { design: 12 }, monthly?: { free: 20 } }`.
+ * A number of null puts the default back. Everything is checked before anything is kept.
+ */
+const changeAiSettings: Handler = async (call) => {
+  const features = objectOrAbsent(call.body['features']);
+  const costs = objectOrAbsent(call.body['costs']);
+  const monthly = objectOrAbsent(call.body['monthly']);
+  const unknown = Object.keys(call.body).filter((k) => k !== 'features' && k !== 'costs' && k !== 'monthly');
+  if (features === null || costs === null || monthly === null || unknown.length > 0) {
+    return refuse(400, 'BAD_REQUEST', 'Send the changes as { features, costs, monthly }.');
+  }
+  const changes = [features, costs, monthly].reduce((n, part) => n + Object.keys(part ?? {}).length, 0);
+  if (changes === 0) return refuse(400, 'NOTHING_TO_CHANGE', 'There is nothing to change.');
+  const problems: Record<string, string> = {};
+  for (const [key, value] of Object.entries(features ?? {})) {
+    if (!(AI_FEATURES as readonly string[]).includes(key)) problems[`feature.${key}`] = 'That is not an AI feature.';
+    else if (typeof value !== 'boolean') problems[`feature.${key}`] = 'Use on or off.';
+  }
+  for (const [key, value] of Object.entries(costs ?? {})) {
+    const problem = value === null ? (Object.keys(AI_CREDIT_COSTS).includes(key) ? null : 'That is not an AI action.') : costProblem(key, value);
+    if (problem !== null) problems[`cost.${key}`] = problem;
+  }
+  for (const [key, value] of Object.entries(monthly ?? {})) {
+    const problem = value === null ? ((PLANS as readonly string[]).includes(key) ? null : 'That is not a plan.') : monthlyProblem(key, value);
+    if (problem !== null) problems[`monthly.${key}`] = problem;
+  }
+  if (Object.keys(problems).length > 0) return refuse(400, 'INVALID', 'Some values cannot be used.', { problems });
+
+  const current = await loadAiSettings(call.deps.db, call.deps.now);
+  // The stored numbers with these laid over them; null takes a number away, back to its default.
+  const merge = <K extends string>(kept: Partial<Record<K, number>> | undefined, given: Record<string, unknown> | undefined): Partial<Record<K, number>> => {
+    const both: Record<string, unknown> = { ...kept, ...given };
+    return Object.fromEntries(Object.entries(both).filter(([, v]) => v !== null)) as Partial<Record<K, number>>;
+  };
+  const nextCosts = merge<AiAction>(current.overrides.costs, costs);
+  const nextMonthly = merge<Plan>(current.overrides.monthly, monthly);
+  const next: AiSettings = {
+    features: { ...current.features, ...(features as Partial<Record<AiFeature, boolean>> | undefined) },
+    overrides: {
+      ...(Object.keys(nextCosts).length > 0 ? { costs: nextCosts } : {}),
+      ...(Object.keys(nextMonthly).length > 0 ? { monthly: nextMonthly } : {}),
+    },
+  };
+  const before = aiAuditValues(current);
+  const after = aiAuditValues(next);
+  // Only what changed goes in the log.
+  const changed = Object.keys(after).filter((k) => before[k] !== after[k]);
+  if (changed.length === 0) return json(await aiReport(call));
+  await saveAiSettings(call.deps.db, next, call.admin.id, call.deps.now);
+  await audit(call, {
+    action: 'ai.settings.changed',
+    targetType: 'ai-settings',
+    targetId: null,
+    before: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+    after: Object.fromEntries(changed.map((k) => [k, after[k] ?? null])),
+  });
+  return json(await aiReport(call));
+};
+
+/** Every feature on and every number back to its default. */
+const resetAiSettings: Handler = async (call) => {
+  const current = await loadAiSettings(call.deps.db, call.deps.now);
+  const before = aiAuditValues(current);
+  await clearAiSettings(call.deps.db);
+  const after = aiAuditValues(await loadAiSettings(call.deps.db, call.deps.now));
+  const changed = Object.keys(after).filter((k) => before[k] !== after[k]);
+  if (changed.length > 0) {
+    await audit(call, {
+      action: 'ai.settings.reset',
+      targetType: 'ai-settings',
+      before: Object.fromEntries(changed.map((k) => [k, before[k] ?? null])),
+      after: Object.fromEntries(changed.map((k) => [k, after[k] ?? null])),
+    });
+  }
+  return json(await aiReport(call));
+};
+
 const changeCalculatorRates: Handler = async (call) => {
   const given = call.body['rates'];
   if (typeof given !== 'object' || given === null || Array.isArray(given)) return refuse(400, 'BAD_REQUEST', 'Send the rates as { rates: { … } }.');
@@ -489,6 +626,9 @@ export const ADMIN_API: readonly Route[] = [
   { method: 'POST', path: '/pricing', fresh: true, handle: changePricing },
   { method: 'POST', path: '/pricing/reset', fresh: true, handle: resetPricing },
   { method: 'POST', path: '/calculator-rates', fresh: true, handle: changeCalculatorRates },
+  { method: 'GET', path: '/ai', fresh: false, handle: getAiSettings },
+  { method: 'POST', path: '/ai', fresh: true, handle: changeAiSettings },
+  { method: 'POST', path: '/ai/reset', fresh: true, handle: resetAiSettings },
   // Fetching today's rates and saving a quote add to what is there; they change and delete nothing.
   { method: 'POST', path: '/rates/refresh', fresh: false, handle: refreshExchangeRates },
   { method: 'GET', path: '/quotes', fresh: false, handle: getQuotes },
