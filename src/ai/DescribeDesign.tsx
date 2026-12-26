@@ -21,8 +21,9 @@ import { VariationsPicker } from './VariationsPicker';
  *
  * Sent to the AI service: the description, the mode and shape, the brand's
  * colours, fonts and handle, how many photos the person has (never the
- * photos) and their plan. Exported for Home to use later; the studio opens
- * it from its menu. `onOpen` saves and opens the picked design.
+ * photos) and their plan. The studio opens it from its menu; Home opens it
+ * from its "What do you want to make?" box (D-241), with the words typed
+ * there. `onOpen` saves and opens the picked design.
  */
 
 const SHAPE_WORDS: Readonly<Record<Aspect, string>> = {
@@ -42,6 +43,7 @@ export function DescribeDesign({
   onOpen,
   photoIds,
   startAspect,
+  startPrompt = '',
 }: {
   readonly onClose: () => void;
   /** Saves and opens the design the person picked. */
@@ -49,11 +51,13 @@ export function DescribeDesign({
   /** The person's own photos to deal into the designs. */
   readonly photoIds: readonly string[];
   readonly startAspect: Aspect;
+  /** Words already typed on Home (D-241), to check and send from here. */
+  readonly startPrompt?: string;
 }): React.JSX.Element {
   const status = useAi((s) => s.status);
   const refresh = useAi((s) => s.refresh);
   const setCredits = useAi((s) => s.setCredits);
-  const [prompt, setPrompt] = useState('');
+  const [prompt, setPrompt] = useState(startPrompt);
   const [mode, setMode] = useState<'image' | 'video'>('image');
   const [aspect, setAspect] = useState<Aspect>(startAspect);
   const [working, setWorking] = useState(false);

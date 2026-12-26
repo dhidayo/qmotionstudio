@@ -26,12 +26,14 @@ import { ago } from './time';
 import { WHERE_WORDS } from './where';
 import { useHome, type HomeData, type Remote } from './useHome';
 import { DesignMenu } from './DesignMenu';
+import { HomeDescribe } from './HomeDescribe';
 import { moveToBin, restoreFromBin } from '@/library/binActions';
 
 /**
  * Home, `/home` (D-213, D-216, D-229): a dashboard inside the app shell, with
  * everything that matters above the fold of a laptop. A greeting and three
- * Create tiles; then two columns: "Recent designs" with filter chips on the
+ * Create tiles (with, while AI is on, a "What do you want to make?" box above
+ * them, D-241); then two columns: "Recent designs" with filter chips on the
  * left, and on the right what teammates need ("For you") and, on a Team plan,
  * a short list of what is shared with the team. A first-time person sees the
  * tiles and a short welcome, not empty sections.
@@ -81,8 +83,9 @@ function Dashboard({ data }: { readonly data: HomeData }): React.JSX.Element {
       {/* A plan that has lapsed, or ends within a week, and designs that would not fit in Free (D-223). */}
       <StorageRiskNotice signedIn={data.viewer.status === 'signed-in'} />
       <ProtectNotice data={data} say={say} />
-      {/* A prompt box will go here, above the tiles, once there is one: the start area keeps room for it. */}
       <div className="dash-start">
+        {/* "What do you want to make?" (D-241): only while signed in and AI is on. */}
+        <HomeDescribe signedIn={data.viewer.status === 'signed-in'} />
         {empty && (
           <div className="dash-welcome" data-home-welcome>
             <h2 className="hm-h2">Create your first design</h2>

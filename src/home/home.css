@@ -500,3 +500,54 @@
   .dash-side { display: none; }
   .dash-notice-actions .dash-btn { min-height: 44px; }
 }
+
+/* ── What do you want to make? (D-241): above the Create tiles, while AI is on ── */
+.dash-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-xl);
+  background: var(--c-panel);
+}
+.dash-ask-title { margin: 0; font-size: 17px; font-weight: 650; color: var(--c-ink); }
+.dash-ask-row { display: flex; gap: 8px; margin: 0; }
+.hm .dash-ask-field {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: var(--r-lg);
+  background: var(--c-panel);
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 15px;
+}
+.hm .dash-ask-field::placeholder { color: var(--c-ink-muted); }
+.hm .dash-ask-field:focus-visible { outline: 2px solid var(--lp-accent); outline-offset: 1px; }
+.hm .dash-ask-go { flex: none; min-height: 44px; }
+.dash-ask-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.dash-ask-examples { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.hm .dash-ask-example {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--c-edge-strong);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--c-ink);
+  font: inherit;
+  font-size: 13.5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  .hm .dash-ask-example:hover { border-color: var(--lp-accent); background: var(--lp-tint); }
+}
+.dash-ask-hint { margin: 0; font-size: 13px; color: var(--c-ink-muted); }
+@media (max-width: 599px) {
+  .dash-ask { padding: 14px; }
+  .dash-ask-row { flex-direction: column; }
+  .hm .dash-ask-go { width: 100%; }
+}
