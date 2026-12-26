@@ -132,7 +132,7 @@ export function renderFrame(
   //  4c. Subtitles (D-239): over everything the person made, under the watermark.
   if (project.subtitles !== undefined) {
     ctx.setTransform(vp.scale, 0, 0, vp.scale, 0, 0);
-    drawSubtitles(dc, project, vp.design, globalTimeMs);
+    drawSubtitles(dc, project, vp.design, globalTimeMs, rig.stillWords());
   }
 
   //  5. Frame post-effects. Grain and vignette belong to the scene's look, so

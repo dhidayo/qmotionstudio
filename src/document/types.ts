@@ -488,16 +488,33 @@ export type Brand = {
   readonly fontBody: FontId;
 };
 
+/** One spoken word of a subtitle line (D-243), on the project clock. */
+export type SubtitleWord = {
+  readonly text: string;
+  readonly startMs: number;
+  readonly endMs: number;
+};
+
 /** One subtitle card (D-239): the words on screen from `startMs` to `endMs`, on the project clock. */
 export type SubtitleLine = {
   readonly id: string;
   readonly startMs: number;
   readonly endMs: number;
   readonly text: string;
+  /**
+   * When each word is said (D-243), one per word of `text`, for the "Word by
+   * word" and "Big words" looks. Absent on lines from before D-243 or whose
+   * service gave no times: the words are then shared out over the line.
+   */
+  readonly words?: readonly SubtitleWord[];
 };
 
-/** How subtitles look (D-239): white words on a dark box, or white words with a dark outline. */
-export type SubtitleLook = 'box' | 'outline';
+/**
+ * How subtitles look (D-239): white words on a dark box, or white words with
+ * a dark outline. D-243 adds "words", the line with each word lit as it is
+ * said, and "big", one to three large words at a time.
+ */
+export type SubtitleLook = 'box' | 'outline' | 'words' | 'big';
 export type SubtitlePlace = 'bottom' | 'top';
 export type SubtitleSize = 'small' | 'medium' | 'large';
 

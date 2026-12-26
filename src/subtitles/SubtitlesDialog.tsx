@@ -5,7 +5,7 @@ import { useDialogFocus } from '@/ui/shell/useDialogFocus';
 import { usePreviewClock } from '@/ui/shell/ClockProvider';
 import { isSoundId } from '@/audio/library';
 import { newId } from '@/document/defaults';
-import type { SubtitleLine, Subtitles } from '@/document/types';
+import type { SubtitleLine, SubtitleLook, Subtitles } from '@/document/types';
 import {
   addSubtitleLines,
   deleteSubtitleLine,
@@ -248,16 +248,27 @@ function WriteForm({
   );
 }
 
-function Seg<T extends string>({ label, value, options, onChange }: {
+/** The four looks (D-239, D-243), two to a row on a phone. */
+const LOOK_OPTIONS: readonly { value: SubtitleLook; label: string }[] = [
+  { value: 'box', label: 'Box' },
+  { value: 'outline', label: 'Outline' },
+  { value: 'words', label: 'Word by word' },
+  { value: 'big', label: 'Big words' },
+];
+
+function Seg<T extends string>({ label, value, options, onChange, wrap = false }: {
   label: string;
   value: T;
   options: readonly { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** Two to a row on a narrow screen, so longer names are never cut short. */
+  wrap?: boolean;
 }): React.JSX.Element {
   return (
     <fieldset className="m-0 min-w-0 border-0 p-0">
       <legend className="mb-1 text-[11px] text-ink-muted">{label}</legend>
-      <div role="group" aria-label={label} className="ui-seg grid" style={{ gridTemplateColumns: `repeat(${String(options.length)}, minmax(0, 1fr))` }}>
+      <div role="group" aria-label={label} className={wrap ? 'ui-seg grid grid-cols-2 sm:grid-cols-4' : 'ui-seg grid'}
+        style={wrap ? undefined : { gridTemplateColumns: `repeat(${String(options.length)}, minmax(0, 1fr))` }}>
         {options.map((option) => (
           <button key={option.value} type="button" aria-pressed={option.value === value} onClick={() => { onChange(option.value); }}
             className="ui-seg-opt min-h-7 truncate px-1.5 py-1 text-[11.5px] pointer-coarse:min-h-10">
@@ -302,9 +313,15 @@ function Editor({ subtitles, onWriteAgain, onDownload, onRemove }: {
           <span className="h-3 w-3 rounded-full bg-white" style={{ justifySelf: subtitles.shown ? 'end' : 'start' }} />
         </span>
       </button>
-      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" style={subtitles.shown ? undefined : { opacity: 0.5 }}>
-        <Seg label="Look" value={subtitles.look} options={[{ value: 'box', label: 'Box' }, { value: 'outline', label: 'Outline' }]}
-          onChange={(look) => { dispatch(setSubtitlesStyle({ look })); }} />
+      <div className="grid grid-cols-2 gap-2" style={subtitles.shown ? undefined : { opacity: 0.5 }} data-subtitles-style>
+        <div className="col-span-2">
+          <Seg label="Look" wrap value={subtitles.look} options={LOOK_OPTIONS} onChange={(look) => { dispatch(setSubtitlesStyle({ look })); }} />
+          {(subtitles.look === 'words' || subtitles.look === 'big') && (
+            <p className="m-0 mt-1 text-[11.5px] text-ink-muted" data-subtitles-look-hint>
+              {subtitles.look === 'big' ? 'One to three big words at a time. ' : ''}The word being said lights up in your brand’s accent colour, or yellow if the accent would be hard to read.
+            </p>
+          )}
+        </div>
         <Seg label="Place" value={subtitles.place} options={[{ value: 'bottom', label: 'Bottom' }, { value: 'top', label: 'Top' }]}
           onChange={(place) => { dispatch(setSubtitlesStyle({ place })); }} />
         <Seg label="Size" value={subtitles.size} options={[{ value: 'small', label: 'Small' }, { value: 'medium', label: 'Medium' }, { value: 'large', label: 'Large' }]}

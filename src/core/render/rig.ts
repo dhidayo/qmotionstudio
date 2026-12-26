@@ -113,6 +113,13 @@ export type RenderRig = {
    * read fresh each frame.
    */
   readonly watermark: () => boolean;
+  /**
+   * Whether subtitles' moving looks hold still (D-243): true in the studio's
+   * preview when the person has asked for less motion. Big words then show
+   * the whole line instead of flashing a few words at a time. The export
+   * leaves it false, so the file keeps the look the person chose.
+   */
+  readonly stillWords: () => boolean;
 };
 
 /** What `renderFrame` last drew for the scene under the playhead. */
@@ -126,6 +133,7 @@ export type DrawnScene = {
 export function createRenderRig(
   media: MediaResolver = EMPTY_MEDIA,
   watermark: () => boolean = () => false,
+  stillWords: () => boolean = () => false,
 ): RenderRig {
   return {
     buffers: new BufferPool(),
@@ -136,6 +144,7 @@ export function createRenderRig(
     media,
     drawn: null,
     watermark,
+    stillWords,
     stats: {
       frameCount: 0, lastFrameMs: 0, frameMsTotal: 0, lastBuildMs: 0, buildCount: 0,
       playedFrames: 0, droppedFrames: 0, backingW: 0, backingH: 0,
