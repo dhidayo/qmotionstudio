@@ -1,6 +1,7 @@
 import type { Action } from './index';
 import type { Project, SubtitleLine, Subtitles } from '../types';
 import { DEFAULT_SUBTITLES, SUBTITLE_LIMITS, readSubtitles, replaceInRange } from '@/subtitles/lines';
+import { retimeWords, scaleWords } from '@/subtitles/words';
 
 /**
  * Subtitles (D-239): every change to them is an action like any other, so it
@@ -44,7 +45,10 @@ export function addSubtitleLines(fresh: readonly SubtitleLine[], rangeStartMs: n
   };
 }
 
-/** A line's words, as typed. */
+/**
+ * A line's words, as typed. Its word times (D-243) follow: words left alone
+ * keep theirs, and new ones share the time around them.
+ */
 export function setSubtitleText(id: string, text: string): Action {
   return {
     label: 'Edit subtitle',
@@ -52,7 +56,14 @@ export function setSubtitleText(id: string, text: string): Action {
     apply: (project) => change(project, (current) => {
       const words = text.replace(/\s*\n\s*/g, ' ').slice(0, SUBTITLE_LIMITS.maxText);
       if (!current.lines.some((line) => line.id === id && line.text !== words)) return current;
-      return { ...current, lines: current.lines.map((line) => (line.id === id ? { ...line, text: words } : line)) };
+      return {
+        ...current,
+        lines: current.lines.map((line) => {
+          if (line.id !== id) return line;
+          if (line.words === undefined) return { ...line, text: words };
+          return { ...line, text: words, words: retimeWords(line.words, words, line) };
+        }),
+      };
     }),
   };
 }
@@ -70,7 +81,9 @@ export function setSubtitleTime(id: string, edge: 'start' | 'end', ms: number): 
         ? { ...line, startMs: Math.min(at, line.endMs - MIN_LINE_MS) }
         : { ...line, endMs: Math.max(at, line.startMs + MIN_LINE_MS) };
       if (next.startMs < 0 || (next.startMs === line.startMs && next.endMs === line.endMs)) return current;
-      const lines = current.lines.map((each) => (each.id === id ? next : each)).sort((a, b) => a.startMs - b.startMs);
+      // The words move and stretch with their line (D-243).
+      const moved = line.words === undefined ? next : { ...next, words: scaleWords(line.words, line, next) };
+      const lines = current.lines.map((each) => (each.id === id ? moved : each)).sort((a, b) => a.startMs - b.startMs);
       return { ...current, lines };
     }),
   };

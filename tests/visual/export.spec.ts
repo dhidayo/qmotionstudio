@@ -694,6 +694,130 @@ test.describe('subtitles export (D-239)', () => {
 });
 
 /**
+ * Word by word (D-243): the lit word is part of the picture the renderer
+ * draws for a moment, so the exported frame at a moment is the preview's at
+ * that moment. The band is taken from the preview while "sourdough," is
+ * said and while "every" is said, then from the export at both moments:
+ * each exported frame matches its own moment and not the other.
+ */
+test.describe('word-by-word subtitles export (D-243)', () => {
+  test('the word lit in the file is the word being said at that frame', async ({ page }) => {
+    test.skip(process.env['PW_PROD'] === '1', 'Videos are Pro, reached through the development switch the public build does not have (D-093).');
+    test.setTimeout(EXPORT_TIMEOUT_MS);
+    const MOMENTS = [2_450, 3_000];
+    await captureDownloads(page);
+    await fakeSubtitles(page, []);
+    await page.addInitScript(() => { localStorage.setItem('ms.tier', 'pro'); });
+    await page.goto(`/?template=quick-pitch&aspect=9:16&frozen=${DROPPED_AT_MS}&thumb=1080`);
+    await page.waitForSelector('canvas');
+    await page.waitForTimeout(2_000);
+    await addClip(page, SOUND_FIXTURE);
+    await page.getByRole('button', { name: 'Add subtitles…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Subtitles' });
+    await dialog.getByRole('button', { name: 'Write subtitles' }).click();
+    await expect(dialog.locator('[data-subtitle-line]')).toHaveCount(2, { timeout: 20_000 });
+    await dialog.getByRole('group', { name: 'Look' }).getByRole('button', { name: 'Word by word' }).click();
+    await dialog.getByRole('button', { name: 'Done' }).click();
+
+    /** The subtitle band of a picture (66–76% down, the middle 80% across), small enough to compare. */
+    const BAND = { x: 0.1, y: 0.66, w: 0.8, h: 0.1 } as const;
+    const previewAt = async (ms: number): Promise<number[]> => {
+      await scrubTo(page, ms);
+      await page.waitForTimeout(500);
+      return page.evaluate((band) => {
+        const artboard = document.querySelector('canvas');
+        if (!artboard) throw new Error('no artboard');
+        const c = document.createElement('canvas');
+        c.width = 160;
+        c.height = 40;
+        const cx = c.getContext('2d', { alpha: false });
+        if (!cx) throw new Error('no context');
+        cx.drawImage(artboard, artboard.width * band.x, artboard.height * band.y, artboard.width * band.w, artboard.height * band.h, 0, 0, 160, 40);
+        return [...cx.getImageData(0, 0, 160, 40).data];
+      }, BAND);
+    };
+    const preview: number[][] = [];
+    for (const ms of MOMENTS) preview.push(await previewAt(ms));
+    await runExport(page, 'webm');
+    await waitForExport(page);
+
+    // Each moment's frame, and the frames either side of it, since a seek snaps to the nearest frame.
+    const exported = await page.evaluate(async ({ moments, band }) => {
+      const { blob } = (globalThis as unknown as { __exported: { blob: Blob } }).__exported;
+      const url = URL.createObjectURL(blob);
+      const video = document.createElement('video');
+      video.src = url;
+      video.muted = true;
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => { resolve(); };
+        video.onerror = () => { reject(new Error('decode failed')); };
+      });
+      const out: number[][][] = [];
+      for (const atMs of moments) {
+        const frames: number[][] = [];
+        for (const offset of [0, -1 / 30, 1 / 30]) {
+          await new Promise<void>((resolve) => {
+            const done = setTimeout(resolve, 3_000);
+            video.onseeked = () => { clearTimeout(done); resolve(); };
+            video.currentTime = atMs / 1000 + offset;
+          });
+          const c = document.createElement('canvas');
+          c.width = 160;
+          c.height = 40;
+          const cx = c.getContext('2d', { alpha: false });
+          if (!cx) throw new Error('no context');
+          cx.drawImage(video, video.videoWidth * band.x, video.videoHeight * band.y, video.videoWidth * band.w, video.videoHeight * band.h, 0, 0, 160, 40);
+          frames.push([...cx.getImageData(0, 0, 160, 40).data]);
+        }
+        out.push(frames);
+      }
+      URL.revokeObjectURL(url);
+      return out;
+    }, { moments: MOMENTS, band: BAND });
+
+    /*
+     * Where the lit word is: the middle, across the band (0 to 1), of the
+     * pixels near the highlight colour. A lossy codec blurs small coloured
+     * words, so the match is loose, but white words and their black
+     * outline are never near it.
+     */
+    const accent = await page.evaluate(() => (globalThis as unknown as { __motionStudio: { editor: { getState: () => { project: { brand: { palette: { accent: string } } } } } } })
+      .__motionStudio.editor.getState().project.brand.palette.accent);
+    const channel = (hex: string, i: number): number => Number.parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16);
+    const linear = (c: number): number => (c / 255 <= 0.03928 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+    const lum = 0.2126 * linear(channel(accent, 0)) + 0.7152 * linear(channel(accent, 1)) + 0.0722 * linear(channel(accent, 2));
+    const colour = /^#[0-9a-f]{6}$/i.test(accent) && (lum + 0.05) / 0.05 >= 4.5 && 1.05 / (lum + 0.05) >= 1.3 ? accent : '#ffd43b';
+    const want = [0, 1, 2].map((i) => channel(colour, i));
+    const litAt = (pixels: readonly number[]): { count: number; x: number } => {
+      let count = 0;
+      let sum = 0;
+      for (let i = 0; i < pixels.length; i += 4) {
+        const off = Math.abs((pixels[i] ?? 0) - (want[0] ?? 0)) + Math.abs((pixels[i + 1] ?? 0) - (want[1] ?? 0)) + Math.abs((pixels[i + 2] ?? 0) - (want[2] ?? 0));
+        if (off < 90) {
+          count++;
+          sum += ((i / 4) % 160) / 160;
+        }
+      }
+      return { count, x: count === 0 ? -1 : sum / count };
+    };
+    const shown = preview.map(litAt);
+    const report = `preview ${JSON.stringify(shown)}, export ${JSON.stringify(exported.map((frames) => frames.map(litAt)))}`;
+    // The lit word moved right between the two moments in the preview…
+    expect(shown[0]?.count ?? 0, report).toBeGreaterThan(8);
+    expect(shown[1]?.count ?? 0, report).toBeGreaterThan(8);
+    expect((shown[1]?.x ?? 0) - (shown[0]?.x ?? 0), report).toBeGreaterThan(0.1);
+    // …and the file has it in the same place at each moment, not the other's.
+    MOMENTS.forEach((_, i) => {
+      const own = shown[i]?.x ?? 0;
+      const other = shown[1 - i]?.x ?? 0;
+      const best = Math.min(...(exported[i] ?? []).map((frame) => Math.abs(litAt(frame).x - own)));
+      expect(best, report).toBeLessThan(0.04);
+      expect(best, report).toBeLessThan(Math.abs(own - other) / 2);
+    });
+  });
+});
+
+/**
  * §15's M6 criterion: "a 30s export has in-sync audio in both MP4 and WebM".
  *
  * The fixture alternates one-second bursts of tone with one-second silences,

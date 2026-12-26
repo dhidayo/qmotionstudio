@@ -36,6 +36,7 @@ import type { AudioClip } from '@/document/types';
 import { BrandKitMedia } from '@/ui/brand/useBrandKits';
 import { PhotoInputs } from '@/ui/editing/useAddYourPhotos';
 import { SceneTip } from '@/ui/onboarding/SceneTip';
+import { prefersReducedMotion } from '@/ui/shell/reducedMotion';
 import { TrialReminder } from '@/ui/plans/TrialReminder';
 import { setTrialStatus } from '@/plans/trialNotice';
 import { usePlayOnce } from './usePlayOnce';
@@ -138,7 +139,7 @@ export function AppShell({ media, layout }: { media: MediaStore; layout: Layout 
         const params = renderParams();
         if (params.thumbShortEdge !== null || params.scene !== null) return false;
         return watermarked();
-      }),
+      }, prefersReducedMotion),
     [media],
   );
 

@@ -1,5 +1,6 @@
 import type { Aspect } from '@/core/types';
-import type { Project, SubtitleLine, SubtitleLook, SubtitlePlace, SubtitleSize, Subtitles } from '@/document/types';
+import type { Project, SubtitleLine, SubtitleLook, SubtitlePlace, SubtitleSize, SubtitleWord, Subtitles } from '@/document/types';
+import { fitWords, tokensOf } from './words';
 
 /**
  * Subtitles (D-239): turning what the transcription service heard into cards
@@ -44,7 +45,7 @@ export function maxCharsFor(aspect: Aspect): number {
 
 export const DEFAULT_SUBTITLES: Omit<Subtitles, 'lines'> = { shown: true, look: 'box', place: 'bottom', size: 'medium' };
 
-const LOOKS: readonly SubtitleLook[] = ['box', 'outline'];
+const LOOKS: readonly SubtitleLook[] = ['box', 'outline', 'words', 'big'];
 const PLACES: readonly SubtitlePlace[] = ['bottom', 'top'];
 const SIZES: readonly SubtitleSize[] = ['small', 'medium', 'large'];
 
@@ -85,12 +86,16 @@ export function linesFromSegments(
   segments: readonly HeardSegment[],
   options: { readonly offsetMs: number; readonly rangeStartMs: number; readonly rangeEndMs: number; readonly maxChars: number; readonly newId: () => string },
 ): SubtitleLine[] {
+  // `heard`: the service gave this word's own time, rather than it being shared out here.
   const words = segments
-    .flatMap(wordsOf)
+    .flatMap((segment) => {
+      const heard = (segment.words ?? []).some((word) => clean(word.text).length > 0 && Number.isFinite(word.startMs) && Number.isFinite(word.endMs));
+      return wordsOf(segment).map((word) => ({ ...word, heard }));
+    })
     .map((word) => ({ ...word, startMs: word.startMs + options.offsetMs, endMs: word.endMs + options.offsetMs }))
     .sort((a, b) => a.startMs - b.startMs);
 
-  type Card = { words: HeardWord[]; text: string };
+  type Card = { words: (HeardWord & { readonly heard: boolean })[]; text: string };
   const cards: Card[] = [];
   let card: Card | null = null;
   for (const word of words) {
@@ -126,7 +131,11 @@ export function linesFromSegments(
     const wanted = Math.max(Math.round(last.endMs), start + SUBTITLE_LIMITS.minMs);
     const end = Math.min(wanted, next === undefined ? options.rangeEndMs : Math.max(start + 1, Math.round(next.startMs)), options.rangeEndMs);
     if (end <= start) return;
-    lines.push({ id: options.newId(), startMs: start, endMs: end, text: each.text.slice(0, SUBTITLE_LIMITS.maxText) });
+    const text = each.text.slice(0, SUBTITLE_LIMITS.maxText);
+    // Each word's own time, kept for the Word by word looks (D-243): only when every word on the card has one.
+    const tokens = tokensOf(text);
+    const words = each.words.every((word) => word.heard) ? fitWords(each.words.slice(0, tokens.length), tokens, { startMs: start, endMs: end }) : null;
+    lines.push({ id: options.newId(), startMs: start, endMs: end, text, ...(words === null ? {} : { words }) });
   });
   return lines;
 }
@@ -139,6 +148,25 @@ export function replaceInRange(existing: readonly SubtitleLine[], fresh: readonl
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * A saved line's word times (D-243), or null to share its words out instead:
+ * dropped whole when they are not one plain time per word of the line, as
+ * after an edit made somewhere that did not keep them.
+ */
+function readWords(raw: unknown, text: string, line: Pick<SubtitleLine, 'startMs' | 'endMs'>): SubtitleWord[] | null {
+  if (!Array.isArray(raw)) return null;
+  const tokens = tokensOf(text);
+  if (raw.length !== tokens.length) return null;
+  const words: SubtitleWord[] = [];
+  for (const item of raw as unknown[]) {
+    if (!isRecord(item)) return null;
+    const { text: said, startMs, endMs } = item;
+    if (typeof said !== 'string' || typeof startMs !== 'number' || typeof endMs !== 'number') return null;
+    words.push({ text: said, startMs, endMs });
+  }
+  return fitWords(words, tokens, line);
 }
 
 /**
@@ -159,7 +187,8 @@ export function readSubtitles(project: Pick<Project, 'subtitles' | 'mode'>): Sub
     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || startMs < 0) continue;
     const words = text.slice(0, SUBTITLE_LIMITS.maxText);
     if (words.trim().length === 0) continue;
-    lines.push({ id, startMs, endMs, text: words });
+    const timed = readWords(item['words'], words, { startMs, endMs });
+    lines.push({ id, startMs, endMs, text: words, ...(timed === null ? {} : { words: timed }) });
     if (lines.length >= SUBTITLE_LIMITS.maxLines) break;
   }
   if (lines.length === 0) return null;
